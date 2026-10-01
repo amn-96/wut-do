@@ -2,13 +2,13 @@
 
 Base: `http://127.0.0.1:8787/api/v1`. Stateless, unauthenticated, loopback by default. Do **not** expose publicly without
 adding auth: `/proxy` and `/ai/chat` make outbound requests on behalf of the caller.
-Config via env: `PORT`, `HOST`, `CORS_ORIGIN`, `PROXY_ALLOW_HOSTS` (comma list), `YTDLP_BIN`.
+Config via env: `PORT`, `HOST`, `CORS_ORIGIN` (`*` ok on LAN), `PROXY_ALLOW_HOSTS`, `BROWSER_HOSTS`, `CHROMIUM_PATH`, `YTDLP_BIN`.
 
 ## GET /health
 `200 {"ok":true,"ytdlp":"2025.01.01"|null}`
 
 ## GET /proxy?url=<https url>
-Allowlisted GET passthrough. Used by browser clients to avoid CORS. Mobile clients should fetch directly.
+Allowlisted GET. Hosts in `BROWSER_HOSTS` (GameFAQs, Neoseeker, Zelda Dungeon; Cloudflare) are fetched with headless Chromium (returns rendered DOM as `text/html`, can take 3-15s on first hit per host, serialized per host); other allowlisted hosts use plain fetch.
 - `400` missing/invalid url, `403 {"error":"host not allowed: <host>"}` if not https or not in `PROXY_ALLOW_HOSTS`.
 - Otherwise upstream status and body are returned verbatim; headers: `content-type`, `x-final-url` (after redirects).
 

@@ -8,7 +8,8 @@ export interface Settings {
 }
 
 const DEFAULTS: Settings = {
-  serverUrl: 'http://127.0.0.1:8787',
+  // Same host the UI was served from, so it works from other LAN devices.
+  serverUrl: `http://${typeof location === 'undefined' ? '127.0.0.1' : location.hostname}:8787`,
   ai: { baseUrl: 'http://localhost:11434/v1', apiKey: '', model: 'llama3' },
   ra: { username: '', apiKey: '' },
   fontSize: 17,

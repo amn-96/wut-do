@@ -10,5 +10,6 @@ npm run dev:server        # http://127.0.0.1:8787  (proxy, yt-dlp, AI passthroug
 npm run dev:web           # http://localhost:5173
 ```
 
-Status: core text tooling + AI client + RetroAchievements client work. **Scrapers are unverified**: target sites 403 datacenter IPs,
-so selectors need fixtures captured from a normal connection (`docs/FIXTURES.md`).
+Status: core text tooling, AI client, RetroAchievements client, and the GameFAQs provider (verified on real fixtures) work.
+The target sites sit behind Cloudflare and need a real browser engine, so the server fetches them with headless Chromium
+(`CHROMIUM_PATH=/path/to/chrome npm run dev:server`). Neoseeker/Zelda Dungeon are stubs. See `docs/ARCHITECTURE.md`.

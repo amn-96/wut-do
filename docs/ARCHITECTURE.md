@@ -12,19 +12,39 @@ packages/web     React + Vite UI. Consumes core directly. Wrapped by Capacitor f
 Rule: **logic goes in core, never in web.** The UI is a thin shell so porting (Capacitor, React Native, native Kotlin
 rewrite) only re-does rendering. `docs/BACKEND_API.md` specifies the server for anyone porting a client.
 
-## Why on-device scraping, with a server only where it must exist
+## Fetching: Cloudflare forces a real browser engine (probed 2026-10-01)
 
-| Concern | On-device | Server proxy |
+GameFAQs, Neoseeker and Zelda Dungeon sit behind a Cloudflare managed challenge. Findings, all from this home server (residential IP):
+
+| Client | Result |
+|---|---|
+| `curl` / Node `fetch` | 403 always |
+| Headless Chromium, default UA (`HeadlessChrome`) | stuck on "Just a moment" |
+| Headless Chromium, normal mobile UA + `AutomationControlled` off | passes in ~3-6s (all three sites) |
+| `cf_clearance` cookie copied from a passing browser into `curl` (same UA) | **still 403** (bound to the browser's TLS fingerprint) |
+
+So "download raw HTML and parse" works only if the downloader is a real browser. Multi-page is fine: a browser session keeps its
+clearance cookie, so page 2..N cost one plain navigation each. Further observations that shaped `server/src/browser.ts`:
+- Warm each host once by loading its homepage before deep URLs (cold deep-links get challenged or served degraded pages).
+- Send the previous same-site page as `Referer`; a direct hit on a guide page was challenged, the same page reached from the list passed.
+- Challenge redirect can drop the original query string; re-request after clearing.
+- Repeated fast requests re-trigger challenges (~30 requests in a few minutes got everything challenged). Serialize per host, add delays, cache aggressively.
+- Search is the weak spot: `GET /search?game=` often returns the empty "popular games" page; results appeared reliably when the form was submitted in-page.
+
+`HttpClient` therefore has two real implementations, same core code on top:
+1. **Server `BrowserFetcher`** (built): Playwright/Chromium on the server, behind `/api/v1/proxy`. Used by the web prototype.
+2. **Device WebView fetcher** (not built, **unverified**): a hidden Android WebView is Chrome, so it should pass the same challenge and shares its cookie jar.
+   Plan: Capacitor plugin that loads a URL in an off-screen WebView and returns the DOM. Native HTTP (OkHttp/CapacitorHttp) will probably fail like curl.
+   The audited app very likely does something similar (it advertises WebView browsing/saving); that is inference, not verified.
+
+| Concern | Device WebView | Server Chromium |
 |---|---|---|
-| CORS | none (native HTTP) | needed only in a browser |
-| Cloudflare (GameFAQs/Neoseeker 403 datacenter IPs, confirmed) | residential/mobile IP, WebView can pass challenges | likely blocked, one IP rate-limited for all users |
-| Privacy | queries go straight to the source site | server sees every query + IP |
-| Ops | none | host, patch, uptime |
+| Passes Cloudflare | expected, unverified | yes (verified, with care) |
+| Privacy | queries go straight to source | server sees queries; fine for a self-hosted, LAN-only box |
+| Ops | none | Chromium + RAM on host |
 | yt-dlp | impractical (Python) | works |
 
-So: `HttpClient` abstraction. Browser dev uses `ProxyHttpClient`; Android uses Capacitor native HTTP; both give the same
-core code. The server is **required only for YouTube** (yt-dlp) and as a dev convenience. A hosted server would also be the
-only thing seeing user data, which is why the app does not depend on it.
+Server stays required for YouTube regardless. Do not host it publicly: it has no auth and fetches arbitrary allowlisted URLs.
 
 ## Platform choice
 
@@ -35,14 +55,14 @@ needs native-feeling long-list scrolling at scale; a native Kotlin reader screen
 
 ## Android hardening checklist (not done yet)
 - API keys (AI, RA) in Android Keystore via a secure-storage plugin, not localStorage.
-- Native HTTP plugin (CapacitorHttp) for all provider fetches.
+- WebView-based fetcher plugin for provider fetches (see Fetching). CapacitorHttp for non-Cloudflare hosts only.
 - ML Kit-free translation or opt-in only (the audited app's ML Kit pulls Google telemetry libs).
 - Use a content blocker list in the WebView (EasyList) rather than a proxy.
 - Offline store: Room-equivalent (SQLite via Capacitor plugin) + saved HTML as single files with inlined assets.
 
 ## Providers
 Contract: `GuideProvider { searchGames, listGuides, fetchGuide }` in `core/src/types.ts`.
-- GameFAQs: drafted, **selectors unverified**.
+- GameFAQs: selectors **verified against real fixtures** (search results, guide list, multi-chunk TXT guide); search via GET is flaky (see Fetching).
 - Neoseeker, Zelda Dungeon: stubs. Zelda Dungeon is a wiki, likely WebView + save-offline, not scraping.
 - RetroAchievements: real, uses documented `API_GetGameInfoAndUserProgress` / `API_GetGameList` with user key.
 - YouTube: server `/media/resolve` via yt-dlp. Client side not wired.
@@ -52,7 +72,8 @@ Any OpenAI-compatible `/chat/completions` (OpenAI, Ollama, llama.cpp, vLLM, Open
 guides larger than `chunkChars`. Browser needs the endpoint to allow CORS or go through server `/ai/chat`; Android calls it directly.
 
 ## Known gaps / next steps
-1. Capture fixtures, fix GameFAQs selectors, implement Neoseeker (multi-page HTML saving).
+1. Neoseeker provider (fixture `search.html` captured; real search is a form on `/` with `q`+`searchby`), multi-page HTML saving; Zelda Dungeon.
+   Make GameFAQs search reliable (form-submit flow).
 2. Offline library storage + saved guides.
 3. HTML reader (sandboxed iframe/WebView, TOC extraction, in-guide search).
 4. YouTube client + player UI.

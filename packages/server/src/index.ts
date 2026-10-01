@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { browserGet } from './browser.js';
 import { config } from './config.js';
 
 const run = promisify(execFile);
@@ -17,13 +18,19 @@ app.get('/health', async (c) => {
   return c.json({ ok: true, ytdlp });
 });
 
-/** GET /proxy?url=  Allowlisted passthrough GET. Exists only because browsers enforce CORS; the Android app does not need it. */
+/** GET /proxy?url=  Allowlisted GET. Cloudflare hosts go through headless Chromium (see browser.ts); others use fetch. */
 app.get('/proxy', async (c) => {
   const raw = c.req.query('url');
   if (!raw) return c.json({ error: 'url required' }, 400);
   let u: URL;
   try { u = new URL(raw); } catch { return c.json({ error: 'bad url' }, 400); }
   if (u.protocol !== 'https:' || !config.proxyAllowHosts.includes(u.hostname)) return c.json({ error: `host not allowed: ${u.hostname}` }, 403);
+  if (config.browserHosts.includes(u.hostname)) {
+    try {
+      const r = await browserGet(u.toString());
+      return new Response(r.text, { status: r.status, headers: { 'content-type': 'text/html; charset=utf-8', 'x-final-url': r.url } });
+    } catch (e) { return c.json({ error: `browser fetch failed: ${String((e as Error).message).slice(0, 200)}` }, 502); }
+  }
   const upstream = await fetch(u, { headers: { 'user-agent': UA }, redirect: 'follow' });
   const body = await upstream.arrayBuffer();
   return new Response(body, {

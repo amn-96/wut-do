@@ -4,9 +4,10 @@ import { type Game, type GuideContent, type GuideProvider, type GuideRef, type H
 const BASE = 'https://gamefaqs.gamespot.com';
 
 /**
- * UNVERIFIED SELECTORS. GameFAQs sits behind Cloudflare and blocks datacenter IPs, so these
- * were written from memory of the site layout and have never run against live HTML.
- * First task on a residential connection: capture fixtures (docs/FIXTURES.md) and fix.
+ * Selectors verified against real pages (test/fixtures/gamefaqs, captured 2026-10-01).
+ * Fetching needs a real browser engine (Cloudflare): see docs/ARCHITECTURE.md. Known open issue: search via a plain
+ * GET to /search?game= sometimes returns the empty "popular games" page; results appeared reliably only when the search
+ * form was submitted in-page. The HttpClient may need a "submit form" capability for search.
  */
 export class GameFaqsProvider implements GuideProvider {
   readonly id = 'gamefaqs' as const;
@@ -17,37 +18,37 @@ export class GameFaqsProvider implements GuideProvider {
     const res = await this.http.get(url);
     if (looksBlocked(res.status, res.text)) throw new ProviderError(this.id, 'blocked', `blocked (${res.status}) at ${url}`);
     if (res.status >= 400) throw new ProviderError(this.id, 'http', `HTTP ${res.status} at ${url}`);
-    return { doc: await parseHtml(res.text), url: res.url, html: res.text };
+    return parseHtml(res.text);
   }
 
   async searchGames(query: string): Promise<Game[]> {
-    const { doc } = await this.page(`${BASE}/search?game=${encodeURIComponent(query)}`);
+    const doc = await this.page(`${BASE}/search?game=${encodeURIComponent(query)}`);
     const out: Game[] = [];
-    // Result rows link to /<platform-slug>/<numeric-id>-<title-slug>
-    for (const a of Array.from(doc.querySelectorAll('a[href]'))) {
-      const href = a.getAttribute('href') ?? '';
-      const m = href.match(/^\/([a-z0-9-]+)\/(\d+)-([a-z0-9-]+)$/i);
-      if (!m) continue;
-      const [, platform, id] = m;
-      if (out.some((g) => g.id === `${platform}/${id}`)) continue;
-      out.push({ provider: this.id, id: `${platform}/${id}`, title: a.textContent?.trim() ?? m[3]!, platform, url: resolveUrl(href, BASE) });
+    for (const row of Array.from(doc.querySelectorAll('.search_result'))) {
+      const a = row.querySelector('.sr_name a[href]');
+      const m = a?.getAttribute('href')?.match(/^\/([a-z0-9-]+)\/(\d+)-[a-z0-9-]+$/i);
+      if (!a || !m) continue;
+      out.push({ provider: this.id, id: `${m[1]}/${m[2]}`, title: a.textContent?.trim() ?? '', platform: m[1], url: resolveUrl(a.getAttribute('href')!, BASE) });
     }
     return out;
   }
 
   async listGuides(game: Game): Promise<GuideRef[]> {
-    const { doc } = await this.page(`${game.url}/faqs`);
+    const doc = await this.page(`${game.url}/faqs`);
     const out: GuideRef[] = [];
-    for (const a of Array.from(doc.querySelectorAll('a[href*="/faqs/"]'))) {
-      const href = a.getAttribute('href') ?? '';
+    for (const li of Array.from(doc.querySelectorAll('ol.gf_guides > li'))) {
+      const a = li.querySelector('a.bold[href]');
+      const href = a?.getAttribute('href') ?? '';
       const m = href.match(/\/faqs\/(\d+)$/);
-      if (!m) continue;
+      if (!a || !m) continue;
+      const platform = li.getAttribute('data-platform');
       out.push({
         provider: this.id,
         id: m[1]!,
         gameId: game.id,
-        title: a.textContent?.trim() || `Guide ${m[1]}`,
-        format: 'txt', // HTML/map/image guides need per-row detection once fixtures exist
+        title: [a.textContent?.trim(), platform && `(${platform})`].filter(Boolean).join(' '),
+        author: li.querySelector('a.link_color')?.textContent?.trim(),
+        format: 'txt', // HTML/image guide rows not seen in fixtures yet
         url: resolveUrl(href, BASE),
       });
     }
@@ -55,9 +56,10 @@ export class GameFaqsProvider implements GuideProvider {
   }
 
   async fetchGuide(ref: GuideRef): Promise<GuideContent> {
-    const { doc } = await this.page(`${ref.url}?print=1`);
-    const pre = doc.querySelector('#faqtext pre, pre');
-    if (!pre?.textContent) throw new ProviderError(this.id, 'parse', 'no <pre> guide body found');
-    return { kind: 'txt', text: pre.textContent };
+    const doc = await this.page(ref.url);
+    // A guide is split across consecutive <pre id="faqspan-N"> chunks (~50KB each), cut mid-line: join with no separator.
+    const pres = Array.from(doc.querySelectorAll('#faqtext pre'));
+    if (pres.length === 0) throw new ProviderError(this.id, 'parse', 'no #faqtext <pre> chunks found');
+    return { kind: 'txt', text: pres.map((p) => p.textContent ?? '').join('') };
   }
 }
