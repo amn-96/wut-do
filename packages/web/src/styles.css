@@ -1,0 +1,11 @@
+:root { color-scheme: dark light; font-family: system-ui, sans-serif; }
+body { margin: 0; background: #0e0e10; color: #e6e6e6; }
+.app { max-width: 720px; margin: 0 auto; padding: 12px 16px; }
+nav { display: flex; gap: 8px; margin-bottom: 12px; }
+nav button.on { font-weight: bold; text-decoration: underline; }
+article p { line-height: 1.55; margin: 0 0 1em; }
+article pre, .summary { overflow-x: auto; background: #18181b; padding: 8px; font-size: 0.8em; white-space: pre; }
+.summary { white-space: pre-wrap; }
+.err { color: #ff6b6b; }
+.settings label { display: block; margin: 6px 0; } .settings input { display: block; width: 100%; }
+a { color: #8ab4ff; }
