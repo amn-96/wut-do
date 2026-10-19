@@ -18,7 +18,7 @@ Architecture plus guide retrieval and display, anything provable in a basic web 
   central content layer (search, list, fetch, cache, library) in core; the frontend only talks to that layer.
 - Logic goes in `packages/core` (no platform deps; network only via `HttpClient`). `packages/web` is a thin shell; `packages/server`
   is an optional stateless helper (browser-backed fetching for Cloudflare, proxy, yt-dlp).
-- Details: `docs/ARCHITECTURE.md` (fetching findings), `docs/FIXTURES.md`, `docs/BACKEND_API.md`.
+- Details: `docs/ARCHITECTURE.md` (fetching findings), `docs/FIXTURES.md`, `docs/BACKEND_API.md`. What's next: `docs/ROADMAP.md`.
 
 ## Constraints
 - Cloudflare sites need real Chromium; curl/fetch get 403. Be gentle with request rate: serialize per host, cache aggressively.

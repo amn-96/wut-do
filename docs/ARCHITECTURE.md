@@ -154,9 +154,4 @@ Any OpenAI-compatible `/chat/completions` (OpenAI, Ollama, llama.cpp, vLLM, Open
 guides larger than `chunkChars`. Browser needs the endpoint to allow CORS or go through server `/ai/chat`; Android calls it directly.
 
 ## Known gaps / next steps
-1. GameFAQs HTML guides.
-2. Zelda Dungeon. Ranking for Neoseeker (list has a rating column; walkthrough is the natural top pick).
-3. Reader: pinch zoom for maps on device. AI prettifier idea: docs/feature_ideas.md.
-4. YouTube client + player UI.
-5. Capacitor project + native HTTP + secure storage.
-6. RA game-id lookup by title (console list filter).
+See `docs/ROADMAP.md` (priority order, device-testing checklist, follow-ups).
