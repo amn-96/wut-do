@@ -30,6 +30,12 @@ describe.skipIf(!HAVE)('NeoseekerProvider (real fixtures)', () => {
     expect(games).toEqual([{ provider: 'neoseeker', id: 'x-y', title: 'X & Y', platform: 'PC', url: 'https://www.neoseeker.com/x-y/' }]);
   });
 
+  it('maps a walkthrough url in search results back to the game', async () => {
+    const raw = 'display_products([{"name":"Castlevania: Dawn of Sorrow","platforms":["DS"],"url":"https:\\/\\/www.neoseeker.com\\/castlevania-dawn-of-sorrow\\/walkthrough"}]);';
+    const [g] = await new NeoseekerProvider(stub({ '/api_proxy/': raw })).searchGames('dawn of sorrow');
+    expect(g).toMatchObject({ id: 'castlevania-dawn-of-sorrow', url: 'https://www.neoseeker.com/castlevania-dawn-of-sorrow/' });
+  });
+
   it('lists guides with author, platform, section and size; skips gallery rows and dupes', async () => {
     const guides = await new NeoseekerProvider(stub({ '/faqs/': fx('faqs.html') })).listGuides(game);
     expect(guides.length).toBeGreaterThan(30);
@@ -54,5 +60,68 @@ describe.skipIf(!HAVE)('NeoseekerProvider (real fixtures)', () => {
     const ref = { provider: 'neoseeker' as const, id: '26242', gameId: game.id, title: 't', format: 'txt' as const, url: 'https://www.neoseeker.com/chrono-trigger/faqs/26242-f.html' };
     const c = await new NeoseekerProvider(stub({ '/faqs/26242': fx('guide-large.html') })).fetchGuide(ref);
     expect(c.kind === 'txt' && c.text.length).toBeGreaterThan(300_000);
+  });
+});
+
+const HAVE_WIKI = existsSync(new URL('./fixtures/neoseeker/walkthrough.html', import.meta.url));
+const dos = { provider: 'neoseeker' as const, id: 'castlevania-dawn-of-sorrow', title: 'Castlevania: Dawn of Sorrow', url: 'https://www.neoseeker.com/castlevania-dawn-of-sorrow/' };
+const WT = 'https://www.neoseeker.com/castlevania-dawn-of-sorrow/walkthrough';
+
+describe.skipIf(!HAVE_WIKI)('NeoseekerProvider wiki walkthroughs (real fixtures)', () => {
+  it('lists the wiki walkthrough first when the FAQ page links it', async () => {
+    const guides = await new NeoseekerProvider(stub({ '/faqs/': fx('faqs-walkthrough.html') })).listGuides(dos);
+    expect(guides[0]).toMatchObject({ id: 'castlevania-dawn-of-sorrow/walkthrough', format: 'html', url: WT, section: 'Neoseeker Walkthrough' });
+    expect(guides.length).toBeGreaterThan(5);
+    const ct = await new NeoseekerProvider(stub({ '/faqs/': fx('faqs.html') })).listGuides(game);
+    expect(ct.some((g) => g.url.endsWith('/walkthrough'))).toBe(false);
+  });
+
+  it('falls back to the walkthrough when the game has no FAQ section', async () => {
+    const http: HttpClient = { async get(url) { return url.endsWith('/faqs/') ? { status: 404, text: 'nope', url } : { status: 200, text: fx('walkthrough.html'), url }; } };
+    expect((await new NeoseekerProvider(http).listGuides(dos)).map((g) => g.id)).toEqual(['castlevania-dawn-of-sorrow/walkthrough']);
+  });
+
+  it('reads the ordered, de-duplicated TOC with groups', async () => {
+    const { parseWikiToc } = await import('../src/providers/neoseeker');
+    const { parseHtml } = await import('../src/html');
+    const toc = parseWikiToc(await parseHtml(fx('walkthrough.html')), WT);
+    expect(toc[0]).toEqual({ title: 'Introduction', url: WT, group: undefined });
+    expect(toc[1]).toMatchObject({ title: 'Prelude', group: 'Walkthrough' });
+    expect(new Set(toc.map((t) => t.url)).size).toBe(toc.length);
+    const modes = toc.filter((t) => t.url.includes('Alternate_Game_Modes'));
+    expect(modes).toEqual([{ title: 'Alternate Game Modes', url: `${WT}/Alternate_Game_Modes`, group: 'Alternate Game Modes' }]);
+    expect(toc.at(-1)).toMatchObject({ title: 'Library', group: 'Appendices' });
+    expect(toc.some((t) => /Special:/.test(t.url))).toBe(false);
+  });
+
+  it('fetches every page in order into one cleaned pages guide', async () => {
+    const seen: string[] = [];
+    const http: HttpClient = { async get(url) { seen.push(url); return { status: 200, text: fx(url === WT ? 'walkthrough.html' : 'walkthrough-page.html'), url }; } };
+    const progress: number[] = [];
+    const ref = { provider: 'neoseeker' as const, id: 'castlevania-dawn-of-sorrow/walkthrough', gameId: dos.id, title: 't', format: 'html' as const, url: WT };
+    const c = await new NeoseekerProvider(http, { pageDelayMs: 0 }).fetchGuide(ref, { onProgress: (d) => progress.push(d) });
+    if (c.kind !== 'pages') throw new Error(`kind ${c.kind}`);
+    expect(seen[0]).toBe(WT);
+    expect(seen.length).toBe(c.pages.length); // root page reused, not fetched twice
+    expect(progress).toEqual(c.pages.map((_, i) => i + 1));
+    expect(c.pages[0]!.html).toContain('That I possessed the power');
+    const village = c.pages[2]!;
+    expect(village.html).toContain('Soul Rate');
+    expect(village.html).toContain('src="https://cdn.staticneo.com/');
+    for (const p of c.pages) expect(p.html).not.toMatch(/<script|<iframe|div-gpt-ad|<!--/);
+  });
+
+  it('retries a page Cloudflare blocks mid-walkthrough, then gives up', async () => {
+    const ref = { provider: 'neoseeker' as const, id: 'castlevania-dawn-of-sorrow/walkthrough', gameId: dos.id, title: 't', format: 'html' as const, url: WT };
+    const flaky = (failures: number): HttpClient => {
+      let left = failures;
+      return { async get(url) {
+        if (url.endsWith('/Prelude') && left-- > 0) return { status: 403, text: '<title>Just a moment...</title>', url };
+        return { status: 200, text: fx(url === WT ? 'walkthrough.html' : 'walkthrough-page.html'), url };
+      } };
+    };
+    const opts = { pageDelayMs: 0, retryDelaysMs: [0, 0] };
+    expect((await new NeoseekerProvider(flaky(2), opts).fetchGuide(ref)).kind).toBe('pages');
+    await expect(new NeoseekerProvider(flaky(3), opts).fetchGuide(ref)).rejects.toMatchObject({ code: 'blocked' });
   });
 });

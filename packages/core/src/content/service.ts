@@ -1,10 +1,11 @@
-import type { Game, GuideContent, GuideProvider, GuideRef, ProviderId } from '../types';
+import type { FetchGuideOptions, Game, GuideContent, GuideProvider, GuideRef, ProviderId } from '../types';
 import { ProviderError } from '../types';
 import { type GuideStore, type LibraryEntry, MemoryGuideStore } from './store';
 
 export const guideKey = (ref: Pick<GuideRef, 'provider' | 'id'>) => `${ref.provider}:${ref.id}`;
 
-const byteLength = (c: GuideContent) => (c.kind === 'txt' ? c.text.length : c.html.length);
+const byteLength = (c: GuideContent) =>
+  c.kind === 'txt' ? c.text.length : c.kind === 'html' ? c.html.length : c.pages.reduce((n, p) => n + p.html.length, 0);
 
 export interface ContentServiceOptions {
   /** How long search/list results are reused before hitting the site again (sites rate-limit hard). */
@@ -46,19 +47,19 @@ export class ContentService {
   }
 
   /** Returns the saved copy when there is one; otherwise fetches, saves, and returns it. `refresh` forces a re-fetch. */
-  async getGuide(ref: GuideRef, opts: { refresh?: boolean } = {}): Promise<GuideContent> {
+  async getGuide(ref: GuideRef, opts: { refresh?: boolean } & FetchGuideOptions = {}): Promise<GuideContent> {
     const key = guideKey(ref);
     if (!opts.refresh) {
       const hit = await this.store.get(key);
       if (hit) return hit.content;
     }
-    const pending = this.inflight.get(key) ?? this.download(ref, key).finally(() => this.inflight.delete(key));
+    const pending = this.inflight.get(key) ?? this.download(ref, key, opts).finally(() => this.inflight.delete(key));
     this.inflight.set(key, pending);
     return pending;
   }
 
-  private async download(ref: GuideRef, key: string): Promise<GuideContent> {
-    const content = await this.provider(ref.provider).fetchGuide(ref);
+  private async download(ref: GuideRef, key: string, opts: FetchGuideOptions): Promise<GuideContent> {
+    const content = await this.provider(ref.provider).fetchGuide(ref, { onProgress: opts.onProgress });
     await this.store.put({ key, ref, content, savedAt: this.now(), bytes: byteLength(content) });
     return content;
   }

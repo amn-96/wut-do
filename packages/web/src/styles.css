@@ -11,3 +11,10 @@ article pre, .summary { overflow-x: auto; background: #18181b; padding: 8px; fon
 a { color: #8ab4ff; }
 .html-guide { width: 100%; height: 75vh; border: 1px solid #333; background: #fff; }
 li button { font-size: 0.75em; }
+.html-guide { height: 60vh; border: 0; background: #0e0e10; display: block; }
+.paged-bar { position: sticky; top: 0; z-index: 1; display: flex; gap: 8px; align-items: center; padding: 6px 0; background: #0e0e10; border-bottom: 1px solid #333; }
+.paged-bar select { flex: 1; min-width: 0; }
+.seg button.on { font-weight: bold; text-decoration: underline; }
+.pager { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin: 8px 0; }
+.toc ol { padding-left: 2em; } .toc li { margin: 4px 0; } .toc h4 { margin: 12px 0 4px; }
+.page-title { margin: 8px 0; }

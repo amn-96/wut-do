@@ -1,5 +1,5 @@
 import { parseHtml, resolveUrl } from '../../html';
-import { type Game, type GuideContent, type GuideProvider, type GuideRef, type HttpClient, ProviderError } from '../../types';
+import { type FetchGuideOptions, type Game, type GuideContent, type GuidePage, type GuideProvider, type GuideRef, type HttpClient, ProviderError } from '../../types';
 import { fetchDoc, fetchText } from '../shared';
 
 const BASE = 'https://www.neoseeker.com';
@@ -12,21 +12,28 @@ const BASE = 'https://www.neoseeker.com';
  *   (found in mobile_core_guest.js). The page-level `/?q=` form is ignored server side. Through a browser fetcher the JSON arrives
  *   wrapped in a <pre> HTML document, so both shapes are handled.
  * - Games live at `/<slug>/`, guide list at `/<slug>/faqs/`, guides at `/<slug>/faqs/<id>-<name>.html`.
- * - Text guides are one page: `#faqtxt > pre` (inline <a> links around game names; textContent drops them).
+ * - Text guides are one page: `#faqtxt > pre` (inline <a> links around game names; textContent drops them). `#markupfaq` wraps
+ *   every FAQ, so it only means "HTML guide" when there is no `#faqtxt pre` inside.
+ * - Neoseeker's own guides are MediaWiki walkthroughs at `/<slug>/walkthrough` (linked from the FAQ page nav as "Guide"). Their
+ *   ordered TOC is `.wiki-toc ul` (`li.heading` = group, `li a` = page; several entries can point at one page via #anchors) and
+ *   covers `walkthrough/`, `guides/` and `lists/` pages. Page body is `#wiki-content .mw-parser-output`. Fetched as one
+ *   `pages` guide.
  */
 export class NeoseekerProvider implements GuideProvider {
   readonly id = 'neoseeker' as const;
   readonly name = 'Neoseeker';
-  constructor(private http: HttpClient) {}
+  /** `pageDelayMs`: pause between walkthrough pages (one guide can be 25+ requests). `retryDelaysMs`: backoff for a blocked page. */
+  constructor(private http: HttpClient, private opts: { pageDelayMs?: number; retryDelaysMs?: number[] } = {}) {}
 
   async searchGames(query: string): Promise<Game[]> {
     const url = `${BASE}/api_proxy/itemtitles/?keywords=${encodeURIComponent(query)}&type_filter%5B0%5D=Game&callback=display_products`;
     const items = await this.parseSearch(await fetchText(this.http, this.id, url));
     const out: Game[] = [];
     for (const it of items) {
-      const slug = String(it.url ?? '').match(/neoseeker\.com\/([^/]+)\/$/)?.[1];
+      // Games with a wiki walkthrough come back as `/<slug>/walkthrough`; the game is still `/<slug>/`.
+      const slug = String(it.url ?? '').match(/neoseeker\.com\/([^/?#]+)\//)?.[1];
       if (!slug || !it.name) continue;
-      out.push({ provider: this.id, id: slug, title: it.name, platform: (it.platforms ?? []).join(', ') || undefined, url: String(it.url) });
+      out.push({ provider: this.id, id: slug, title: it.name, platform: (it.platforms ?? []).join(', ') || undefined, url: `${BASE}/${slug}/` });
     }
     return out;
   }
@@ -48,14 +55,23 @@ export class NeoseekerProvider implements GuideProvider {
   }
 
   async listGuides(game: Game): Promise<GuideRef[]> {
+    const root = game.url.replace(/\/?$/, '/');
     let doc: Document;
     try {
-      doc = await fetchDoc(this.http, this.id, `${game.url.replace(/\/?$/, '/')}faqs/`);
+      doc = await fetchDoc(this.http, this.id, `${root}faqs/`);
     } catch (e) {
-      if (e instanceof ProviderError && e.status === 404) return []; // newer games have no FAQ section
-      throw e;
+      if (!(e instanceof ProviderError && e.status === 404)) throw e;
+      // Newer games have no FAQ section, but usually have a wiki walkthrough.
+      try {
+        await fetchText(this.http, this.id, `${root}walkthrough`);
+        return [this.walkthroughRef(game, root)];
+      } catch (e2) {
+        if (e2 instanceof ProviderError && e2.status === 404) return [];
+        throw e2;
+      }
     }
     const out = new Map<string, GuideRef>();
+    if (doc.querySelector(`a[href="${root}walkthrough"]`)) out.set('walkthrough', this.walkthroughRef(game, root));
     let section = '';
     for (const tr of Array.from(doc.querySelectorAll('table.table-list tr'))) {
       if (tr.classList.contains('table-divider')) { section = tr.textContent?.trim() ?? ''; continue; }
@@ -81,15 +97,82 @@ export class NeoseekerProvider implements GuideProvider {
     return [...out.values()];
   }
 
-  async fetchGuide(ref: GuideRef): Promise<GuideContent> {
+  private walkthroughRef(game: Game, root: string): GuideRef {
+    // Id carries the slug: FAQ ids are site-global numbers, the walkthrough is one per game.
+    return { provider: this.id, id: `${game.id}/walkthrough`, gameId: game.id, title: `${game.title} Walkthrough`, author: 'Neoseeker wiki', section: 'Neoseeker Walkthrough', format: 'html', url: `${root}walkthrough` };
+  }
+
+  async fetchGuide(ref: GuideRef, opts: FetchGuideOptions = {}): Promise<GuideContent> {
+    if (/\/walkthrough$/.test(ref.url)) return this.fetchWalkthrough(ref.url, opts);
     const doc = await fetchDoc(this.http, this.id, ref.url);
     const pre = doc.querySelector('#faqtxt pre');
     if (pre) return { kind: 'txt', text: pre.textContent ?? '' };
     const markup = doc.querySelector('#markupfaq');
-    if (markup) {
-      markup.querySelectorAll('script, style, iframe').forEach((n) => n.remove());
-      return { kind: 'html', html: markup.innerHTML, baseUrl: ref.url };
-    }
+    if (markup) return { kind: 'html', html: cleanMarkup(markup, ref.url), baseUrl: ref.url };
     throw new ProviderError(this.id, 'parse', 'no #faqtxt <pre> or #markupfaq found');
   }
+
+  private async fetchWalkthrough(rootUrl: string, opts: FetchGuideOptions): Promise<GuideContent> {
+    const rootDoc = await fetchDoc(this.http, this.id, rootUrl);
+    const toc = parseWikiToc(rootDoc, rootUrl);
+    if (!toc.length) throw new ProviderError(this.id, 'parse', 'walkthrough has no .wiki-toc');
+    const pages: GuidePage[] = [];
+    for (const [i, entry] of toc.entries()) {
+      if (i > 0) await sleep(this.opts.pageDelayMs ?? 1500);
+      const doc = entry.url === rootUrl ? rootDoc : await this.fetchPage(entry.url);
+      const body = doc.querySelector('#wiki-content .mw-parser-output');
+      if (!body) throw new ProviderError(this.id, 'parse', `no wiki body at ${entry.url}`);
+      pages.push({ ...entry, html: cleanMarkup(body, entry.url) });
+      opts.onProgress?.(i + 1, toc.length);
+    }
+    return { kind: 'pages', pages };
+  }
+
+  /** Cloudflare starts challenging partway through a long walkthrough; back off and retry rather than lose the whole download. */
+  private async fetchPage(url: string): Promise<Document> {
+    const backoff = this.opts.retryDelaysMs ?? [10_000, 30_000];
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await fetchDoc(this.http, this.id, url);
+      } catch (e) {
+        if (!(e instanceof ProviderError && e.code === 'blocked') || attempt >= backoff.length) throw e;
+        await sleep(backoff[attempt]!);
+      }
+    }
+  }
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Ordered, de-duplicated wiki pages from the walkthrough nav. Exposed for tests. */
+export function parseWikiToc(doc: Document, rootUrl: string): Array<Omit<GuidePage, 'html'>> {
+  const slugRoot = rootUrl.replace(/walkthrough$/, '');
+  const out = new Map<string, Omit<GuidePage, 'html'>>();
+  let group: string | undefined;
+  for (const li of Array.from(doc.querySelectorAll('.wiki-toc ul li'))) {
+    if (li.classList.contains('heading')) { group = li.textContent?.trim() || undefined; continue; }
+    const a = li.querySelector('a[href]');
+    if (!a) continue;
+    const url = resolveUrl(a.getAttribute('href')!, rootUrl).split('#')[0]!;
+    if (!url.startsWith(slugRoot) || /Special:/.test(url) || out.has(url)) continue;
+    // `title` is the wiki page name ("walkthrough/Alternate Game Modes"); link text can be an anchor label ("Sound Mode").
+    const title = a.getAttribute('title')?.replace(/^.*\//, '').trim() || a.textContent?.trim() || url;
+    out.set(url, { title: url === rootUrl ? 'Introduction' : title, url, group: url === rootUrl ? undefined : group });
+  }
+  return [...out.values()];
+}
+
+/** Strip ads, scripts, embeds and edit chrome from site markup; make links and images absolute so the HTML stands alone. */
+function cleanMarkup(el: Element, base: string): string {
+  el.querySelectorAll('script, style, iframe, noscript, form, [id^="div-gpt-ad"], .video-thumb, .section-vu, .prms_inc, .mw-editsection').forEach((n) => n.remove());
+  for (const img of Array.from(el.querySelectorAll('img'))) {
+    const src = img.getAttribute('data-src') || img.getAttribute('src');
+    if (src) img.setAttribute('src', resolveUrl(src, base));
+    img.removeAttribute('srcset');
+  }
+  for (const a of Array.from(el.querySelectorAll('a[href]'))) {
+    const href = a.getAttribute('href')!;
+    if (!href.startsWith('#') && !/^(javascript|mailto):/i.test(href)) a.setAttribute('href', resolveUrl(href, base));
+  }
+  return el.innerHTML.replace(/<!--[\s\S]*?-->/g, '').trim();
 }

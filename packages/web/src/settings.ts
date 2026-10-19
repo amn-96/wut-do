@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react';
+import type { PageMode } from './PagedReader';
 
 export interface Settings {
   serverUrl: string;
   ai: { baseUrl: string; apiKey: string; model: string };
   ra: { username: string; apiKey: string };
   fontSize: number;
+  /** Multi-page guides: one page at a time from a contents list, or all pages as one scroll. */
+  pageMode: PageMode;
 }
 
 const DEFAULTS: Settings = {
@@ -13,6 +16,7 @@ const DEFAULTS: Settings = {
   ai: { baseUrl: 'http://localhost:11434/v1', apiKey: '', model: 'llama3' },
   ra: { username: '', apiKey: '' },
   fontSize: 17,
+  pageMode: 'contents',
 };
 
 const KEY = 'guide-shelf.settings';

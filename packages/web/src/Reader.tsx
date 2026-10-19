@@ -1,9 +1,11 @@
 import { type ViewDoc, summarizeGuide } from '@guide-shelf/core';
 import { useState } from 'react';
+import { HtmlFrame } from './HtmlFrame';
+import { PagedReader } from './PagedReader';
 import type { Settings } from './settings';
 
 /** Renders any ViewDoc. Knows nothing about which site the guide came from. */
-export function Reader({ doc, title, settings, onBack }: { doc: ViewDoc; title: string; settings: Settings; onBack: () => void }) {
+export function Reader({ doc, title, settings, setSettings, onBack }: { doc: ViewDoc; title: string; settings: Settings; setSettings: (s: Settings) => void; onBack: () => void }) {
   const [summary, setSummary] = useState('');
   const [err, setErr] = useState('');
   const summarize = async () => {
@@ -25,9 +27,10 @@ export function Reader({ doc, title, settings, onBack }: { doc: ViewDoc; title: 
             {doc.blocks.map((b, i) => b.type === 'prose' ? <p key={i}>{b.text}</p> : <pre key={i}>{b.text}</pre>)}
           </article>
         </>
+      ) : doc.kind === 'pages' ? (
+        <PagedReader pages={doc.pages} fontSize={settings.fontSize} mode={settings.pageMode} setMode={(pageMode) => setSettings({ ...settings, pageMode })} />
       ) : (
-        // Sandboxed with no script/same-origin: scraped markup is untrusted.
-        <iframe className="html-guide" sandbox="" srcDoc={`<base href="${doc.baseUrl}" target="_blank">${doc.html}`} title={title} />
+        <HtmlFrame html={doc.html} fontSize={settings.fontSize} />
       )}
     </div>
   );

@@ -45,16 +45,32 @@ export interface GuideRef {
   url: string;
 }
 
+/** One page of a multi-page guide (e.g. a wiki walkthrough). `html` is cleaned and has absolute URLs. */
+export interface GuidePage {
+  title: string;
+  url: string;
+  html: string;
+  /** TOC heading the page sits under ("Walkthrough", "Appendices"). */
+  group?: string;
+}
+
 export type GuideContent =
   | { kind: 'txt'; text: string }
-  | { kind: 'html'; html: string; baseUrl: string };
+  | { kind: 'html'; html: string; baseUrl: string }
+  /** Multi-page guide, pages in reading order. Downloaded and stored as one guide. */
+  | { kind: 'pages'; pages: GuidePage[] };
+
+export interface FetchGuideOptions {
+  /** Multi-page guides report each page as it arrives. */
+  onProgress?: (done: number, total: number) => void;
+}
 
 export interface GuideProvider {
   readonly id: ProviderId;
   readonly name: string;
   searchGames(query: string): Promise<Game[]>;
   listGuides(game: Game): Promise<GuideRef[]>;
-  fetchGuide(ref: GuideRef): Promise<GuideContent>;
+  fetchGuide(ref: GuideRef, opts?: FetchGuideOptions): Promise<GuideContent>;
 }
 
 export class ProviderError extends Error {

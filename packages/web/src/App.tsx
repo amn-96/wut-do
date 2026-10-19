@@ -20,8 +20,8 @@ export function App() {
           <button key={t} className={t === tab ? 'on' : ''} onClick={() => setTab(t)}>{t}</button>
         ))}
       </nav>
-      {tab === 'guides' && <Guides service={service} settings={settings} />}
-      {tab === 'library' && <LibraryTab service={service} settings={settings} />}
+      {tab === 'guides' && <Guides service={service} settings={settings} setSettings={setSettings} />}
+      {tab === 'library' && <LibraryTab service={service} settings={settings} setSettings={setSettings} />}
       {tab === 'achievements' && <Achievements http={http} settings={settings} />}
       {tab === 'settings' && <SettingsPane settings={settings} setSettings={setSettings} />}
     </div>
@@ -35,15 +35,16 @@ function useGuard() {
 }
 
 interface Open { ref: GuideRef; doc: ViewDoc }
+interface ReaderProps { service: ContentService; settings: Settings; setSettings: (s: Settings) => void }
 
-function LibraryTab({ service, settings }: { service: ContentService; settings: Settings }) {
+function LibraryTab({ service, settings, setSettings }: ReaderProps) {
   const [open, setOpen] = useState<Open | null>(null);
   const { err, guard } = useGuard();
-  if (open) return <Reader doc={open.doc} title={open.ref.title} settings={settings} onBack={() => setOpen(null)} />;
+  if (open) return <Reader doc={open.doc} title={open.ref.title} settings={settings} setSettings={setSettings} onBack={() => setOpen(null)} />;
   return <>{err && <p className="err">{err}</p>}<Library service={service} onOpen={(ref) => guard(async () => setOpen({ ref, doc: toViewDoc(await service.getGuide(ref)) }))} /></>;
 }
 
-function Guides({ service, settings }: { service: ContentService; settings: Settings }) {
+function Guides({ service, settings, setSettings }: ReaderProps) {
   const sources = service.sources();
   const [pid, setPid] = useState<ProviderId>(sources[0]!.id);
   const [q, setQ] = useState('');
@@ -51,10 +52,11 @@ function Guides({ service, settings }: { service: ContentService; settings: Sett
   const [guides, setGuides] = useState<GuideRef[] | null>(null);
   const [open, setOpen] = useState<Open | null>(null);
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState('');
   const { err, guard } = useGuard();
-  const run = (fn: () => Promise<void>) => { setBusy(true); return guard(fn).finally(() => setBusy(false)); };
+  const run = (fn: () => Promise<void>) => { setBusy(true); setProgress(''); return guard(fn).finally(() => setBusy(false)); };
 
-  if (open) return <Reader doc={open.doc} title={open.ref.title} settings={settings} onBack={() => setOpen(null)} />;
+  if (open) return <Reader doc={open.doc} title={open.ref.title} settings={settings} setSettings={setSettings} onBack={() => setOpen(null)} />;
 
   return (
     <div>
@@ -62,13 +64,13 @@ function Guides({ service, settings }: { service: ContentService; settings: Sett
         <select value={pid} onChange={(e) => setPid(e.target.value as ProviderId)}>{sources.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>{' '}
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search games" /> <button disabled={busy}>Search</button>
       </form>
-      {busy && <p>Loading… (first request to a site can take 10s+)</p>}
+      {busy && <p>Loading… {progress ? `page ${progress}` : '(first request to a site can take 10s+)'}</p>}
       {err && <p className="err">{err}</p>}
       {!guides && <ul>{games.map((g) => <li key={g.id}><a href="#" onClick={(e) => { e.preventDefault(); run(async () => setGuides(await service.listGuides(g))); }}>{g.title}</a> <small>{g.platform}</small></li>)}</ul>}
       {guides && <>
         <button onClick={() => setGuides(null)}>← games</button>
         {guides.length === 0 && <p>No guides listed for this game.</p>}
-        <ul>{guides.map((g) => <li key={g.id}><a href="#" onClick={(e) => { e.preventDefault(); run(async () => setOpen({ ref: g, doc: toViewDoc(await service.getGuide(g)) })); }}>{g.title}</a>{' '}
+        <ul>{guides.map((g) => <li key={g.id}><a href="#" onClick={(e) => { e.preventDefault(); run(async () => setOpen({ ref: g, doc: toViewDoc(await service.getGuide(g, { onProgress: (d, t) => setProgress(`${d}/${t}`) })) })); }}>{g.title}</a>{' '}
           <small>{[g.platform, g.author, g.size, g.format].filter(Boolean).join(' · ')}</small></li>)}</ul>
       </>}
     </div>
