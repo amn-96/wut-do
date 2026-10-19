@@ -1,11 +1,14 @@
 import { type ViewDoc, summarizeGuide } from '@guide-shelf/core';
-import { useState } from 'react';
-import { HtmlFrame } from './HtmlFrame';
+import { useRef, useState } from 'react';
+import { FindBar, wrap } from './FindBar';
+import { HtmlFrame, scrollToInFrame } from './HtmlFrame';
 import { PagedReader } from './PagedReader';
+import { TextReader } from './TextReader';
+import { focusMark, markAll } from './find';
 import type { Settings } from './settings';
 
 /** Renders any ViewDoc. Knows nothing about which site the guide came from. */
-export function Reader({ doc, title, settings, setSettings, onBack }: { doc: ViewDoc; title: string; settings: Settings; setSettings: (s: Settings) => void; onBack: () => void }) {
+export function Reader({ doc, title, guideKey, settings, setSettings, onBack }: { doc: ViewDoc; title: string; guideKey: string; settings: Settings; setSettings: (s: Settings) => void; onBack: () => void }) {
   const [summary, setSummary] = useState('');
   const [err, setErr] = useState('');
   const summarize = async () => {
@@ -21,17 +24,34 @@ export function Reader({ doc, title, settings, setSettings, onBack }: { doc: Vie
       {err && <p className="err">{err}</p>}
       {summary && <pre className="summary">{summary}</pre>}
       {doc.kind === 'text' ? (
-        <>
-          <details><summary>Contents ({doc.toc.length})</summary><ul>{doc.toc.map((t) => <li key={t.line} style={{ marginLeft: (t.level - 1) * 12 }}>{t.title}</li>)}</ul></details>
-          <article style={{ fontSize: settings.fontSize }}>
-            {doc.blocks.map((b, i) => b.type === 'prose' ? <p key={i}>{b.text}</p> : <pre key={i}>{b.text}</pre>)}
-          </article>
-        </>
+        <TextReader doc={doc} fontSize={settings.fontSize} guideKey={guideKey} />
       ) : doc.kind === 'pages' ? (
         <PagedReader pages={doc.pages} fontSize={settings.fontSize} mode={settings.pageMode} setMode={(pageMode) => setSettings({ ...settings, pageMode })} />
       ) : (
-        <HtmlFrame html={doc.html} fontSize={settings.fontSize} />
+        <HtmlReader html={doc.html} fontSize={settings.fontSize} />
       )}
     </div>
+  );
+}
+
+/** Single-page site HTML with in-guide find. Navigation is the author's own TOC links inside the page. */
+function HtmlReader({ html, fontSize }: { html: string; fontSize: number }) {
+  const frame = useRef<HTMLIFrameElement>(null);
+  const marks = useRef<HTMLElement[]>([]);
+  const [total, setTotal] = useState(0);
+  const [cur, setCur] = useState(0);
+  const show = (i: number) => { setCur(i); scrollToInFrame(frame.current, focusMark(marks.current, i)); };
+  const onQuery = (q: string) => {
+    const d = frame.current?.contentDocument;
+    if (!d) return;
+    marks.current = markAll(d, q);
+    setTotal(marks.current.length);
+    if (marks.current.length) show(0); else setCur(0);
+  };
+  return (
+    <>
+      <div className="reader-bar"><FindBar total={total} index={cur} onQuery={onQuery} onStep={(dlt) => show(wrap(cur + dlt, total))} /></div>
+      <HtmlFrame html={html} fontSize={fontSize} frameRef={frame} />
+    </>
   );
 }

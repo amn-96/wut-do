@@ -10,7 +10,8 @@ const css = (fontSize: number) => `
   .gs-page:first-child .gs-page-title { margin-top: 0; }
   .thumb, .thumbinner { max-width: 100%; } .alert { border-left: 3px solid #555; padding: 4px 10px; margin: 0 0 1em; }
   .gs-spoiler:not(.gs-shown) { background: #3a3a40; color: transparent !important; border-radius: 3px; cursor: pointer; }
-  .gs-spoiler:not(.gs-shown) * { visibility: hidden; }`;
+  .gs-spoiler:not(.gs-shown) * { visibility: hidden; }
+  mark.gs-hit { background: #6b5b00; color: inherit; } mark.gs-hit.gs-cur { background: #e0a800; color: #000; }`;
 
 /** Find an in-document link target: `id`, or the legacy `<a name>` many guides use. */
 export const findAnchor = (d: Document, raw: string) => {
@@ -119,8 +120,11 @@ export function HtmlFrame({ html, fontSize, onLink, onReady, frameRef }: {
   );
 }
 
-/** Scroll the window so an element inside the frame is at the top (below the sticky bar). */
-export function scrollToInFrame(frame: HTMLIFrameElement | null, el: Element | null | undefined, offset = 48) {
+/** Height of the reader's sticky bars, so jump targets land below them rather than under them. */
+export const stickyOffset = () => [...document.querySelectorAll('.paged-bar, .reader-bar')].reduce((h, e) => h + e.getBoundingClientRect().height, 0) + 8;
+
+/** Scroll the window so an element inside the frame is at the top (below the sticky bars). */
+export function scrollToInFrame(frame: HTMLIFrameElement | null, el: Element | null | undefined, offset = stickyOffset()) {
   if (!frame || !el) return;
   const top = frame.getBoundingClientRect().top + window.scrollY + el.getBoundingClientRect().top - offset;
   window.scrollTo({ top });

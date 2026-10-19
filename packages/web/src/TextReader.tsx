@@ -1,0 +1,120 @@
+import { type Match, type ViewDoc, findMatches } from '@guide-shelf/core';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { FindBar, wrap } from './FindBar';
+import { stickyOffset } from './HtmlFrame';
+
+type TextDoc = Extract<ViewDoc, { kind: 'text' }>;
+const COLS = 80; // classic guides are hard-wrapped at 79-80 columns
+
+/** Per-guide "rewrap" preference. Off by default: the text as authored is the reliable view. */
+function useReflow(guideKey: string) {
+  const KEY = 'guide-shelf.reflow';
+  const read = (): Record<string, boolean> => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { return {}; } };
+  const [on, setOn] = useState(() => read()[guideKey] ?? false);
+  const set = (v: boolean) => { setOn(v); try { localStorage.setItem(KEY, JSON.stringify({ ...read(), [guideKey]: v })); } catch { /* private mode */ } };
+  return [on, set] as const;
+}
+
+/**
+ * Plain-text guide. Default: exactly as authored, monospace, scaled so 80 columns fit the width (wider lines scroll sideways).
+ * Optional per-guide rewrap joins hard-wrapped prose. Contents come only from the author's own list; search is literal.
+ */
+export function TextReader({ doc, fontSize, guideKey }: { doc: TextDoc; fontSize: number; guideKey: string }) {
+  const [reflow, setReflow] = useReflow(guideKey);
+  const [query, setQuery] = useState('');
+  const [cur, setCur] = useState(0);
+  const [section, setSection] = useState(-1);
+  const [width, setWidth] = useState(0);
+  const box = useRef<HTMLDivElement>(null);
+  const outer = useRef<HTMLDivElement>(null);
+
+  const items = useMemo(() => (reflow ? doc.blocks.map((b) => b.text) : doc.lines), [doc, reflow]);
+  const itemOfLine = (line: number) => {
+    if (!reflow) return line;
+    let lo = 0, hi = doc.blocks.length - 1; // last block starting at or before `line`
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (doc.blocks[mid]!.line <= line) lo = mid; else hi = mid - 1; }
+    return lo;
+  };
+  const matches = useMemo(() => findMatches(items, query), [items, query]);
+  const byItem = useMemo(() => {
+    const m = new Map<number, Array<Match & { n: number }>>();
+    matches.forEach((x, n) => m.set(x.item, [...(m.get(x.item) ?? []), { ...x, n }]));
+    return m;
+  }, [matches]);
+
+  useEffect(() => {
+    const el = outer.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const bar = stickyOffset;
+  const scrollToItem = (i: number) => {
+    const el = box.current?.querySelector(`[data-i="${i}"]`);
+    if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - bar() });
+  };
+  const step = (d: 1 | -1) => { const n = wrap(cur + d, matches.length); setCur(n); if (matches[n]) scrollToItem(matches[n]!.item); };
+  const onQuery = (q: string) => { setQuery(q); setCur(0); };
+  useEffect(() => { if (matches[0]) scrollToItem(matches[0].item); }, [matches]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Which of the author's sections is at the top of the screen.
+  useEffect(() => {
+    let raf = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        let at = -1;
+        doc.toc.forEach((e, k) => {
+          if (e.line === null) return;
+          const el = box.current?.querySelector(`[data-i="${itemOfLine(e.line)}"]`);
+          if (el && el.getBoundingClientRect().top <= bar() + 2) at = k;
+        });
+        setSection(at);
+      });
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(raf); };
+  }, [doc, reflow]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const fitPx = width ? Math.max(9, Math.min(fontSize, width / (0.6 * COLS))) : fontSize;
+  const hl = (i: number, text: string): ReactNode => {
+    const ms = byItem.get(i);
+    if (!ms) return text || ' ';
+    const out: ReactNode[] = [];
+    let pos = 0;
+    for (const m of ms) {
+      out.push(text.slice(pos, m.start), <mark key={m.n} className={m.n === cur ? 'gs-cur' : ''}>{text.slice(m.start, m.end)}</mark>);
+      pos = m.end;
+    }
+    out.push(text.slice(pos));
+    return out;
+  };
+
+  return (
+    <div ref={outer}>
+      <div className="reader-bar">
+        {doc.toc.length > 0 && (
+          <select value={section} onChange={(e) => { const e2 = doc.toc[Number(e.target.value)]; if (e2?.line != null) scrollToItem(itemOfLine(e2.line)); }} aria-label="Contents">
+            <option value={-1}>Contents ({doc.toc.filter((e) => e.line !== null).length})</option>
+            {doc.toc.map((e, k) => <option key={k} value={k} disabled={e.line === null}>{e.level === 2 ? ' ' : ''}{e.title}</option>)}
+          </select>
+        )}
+        <FindBar total={matches.length} index={cur} onQuery={onQuery} onStep={step} />
+        <label className="toggle" title="Join hard-wrapped lines into paragraphs. Can misjudge tables; off shows the guide exactly as written.">
+          <input type="checkbox" checked={reflow} onChange={(e) => { setReflow(e.target.checked); setCur(0); }} /> rewrap
+        </label>
+      </div>
+      {reflow ? (
+        <article ref={box} style={{ fontSize }}>
+          {doc.blocks.map((b, i) => b.type === 'prose' ? <p key={i} data-i={i}>{hl(i, b.text)}</p> : <pre key={i} data-i={i}>{hl(i, b.text)}</pre>)}
+        </article>
+      ) : (
+        <div ref={box} className="txt-raw" style={{ fontSize: fitPx }}>
+          {doc.lines.map((l, i) => <div key={i} data-i={i}>{hl(i, l)}</div>)}
+        </div>
+      )}
+    </div>
+  );
+}

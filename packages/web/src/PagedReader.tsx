@@ -1,6 +1,8 @@
 import { type GuidePage, findPage, joinPages, pageAnchor } from '@guide-shelf/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { HtmlFrame, findAnchor, scrollToInFrame } from './HtmlFrame';
+import { FindBar, wrap } from './FindBar';
+import { HtmlFrame, findAnchor, scrollToInFrame, stickyOffset } from './HtmlFrame';
+import { countMatches, focusMark, markAll } from './find';
 
 export type PageMode = 'contents' | 'scroll';
 
@@ -12,8 +14,31 @@ export function PagedReader({ pages, fontSize, mode, setMode }: { pages: GuidePa
   const [page, setPage] = useState<number | null>(null); // contents mode: null = TOC
   const [current, setCurrent] = useState(0); // scroll mode: page in view
   const frame = useRef<HTMLIFrameElement>(null);
-  const pending = useRef<{ page: number; hash?: string } | null>(null);
+  const pending = useRef<{ page: number; hash?: string; hit?: number } | null>(null);
   const joined = useMemo(() => (mode === 'scroll' ? joinPages(pages) : ''), [mode, pages]);
+
+  // Find. Scroll mode: marks in the joined document. Pages mode: match counts per page, so a step can cross pages.
+  const [query, setQuery] = useState('');
+  const [hit, setHit] = useState(0);
+  const marks = useRef<HTMLElement[]>([]);
+  const [scrollTotal, setScrollTotal] = useState(0);
+  const counts = useMemo(() => (mode === 'contents' ? pages.map((p) => countMatches(p.html, query)) : []), [mode, pages, query]);
+  const total = mode === 'scroll' ? scrollTotal : counts.reduce((a, b) => a + b, 0);
+  const remark = () => { const d = frame.current?.contentDocument; marks.current = d ? markAll(d, query) : []; return marks.current.length; };
+  const showHit = (g: number) => {
+    setHit(g);
+    if (mode === 'scroll') return scrollToInFrame(frame.current, focusMark(marks.current, g));
+    let p = 0, k = g; // global hit -> (page, nth on page)
+    while (p < counts.length - 1 && k >= counts[p]!) k -= counts[p++]!;
+    if (p === page) scrollToInFrame(frame.current, focusMark(marks.current, k));
+    else { pending.current = { page: p, hit: k }; setPage(p); }
+  };
+  const onQuery = (q: string) => { setQuery(q); setHit(0); };
+  useEffect(() => {
+    if (mode === 'scroll') { setScrollTotal(remark()); if (marks.current.length) showHit(0); return; }
+    if (page !== null) remark();
+    if (total) showHit(0);
+  }, [query]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const sectionEl = (i: number, hash?: string) => {
     const sec = frame.current?.contentDocument?.getElementById(pageAnchor(i));
@@ -41,11 +66,13 @@ export function PagedReader({ pages, fontSize, mode, setMode }: { pages: GuidePa
     const done = () => {
       const p = pending.current;
       pending.current = null;
-      if (p?.hash && f.contentDocument) scrollToInFrame(f, findAnchor(f.contentDocument, p.hash));
+      if (query) remark();
+      if (p?.hit !== undefined) scrollToInFrame(f, focusMark(marks.current, p.hit));
+      else if (p?.hash && f.contentDocument) scrollToInFrame(f, findAnchor(f.contentDocument, p.hash));
     };
     f.addEventListener('load', done);
     return () => f.removeEventListener('load', done);
-  }, [mode, page]);
+  }, [mode, page, query]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Scroll mode: track which page is at the top of the viewport.
   useEffect(() => {
@@ -54,7 +81,7 @@ export function PagedReader({ pages, fontSize, mode, setMode }: { pages: GuidePa
       const f = frame.current;
       const d = f?.contentDocument;
       if (!f || !d) return;
-      const y = 60 - f.getBoundingClientRect().top;
+      const y = stickyOffset() - f.getBoundingClientRect().top;
       let at = 0;
       d.querySelectorAll<HTMLElement>('section.gs-page').forEach((s, i) => { if (s.offsetTop <= y) at = i; });
       setCurrent(at);
@@ -74,10 +101,15 @@ export function PagedReader({ pages, fontSize, mode, setMode }: { pages: GuidePa
   useEffect(() => {
     const f = frame.current;
     if (!f || mode !== 'scroll') return;
-    const done = () => { const p = pending.current; pending.current = null; if (p && p.page > 0) scrollToInFrame(f, sectionEl(p.page)); };
+    const done = () => {
+      const p = pending.current;
+      pending.current = null;
+      if (query) setScrollTotal(remark());
+      if (p && p.page > 0) scrollToInFrame(f, sectionEl(p.page));
+    };
     f.addEventListener('load', done);
     return () => f.removeEventListener('load', done);
-  }, [mode, joined]);
+  }, [mode, joined, query]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const groups = useMemo(() => {
     const out: Array<{ group?: string; items: number[] }> = [];
@@ -118,6 +150,7 @@ export function PagedReader({ pages, fontSize, mode, setMode }: { pages: GuidePa
         </span>
         {jump}
       </div>
+      <div className="reader-bar"><FindBar total={total} index={hit} onQuery={onQuery} onStep={(d) => showHit(wrap(hit + d, total))} /></div>
       {mode === 'scroll' && <HtmlFrame html={joined} fontSize={fontSize} onLink={onLink} frameRef={frame} />}
       {mode === 'contents' && page === null && (
         <div className="toc">

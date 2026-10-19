@@ -9,3 +9,9 @@ a FAQ list linking a wiki walkthrough, a walkthrough root (TOC) and one walkthro
 Still to capture:
 - GameFAQs: an HTML guide and a `/map/<id>-slug` image page (single `img#gf_map`, src `.../map/<id>?raw=1`).
 - Zelda Dungeon wiki page.
+
+## TXT corpus (`fixtures/corpus/*.txt`)
+Plain text of real guides as the providers extract it (`fetchGuide(...).text`), for `declaredToc` regression (`test/text.test.ts`). Built from
+the captured pages above plus: GameFAQs SNES Chrono Trigger 17035; Neoseeker Castlevania DoS 1542480 (Julius Mode); Neoseeker Parasite Eve
+(`/parasite-eve/faqs/`) 28658, 31680, 39901, 41089, 41679, 54125, 78288, 186724, 267901, 1599619. File names: `<site>-<game>-<id>.txt`.
+To add one: capture the guide page, run it through the provider's `fetchGuide` with a stub `HttpClient`, save `.text`.

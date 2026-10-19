@@ -79,7 +79,22 @@ Multi-page guides (`kind: 'pages'`) are downloaded and stored as one guide. The 
 list grouped by TOC heading, one page at a time with prev/next) and **Scroll** (`joinPages`: every page in one document, jump-to menu tracks position).
 Links between pages of the guide (`findPage`) stay in the reader. Readers never infer structure (guides' heading conventions vary too much): the
 only navigation is what the source states (wiki TOC, the author's own TOC/anchors). Rendering-only adjustments: spoilers tap to reveal, inline colors
-authored for white pages get their lightness flipped for the dark theme (hue kept), dead images hidden. Site HTML renders in an iframe sandboxed without scripts; `allow-same-origin` lets the
+authored for white pages get their lightness flipped for the dark theme (hue kept), dead images hidden.
+
+### Text guides
+- Shown **as authored** by default: monospace, scaled so 80 columns fit the width (wider lines scroll sideways). "Rewrap" (`splitBlocks`, joins
+  hard-wrapped prose) is an opt-in per guide, because it can misjudge tables. 80 columns do not fit a portrait phone at a readable size; a
+  landscape top screen fits, and portrait users can turn rewrap on.
+- **Contents = the author's own list** (`declaredToc`, core/src/text/toc.ts). It finds the guide's declared "Table of Contents"/"Contents"/"Index",
+  parses entries (numbering, levels by numbering style, Ctrl+F search codes like `[WK01]`/`CNTR`/`#1`), then locates each entry in the body:
+  by search code, then by a heading that repeats the entry's number, then by a standalone heading-shaped line; always after the previous
+  entry. Entries it cannot place are shown disabled. Guides with no declared list get no contents menu. The old heuristic heading detector
+  was removed: on real guides it returned ASCII art and bestiary lines as headings.
+- Measured on 14 real TXT guides (9 authors, 2000-2015; `test/fixtures/corpus`): 11 declare a list, 258/273 entries located (94.5%),
+  spot-checked as correct lines. Regression floor in `test/text.test.ts`.
+- **Find** is literal and case-insensitive (`findMatches`) in every reader: TXT (lines or rewrapped blocks), HTML (text-node marks in the
+  frame), and multi-page guides (Pages mode counts per page and steps across pages; Scroll mode marks the joined document). Old guides are
+  designed for Ctrl+F, so this is the universal fallback. Site HTML renders in an iframe sandboxed without scripts; `allow-same-origin` lets the
 reader size it to its content and intercept links.
 
 ## Providers
@@ -119,7 +134,7 @@ guides larger than `chunkChars`. Browser needs the endpoint to allow CORS or go 
 1. GameFAQs image maps (needs an `image` GuideContent kind + binary proxying); HTML guides.
 2. Zelda Dungeon. Offline images for HTML/pages guides. Ranking for Neoseeker (list has a rating column; walkthrough is the natural top pick).
 3. Library UX: search/filter, re-download, storage quota.
-4. HTML reader polish (TOC extraction, in-guide search) and text reader in-guide search.
+4. Reader: reading position memory, font controls in the reader. AI prettifier idea: docs/feature_ideas.md.
 5. YouTube client + player UI.
 6. Capacitor project + native HTTP + secure storage.
 7. RA game-id lookup by title (console list filter).

@@ -1,4 +1,4 @@
-import { ContentService, type Game, type GuideRef, type ProviderId, ProxyHttpClient, RetroAchievementsClient, type RaGameProgress, type ViewDoc, createProviders, toViewDoc } from '@guide-shelf/core';
+import { ContentService, guideKey, type Game, type GuideRef, type ProviderId, ProxyHttpClient, RetroAchievementsClient, type RaGameProgress, type ViewDoc, createProviders, toViewDoc } from '@guide-shelf/core';
 import { useMemo, useState } from 'react';
 import { IndexedDbGuideStore } from './idbStore';
 import { Library } from './Library';
@@ -40,7 +40,7 @@ interface ReaderProps { service: ContentService; settings: Settings; setSettings
 function LibraryTab({ service, settings, setSettings }: ReaderProps) {
   const [open, setOpen] = useState<Open | null>(null);
   const { err, guard } = useGuard();
-  if (open) return <Reader doc={open.doc} title={open.ref.title} settings={settings} setSettings={setSettings} onBack={() => setOpen(null)} />;
+  if (open) return <Reader doc={open.doc} title={open.ref.title} guideKey={guideKey(open.ref)} settings={settings} setSettings={setSettings} onBack={() => setOpen(null)} />;
   return <>{err && <p className="err">{err}</p>}<Library service={service} onOpen={(ref) => guard(async () => setOpen({ ref, doc: toViewDoc(await service.getGuide(ref)) }))} /></>;
 }
 
@@ -57,7 +57,7 @@ function Guides({ service, settings, setSettings }: ReaderProps) {
   const { err, guard } = useGuard();
   const run = (fn: () => Promise<void>) => { setBusy(true); setProgress(''); return guard(fn).finally(() => setBusy(false)); };
 
-  if (open) return <Reader doc={open.doc} title={open.ref.title} settings={settings} setSettings={setSettings} onBack={() => setOpen(null)} />;
+  if (open) return <Reader doc={open.doc} title={open.ref.title} guideKey={guideKey(open.ref)} settings={settings} setSettings={setSettings} onBack={() => setOpen(null)} />;
 
   return (
     <div>

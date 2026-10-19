@@ -1,4 +1,5 @@
-export interface Block { type: 'prose' | 'pre'; text: string }
+/** `line`: 0-based line in the original text where the block starts, so search and the contents list can jump into reflowed text. */
+export interface Block { type: 'prose' | 'pre'; text: string; line: number }
 
 /**
  * Classic TXT guides are hard-wrapped at ~79 cols. On a phone that makes ragged lines, so we join
@@ -6,20 +7,16 @@ export interface Block { type: 'prose' | 'pre'; text: string }
  */
 export function splitBlocks(text: string): Block[] {
   const lines = text.replace(/\r\n?/g, '\n').split('\n');
-  const groups: string[][] = [];
+  const groups: Array<{ at: number; lines: string[] }> = [];
   let cur: string[] = [];
-  for (const l of lines) {
-    if (l.trim() === '') { if (cur.length) groups.push(cur); cur = []; } else cur.push(l);
-  }
-  if (cur.length) groups.push(cur);
+  lines.forEach((l, i) => {
+    if (l.trim() === '') { if (cur.length) groups.push({ at: i - cur.length, lines: cur }); cur = []; } else cur.push(l);
+  });
+  if (cur.length) groups.push({ at: lines.length - cur.length, lines: cur });
 
-  const blocks: Block[] = [];
-  for (const g of groups) {
-    blocks.push(isProse(g)
-      ? { type: 'prose', text: g.map((l) => l.trim()).join(' ').replace(/\s{2,}/g, ' ') }
-      : { type: 'pre', text: g.join('\n') });
-  }
-  return blocks;
+  return groups.map(({ at, lines: g }) => (isProse(g)
+    ? { type: 'prose', text: g.map((l) => l.trim()).join(' ').replace(/\s{2,}/g, ' '), line: at }
+    : { type: 'pre', text: g.join('\n'), line: at }));
 }
 
 function isProse(g: string[]): boolean {
