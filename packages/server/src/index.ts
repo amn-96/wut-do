@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { browserGet } from './browser.js';
+import { browserGet, browserGetBytes } from './browser.js';
 import { config } from './config.js';
 
 const run = promisify(execFile);
@@ -18,13 +18,22 @@ app.get('/health', async (c) => {
   return c.json({ ok: true, ytdlp });
 });
 
-/** GET /proxy?url=  Allowlisted GET. Cloudflare hosts go through headless Chromium (see browser.ts); others use fetch. */
+/**
+ * GET /proxy?url=[&bytes=1]  Allowlisted GET. Cloudflare hosts go through headless Chromium (see browser.ts); others use fetch.
+ * `bytes=1` asks for the raw body (images); for Chromium hosts that is the network response, not the rendered DOM.
+ */
 app.get('/proxy', async (c) => {
   const raw = c.req.query('url');
   if (!raw) return c.json({ error: 'url required' }, 400);
   let u: URL;
   try { u = new URL(raw); } catch { return c.json({ error: 'bad url' }, 400); }
   if (u.protocol !== 'https:' || !config.proxyAllowHosts.includes(u.hostname)) return c.json({ error: `host not allowed: ${u.hostname}` }, 403);
+  if (config.browserHosts.includes(u.hostname) && c.req.query('bytes') === '1') {
+    try {
+      const r = await browserGetBytes(u.toString());
+      return new Response(new Uint8Array(r.bytes), { status: r.status, headers: { 'content-type': r.type || 'application/octet-stream' } });
+    } catch (e) { return c.json({ error: `browser fetch failed: ${String((e as Error).message).slice(0, 200)}` }, 502); }
+  }
   if (config.browserHosts.includes(u.hostname)) {
     try {
       const r = await browserGet(u.toString());

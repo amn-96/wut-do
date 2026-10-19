@@ -73,13 +73,20 @@ export class NeoseekerProvider implements GuideProvider {
     }
     const out = new Map<string, GuideRef>();
     if (doc.querySelector(`a[href="${root}walkthrough"]`)) out.set('walkthrough', this.walkthroughRef(game, root));
+    const gallery = galleryImages(doc);
     let section = '';
     for (const tr of Array.from(doc.querySelectorAll('table.table-list tr'))) {
       if (tr.classList.contains('table-divider')) { section = tr.textContent?.trim() ?? ''; continue; }
+      const img = tr.querySelector('a.image_faq');
+      if (img) {
+        const ref = this.imageRef(game, tr, img, gallery, section);
+        if (ref && !out.has(ref.id)) out.set(ref.id, ref);
+        continue;
+      }
       const a = tr.querySelector('td a[href*="/faqs/"]');
       const href = a?.getAttribute('href') ?? '';
       const m = href.match(/\/faqs\/(\d+)-[^/#]+\.html$/);
-      if (!a || !m || out.has(m[1]!)) continue; // gallery rows ("#&gid=") are image maps with no standalone page
+      if (!a || !m || out.has(m[1]!)) continue;
       const cells = tr.querySelectorAll('td');
       out.set(m[1]!, {
         provider: this.id,
@@ -98,12 +105,38 @@ export class NeoseekerProvider implements GuideProvider {
     return [...out.values()];
   }
 
+  /**
+   * Gallery row (map/chart): the link opens a lightbox (`#&gid=1&pid=<n>`), there is no page. The row's `id="r<id>"` is the image id;
+   * the link's pid is not (it differs on some rows). The full-size URL comes from the page's PhotoSwipe item list (matched by
+   * `elId`), falling back to the thumbnail URL minus `_thumb` (true for every row seen).
+   */
+  private imageRef(game: Game, tr: Element, a: Element, gallery: Map<string, string>, section: string): GuideRef | undefined {
+    const rid = a.getAttribute('id')?.match(/^r(\d+)$/)?.[1];
+    const thumb = a.querySelector('img')?.getAttribute('src');
+    const url = (rid && gallery.get(rid)) || thumb?.replace(/_thumb(\.\w+)$/, '$1');
+    if (!rid || !url) return undefined;
+    const cells = tr.querySelectorAll('td');
+    return {
+      provider: this.id,
+      id: `img-${rid}`, // gallery ids are a separate namespace from FAQ ids
+      gameId: game.id,
+      title: tr.querySelectorAll('td a')[1]?.textContent?.trim() || a.querySelector('img')?.getAttribute('alt') || `Image ${rid}`,
+      author: cells[2]?.textContent?.trim() || undefined,
+      section: section || undefined,
+      updated: cells[1]?.childNodes[0]?.textContent?.trim() || undefined,
+      size: cells[3]?.textContent?.trim() || undefined,
+      format: 'image',
+      url: resolveUrl(url, BASE),
+    };
+  }
+
   private walkthroughRef(game: Game, root: string): GuideRef {
     // Id carries the slug: FAQ ids are site-global numbers, the walkthrough is one per game.
     return { provider: this.id, id: `${game.id}/walkthrough`, gameId: game.id, title: `${game.title} Walkthrough`, author: 'Neoseeker wiki', section: 'Neoseeker Walkthrough', format: 'html', url: `${root}walkthrough` };
   }
 
   async fetchGuide(ref: GuideRef, opts: FetchGuideOptions = {}): Promise<GuideContent> {
+    if (ref.format === 'image') return { kind: 'image', images: [{ url: ref.url, title: ref.title }] }; // the image is the guide
     if (/\/walkthrough$/.test(ref.url)) return this.fetchWalkthrough(ref.url, opts);
     const doc = await fetchDoc(this.http, this.id, ref.url);
     const pre = doc.querySelector('#faqtxt pre');
@@ -144,6 +177,16 @@ export class NeoseekerProvider implements GuideProvider {
       }
     }
   }
+}
+
+/** PhotoSwipe items in the FAQ page's inline script: `{ src: '<full url>', width, height, pid, elId: 'r<id>' }` -> row id to full URL. */
+function galleryImages(doc: Document): Map<string, string> {
+  const out = new Map<string, string>();
+  const js = Array.from(doc.querySelectorAll('script'), (s) => s.textContent ?? '').join('\n');
+  for (const m of js.matchAll(/src:\s*'([^']+)',[^}]*?elId:\s*'r(\d+)'/g)) {
+    out.set(m[2]!, m[1]!);
+  }
+  return out;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

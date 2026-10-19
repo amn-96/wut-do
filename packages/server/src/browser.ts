@@ -67,3 +67,25 @@ export function browserGet(url: string): Promise<BrowserResponse> {
     }
   });
 }
+
+export interface BrowserBytes { status: number; type: string; bytes: Buffer }
+
+/**
+ * Raw body of a Cloudflare-hosted resource (GameFAQs map images are `/map/<id>?raw=1` on the main host). Same context, warm-up
+ * and per-host queue as page fetches; an HTML answer to an image request means a challenge, reported as 403.
+ */
+export function browserGetBytes(url: string): Promise<BrowserBytes> {
+  return serialize(new URL(url).hostname, async () => {
+    const page = await (await context()).newPage();
+    try {
+      const host = new URL(url).hostname;
+      const res = await page.goto(url, { waitUntil: 'load', timeout: 45_000, referer: lastOk.get(host) ?? `https://${host}/` });
+      if (!res) return { status: 502, type: '', bytes: Buffer.alloc(0) };
+      const type = res.headers()['content-type'] ?? '';
+      if (type.startsWith('text/html')) return { status: res.status() < 400 ? 403 : res.status(), type, bytes: Buffer.alloc(0) };
+      return { status: res.status(), type, bytes: await res.body() };
+    } finally {
+      await page.close();
+    }
+  });
+}

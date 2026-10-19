@@ -25,3 +25,9 @@ li button { font-size: 0.75em; }
 .toggle { white-space: nowrap; font-size: 0.85em; }
 .txt-raw { font-family: ui-monospace, Menlo, Consolas, monospace; white-space: pre; overflow-x: auto; line-height: 1.35; padding: 4px 0; }
 mark { background: #6b5b00; color: inherit; } mark.gs-cur { background: #e0a800; color: #000; }
+.reader-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.font-size { display: inline-flex; gap: 2px; }
+.img-guide { margin: 8px 0; } .img-guide figcaption { font-size: 0.85em; opacity: 0.8; }
+.img-guide .img-scroll { overflow: auto; } .img-guide img { display: block; cursor: zoom-in; }
+.img-guide.fit img { max-width: 100%; height: auto; } .img-guide.full img { max-width: none; cursor: zoom-out; image-rendering: pixelated; }
+details summary { cursor: pointer; margin: 12px 0 4px; font-weight: bold; }

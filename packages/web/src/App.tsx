@@ -11,7 +11,7 @@ export function App() {
   const [settings, setSettings] = useSettings();
   const [tab, setTab] = useState<Tab>('guides');
   const http = useMemo(() => new ProxyHttpClient(settings.serverUrl), [settings.serverUrl]);
-  const service = useMemo(() => new ContentService(createProviders(http), new IndexedDbGuideStore()), [http]);
+  const service = useMemo(() => new ContentService(createProviders(http), new IndexedDbGuideStore(), { http }), [http]); // http also saves guide images
 
   return (
     <div className="app">
@@ -59,21 +59,27 @@ function Guides({ service, settings, setSettings }: ReaderProps) {
 
   if (open) return <Reader doc={open.doc} title={open.ref.title} guideKey={guideKey(open.ref)} settings={settings} setSettings={setSettings} onBack={() => setOpen(null)} />;
 
+  const maps = guides?.filter((g) => g.format === 'image') ?? [];
+  const openGuide = (g: GuideRef) => run(async () => setOpen({ ref: g, doc: toViewDoc(await service.getGuide(g, { onProgress: (d, t, phase) => setProgress(`${phase === 'images' ? 'saving images' : 'page'} ${d}/${t}`) })) }));
+  const guideList = (list: GuideRef[]) => (
+    <ul>{list.map((g) => <li key={g.id}><a href="#" onClick={(e) => { e.preventDefault(); openGuide(g); }}>{g.title}</a>{' '}
+      <small>{[g.platform, g.author, g.size, g.format, ...(g.badges ?? [])].filter(Boolean).join(' · ')}</small></li>)}</ul>
+  );
+
   return (
     <div>
       <form onSubmit={(e) => { e.preventDefault(); run(async () => { setGuides(null); setGames(await service.searchGames(pid, q)); }); }}>
         <select value={pid} onChange={(e) => setPid(e.target.value as ProviderId)}>{sources.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>{' '}
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search games" /> <button disabled={busy}>Search</button>
       </form>
-      {busy && <p>Loading… {progress ? `page ${progress}` : '(first request to a site can take 10s+)'}</p>}
+      {busy && <p>Loading… {progress || '(first request to a site can take 10s+)'}</p>}
       {err && <p className="err">{err}</p>}
       {!guides && <ul>{games.map((g) => <li key={g.id}><a href="#" onClick={(e) => { e.preventDefault(); run(async () => { const all = await service.listGuides(g); setTop(await service.topGuides(g)); setGuides(all); }); }}>{g.title}</a> <small>{g.platform}</small></li>)}</ul>}
       {guides && <>
         <button onClick={() => setGuides(null)}>← games</button>
         {guides.length === 0 && <p>No guides listed for this game.</p>}
-        {[{ label: 'Top picks', list: top }, { label: top.length ? 'All guides' : '', list: guides }].map(({ label, list }) => list.length > 0 && <div key={label}>{label && <h4>{label}</h4>}
-        <ul>{list.map((g) => <li key={g.id}><a href="#" onClick={(e) => { e.preventDefault(); run(async () => setOpen({ ref: g, doc: toViewDoc(await service.getGuide(g, { onProgress: (d, t) => setProgress(`${d}/${t}`) })) })); }}>{g.title}</a>{' '}
-          <small>{[g.platform, g.author, g.size, g.format, ...(g.badges ?? [])].filter(Boolean).join(' · ')}</small></li>)}</ul></div>)}
+        {[{ label: 'Top picks', list: top }, { label: top.length ? 'All guides' : '', list: guides.filter((g) => g.format !== 'image') }].map(({ label, list }) => list.length > 0 && <div key={label}>{label && <h4>{label}</h4>}{guideList(list)}</div>)}
+        {maps.length > 0 && <details><summary>Maps and images ({maps.length})</summary>{guideList(maps)}</details>}
       </>}
     </div>
   );

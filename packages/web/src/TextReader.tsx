@@ -1,7 +1,9 @@
 import { type Match, type ViewDoc, findMatches } from '@guide-shelf/core';
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FindBar, wrap } from './FindBar';
 import { stickyOffset } from './HtmlFrame';
+import type { Position } from './position';
+import { DEFAULT_FONT } from './settings';
 
 type TextDoc = Extract<ViewDoc, { kind: 'text' }>;
 const COLS = 80; // classic guides are hard-wrapped at 79-80 columns
@@ -16,10 +18,11 @@ function useReflow(guideKey: string) {
 }
 
 /**
- * Plain-text guide. Default: exactly as authored, monospace, scaled so 80 columns fit the width (wider lines scroll sideways).
- * Optional per-guide rewrap joins hard-wrapped prose. Contents come only from the author's own list; search is literal.
+ * Plain-text guide. Default: exactly as authored, monospace, scaled so 80 columns fit the width at the default text size (larger
+ * sizes scroll sideways). Optional per-guide rewrap joins hard-wrapped prose. Contents come only from the author's own list;
+ * search is literal. The reading position is a source line, so it survives rewrap and size changes.
  */
-export function TextReader({ doc, fontSize, guideKey }: { doc: TextDoc; fontSize: number; guideKey: string }) {
+export function TextReader({ doc, fontSize, guideKey, initial, onPosition, controls }: { doc: TextDoc; fontSize: number; guideKey: string; initial?: Position; onPosition: (p: Position) => void; controls?: ReactNode }) {
   const [reflow, setReflow] = useReflow(guideKey);
   const [query, setQuery] = useState('');
   const [cur, setCur] = useState(0);
@@ -27,6 +30,7 @@ export function TextReader({ doc, fontSize, guideKey }: { doc: TextDoc; fontSize
   const [width, setWidth] = useState(0);
   const box = useRef<HTMLDivElement>(null);
   const outer = useRef<HTMLDivElement>(null);
+  const topLine = useRef<number | null>(initial?.line ?? null); // null until restored, so early scroll events don't overwrite it
 
   const items = useMemo(() => (reflow ? doc.blocks.map((b) => b.text) : doc.lines), [doc, reflow]);
   const itemOfLine = (line: number) => {
@@ -65,6 +69,8 @@ export function TextReader({ doc, fontSize, guideKey }: { doc: TextDoc; fontSize
     const onScroll = () => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
+        const i = topItem();
+        if (i !== null && topLine.current !== null) { topLine.current = reflow ? doc.blocks[i]!.line : i; onPosition({ line: topLine.current }); }
         let at = -1;
         doc.toc.forEach((e, k) => {
           if (e.line === null) return;
@@ -78,7 +84,26 @@ export function TextReader({ doc, fontSize, guideKey }: { doc: TextDoc; fontSize
     return () => { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(raf); };
   }, [doc, reflow]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const fitPx = width ? Math.max(9, Math.min(fontSize, width / (0.6 * COLS))) : fontSize;
+  /** First rendered item at or below the top of the reading area (binary search; lines are in order). */
+  const topItem = (): number | null => {
+    const kids = box.current?.children;
+    if (!kids?.length) return null;
+    const y = bar();
+    let lo = 0, hi = kids.length - 1;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (kids[mid]!.getBoundingClientRect().bottom <= y) lo = mid + 1; else hi = mid; }
+    return lo;
+  };
+
+  // At the default size, 80 columns fill the width; A+/A- scale from there.
+  const fitPx = width ? Math.max(7, (Math.min(DEFAULT_FONT, width / (0.6 * COLS)) * fontSize) / DEFAULT_FONT) : fontSize;
+
+  // Keep the same line at the top when the layout changes (open, rewrap, text size, rotation).
+  useLayoutEffect(() => {
+    if (!width) return;
+    const line = topLine.current ?? 0;
+    topLine.current = line;
+    if (line > 0) scrollToItem(itemOfLine(line));
+  }, [width, reflow, fontSize]); // eslint-disable-line react-hooks/exhaustive-deps
   const hl = (i: number, text: string): ReactNode => {
     const ms = byItem.get(i);
     if (!ms) return text || ' ';
@@ -105,6 +130,7 @@ export function TextReader({ doc, fontSize, guideKey }: { doc: TextDoc; fontSize
         <label className="toggle" title="Join hard-wrapped lines into paragraphs. Can misjudge tables; off shows the guide exactly as written.">
           <input type="checkbox" checked={reflow} onChange={(e) => { setReflow(e.target.checked); setCur(0); }} /> rewrap
         </label>
+        {controls}
       </div>
       {reflow ? (
         <article ref={box} style={{ fontSize }}>

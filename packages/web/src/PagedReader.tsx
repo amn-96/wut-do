@@ -1,8 +1,9 @@
 import { type GuidePage, findPage, joinPages, pageAnchor } from '@guide-shelf/core';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { FindBar, wrap } from './FindBar';
-import { HtmlFrame, findAnchor, scrollToInFrame, stickyOffset } from './HtmlFrame';
+import { HtmlFrame, findAnchor, fracInFrame, scrollToFrac, scrollToInFrame, stickyOffset } from './HtmlFrame';
 import { countMatches, focusMark, markAll } from './find';
+import type { Position } from './position';
 
 export type PageMode = 'contents' | 'scroll';
 
@@ -10,11 +11,22 @@ export type PageMode = 'contents' | 'scroll';
  * Multi-page guide. "contents": table of contents, then one page at a time with prev/next. "scroll": every page joined into one
  * continuous document with a jump-to menu that follows the reading position. Links between pages stay inside the guide.
  */
-export function PagedReader({ pages, fontSize, mode, setMode }: { pages: GuidePage[]; fontSize: number; mode: PageMode; setMode: (m: PageMode) => void }) {
-  const [page, setPage] = useState<number | null>(null); // contents mode: null = TOC
+export function PagedReader({ pages, fontSize, mode, setMode, initial, onPosition, controls }: {
+  pages: GuidePage[];
+  fontSize: number;
+  mode: PageMode;
+  setMode: (m: PageMode) => void;
+  /** Saved position: page index and fraction through it. Restored once, in either mode. */
+  initial?: Position;
+  onPosition: (p: Position) => void;
+  controls?: ReactNode;
+}) {
+  const start = initial?.page !== undefined && initial.page >= 0 && initial.page < pages.length ? { page: initial.page, frac: initial.frac } : null;
+  const [page, setPage] = useState<number | null>(mode === 'contents' && start ? start.page : null); // contents mode: null = TOC
   const [current, setCurrent] = useState(0); // scroll mode: page in view
   const frame = useRef<HTMLIFrameElement>(null);
-  const pending = useRef<{ page: number; hash?: string; hit?: number } | null>(null);
+  const pending = useRef<{ page: number; hash?: string; hit?: number; frac?: number } | null>(start);
+  const restored = useRef(!start); // don't save positions until the saved one has been applied
   const joined = useMemo(() => (mode === 'scroll' ? joinPages(pages) : ''), [mode, pages]);
 
   // Find. Scroll mode: marks in the joined document. Pages mode: match counts per page, so a step can cross pages.
@@ -69,26 +81,30 @@ export function PagedReader({ pages, fontSize, mode, setMode }: { pages: GuidePa
       if (query) remark();
       if (p?.hit !== undefined) scrollToInFrame(f, focusMark(marks.current, p.hit));
       else if (p?.hash && f.contentDocument) scrollToInFrame(f, findAnchor(f.contentDocument, p.hash));
+      else if (p?.frac) scrollToFrac(f, p.frac);
+      restored.current = true;
     };
     f.addEventListener('load', done);
     return () => f.removeEventListener('load', done);
   }, [mode, page, query]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Scroll mode: track which page is at the top of the viewport.
+  // Track the reading position. Scroll mode: which page is at the top of the viewport, and how far into it.
   useEffect(() => {
-    if (mode !== 'scroll') return;
     const onScroll = () => {
       const f = frame.current;
       const d = f?.contentDocument;
       if (!f || !d) return;
+      if (mode === 'contents') { if (page !== null && restored.current) onPosition({ page, frac: fracInFrame(f) }); return; }
       const y = stickyOffset() - f.getBoundingClientRect().top;
+      const secs = Array.from(d.querySelectorAll<HTMLElement>('section.gs-page'));
       let at = 0;
-      d.querySelectorAll<HTMLElement>('section.gs-page').forEach((s, i) => { if (s.offsetTop <= y) at = i; });
+      secs.forEach((s, i) => { if (s.offsetTop <= y) at = i; });
       setCurrent(at);
+      if (restored.current) onPosition({ page: at, frac: fracInFrame(f, secs[at]) });
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
-  }, [mode]);
+  }, [mode, page, onPosition]);
 
   const switchMode = (m: PageMode) => {
     const from = mode === 'scroll' ? current : page ?? 0;
@@ -105,7 +121,10 @@ export function PagedReader({ pages, fontSize, mode, setMode }: { pages: GuidePa
       const p = pending.current;
       pending.current = null;
       if (query) setScrollTotal(remark());
-      if (p && p.page > 0) scrollToInFrame(f, sectionEl(p.page));
+      const sec = p && (sectionEl(p.page) as HTMLElement | null);
+      if (p?.frac) scrollToFrac(f, p.frac, sec);
+      else if (p && p.page > 0) scrollToInFrame(f, sec);
+      restored.current = true;
     };
     f.addEventListener('load', done);
     return () => f.removeEventListener('load', done);
@@ -150,7 +169,7 @@ export function PagedReader({ pages, fontSize, mode, setMode }: { pages: GuidePa
         </span>
         {jump}
       </div>
-      <div className="reader-bar"><FindBar total={total} index={hit} onQuery={onQuery} onStep={(d) => showHit(wrap(hit + d, total))} /></div>
+      <div className="reader-bar"><FindBar total={total} index={hit} onQuery={onQuery} onStep={(d) => showHit(wrap(hit + d, total))} />{controls}</div>
       {mode === 'scroll' && <HtmlFrame html={joined} fontSize={fontSize} onLink={onLink} frameRef={frame} />}
       {mode === 'contents' && page === null && (
         <div className="toc">

@@ -81,6 +81,17 @@ Links between pages of the guide (`findPage`) stay in the reader. Readers never 
 only navigation is what the source states (wiki TOC, the author's own TOC/anchors). Rendering-only adjustments: spoilers tap to reveal, inline colors
 authored for white pages get their lightness flipped for the dark theme (hue kept), dead images hidden.
 
+**Images.** Image guides (`kind: 'image'`: GameFAQs maps, Neoseeker gallery maps/charts) are one or more full-size images; the reader fits them
+to the width, tap for actual size. When a guide is saved, ContentService also saves every image it shows (`imageUrls`/`fetchAssets`,
+core/src/content/assets.ts) into `content.assets`, keyed by original URL, via `HttpClient.getBytes` (best effort: failures, non-images,
+images over 8MB and anything past 80MB per guide stay remote). Readers swap in local URLs with `localizeImages`; blob URLs work inside the
+sandboxed frame because it keeps the app's origin. GameFAQs map images live on the Cloudflare host, so they only work saved (via Chromium,
+`/proxy?bytes=1`). Guides saved before this have no assets and load images remotely.
+
+**Reader state.** Reading position is saved per guide (localStorage): the source line for text guides, page plus fraction through it for site
+HTML, so it survives text size, rewrap and rotation. A−/A+ sit in each reader's sticky bar; text guides scale from the size at which 80
+columns fit, HTML guides change size in place (no frame reload, so find marks and position stay).
+
 ### Text guides
 - Shown **as authored** by default: monospace, scaled so 80 columns fit the width (wider lines scroll sideways). "Rewrap" (`splitBlocks`, joins
   hard-wrapped prose) is an opt-in per guide, because it can misjudge tables. 80 columns do not fit a portrait phone at a readable size; a
@@ -101,7 +112,8 @@ reader size it to its content and intercept links.
 Contract: `GuideProvider { searchGames, listGuides, fetchGuide }` in `core/src/types.ts`.
 - GameFAQs: verified live and on fixtures (search, list with section/size/date/badges, multi-chunk TXT guide). Fetching is a plain GET, reliable once the host is warmed;
   a degraded page (no rows, no "no results" notice) is retried once, then falls back to the grouped `/search`, then errors.
-  Gaps: `/map/<id>` image pages and HTML/image guides are not handled (list skips them).
+  Maps (`/map/<id>-slug` rows) are image guides (id `map/<id>`, unscored, so never "top picks"); the page has one `img#gf_map`, src
+  `.../map/<id>?raw=1` on the Cloudflare host. Gaps: HTML guides are not handled.
   - **Game search ranking:** uses the product search `/search_advanced?game=` (one row per platform, with release year), not `/search`. `/search` groups platforms
     into one row per game and links a single product (Android for *Chrono Trigger*), so the SNES original (`/snes/563538`) never appeared, and `&page=N`
     did not help. The product page's own order is popularity (its sort menu also offers date/MetaScore/user rating, unused); `rankGames` (providers/gamefaqs/rank.ts)
@@ -121,7 +133,9 @@ Contract: `GuideProvider { searchGames, listGuides, fetchGuide }` in `core/src/t
     one page) and spans `walkthrough/`, `guides/` and `lists/` pages. Every page is fetched (1.5s apart, blocked pages retried after 10s/30s) into one
     `pages` guide, bodies from `#wiki-content .mw-parser-output` with ads/embeds/comments stripped and URLs made absolute. *Castlevania: Dawn of Sorrow* is
     26 pages, ~430KB, ~1.5 min. Cloudflare 403'd the 24th page of a second back-to-back download, hence the retry.
-  - Gaps: gallery/map rows (`#&gid=`) are skipped; wiki images are remote (not stored offline).
+  - Gallery rows (maps/charts, `a.image_faq`, link `#&gid=1&pid=N`) are image guides with id `img-<row id>` (the `r<id>` element id; the
+    link's pid differs on some rows). Full-size URL from the page's PhotoSwipe items (`src` + `elId`), else the thumbnail minus `_thumb`.
+    The same image is sometimes listed twice (88 rows, 82 images for Chrono Trigger).
 - Zelda Dungeon: stub. It is a wiki, likely WebView + save-offline, not scraping.
 - RetroAchievements: real, uses documented `API_GetGameInfoAndUserProgress` / `API_GetGameList` with user key.
 - YouTube: server `/media/resolve` via yt-dlp. Client side not wired.
@@ -131,10 +145,10 @@ Any OpenAI-compatible `/chat/completions` (OpenAI, Ollama, llama.cpp, vLLM, Open
 guides larger than `chunkChars`. Browser needs the endpoint to allow CORS or go through server `/ai/chat`; Android calls it directly.
 
 ## Known gaps / next steps
-1. GameFAQs image maps (needs an `image` GuideContent kind + binary proxying); HTML guides.
-2. Zelda Dungeon. Offline images for HTML/pages guides. Ranking for Neoseeker (list has a rating column; walkthrough is the natural top pick).
+1. GameFAQs HTML guides.
+2. Zelda Dungeon. Ranking for Neoseeker (list has a rating column; walkthrough is the natural top pick).
 3. Library UX: search/filter, re-download, storage quota.
-4. Reader: reading position memory, font controls in the reader. AI prettifier idea: docs/feature_ideas.md.
+4. Reader: pinch zoom for maps on device. AI prettifier idea: docs/feature_ideas.md.
 5. YouTube client + player UI.
 6. Capacitor project + native HTTP + secure storage.
 7. RA game-id lookup by title (console list filter).

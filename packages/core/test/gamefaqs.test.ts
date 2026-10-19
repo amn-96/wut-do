@@ -38,11 +38,25 @@ describe.skipIf(!HAVE)('GameFaqsProvider (real fixtures)', () => {
   it('lists guides with author and platform', async () => {
     const p = new GameFaqsProvider(stub({ '/faqs': fx('faqs.html') }));
     const guides = await p.listGuides({ provider: 'gamefaqs', id: 'snes/563538', title: 'Chrono Trigger', url: 'https://gamefaqs.gamespot.com/snes/563538-chrono-trigger' });
-    expect(guides.length).toBe(77);
+    expect(guides.filter((x) => x.format === 'txt').length).toBe(77);
     const g = guides.find((x) => x.id === '17035');
     expect(g?.author).toBe('Phoenix_1911');
     expect(g?.title).toContain('SNES');
     expect(g).toMatchObject({ platform: 'SNES', size: '463KB', updated: '05/13/2003', section: 'Full Game Guides' });
+  });
+
+  it('lists image maps as image guides, unscored', async () => {
+    const guides = await new GameFaqsProvider(stub({ '/faqs': fx('faqs.html') })).listGuides({ provider: 'gamefaqs', id: 'snes/563538', title: 'Chrono Trigger', url: 'https://gamefaqs.gamespot.com/snes/563538-chrono-trigger' });
+    const maps = guides.filter((x) => x.format === 'image');
+    expect(maps.length).toBeGreaterThan(20);
+    expect(maps.find((x) => x.id === 'map/7704')).toMatchObject({ title: '1000 AD Guardia Forest Map (SNES)', author: 'snesmaster1', section: 'Maps and Charts', badges: ['Highest Rated'], url: 'https://gamefaqs.gamespot.com/snes/563538-chrono-trigger/map/7704-1000-ad-guardia-forest-map' });
+    expect(maps.every((x) => x.score === undefined)).toBe(true);
+  });
+
+  it.skipIf(!existsSync(new URL('./fixtures/gamefaqs/map.html', import.meta.url)))('fetches a map page as its raw image', async () => {
+    const ref = { provider: 'gamefaqs' as const, id: 'map/7704', gameId: 'snes/563538', title: 'Guardia Forest', format: 'image' as const, url: 'https://gamefaqs.gamespot.com/snes/563538-chrono-trigger/map/7704-1000-ad-guardia-forest-map' };
+    const c = await new GameFaqsProvider(stub({ '/map/7704': fx('map.html') })).fetchGuide(ref);
+    expect(c).toEqual({ kind: 'image', images: [{ url: 'https://gamefaqs.gamespot.com/snes/563538-chrono-trigger/map/7704?raw=1', title: 'Guardia Forest' }] });
   });
 
   it('scores guides from list signals and sorts by them', async () => {

@@ -15,6 +15,15 @@ export interface HttpResponse {
  */
 export interface HttpClient {
   get(url: string, opts?: { headers?: Record<string, string> }): Promise<HttpResponse>;
+  /** Binary GET (images). Optional: without it guides are saved without their images and readers load them remotely. */
+  getBytes?(url: string): Promise<BytesResponse>;
+}
+
+export interface BytesResponse {
+  status: number;
+  /** Media type from the response, e.g. "image/png". */
+  type: string;
+  bytes: Uint8Array;
 }
 
 export interface Game {
@@ -60,16 +69,36 @@ export interface GuidePage {
   group?: string;
 }
 
-export type GuideContent =
+/** One image of an image guide (a map or chart). `url` is the full-size image. */
+export interface GuideImage {
+  url: string;
+  title?: string;
+  width?: number;
+  height?: number;
+}
+
+/** An image saved with a guide for offline reading, keyed by its original absolute URL. */
+export interface SavedAsset {
+  type: string;
+  bytes: Uint8Array;
+}
+
+export type GuideContent = (
   | { kind: 'txt'; text: string }
   /** Cleaned site HTML. Spoilers are marked `<span class="gs-spoiler">` so any reader can hide them. */
   | { kind: 'html'; html: string; baseUrl: string }
   /** Multi-page guide, pages in reading order. Downloaded and stored as one guide. */
-  | { kind: 'pages'; pages: GuidePage[] };
+  | { kind: 'pages'; pages: GuidePage[] }
+  /** Image guide (maps, charts): one or more full-size images. */
+  | { kind: 'image'; images: GuideImage[] }
+) & {
+  /** Images referenced by the guide, saved by ContentService (providers never set this). Missing ones load remotely. */
+  assets?: Record<string, SavedAsset>;
+};
 
 export interface FetchGuideOptions {
-  /** Multi-page guides report each page as it arrives. */
-  onProgress?: (done: number, total: number) => void;
+  /** Multi-page guides report each page as it arrives; saving images reports per image. */
+  onProgress?: (done: number, total: number, phase?: 'pages' | 'images') => void;
 }
 
 export interface GuideProvider {

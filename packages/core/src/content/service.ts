@@ -1,16 +1,21 @@
-import type { FetchGuideOptions, Game, GuideContent, GuideProvider, GuideRef, ProviderId } from '../types';
+import type { FetchGuideOptions, Game, GuideContent, GuideProvider, GuideRef, HttpClient, ProviderId } from '../types';
 import { ProviderError } from '../types';
+import { type AssetLimits, DEFAULT_ASSET_LIMITS, fetchAssets, imageUrls } from './assets';
 import { type GuideStore, type LibraryEntry, MemoryGuideStore } from './store';
 
 export const guideKey = (ref: Pick<GuideRef, 'provider' | 'id'>) => `${ref.provider}:${ref.id}`;
 
 const byteLength = (c: GuideContent) =>
-  c.kind === 'txt' ? c.text.length : c.kind === 'html' ? c.html.length : c.pages.reduce((n, p) => n + p.html.length, 0);
+  (c.kind === 'txt' ? c.text.length : c.kind === 'html' ? c.html.length : c.kind === 'pages' ? c.pages.reduce((n, p) => n + p.html.length, 0) : 0) +
+  Object.values(c.assets ?? {}).reduce((n, a) => n + a.bytes.length, 0);
 
 export interface ContentServiceOptions {
   /** How long search/list results are reused before hitting the site again (sites rate-limit hard). */
   listTtlMs?: number;
   now?: () => number;
+  /** Used to save guides' images for offline reading. Without `getBytes`, guides are saved text-only. */
+  http?: HttpClient;
+  assetLimits?: Partial<AssetLimits>;
 }
 
 /**
@@ -23,10 +28,14 @@ export class ContentService {
   private inflight = new Map<string, Promise<GuideContent>>();
   private ttl: number;
   private now: () => number;
+  private http?: HttpClient;
+  private limits: AssetLimits;
 
   constructor(private providers: GuideProvider[], private store: GuideStore = new MemoryGuideStore(), opts: ContentServiceOptions = {}) {
     this.ttl = opts.listTtlMs ?? 10 * 60_000;
     this.now = opts.now ?? Date.now;
+    this.http = opts.http;
+    this.limits = { ...DEFAULT_ASSET_LIMITS, ...opts.assetLimits };
   }
 
   sources(): Array<{ id: ProviderId; name: string }> {
@@ -42,8 +51,9 @@ export class ContentService {
   listGuides(game: Game): Promise<GuideRef[]> {
     return this.memo(`guides:${game.provider}:${game.id}`, async () => {
       const refs = await this.provider(game.provider).listGuides(game);
-      // Stable sort: scored guides first, best first; providers without scores keep the site order.
-      return refs.map((r) => ({ ...r, gameTitle: r.gameTitle ?? game.title })).sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+      // Stable sort: scored guides first, best first; unscored ones (maps, providers without scores) keep the site order after them.
+      const rank = (r: GuideRef) => r.score ?? -Infinity;
+      return refs.map((r) => ({ ...r, gameTitle: r.gameTitle ?? game.title })).sort((a, b) => (rank(a) === rank(b) ? 0 : rank(b) > rank(a) ? 1 : -1));
     });
   }
 
@@ -66,6 +76,11 @@ export class ContentService {
 
   private async download(ref: GuideRef, key: string, opts: FetchGuideOptions): Promise<GuideContent> {
     const content = await this.provider(ref.provider).fetchGuide(ref, { onProgress: opts.onProgress });
+    const urls = imageUrls(content);
+    const http = this.http;
+    if (urls.length && http?.getBytes) {
+      content.assets = await fetchAssets({ getBytes: (u) => http.getBytes!(u) }, urls, this.limits, (d, t) => opts.onProgress?.(d, t, 'images'));
+    }
     await this.store.put({ key, ref, content, savedAt: this.now(), bytes: byteLength(content) });
     return content;
   }

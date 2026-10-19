@@ -10,6 +10,7 @@ cap "https://gamefaqs.gamespot.com/search?game=chrono+trigger" $F/gamefaqs/searc
 cap "https://gamefaqs.gamespot.com/search_advanced?game=chrono+trigger" $F/gamefaqs/search-products.html
 cap "https://gamefaqs.gamespot.com/snes/563538-chrono-trigger/faqs" $F/gamefaqs/faqs.html
 cap "https://gamefaqs.gamespot.com/snes/563538-chrono-trigger/faqs/55027" $F/gamefaqs/guide.html
+cap "https://gamefaqs.gamespot.com/snes/563538-chrono-trigger/map/7704-1000-ad-guardia-forest-map" $F/gamefaqs/map.html
 cap "https://www.neoseeker.com/api_proxy/itemtitles/?keywords=chrono+trigger&type_filter%5B0%5D=Game&callback=display_products" $F/neoseeker/search.json.html
 cap "https://www.neoseeker.com/chrono-trigger/faqs/" $F/neoseeker/faqs.html
 cap "https://www.neoseeker.com/chrono-trigger/faqs/3085264-enemy-ai.html" $F/neoseeker/guide.html

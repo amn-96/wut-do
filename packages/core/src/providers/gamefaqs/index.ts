@@ -73,14 +73,16 @@ export class GameFaqsProvider implements GuideProvider {
     for (const li of Array.from(doc.querySelectorAll('ol.gf_guides > li'))) {
       const a = li.querySelector('a.bold[href]');
       const href = a?.getAttribute('href') ?? '';
-      const m = href.match(/\/faqs\/(\d+)$/); // "/map/<id>-slug" rows (image maps) are not handled yet
+      // Text guides are "/faqs/<id>"; image maps and charts are "/map/<id>-slug" (one image each).
+      const m = href.match(/\/(faqs)\/(\d+)$/) ?? href.match(/\/(map)\/(\d+)-[^/]+$/);
       if (!a || !m) continue;
+      const isMap = m[1] === 'map';
       const platform = li.getAttribute('data-platform');
       const meta = li.querySelector('.meta.rec, .meta.float_r')?.textContent ?? '';
       const badges = Array.from((li.querySelector('.meta.bold.ital')?.textContent ?? '').matchAll(/\*([^*]+)\*/g), (b) => b[1]!.trim());
       const ref: GuideRef = {
         provider: this.id,
-        id: m[1]!,
+        id: isMap ? `map/${m[2]}` : m[2]!,
         gameId: game.id,
         title: [a.textContent?.trim(), platform && `(${platform})`].filter(Boolean).join(' '),
         author: li.querySelector('a.link_color')?.textContent?.trim(),
@@ -88,11 +90,11 @@ export class GameFaqsProvider implements GuideProvider {
         section: li.closest('.body')?.previousElementSibling?.textContent?.trim() || undefined,
         updated: li.querySelector('.guide_date')?.getAttribute('title') || undefined,
         size: meta.match(/\b\d+KB\b/)?.[0],
-        format: 'txt', // HTML/image guide rows not seen in fixtures yet
+        format: isMap ? 'image' : 'txt', // HTML guide rows not seen in fixtures yet
         url: resolveUrl(href, BASE),
         badges: badges.length ? badges : undefined,
       };
-      ref.score = scoreGuide(ref, game.platform);
+      if (!isMap) ref.score = scoreGuide(ref, game.platform); // maps are not candidates for "top guides"
       out.push(ref);
     }
     return out;
@@ -100,6 +102,12 @@ export class GameFaqsProvider implements GuideProvider {
 
   async fetchGuide(ref: GuideRef): Promise<GuideContent> {
     const doc = await this.page(ref.url);
+    if (ref.format === 'image') {
+      // Map page: one `<img id="gf_map" src="/<plat>/<game>/map/<id>?raw=1">` (on the Cloudflare host, so it must be saved, not hotlinked).
+      const images = Array.from(doc.querySelectorAll('#map_container img.gf_map[src]'), (img) => ({ url: resolveUrl(img.getAttribute('src')!, BASE), title: ref.title }));
+      if (!images.length) throw new ProviderError(this.id, 'parse', 'no #gf_map image on map page');
+      return { kind: 'image', images };
+    }
     // A guide is split across consecutive <pre id="faqspan-N"> chunks (~50KB each), cut mid-line: join with no separator.
     const pres = Array.from(doc.querySelectorAll('#faqtext pre'));
     if (pres.length === 0) throw new ProviderError(this.id, 'parse', 'no #faqtext <pre> chunks found');

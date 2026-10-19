@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useRef } from 'react';
+import { type RefObject, useEffect, useMemo, useRef } from 'react';
 
 const css = (fontSize: number) => `
   body { margin: 0; padding: 4px 2px; font: ${fontSize}px/1.55 system-ui, sans-serif; background: #0e0e10; color: #e6e6e6; overflow: hidden; }
@@ -76,6 +76,20 @@ export function HtmlFrame({ html, fontSize, onLink, onReady, frameRef }: {
   onLinkRef.current = onLink;
   const onReadyRef = useRef(onReady);
   onReadyRef.current = onReady;
+  // Font size is applied in place (below), so changing it does not reload the frame and lose find marks or position.
+  const font = useRef(fontSize);
+  const srcDoc = useMemo(() => `<!doctype html><meta charset="utf-8"><base target="_blank"><style>${css(font.current)}</style>${html}`, [html]);
+
+  useEffect(() => {
+    const frame = ref.current;
+    const d = frame?.contentDocument;
+    if (font.current === fontSize || !frame || !d?.body) { font.current = fontSize; return; }
+    font.current = fontSize;
+    const frac = (window.scrollY + stickyOffset() - frameTop(frame)) / (frame.offsetHeight || 1);
+    d.body.style.fontSize = `${fontSize}px`;
+    frame.style.height = `${d.documentElement.scrollHeight}px`;
+    if (frac > 0) scrollToFrac(frame, frac);
+  }, [fontSize, ref]);
 
   useEffect(() => {
     const frame = ref.current;
@@ -90,6 +104,7 @@ export function HtmlFrame({ html, fontSize, onLink, onReady, frameRef }: {
     const wire = () => {
       const d = frame.contentDocument;
       if (!d) return;
+      if (d.body) d.body.style.fontSize = `${font.current}px`; // in case it changed while loading
       adaptColors(d);
       fit();
       onReadyRef.current?.(d);
@@ -114,7 +129,7 @@ export function HtmlFrame({ html, fontSize, onLink, onReady, frameRef }: {
       ref={ref}
       className="html-guide"
       sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-      srcDoc={`<!doctype html><meta charset="utf-8"><base target="_blank"><style>${css(fontSize)}</style>${html}`}
+      srcDoc={srcDoc}
       title="guide"
     />
   );
@@ -122,6 +137,23 @@ export function HtmlFrame({ html, fontSize, onLink, onReady, frameRef }: {
 
 /** Height of the reader's sticky bars, so jump targets land below them rather than under them. */
 export const stickyOffset = () => [...document.querySelectorAll('.paged-bar, .reader-bar')].reduce((h, e) => h + e.getBoundingClientRect().height, 0) + 8;
+
+const frameTop = (frame: HTMLIFrameElement) => frame.getBoundingClientRect().top + window.scrollY;
+
+/** How far through `el` (or the whole frame) the top of the reading area is, 0..1. For saving a position that survives reflow. */
+export function fracInFrame(frame: HTMLIFrameElement | null, el?: HTMLElement | null): number {
+  if (!frame) return 0;
+  const y = window.scrollY + stickyOffset() - frameTop(frame) - (el?.offsetTop ?? 0);
+  const h = el ? el.offsetHeight : frame.offsetHeight;
+  return h ? Math.min(1, Math.max(0, y / h)) : 0;
+}
+
+/** Inverse of fracInFrame: scroll so the reading area starts `frac` of the way through `el` (or the whole frame). */
+export function scrollToFrac(frame: HTMLIFrameElement | null, frac: number, el?: HTMLElement | null) {
+  if (!frame) return;
+  const h = el ? el.offsetHeight : frame.offsetHeight;
+  window.scrollTo({ top: frameTop(frame) + (el?.offsetTop ?? 0) + frac * h - stickyOffset() });
+}
 
 /** Scroll the window so an element inside the frame is at the top (below the sticky bars). */
 export function scrollToInFrame(frame: HTMLIFrameElement | null, el: Element | null | undefined, offset = stickyOffset()) {

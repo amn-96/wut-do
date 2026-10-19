@@ -36,13 +36,25 @@ describe.skipIf(!HAVE)('NeoseekerProvider (real fixtures)', () => {
     expect(g).toMatchObject({ id: 'castlevania-dawn-of-sorrow', url: 'https://www.neoseeker.com/castlevania-dawn-of-sorrow/' });
   });
 
-  it('lists guides with author, platform, section and size; skips gallery rows and dupes', async () => {
+  it('lists guides with author, platform, section and size; no dupes', async () => {
     const guides = await new NeoseekerProvider(stub({ '/faqs/': fx('faqs.html') })).listGuides(game);
-    expect(guides.length).toBeGreaterThan(30);
+    const text = guides.filter((g) => g.format !== 'image');
+    expect(text.length).toBeGreaterThan(30);
     expect(new Set(guides.map((g) => g.id)).size).toBe(guides.length);
     const g = guides.find((x) => x.id === '26242');
     expect(g).toMatchObject({ title: '(Import) FAQ/Walkthrough Final', author: 'ATadeo', platform: 'PSX', section: 'General FAQs/Guides', size: '368.5 kb', url: 'https://www.neoseeker.com/chrono-trigger/faqs/26242-f.html' });
-    expect(guides.every((x) => /\/faqs\/\d+-/.test(x.url))).toBe(true);
+    expect(text.every((x) => /\/faqs\/\d+-/.test(x.url))).toBe(true);
+  });
+
+  it('lists gallery rows (maps) as image guides with the full-size URL', async () => {
+    const guides = await new NeoseekerProvider(stub({ '/faqs/': fx('faqs.html') })).listGuides(game);
+    const imgs = guides.filter((g) => g.format === 'image');
+    expect(imgs.length).toBe(82); // 88 rows, some images listed twice
+    expect(imgs.find((g) => g.id === 'img-126236')).toMatchObject({ title: 'Heckran Cave Map (GIF)', author: 'StarFighters76', size: '31.8 kb', url: 'https://faqs.neoseeker.com/Games/Playstation/chrono_trigger_heckran_cave.gif' });
+    expect(imgs.find((g) => g.id === 'img-227318')?.url).toBe('https://faqs.neoseeker.com/Games/SNES/chrono_trigger_end.png');
+    expect(imgs.every((g) => !/_thumb\./.test(g.url))).toBe(true);
+    const c = await new NeoseekerProvider(stub({})).fetchGuide(imgs[0]!); // no request: the image is the guide
+    expect(c).toEqual({ kind: 'image', images: [{ url: imgs[0]!.url, title: imgs[0]!.title }] });
   });
 
   it('extracts guide text from #faqtxt without markup', async () => {

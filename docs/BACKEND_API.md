@@ -7,8 +7,9 @@ Config via env: `PORT`, `HOST`, `CORS_ORIGIN` (`*` ok on LAN), `PROXY_ALLOW_HOST
 ## GET /health
 `200 {"ok":true,"ytdlp":"2025.01.01"|null}`
 
-## GET /proxy?url=<https url>
-Allowlisted GET. Hosts in `BROWSER_HOSTS` (GameFAQs, Neoseeker, Zelda Dungeon; Cloudflare) are fetched with headless Chromium (returns rendered DOM as `text/html`, can take 3-15s on first hit per host, serialized per host); other allowlisted hosts use plain fetch.
+## GET /proxy?url=<https url>[&bytes=1]
+Allowlisted GET. `bytes=1` returns the raw response body (images): for Chromium hosts that is the network response, not the rendered DOM, and an
+HTML answer to it (a challenge) comes back as `403`. Image hosts (`faqs.neoseeker.com`, `i.neoseeker.com`, `cdn.staticneo.com`) are plain fetch. Hosts in `BROWSER_HOSTS` (GameFAQs, Neoseeker, Zelda Dungeon; Cloudflare) are fetched with headless Chromium (returns rendered DOM as `text/html`, can take 3-15s on first hit per host, serialized per host); other allowlisted hosts use plain fetch.
 - `400` missing/invalid url, `403 {"error":"host not allowed: <host>"}` if not https or not in `PROXY_ALLOW_HOSTS`.
 - Otherwise upstream status and body are returned verbatim; headers: `content-type`, `x-final-url` (after redirects).
 
