@@ -14,3 +14,6 @@ cap "https://www.neoseeker.com/api_proxy/itemtitles/?keywords=chrono+trigger&typ
 cap "https://www.neoseeker.com/chrono-trigger/faqs/" $F/neoseeker/faqs.html
 cap "https://www.neoseeker.com/chrono-trigger/faqs/3085264-enemy-ai.html" $F/neoseeker/guide.html
 cap "https://www.neoseeker.com/chrono-trigger/faqs/26242-f.html" $F/neoseeker/guide-large.html
+cap "https://www.neoseeker.com/castlevania-dawn-of-sorrow/faqs/" $F/neoseeker/faqs-walkthrough.html
+cap "https://www.neoseeker.com/castlevania-dawn-of-sorrow/walkthrough" $F/neoseeker/walkthrough.html
+cap "https://www.neoseeker.com/castlevania-dawn-of-sorrow/walkthrough/The_Lost_Village" $F/neoseeker/walkthrough-page.html

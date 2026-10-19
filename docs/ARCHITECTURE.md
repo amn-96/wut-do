@@ -70,10 +70,15 @@ ContentService   core/src/content/service.ts   search / listGuides / getGuide, r
    |  GuideProvider (interface)
 providers/<site>/   one folder per site: scraping + any site-specific cleanup
    |  HttpClient (interface)                    ProxyHttpClient -> server BrowserFetcher (Chromium) today
-toViewDoc()      core/src/content/view.ts      GuideContent -> ViewDoc (text blocks + TOC, or sandboxed html) for any UI
+toViewDoc()      core/src/content/view.ts      GuideContent -> ViewDoc (text blocks + TOC, sandboxed html, or pages) for any UI
 ```
 Fetching a guide always saves it, so "cached" and "downloaded" are the same thing; the Library tab is the offline guide list.
 New site = new folder under `providers/` + one line in `createProviders` (core/src/index.ts).
+
+Multi-page guides (`kind: 'pages'`) are downloaded and stored as one guide. The web reader offers two modes (setting `pageMode`): **Pages** (contents
+list grouped by TOC heading, one page at a time with prev/next) and **Scroll** (`joinPages`: every page in one document, jump-to menu tracks position).
+Links between pages of the guide (`findPage`) stay in the reader. Site HTML renders in an iframe sandboxed without scripts; `allow-same-origin` lets the
+reader size it to its content and intercept links.
 
 ## Providers
 Contract: `GuideProvider { searchGames, listGuides, fetchGuide }` in `core/src/types.ts`.
@@ -90,8 +95,14 @@ Contract: `GuideProvider { searchGames, listGuides, fetchGuide }` in `core/src/t
     completeness), recency, and a bonus when the guide's platform equals the chosen game's. Guide lists are per game, shared across platform products. `ContentService.listGuides` sorts
     by `score`; `topGuides(game, n=3)` returns the best n (empty for providers with no scores). Top 3 for SNES *Chrono Trigger*: 17035, 8268, 55027.
 - Neoseeker: verified live and on fixtures. Search uses the site's own JSONP endpoint `/api_proxy/itemtitles/` (the `/?q=` form is ignored
-  server side). Games `/<slug>/`, list `/<slug>/faqs/`, TXT guides are one page (`#faqtxt pre`). Newer games have no `/faqs/` (404 -> empty list).
-  Gaps: markup (`#markupfaq`) guides are untested, no multi-page walkthrough handling, gallery/map rows (`#&gid=`) are skipped.
+  server side). Its result `url` is `/<slug>/walkthrough` for games that have one; the game is still `/<slug>/`. Games `/<slug>/`, list `/<slug>/faqs/`,
+  TXT guides are one page (`#faqtxt pre`). `#markupfaq` wraps every FAQ, so it only means an HTML guide when there is no `#faqtxt pre` (no such guide seen yet).
+  - **Wiki walkthroughs** (Neoseeker's own guides, mostly newer games): MediaWiki at `/<slug>/walkthrough`, linked from the FAQ page nav ("Guide"); when
+    `/faqs/` 404s the provider probes `/walkthrough` directly. The ordered TOC is `.wiki-toc ul` (`li.heading` groups; several entries can be #anchors into
+    one page) and spans `walkthrough/`, `guides/` and `lists/` pages. Every page is fetched (1.5s apart, blocked pages retried after 10s/30s) into one
+    `pages` guide, bodies from `#wiki-content .mw-parser-output` with ads/embeds/comments stripped and URLs made absolute. *Castlevania: Dawn of Sorrow* is
+    26 pages, ~430KB, ~1.5 min. Cloudflare 403'd the 24th page of a second back-to-back download, hence the retry.
+  - Gaps: gallery/map rows (`#&gid=`) are skipped; wiki images are remote (not stored offline).
 - Zelda Dungeon: stub. It is a wiki, likely WebView + save-offline, not scraping.
 - RetroAchievements: real, uses documented `API_GetGameInfoAndUserProgress` / `API_GetGameList` with user key.
 - YouTube: server `/media/resolve` via yt-dlp. Client side not wired.
@@ -102,7 +113,7 @@ guides larger than `chunkChars`. Browser needs the endpoint to allow CORS or go 
 
 ## Known gaps / next steps
 1. GameFAQs image maps (needs an `image` GuideContent kind + binary proxying); HTML guides.
-2. Neoseeker markup/multi-page guides; Zelda Dungeon.
+2. Zelda Dungeon. Offline images for HTML/pages guides. Ranking for Neoseeker (list has a rating column; walkthrough is the natural top pick).
 3. Library UX: search/filter, re-download, storage quota.
 4. HTML reader polish (TOC extraction, in-guide search) and text reader in-guide search.
 5. YouTube client + player UI.
