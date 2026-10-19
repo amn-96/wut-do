@@ -1,6 +1,6 @@
 import { type GuidePage, findPage, joinPages, pageAnchor } from '@guide-shelf/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { HtmlFrame, scrollToInFrame } from './HtmlFrame';
+import { HtmlFrame, findAnchor, scrollToInFrame } from './HtmlFrame';
 
 export type PageMode = 'contents' | 'scroll';
 
@@ -41,7 +41,7 @@ export function PagedReader({ pages, fontSize, mode, setMode }: { pages: GuidePa
     const done = () => {
       const p = pending.current;
       pending.current = null;
-      if (p?.hash) scrollToInFrame(f, f.contentDocument?.getElementById(decodeURIComponent(p.hash)));
+      if (p?.hash && f.contentDocument) scrollToInFrame(f, findAnchor(f.contentDocument, p.hash));
     };
     f.addEventListener('load', done);
     return () => f.removeEventListener('load', done);

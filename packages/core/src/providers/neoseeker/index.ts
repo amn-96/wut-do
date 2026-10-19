@@ -13,7 +13,8 @@ const BASE = 'https://www.neoseeker.com';
  *   wrapped in a <pre> HTML document, so both shapes are handled.
  * - Games live at `/<slug>/`, guide list at `/<slug>/faqs/`, guides at `/<slug>/faqs/<id>-<name>.html`.
  * - Text guides are one page: `#faqtxt > pre` (inline <a> links around game names; textContent drops them). `#markupfaq` wraps
- *   every FAQ, so it only means "HTML guide" when there is no `#faqtxt pre` inside.
+ *   every FAQ; HTML guides (e.g. Parasite Eve II 3065457) have no <pre>: `#markupfaq` = h1, site nav (dropped), author line, the
+ *   author's `.toc` (links to `<a name>` anchors), `#faqtxt` body, `.copyright`. `.hidden_text` spans are spoilers.
  * - Neoseeker's own guides are MediaWiki walkthroughs at `/<slug>/walkthrough` (linked from the FAQ page nav as "Guide"). Their
  *   ordered TOC is `.wiki-toc ul` (`li.heading` = group, `li a` = page; several entries can point at one page via #anchors) and
  *   covers `walkthrough/`, `guides/` and `lists/` pages. Page body is `#wiki-content .mw-parser-output`. Fetched as one
@@ -108,7 +109,10 @@ export class NeoseekerProvider implements GuideProvider {
     const pre = doc.querySelector('#faqtxt pre');
     if (pre) return { kind: 'txt', text: pre.textContent ?? '' };
     const markup = doc.querySelector('#markupfaq');
-    if (markup) return { kind: 'html', html: cleanMarkup(markup, ref.url), baseUrl: ref.url };
+    if (markup) {
+      markup.querySelectorAll('#product-hub-nav').forEach((n) => n.remove());
+      return { kind: 'html', html: cleanMarkup(markup, ref.url), baseUrl: ref.url };
+    }
     throw new ProviderError(this.id, 'parse', 'no #faqtxt <pre> or #markupfaq found');
   }
 
@@ -165,6 +169,7 @@ export function parseWikiToc(doc: Document, rootUrl: string): Array<Omit<GuidePa
 /** Strip ads, scripts, embeds and edit chrome from site markup; make links and images absolute so the HTML stands alone. */
 function cleanMarkup(el: Element, base: string): string {
   el.querySelectorAll('script, style, iframe, noscript, form, [id^="div-gpt-ad"], .video-thumb, .section-vu, .prms_inc, .mw-editsection').forEach((n) => n.remove());
+  el.querySelectorAll('.hidden_text').forEach((n) => n.setAttribute('class', 'gs-spoiler')); // reader's generic spoiler markup
   for (const img of Array.from(el.querySelectorAll('img'))) {
     const src = img.getAttribute('data-src') || img.getAttribute('src');
     if (src) img.setAttribute('src', resolveUrl(src, base));

@@ -77,7 +77,9 @@ New site = new folder under `providers/` + one line in `createProviders` (core/s
 
 Multi-page guides (`kind: 'pages'`) are downloaded and stored as one guide. The web reader offers two modes (setting `pageMode`): **Pages** (contents
 list grouped by TOC heading, one page at a time with prev/next) and **Scroll** (`joinPages`: every page in one document, jump-to menu tracks position).
-Links between pages of the guide (`findPage`) stay in the reader. Site HTML renders in an iframe sandboxed without scripts; `allow-same-origin` lets the
+Links between pages of the guide (`findPage`) stay in the reader. Readers never infer structure (guides' heading conventions vary too much): the
+only navigation is what the source states (wiki TOC, the author's own TOC/anchors). Rendering-only adjustments: spoilers tap to reveal, inline colors
+authored for white pages get their lightness flipped for the dark theme (hue kept), dead images hidden. Site HTML renders in an iframe sandboxed without scripts; `allow-same-origin` lets the
 reader size it to its content and intercept links.
 
 ## Providers
@@ -96,7 +98,9 @@ Contract: `GuideProvider { searchGames, listGuides, fetchGuide }` in `core/src/t
     by `score`; `topGuides(game, n=3)` returns the best n (empty for providers with no scores). Top 3 for SNES *Chrono Trigger*: 17035, 8268, 55027.
 - Neoseeker: verified live and on fixtures. Search uses the site's own JSONP endpoint `/api_proxy/itemtitles/` (the `/?q=` form is ignored
   server side). Its result `url` is `/<slug>/walkthrough` for games that have one; the game is still `/<slug>/`. Games `/<slug>/`, list `/<slug>/faqs/`,
-  TXT guides are one page (`#faqtxt pre`). `#markupfaq` wraps every FAQ, so it only means an HTML guide when there is no `#faqtxt pre` (no such guide seen yet).
+  TXT guides are one page (`#faqtxt pre`). `#markupfaq` wraps every FAQ; HTML guides have no `<pre>` (e.g. *Parasite Eve II* 3065457, 800KB):
+  author's own `.toc` linking `<a name>` anchors, then the `#faqtxt` body. The site nav is dropped and `.hidden_text` spoilers become generic `gs-spoiler`.
+  Its `i.neoseeker.com/ffi/` images 404 at the origin (dead upstream, not a hotlink block); the reader hides failed images.
   - **Wiki walkthroughs** (Neoseeker's own guides, mostly newer games): MediaWiki at `/<slug>/walkthrough`, linked from the FAQ page nav ("Guide"); when
     `/faqs/` 404s the provider probes `/walkthrough` directly. The ordered TOC is `.wiki-toc ul` (`li.heading` groups; several entries can be #anchors into
     one page) and spans `walkthrough/`, `guides/` and `lists/` pages. Every page is fetched (1.5s apart, blocked pages retried after 10s/30s) into one

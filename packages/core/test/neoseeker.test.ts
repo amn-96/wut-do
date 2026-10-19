@@ -125,3 +125,21 @@ describe.skipIf(!HAVE_WIKI)('NeoseekerProvider wiki walkthroughs (real fixtures)
     await expect(new NeoseekerProvider(flaky(3), opts).fetchGuide(ref)).rejects.toMatchObject({ code: 'blocked' });
   });
 });
+
+const HAVE_HTML = existsSync(new URL('./fixtures/neoseeker/guide-html.html', import.meta.url));
+
+describe.skipIf(!HAVE_HTML)('NeoseekerProvider HTML guides (real fixtures)', () => {
+  it('returns cleaned html for a guide with no <pre>', async () => {
+    const url = 'https://www.neoseeker.com/parasiteeve2/faqs/3065457-parasite-eve-ii.html';
+    const ref = { provider: 'neoseeker' as const, id: '3065457', gameId: 'parasiteeve2', title: 't', format: 'txt' as const, url };
+    const c = await new NeoseekerProvider(stub({ '/faqs/3065457': fx('guide-html.html') })).fetchGuide(ref);
+    if (c.kind !== 'html') throw new Error(`kind ${c.kind}`);
+    expect(c.html).toContain('<div class="toc">');
+    expect(c.html).toContain('<a name="Overview / FAQ">');
+    expect(c.html).toContain('<span class="gs-spoiler">2</span>');
+    expect(c.html).not.toContain('hidden_text');
+    expect(c.html).not.toContain('product-hub-nav');
+    expect(c.html).not.toMatch(/<script|<iframe|<!--/);
+    expect(c.html).toContain('src="https://i.neoseeker.com/ffi/1238458/202.jpg"');
+  });
+});

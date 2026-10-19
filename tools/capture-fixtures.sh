@@ -17,3 +17,4 @@ cap "https://www.neoseeker.com/chrono-trigger/faqs/26242-f.html" $F/neoseeker/gu
 cap "https://www.neoseeker.com/castlevania-dawn-of-sorrow/faqs/" $F/neoseeker/faqs-walkthrough.html
 cap "https://www.neoseeker.com/castlevania-dawn-of-sorrow/walkthrough" $F/neoseeker/walkthrough.html
 cap "https://www.neoseeker.com/castlevania-dawn-of-sorrow/walkthrough/The_Lost_Village" $F/neoseeker/walkthrough-page.html
+cap "https://www.neoseeker.com/parasiteeve2/faqs/3065457-parasite-eve-ii.html" $F/neoseeker/guide-html.html

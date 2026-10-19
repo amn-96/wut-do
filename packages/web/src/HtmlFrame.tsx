@@ -8,38 +8,98 @@ const css = (fontSize: number) => `
   pre { overflow-x: auto; background: #18181b; padding: 8px; font-size: 0.8em; }
   .gs-page-title { font-size: 1.4em; border-bottom: 1px solid #333; padding-bottom: 4px; margin-top: 1.5em; }
   .gs-page:first-child .gs-page-title { margin-top: 0; }
-  .thumb, .thumbinner { max-width: 100%; } .alert { border-left: 3px solid #555; padding: 4px 10px; margin: 0 0 1em; }`;
+  .thumb, .thumbinner { max-width: 100%; } .alert { border-left: 3px solid #555; padding: 4px 10px; margin: 0 0 1em; }
+  .gs-spoiler:not(.gs-shown) { background: #3a3a40; color: transparent !important; border-radius: 3px; cursor: pointer; }
+  .gs-spoiler:not(.gs-shown) * { visibility: hidden; }`;
+
+/** Find an in-document link target: `id`, or the legacy `<a name>` many guides use. */
+export const findAnchor = (d: Document, raw: string) => {
+  const name = decodeURIComponent(raw);
+  return d.getElementById(name) ?? d.querySelector(`[name="${CSS.escape(name)}"]`);
+};
+
+/**
+ * Guide HTML is authored for white pages (black/maroon/navy text, pale cell backgrounds). For the dark reader, flip the lightness
+ * of inline colors that would lack contrast, keeping their hue, so authors' color coding survives.
+ */
+function adaptColors(d: Document) {
+  d.querySelectorAll<HTMLElement>('[style*="color"], font[color], [bgcolor]').forEach((el) => {
+    const fg = el.style.color || el.getAttribute('color');
+    if (fg) el.style.color = flip(fg, (l) => (l < 0.6 ? Math.max(1 - l, 0.65) : l));
+    const bg = el.style.backgroundColor || el.getAttribute('bgcolor');
+    if (bg) el.style.backgroundColor = flip(bg, (l) => (l > 0.35 ? Math.min(1 - l, 0.3) : l));
+  });
+}
+
+function flip(css: string, fix: (l: number) => number): string {
+  const rgb = toRgb(css);
+  if (!rgb) return css;
+  const [h, s, l] = rgbToHsl(...rgb);
+  return `hsl(${Math.round(h * 360)} ${Math.round(s * 100)}% ${Math.round(fix(l) * 100)}%)`;
+}
+
+function toRgb(css: string): [number, number, number] | null {
+  const m = css.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+  if (m) return [Number(m[1]), Number(m[2]), Number(m[3])];
+  const hex = css.trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i)?.[1];
+  if (!hex) return css.trim() === 'black' ? [0, 0, 0] : css.trim() === 'white' ? [255, 255, 255] : null;
+  const full = hex.length === 3 ? [...hex].map((c) => c + c).join('') : hex;
+  return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16)) as [number, number, number];
+}
+
+function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
+  if (!d) return [0, 0, l];
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const h = max === r ? ((g - b) / d + (g < b ? 6 : 0)) / 6 : max === g ? ((b - r) / d + 2) / 6 : ((r - g) / d + 4) / 6;
+  return [h, s, l];
+}
 
 /**
  * Untrusted site HTML in a sandboxed iframe: scripts never run (no allow-scripts). allow-same-origin lets this component size the
  * frame to its content (so the page scrolls as one) and intercept link clicks. External links open in a new tab.
  */
-export function HtmlFrame({ html, fontSize, onLink, frameRef }: {
+export function HtmlFrame({ html, fontSize, onLink, onReady, frameRef }: {
   html: string;
   fontSize: number;
   /** Return true when the reader handled the link (in-guide navigation). */
   onLink?: (href: string) => boolean;
+  /** Called with the frame's document once it has loaded and been adapted. */
+  onReady?: (doc: Document) => void;
   frameRef?: RefObject<HTMLIFrameElement | null>;
 }) {
   const own = useRef<HTMLIFrameElement>(null);
   const ref = frameRef ?? own;
   const onLinkRef = useRef(onLink);
   onLinkRef.current = onLink;
+  const onReadyRef = useRef(onReady);
+  onReadyRef.current = onReady;
 
   useEffect(() => {
     const frame = ref.current;
     if (!frame) return;
-    const fit = () => { const d = frame.contentDocument; if (d?.documentElement) frame.style.height = `${d.documentElement.scrollHeight}px`; };
+    const fit = () => {
+      const d = frame.contentDocument;
+      if (!d?.documentElement) return;
+      // Dead hotlinks (common in old guides) keep their width/height box; drop them instead of leaving gaps.
+      d.querySelectorAll('img').forEach((i) => { if (i.complete && !i.naturalWidth) i.style.display = 'none'; });
+      frame.style.height = `${d.documentElement.scrollHeight}px`;
+    };
     const wire = () => {
       const d = frame.contentDocument;
       if (!d) return;
+      adaptColors(d);
       fit();
+      onReadyRef.current?.(d);
       d.addEventListener('load', fit, true); // late images
       d.addEventListener('click', (e) => {
+        const spoiler = (e.target as Element | null)?.closest?.('.gs-spoiler:not(.gs-shown)');
+        if (spoiler) { e.preventDefault(); spoiler.classList.add('gs-shown'); return; }
         const a = (e.target as Element | null)?.closest?.('a[href]');
         const href = a?.getAttribute('href');
         if (!href) return;
-        if (href.startsWith('#')) { e.preventDefault(); d.getElementById(decodeURIComponent(href.slice(1)))?.scrollIntoView(); return; }
+        if (href.startsWith('#')) { e.preventDefault(); scrollToInFrame(frame, findAnchor(d, href.slice(1))); return; }
         if (onLinkRef.current?.(href)) e.preventDefault();
       });
     };

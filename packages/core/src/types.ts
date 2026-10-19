@@ -62,6 +62,7 @@ export interface GuidePage {
 
 export type GuideContent =
   | { kind: 'txt'; text: string }
+  /** Cleaned site HTML. Spoilers are marked `<span class="gs-spoiler">` so any reader can hide them. */
   | { kind: 'html'; html: string; baseUrl: string }
   /** Multi-page guide, pages in reading order. Downloaded and stored as one guide. */
   | { kind: 'pages'; pages: GuidePage[] };
