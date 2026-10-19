@@ -1,12 +1,13 @@
 import { parseHtml, resolveUrl } from '../../html';
 import { type Game, type GuideContent, type GuideProvider, type GuideRef, type HttpClient, ProviderError } from '../../types';
 import { fetchDoc, fetchText } from '../shared';
+import { rankGames, scoreGuide } from './rank';
 
 const BASE = 'https://gamefaqs.gamespot.com';
 
 /**
  * Selectors verified against real pages (test/fixtures/gamefaqs, captured 2026-10-01).
- * Fetching needs a real browser engine (Cloudflare): see docs/ARCHITECTURE.md. Search is a plain GET to /search?game=; it is
+ * Fetching needs a real browser engine (Cloudflare): see docs/ARCHITECTURE.md. Search is a plain GET to /search_advanced?game=; it is
  * reliable once the host is warmed (server BrowserFetcher loads the homepage first, verified cold and warm 2026-10-19). A
  * degraded page is still detected and retried in searchGames, so no form-submit capability is needed.
  */
@@ -19,25 +20,49 @@ export class GameFaqsProvider implements GuideProvider {
     return fetchDoc(this.http, this.id, url);
   }
 
+  /**
+   * Uses the product search (/search_advanced), not /search: the latter groups platforms into one row per game, links only one
+   * product (Android for Chrono Trigger, so the SNES original never appears) and mixes in sequels/spinoffs by an odd relevance.
+   * Product rows are one per platform with a release year, in the site's popularity order; rankGames puts exact titles first.
+   */
   async searchGames(query: string): Promise<Game[]> {
-    const url = `${BASE}/search?game=${encodeURIComponent(query)}`;
-    // A degraded page (empty "popular games" list, no results and no "No results were found" notice) means a cold or half-cleared
-    // session, not an empty search. Retry once before reporting it, so callers never mistake it for "no such game".
+    const url = `${BASE}/search_advanced?game=${encodeURIComponent(query)}`;
+    // A degraded page (no rows and no "No results found" notice) means a cold or half-cleared session, not an empty search.
+    // Retry once; then fall back to the grouped /search, so callers never mistake it for "no such game".
     for (let attempt = 0; attempt < 2; attempt++) {
       const text = await fetchText(this.http, this.id, url);
-      const out = this.parseSearch(await parseHtml(text));
-      if (out.length > 0 || /No results were found/i.test(text)) return out;
+      const out = this.parseProducts(await parseHtml(text));
+      if (out.length > 0) return rankGames(out, query);
+      if (/No results found matching your parameters/i.test(text)) return [];
     }
+    const url2 = `${BASE}/search?game=${encodeURIComponent(query)}`;
+    const text = await fetchText(this.http, this.id, url2);
+    const out = this.parseSearch(await parseHtml(text));
+    if (out.length > 0 || /No results were found/i.test(text)) return rankGames(out, query);
     throw new ProviderError(this.id, 'parse', 'search page came back degraded (no results and no "no results" notice)');
   }
 
+  private parseProducts(doc: Document): Game[] {
+    const out: Game[] = [];
+    for (const tr of Array.from(doc.querySelectorAll('table tbody tr'))) {
+      const tds = tr.querySelectorAll('td');
+      const a = tds[1]?.querySelector('a[href]');
+      const m = a?.getAttribute('href')?.match(/^\/([a-z0-9-]+)\/(\d+)-[a-z0-9-]+$/i);
+      if (!a || !m) continue;
+      out.push({ provider: this.id, id: `${m[1]}/${m[2]}`, title: a.textContent?.trim() ?? '', platform: tds[0]?.textContent?.trim() || m[1], year: tds[2]?.textContent?.trim() || undefined, url: resolveUrl(a.getAttribute('href')!, BASE) });
+    }
+    return out;
+  }
+
+  /** Fallback: grouped game search (one row per game, platform slug only). */
   private parseSearch(doc: Document): Game[] {
     const out: Game[] = [];
     for (const row of Array.from(doc.querySelectorAll('.search_result'))) {
       const a = row.querySelector('.sr_name a[href]');
       const m = a?.getAttribute('href')?.match(/^\/([a-z0-9-]+)\/(\d+)-[a-z0-9-]+$/i);
       if (!a || !m) continue;
-      out.push({ provider: this.id, id: `${m[1]}/${m[2]}`, title: a.textContent?.trim() ?? '', platform: m[1], url: resolveUrl(a.getAttribute('href')!, BASE) });
+      const year = row.querySelector('.sr_info')?.textContent?.match(/\b(\d{4}|TBA)\s*$/)?.[1];
+      out.push({ provider: this.id, id: `${m[1]}/${m[2]}`, title: a.textContent?.trim() ?? '', platform: m[1], year, url: resolveUrl(a.getAttribute('href')!, BASE) });
     }
     return out;
   }
@@ -52,7 +77,8 @@ export class GameFaqsProvider implements GuideProvider {
       if (!a || !m) continue;
       const platform = li.getAttribute('data-platform');
       const meta = li.querySelector('.meta.rec, .meta.float_r')?.textContent ?? '';
-      out.push({
+      const badges = Array.from((li.querySelector('.meta.bold.ital')?.textContent ?? '').matchAll(/\*([^*]+)\*/g), (b) => b[1]!.trim());
+      const ref: GuideRef = {
         provider: this.id,
         id: m[1]!,
         gameId: game.id,
@@ -64,7 +90,10 @@ export class GameFaqsProvider implements GuideProvider {
         size: meta.match(/\b\d+KB\b/)?.[0],
         format: 'txt', // HTML/image guide rows not seen in fixtures yet
         url: resolveUrl(href, BASE),
-      });
+        badges: badges.length ? badges : undefined,
+      };
+      ref.score = scoreGuide(ref, game.platform);
+      out.push(ref);
     }
     return out;
   }
