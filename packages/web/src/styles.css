@@ -31,3 +31,12 @@ mark { background: #6b5b00; color: inherit; } mark.gs-cur { background: #e0a800;
 .img-guide .img-scroll { overflow: auto; } .img-guide img { display: block; cursor: zoom-in; }
 .img-guide.fit img { max-width: 100%; height: auto; } .img-guide.full img { max-width: none; cursor: zoom-out; image-rendering: pixelated; }
 details summary { cursor: pointer; margin: 12px 0 4px; font-weight: bold; }
+.bm-panel { flex: 1 1 100%; max-height: 40vh; overflow-y: auto; background: #18181b; border: 1px solid #333; padding: 6px 8px; }
+.bm-panel ul { margin: 6px 0 0; padding-left: 1.2em; } .bm-panel li { margin: 4px 0; }
+.bm-add { display: flex; gap: 6px; flex-wrap: wrap; } .bm-add select { flex: 1 1 140px; min-width: 0; }
+.reader-bar button.on { font-weight: bold; text-decoration: underline; }
+.lib-filter { display: flex; gap: 8px; align-items: center; margin: 8px 0; } .lib-filter input { flex: 1; min-width: 0; }
+.library section.finished h4 { opacity: 0.6; } .library h4 .toggle { font-weight: normal; }
+.pin { background: none; border: 0; color: #e0a800; font-size: 1.1em; cursor: pointer; padding: 0 2px; }
+.warn { border: 1px solid #a07000; background: #2a2200; padding: 6px 10px; margin: 8px 0; } .warn h5 { margin: 8px 0 2px; }
+.busy { opacity: 0.8; }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ContentService, type Game, type GuideProvider, type GuideRef, type HttpClient, guideKey, imageUrls, localizeImages, toViewDoc } from '../src';
+import { ContentService, MemoryShelfStore, type Game, type GuideProvider, type GuideRef, type HttpClient, guideKey, imageUrls, localizeImages, toViewDoc } from '../src';
 
 const game: Game = { provider: 'neoseeker', id: 'g', title: 'Game', url: 'https://x/g/' };
 const ref: GuideRef = { provider: 'neoseeker', id: '1', gameId: 'g', title: 'Walkthrough', format: 'txt', url: 'https://x/g/faqs/1-a.html' };
@@ -60,6 +60,63 @@ describe('ContentService', () => {
     const svc = new ContentService([provider]);
     await expect(svc.getGuide(ref)).rejects.toThrow('blocked');
     expect(await svc.library()).toHaveLength(0);
+  });
+});
+
+describe('library shelf', () => {
+  const r = (id: string, gameId: string, gameTitle: string): GuideRef => ({ provider: 'neoseeker', id, gameId, gameTitle, title: `Guide ${id}`, format: 'txt', url: `https://x/${id}` });
+  const setup = () => {
+    let t = 1000;
+    const provider: GuideProvider = { ...fake().provider, async fetchGuide(g) { return { kind: 'txt', text: `text of ${g.id}` }; } };
+    const shelf = new MemoryShelfStore();
+    const svc = new ContentService([provider], undefined, { now: () => (t += 10), shelf });
+    return { svc, shelf, provider };
+  };
+
+  it('groups by game, pinned first, then most recently read', async () => {
+    const { svc } = setup();
+    for (const g of [r('1', 'ct', 'Chrono Trigger'), r('2', 'ct', 'Chrono Trigger'), r('3', 'pe', 'Parasite Eve'), r('4', 'dos', 'Dawn of Sorrow')]) await svc.getGuide(g);
+    expect((await svc.libraryGames()).map((g) => g.title)).toEqual(['Dawn of Sorrow', 'Parasite Eve', 'Chrono Trigger']); // by save time
+    await svc.markRead('neoseeker:1');
+    let games = await svc.libraryGames();
+    expect(games.map((g) => g.title)).toEqual(['Chrono Trigger', 'Dawn of Sorrow', 'Parasite Eve']);
+    expect(games[0]!.guides.map((g) => g.key)).toEqual(['neoseeker:1', 'neoseeker:2']);
+    await svc.setPinned('neoseeker:pe', true);
+    await svc.setFinished('neoseeker:dos', true);
+    games = await svc.libraryGames();
+    expect(games.map((g) => [g.title, g.pinned, g.finished])).toEqual([['Parasite Eve', true, false], ['Chrono Trigger', false, false], ['Dawn of Sorrow', false, true]]);
+    expect((await svc.libraryGames('  chrono ')).map((g) => g.title)).toEqual(['Chrono Trigger']);
+    expect(await svc.libraryGames('zelda')).toEqual([]);
+  });
+
+  it('keeps bookmarks per guide, persists the shelf, and forgets a deleted guide', async () => {
+    const { svc, shelf, provider } = setup();
+    await svc.getGuide(r('1', 'ct', 'CT'));
+    const a = await svc.addBookmark('neoseeker:1', { label: "Magus' Castle", pos: { line: 4210 } });
+    await svc.addBookmark('neoseeker:1', { label: 'Page 3', pos: { page: 2, frac: 0.4 } });
+    expect((await svc.bookmarks('neoseeker:1')).map((b) => b.label)).toEqual(["Magus' Castle", 'Page 3']);
+    await svc.removeBookmark('neoseeker:1', a.id);
+    expect((await svc.bookmarks('neoseeker:1')).map((b) => b.pos)).toEqual([{ page: 2, frac: 0.4 }]);
+    await svc.markRead('neoseeker:1');
+    // a new service over the same stores sees the same state
+    const again = new ContentService([provider], undefined, { shelf });
+    expect((await again.bookmarks('neoseeker:1')).length).toBe(1);
+    await svc.removeSaved('neoseeker:1');
+    expect((await shelf.load())!.bookmarks).toEqual({});
+    expect((await shelf.load())!.lastRead).toEqual({});
+  });
+
+  it('re-download replaces the copy only on success', async () => {
+    let fail = false, n = 0;
+    const provider: GuideProvider = { ...fake().provider, async fetchGuide() { if (fail) throw new Error('blocked'); return { kind: 'txt', text: `v${++n}` }; } };
+    const svc = new ContentService([provider]);
+    await svc.getGuide(ref);
+    fail = true;
+    await expect(svc.getGuide(ref, { refresh: true })).rejects.toThrow('blocked');
+    expect(await svc.getGuide(ref)).toEqual({ kind: 'txt', text: 'v1' });
+    fail = false;
+    expect(await svc.getGuide(ref, { refresh: true })).toEqual({ kind: 'txt', text: 'v2' });
+    expect(await svc.getGuide(ref)).toEqual({ kind: 'txt', text: 'v2' });
   });
 });
 

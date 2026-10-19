@@ -88,6 +88,15 @@ images over 8MB and anything past 80MB per guide stay remote). Readers swap in l
 sandboxed frame because it keeps the app's origin. GameFAQs map images live on the Cloudflare host, so they only work saved (via Chromium,
 `/proxy?bytes=1`). Guides saved before this have no assets and load images remotely.
 
+**Library.** Saved guides grouped by game (`groupLibrary`, core/src/content/shelf.ts): pinned games first, then most recently read. Filter
+matches game titles only; search inside content stays within one guide. A game can be marked finished (and hidden). Re-download is per
+guide and replaces the saved copy only once the new one has fully arrived. Storage: usage against the browser quota
+(`navigator.storage.estimate`), `persist()` requested once, warning at 80% with the biggest and least recently read (unpinned) guides as
+candidates. Nothing is ever deleted automatically. `navigator.storage` only exists in secure contexts (https, localhost, the Capacitor app),
+so over plain-http LAN the storage line is absent. The shelf (pins, finished games, last-read times, bookmarks) is one small document behind
+`ShelfStore` (web: IndexedDB `state` store). Bookmarks are reading positions with a label from the nearest author contents heading or page
+title; "bookmark here" or pick a contents entry/page.
+
 **Reader state.** Reading position is saved per guide (localStorage): the source line for text guides, page plus fraction through it for site
 HTML, so it survives text size, rewrap and rotation. A−/A+ sit in each reader's sticky bar; text guides scale from the size at which 80
 columns fit, HTML guides change size in place (no frame reload, so find marks and position stay).
@@ -147,8 +156,7 @@ guides larger than `chunkChars`. Browser needs the endpoint to allow CORS or go 
 ## Known gaps / next steps
 1. GameFAQs HTML guides.
 2. Zelda Dungeon. Ranking for Neoseeker (list has a rating column; walkthrough is the natural top pick).
-3. Library UX: search/filter, re-download, storage quota.
-4. Reader: pinch zoom for maps on device. AI prettifier idea: docs/feature_ideas.md.
-5. YouTube client + player UI.
-6. Capacitor project + native HTTP + secure storage.
-7. RA game-id lookup by title (console list filter).
+3. Reader: pinch zoom for maps on device. AI prettifier idea: docs/feature_ideas.md.
+4. YouTube client + player UI.
+5. Capacitor project + native HTTP + secure storage.
+6. RA game-id lookup by title (console list filter).

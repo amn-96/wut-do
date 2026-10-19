@@ -1,11 +1,14 @@
-import type { SavedAsset } from '@guide-shelf/core';
+import type { ReadingPosition, SavedAsset } from '@guide-shelf/core';
 import { useEffect, useMemo } from 'react';
 
 /**
  * Where the reader was in a guide, in terms that survive font and layout changes: the source line for text guides, the page and
  * the fraction scrolled through it for site HTML (single-page HTML uses page 0). Per device, in localStorage.
  */
-export interface Position { line?: number; page?: number; frac?: number }
+export type Position = ReadingPosition;
+
+/** A request to move a reader to a position (bookmark). `n` makes repeated jumps to the same spot distinct. */
+export interface Jump { pos: Position; n: number }
 
 const KEY = 'guide-shelf.position';
 const readAll = (): Record<string, Position> => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { return {}; } };

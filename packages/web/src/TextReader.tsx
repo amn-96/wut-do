@@ -2,7 +2,7 @@ import { type Match, type ViewDoc, findMatches } from '@guide-shelf/core';
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FindBar, wrap } from './FindBar';
 import { stickyOffset } from './HtmlFrame';
-import type { Position } from './position';
+import type { Jump, Position } from './position';
 import { DEFAULT_FONT } from './settings';
 
 type TextDoc = Extract<ViewDoc, { kind: 'text' }>;
@@ -22,7 +22,7 @@ function useReflow(guideKey: string) {
  * sizes scroll sideways). Optional per-guide rewrap joins hard-wrapped prose. Contents come only from the author's own list;
  * search is literal. The reading position is a source line, so it survives rewrap and size changes.
  */
-export function TextReader({ doc, fontSize, guideKey, initial, onPosition, controls }: { doc: TextDoc; fontSize: number; guideKey: string; initial?: Position; onPosition: (p: Position) => void; controls?: ReactNode }) {
+export function TextReader({ doc, fontSize, guideKey, initial, onPosition, controls, jump }: { doc: TextDoc; fontSize: number; guideKey: string; initial?: Position; onPosition: (p: Position) => void; controls?: ReactNode; jump?: Jump }) {
   const [reflow, setReflow] = useReflow(guideKey);
   const [query, setQuery] = useState('');
   const [cur, setCur] = useState(0);
@@ -96,6 +96,12 @@ export function TextReader({ doc, fontSize, guideKey, initial, onPosition, contr
 
   // At the default size, 80 columns fill the width; A+/A- scale from there.
   const fitPx = width ? Math.max(7, (Math.min(DEFAULT_FONT, width / (0.6 * COLS)) * fontSize) / DEFAULT_FONT) : fontSize;
+
+  useEffect(() => {
+    if (jump?.pos.line == null) return;
+    topLine.current = jump.pos.line;
+    scrollToItem(itemOfLine(jump.pos.line));
+  }, [jump]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Keep the same line at the top when the layout changes (open, rewrap, text size, rotation).
   useLayoutEffect(() => {

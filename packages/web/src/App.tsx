@@ -1,6 +1,6 @@
 import { ContentService, guideKey, type Game, type GuideRef, type ProviderId, ProxyHttpClient, RetroAchievementsClient, type RaGameProgress, type ViewDoc, createProviders, toViewDoc } from '@guide-shelf/core';
 import { useMemo, useState } from 'react';
-import { IndexedDbGuideStore } from './idbStore';
+import { IndexedDbGuideStore, IndexedDbShelfStore } from './idbStore';
 import { Library } from './Library';
 import { Reader } from './Reader';
 import { type Settings, useSettings } from './settings';
@@ -11,7 +11,7 @@ export function App() {
   const [settings, setSettings] = useSettings();
   const [tab, setTab] = useState<Tab>('guides');
   const http = useMemo(() => new ProxyHttpClient(settings.serverUrl), [settings.serverUrl]);
-  const service = useMemo(() => new ContentService(createProviders(http), new IndexedDbGuideStore(), { http }), [http]); // http also saves guide images
+  const service = useMemo(() => new ContentService(createProviders(http), new IndexedDbGuideStore(), { http, shelf: new IndexedDbShelfStore() }), [http]); // http also saves guide images
 
   return (
     <div className="app">
@@ -40,7 +40,7 @@ interface ReaderProps { service: ContentService; settings: Settings; setSettings
 function LibraryTab({ service, settings, setSettings }: ReaderProps) {
   const [open, setOpen] = useState<Open | null>(null);
   const { err, guard } = useGuard();
-  if (open) return <Reader doc={open.doc} title={open.ref.title} guideKey={guideKey(open.ref)} settings={settings} setSettings={setSettings} onBack={() => setOpen(null)} />;
+  if (open) return <Reader service={service} doc={open.doc} title={open.ref.title} guideKey={guideKey(open.ref)} settings={settings} setSettings={setSettings} onBack={() => setOpen(null)} />;
   return <>{err && <p className="err">{err}</p>}<Library service={service} onOpen={(ref) => guard(async () => setOpen({ ref, doc: toViewDoc(await service.getGuide(ref)) }))} /></>;
 }
 
@@ -57,7 +57,7 @@ function Guides({ service, settings, setSettings }: ReaderProps) {
   const { err, guard } = useGuard();
   const run = (fn: () => Promise<void>) => { setBusy(true); setProgress(''); return guard(fn).finally(() => setBusy(false)); };
 
-  if (open) return <Reader doc={open.doc} title={open.ref.title} guideKey={guideKey(open.ref)} settings={settings} setSettings={setSettings} onBack={() => setOpen(null)} />;
+  if (open) return <Reader service={service} doc={open.doc} title={open.ref.title} guideKey={guideKey(open.ref)} settings={settings} setSettings={setSettings} onBack={() => setOpen(null)} />;
 
   const maps = guides?.filter((g) => g.format === 'image') ?? [];
   const openGuide = (g: GuideRef) => run(async () => setOpen({ ref: g, doc: toViewDoc(await service.getGuide(g, { onProgress: (d, t, phase) => setProgress(`${phase === 'images' ? 'saving images' : 'page'} ${d}/${t}`) })) }));

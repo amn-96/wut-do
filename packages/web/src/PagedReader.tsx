@@ -3,7 +3,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { FindBar, wrap } from './FindBar';
 import { HtmlFrame, findAnchor, fracInFrame, scrollToFrac, scrollToInFrame, stickyOffset } from './HtmlFrame';
 import { countMatches, focusMark, markAll } from './find';
-import type { Position } from './position';
+import type { Jump, Position } from './position';
 
 export type PageMode = 'contents' | 'scroll';
 
@@ -11,7 +11,7 @@ export type PageMode = 'contents' | 'scroll';
  * Multi-page guide. "contents": table of contents, then one page at a time with prev/next. "scroll": every page joined into one
  * continuous document with a jump-to menu that follows the reading position. Links between pages stay inside the guide.
  */
-export function PagedReader({ pages, fontSize, mode, setMode, initial, onPosition, controls }: {
+export function PagedReader({ pages, fontSize, mode, setMode, initial, onPosition, controls, jump }: {
   pages: GuidePage[];
   fontSize: number;
   mode: PageMode;
@@ -20,6 +20,7 @@ export function PagedReader({ pages, fontSize, mode, setMode, initial, onPositio
   initial?: Position;
   onPosition: (p: Position) => void;
   controls?: ReactNode;
+  jump?: Jump;
 }) {
   const start = initial?.page !== undefined && initial.page >= 0 && initial.page < pages.length ? { page: initial.page, frac: initial.frac } : null;
   const [page, setPage] = useState<number | null>(mode === 'contents' && start ? start.page : null); // contents mode: null = TOC
@@ -63,6 +64,17 @@ export function PagedReader({ pages, fontSize, mode, setMode, initial, onPositio
     setPage(i);
     if (!hash) window.scrollTo({ top: 0 });
   };
+
+  // Bookmark jump: page + fraction through it.
+  useEffect(() => {
+    if (!jump) return;
+    const p = jump.pos.page ?? 0, frac = jump.pos.frac ?? 0;
+    if (mode === 'scroll') { scrollToFrac(frame.current, frac, sectionEl(p) as HTMLElement | null); return; }
+    if (!frac) { go(p); return; }
+    if (page === p) { scrollToFrac(frame.current, frac); return; }
+    pending.current = { page: p, frac };
+    setPage(p);
+  }, [jump]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onLink = (href: string) => {
     const i = findPage(pages, href);
@@ -140,7 +152,7 @@ export function PagedReader({ pages, fontSize, mode, setMode, initial, onPositio
     return out;
   }, [pages]);
 
-  const jump = (
+  const jumpMenu = (
     <select value={mode === 'scroll' ? current : page ?? ''} onChange={(e) => go(Number(e.target.value))} aria-label="Jump to page">
       {mode === 'contents' && page === null && <option value="">Jump to…</option>}
       {groups.map((g, gi) => (
@@ -167,7 +179,7 @@ export function PagedReader({ pages, fontSize, mode, setMode, initial, onPositio
           <button className={mode === 'contents' ? 'on' : ''} onClick={() => switchMode('contents')}>Pages</button>
           <button className={mode === 'scroll' ? 'on' : ''} onClick={() => switchMode('scroll')}>Scroll</button>
         </span>
-        {jump}
+        {jumpMenu}
       </div>
       <div className="reader-bar"><FindBar total={total} index={hit} onQuery={onQuery} onStep={(d) => showHit(wrap(hit + d, total))} />{controls}</div>
       {mode === 'scroll' && <HtmlFrame html={joined} fontSize={fontSize} onLink={onLink} frameRef={frame} />}

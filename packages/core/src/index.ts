@@ -12,6 +12,7 @@ export * from './providers/retroachievements';
 export * from './content/store';
 export * from './content/service';
 export * from './content/assets';
+export * from './content/shelf';
 export * from './content/view';
 
 import type { GuideProvider, HttpClient } from './types';
