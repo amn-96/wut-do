@@ -41,8 +41,14 @@ export class ContentService {
   listGuides(game: Game): Promise<GuideRef[]> {
     return this.memo(`guides:${game.provider}:${game.id}`, async () => {
       const refs = await this.provider(game.provider).listGuides(game);
-      return refs.map((r) => ({ ...r, gameTitle: r.gameTitle ?? game.title }));
+      // Stable sort: scored guides first, best first; providers without scores keep the site order.
+      return refs.map((r) => ({ ...r, gameTitle: r.gameTitle ?? game.title })).sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
     });
+  }
+
+  /** The best `n` guides by provider score (none when the provider exposes no ranking signal). Reuses the cached list. */
+  async topGuides(game: Game, n = 3): Promise<GuideRef[]> {
+    return (await this.listGuides(game)).filter((g) => g.score !== undefined).slice(0, n);
   }
 
   /** Returns the saved copy when there is one; otherwise fetches, saves, and returns it. `refresh` forces a re-fetch. */

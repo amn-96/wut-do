@@ -49,6 +49,7 @@ function Guides({ service, settings }: { service: ContentService; settings: Sett
   const [q, setQ] = useState('');
   const [games, setGames] = useState<Game[]>([]);
   const [guides, setGuides] = useState<GuideRef[] | null>(null);
+  const [top, setTop] = useState<GuideRef[]>([]);
   const [open, setOpen] = useState<Open | null>(null);
   const [busy, setBusy] = useState(false);
   const { err, guard } = useGuard();
@@ -64,12 +65,13 @@ function Guides({ service, settings }: { service: ContentService; settings: Sett
       </form>
       {busy && <p>Loading… (first request to a site can take 10s+)</p>}
       {err && <p className="err">{err}</p>}
-      {!guides && <ul>{games.map((g) => <li key={g.id}><a href="#" onClick={(e) => { e.preventDefault(); run(async () => setGuides(await service.listGuides(g))); }}>{g.title}</a> <small>{g.platform}</small></li>)}</ul>}
+      {!guides && <ul>{games.map((g) => <li key={g.id}><a href="#" onClick={(e) => { e.preventDefault(); run(async () => { const all = await service.listGuides(g); setTop(await service.topGuides(g)); setGuides(all); }); }}>{g.title}</a> <small>{g.platform}</small></li>)}</ul>}
       {guides && <>
         <button onClick={() => setGuides(null)}>← games</button>
         {guides.length === 0 && <p>No guides listed for this game.</p>}
-        <ul>{guides.map((g) => <li key={g.id}><a href="#" onClick={(e) => { e.preventDefault(); run(async () => setOpen({ ref: g, doc: toViewDoc(await service.getGuide(g)) })); }}>{g.title}</a>{' '}
-          <small>{[g.platform, g.author, g.size, g.format].filter(Boolean).join(' · ')}</small></li>)}</ul>
+        {[{ label: 'Top picks', list: top }, { label: top.length ? 'All guides' : '', list: guides }].map(({ label, list }) => list.length > 0 && <div key={label}>{label && <h4>{label}</h4>}
+        <ul>{list.map((g) => <li key={g.id}><a href="#" onClick={(e) => { e.preventDefault(); run(async () => setOpen({ ref: g, doc: toViewDoc(await service.getGuide(g)) })); }}>{g.title}</a>{' '}
+          <small>{[g.platform, g.author, g.size, g.format, ...(g.badges ?? [])].filter(Boolean).join(' · ')}</small></li>)}</ul></div>)}
       </>}
     </div>
   );

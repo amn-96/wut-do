@@ -77,10 +77,18 @@ New site = new folder under `providers/` + one line in `createProviders` (core/s
 
 ## Providers
 Contract: `GuideProvider { searchGames, listGuides, fetchGuide }` in `core/src/types.ts`.
-- GameFAQs: verified live and on fixtures (search, list with section/size/date, multi-chunk TXT guide). Search is a plain GET; it is reliable
-  once the host is warmed, and a degraded page (no results, no "No results were found" notice) is retried once then reported as an error.
-  Gaps: `/map/<id>` image pages and HTML/image guides are not handled (list skips them); search page 1 is relevance-poor (SNES *Chrono Trigger*
-  was not in the first 20 results for "chrono trigger"; `&page=N` paginates but ordering is odd), so results need paging or re-ranking.
+- GameFAQs: verified live and on fixtures (search, list with section/size/date/badges, multi-chunk TXT guide). Fetching is a plain GET, reliable once the host is warmed;
+  a degraded page (no rows, no "no results" notice) is retried once, then falls back to the grouped `/search`, then errors.
+  Gaps: `/map/<id>` image pages and HTML/image guides are not handled (list skips them).
+  - **Game search ranking:** uses the product search `/search_advanced?game=` (one row per platform, with release year), not `/search`. `/search` groups platforms
+    into one row per game and links a single product (Android for *Chrono Trigger*), so the SNES original (`/snes/563538`) never appeared, and `&page=N`
+    did not help. The product page's own order is popularity (its sort menu also offers date/MetaScore/user rating, unused); `rankGames` (providers/gamefaqs/rank.ts)
+    then orders: exact normalized title, title starting with the query, title containing every query word, rest. Exact matches sort by release year, so the
+    original platform comes first. Page 2 (tokenised URL) is not fetched.
+  - **Guide ranking:** the list page exposes no numeric rating, star count or view count. Signals used (`scoreGuide`): badges (*Most Recommended*, *Highest Rated*,
+    *FAQ of the Month*, which GameFAQs derives from user votes), section (Full Game Guides over In-Depth, foreign language penalised), size (capped, proxy for
+    completeness), recency, and a bonus when the guide's platform equals the chosen game's. Guide lists are per game, shared across platform products. `ContentService.listGuides` sorts
+    by `score`; `topGuides(game, n=3)` returns the best n (empty for providers with no scores). Top 3 for SNES *Chrono Trigger*: 17035, 8268, 55027.
 - Neoseeker: verified live and on fixtures. Search uses the site's own JSONP endpoint `/api_proxy/itemtitles/` (the `/?q=` form is ignored
   server side). Games `/<slug>/`, list `/<slug>/faqs/`, TXT guides are one page (`#faqtxt pre`). Newer games have no `/faqs/` (404 -> empty list).
   Gaps: markup (`#markupfaq`) guides are untested, no multi-page walkthrough handling, gallery/map rows (`#&gid=`) are skipped.
@@ -93,7 +101,7 @@ Any OpenAI-compatible `/chat/completions` (OpenAI, Ollama, llama.cpp, vLLM, Open
 guides larger than `chunkChars`. Browser needs the endpoint to allow CORS or go through server `/ai/chat`; Android calls it directly.
 
 ## Known gaps / next steps
-1. GameFAQs search ranking/paging; image maps (needs an `image` GuideContent kind + binary proxying); HTML guides.
+1. GameFAQs image maps (needs an `image` GuideContent kind + binary proxying); HTML guides.
 2. Neoseeker markup/multi-page guides; Zelda Dungeon.
 3. Library UX: search/filter, re-download, storage quota.
 4. HTML reader polish (TOC extraction, in-guide search) and text reader in-guide search.

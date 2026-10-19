@@ -24,6 +24,8 @@ export interface Game {
   title: string;
   platform?: string;
   url: string;
+  /** Release year (or "TBA") when the site lists one. */
+  year?: string;
 }
 
 export type GuideFormat = 'txt' | 'html' | 'pdf' | 'image' | 'video';
@@ -43,6 +45,10 @@ export interface GuideRef {
   size?: string;
   format: GuideFormat;
   url: string;
+  /** Ranking (optional, higher is better): provider-computed from listing signals; ContentService sorts by it and picks top guides. */
+  score?: number;
+  /** Site badges behind the score, e.g. "Most Recommended", "Highest Rated". */
+  badges?: string[];
 }
 
 export type GuideContent =

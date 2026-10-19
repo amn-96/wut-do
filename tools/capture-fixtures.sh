@@ -7,6 +7,7 @@ F=packages/core/test/fixtures; mkdir -p $F/gamefaqs $F/neoseeker
 S=${SERVER:-http://127.0.0.1:8787}
 cap() { enc=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1],safe=''))" "$1"); curl -s -o "$2" -w "$1 -> %{http_code}\n" "$S/api/v1/proxy?url=$enc"; sleep 8; }
 cap "https://gamefaqs.gamespot.com/search?game=chrono+trigger" $F/gamefaqs/search.html
+cap "https://gamefaqs.gamespot.com/search_advanced?game=chrono+trigger" $F/gamefaqs/search-products.html
 cap "https://gamefaqs.gamespot.com/snes/563538-chrono-trigger/faqs" $F/gamefaqs/faqs.html
 cap "https://gamefaqs.gamespot.com/snes/563538-chrono-trigger/faqs/55027" $F/gamefaqs/guide.html
 cap "https://www.neoseeker.com/api_proxy/itemtitles/?keywords=chrono+trigger&type_filter%5B0%5D=Game&callback=display_products" $F/neoseeker/search.json.html
