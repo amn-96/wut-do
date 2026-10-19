@@ -1,72 +1,81 @@
-import { type Game, type GuideRef, ProxyHttpClient, createProviders, detectToc, splitBlocks, summarizeGuide, RetroAchievementsClient, type RaGameProgress } from '@guide-shelf/core';
+import { ContentService, type Game, type GuideRef, type ProviderId, ProxyHttpClient, RetroAchievementsClient, type RaGameProgress, type ViewDoc, createProviders, toViewDoc } from '@guide-shelf/core';
 import { useMemo, useState } from 'react';
-import { useSettings } from './settings';
+import { IndexedDbGuideStore } from './idbStore';
+import { Library } from './Library';
+import { Reader } from './Reader';
+import { type Settings, useSettings } from './settings';
 
-type Tab = 'guides' | 'achievements' | 'settings';
+type Tab = 'guides' | 'library' | 'achievements' | 'settings';
 
 export function App() {
   const [settings, setSettings] = useSettings();
   const [tab, setTab] = useState<Tab>('guides');
   const http = useMemo(() => new ProxyHttpClient(settings.serverUrl), [settings.serverUrl]);
-  const providers = useMemo(() => createProviders(http), [http]);
+  const service = useMemo(() => new ContentService(createProviders(http), new IndexedDbGuideStore()), [http]);
 
   return (
     <div className="app">
       <nav>
-        {(['guides', 'achievements', 'settings'] as Tab[]).map((t) => (
+        {(['guides', 'library', 'achievements', 'settings'] as Tab[]).map((t) => (
           <button key={t} className={t === tab ? 'on' : ''} onClick={() => setTab(t)}>{t}</button>
         ))}
       </nav>
-      {tab === 'guides' && <Guides providers={providers} settings={settings} />}
+      {tab === 'guides' && <Guides service={service} settings={settings} />}
+      {tab === 'library' && <LibraryTab service={service} settings={settings} />}
       {tab === 'achievements' && <Achievements http={http} settings={settings} />}
       {tab === 'settings' && <SettingsPane settings={settings} setSettings={setSettings} />}
     </div>
   );
 }
 
-function Guides({ providers, settings }: { providers: ReturnType<typeof createProviders>; settings: ReturnType<typeof useSettings>[0] }) {
-  const [pid, setPid] = useState(providers[0]!.id);
+function useGuard() {
+  const [err, setErr] = useState('');
+  const guard = async (fn: () => Promise<void>) => { setErr(''); try { await fn(); } catch (e) { setErr(String((e as Error).message ?? e)); } };
+  return { err, guard };
+}
+
+interface Open { ref: GuideRef; doc: ViewDoc }
+
+function LibraryTab({ service, settings }: { service: ContentService; settings: Settings }) {
+  const [open, setOpen] = useState<Open | null>(null);
+  const { err, guard } = useGuard();
+  if (open) return <Reader doc={open.doc} title={open.ref.title} settings={settings} onBack={() => setOpen(null)} />;
+  return <>{err && <p className="err">{err}</p>}<Library service={service} onOpen={(ref) => guard(async () => setOpen({ ref, doc: toViewDoc(await service.getGuide(ref)) }))} /></>;
+}
+
+function Guides({ service, settings }: { service: ContentService; settings: Settings }) {
+  const sources = service.sources();
+  const [pid, setPid] = useState<ProviderId>(sources[0]!.id);
   const [q, setQ] = useState('');
   const [games, setGames] = useState<Game[]>([]);
-  const [guides, setGuides] = useState<GuideRef[]>([]);
-  const [text, setText] = useState<string | null>(null);
-  const [summary, setSummary] = useState('');
-  const [err, setErr] = useState('');
-  const provider = providers.find((p) => p.id === pid)!;
+  const [guides, setGuides] = useState<GuideRef[] | null>(null);
+  const [open, setOpen] = useState<Open | null>(null);
+  const [busy, setBusy] = useState(false);
+  const { err, guard } = useGuard();
+  const run = (fn: () => Promise<void>) => { setBusy(true); return guard(fn).finally(() => setBusy(false)); };
 
-  const guard = async (fn: () => Promise<void>) => { setErr(''); try { await fn(); } catch (e) { setErr(String((e as Error).message ?? e)); } };
-
-  if (text !== null) {
-    const toc = detectToc(text);
-    const blocks = splitBlocks(text);
-    return (
-      <div>
-        <button onClick={() => { setText(null); setSummary(''); }}>← back</button>{' '}
-        <button onClick={() => guard(async () => setSummary(await summarizeGuide(settings.ai, text)))}>Summarize (AI)</button>
-        {err && <p className="err">{err}</p>}
-        {summary && <pre className="summary">{summary}</pre>}
-        <details><summary>Contents ({toc.length})</summary><ul>{toc.map((t) => <li key={t.line} style={{ marginLeft: (t.level - 1) * 12 }}>{t.title}</li>)}</ul></details>
-        <article style={{ fontSize: settings.fontSize }}>
-          {blocks.map((b, i) => b.type === 'prose' ? <p key={i}>{b.text}</p> : <pre key={i}>{b.text}</pre>)}
-        </article>
-      </div>
-    );
-  }
+  if (open) return <Reader doc={open.doc} title={open.ref.title} settings={settings} onBack={() => setOpen(null)} />;
 
   return (
     <div>
-      <form onSubmit={(e) => { e.preventDefault(); guard(async () => { setGuides([]); setGames(await provider.searchGames(q)); }); }}>
-        <select value={pid} onChange={(e) => setPid(e.target.value as typeof pid)}>{providers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>{' '}
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search games" /> <button>Search</button>
+      <form onSubmit={(e) => { e.preventDefault(); run(async () => { setGuides(null); setGames(await service.searchGames(pid, q)); }); }}>
+        <select value={pid} onChange={(e) => setPid(e.target.value as ProviderId)}>{sources.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>{' '}
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search games" /> <button disabled={busy}>Search</button>
       </form>
+      {busy && <p>Loading… (first request to a site can take 10s+)</p>}
       {err && <p className="err">{err}</p>}
-      {guides.length === 0 && <ul>{games.map((g) => <li key={g.id}><a href="#" onClick={(e) => { e.preventDefault(); guard(async () => setGuides(await provider.listGuides(g))); }}>{g.title}</a> <small>{g.platform}</small></li>)}</ul>}
-      {guides.length > 0 && <><button onClick={() => setGuides([])}>← games</button><ul>{guides.map((g) => <li key={g.id}><a href="#" onClick={(e) => { e.preventDefault(); guard(async () => { const c = await provider.fetchGuide(g); if (c.kind === 'txt') setText(c.text); else setErr('HTML guides not wired in web prototype yet'); }); }}>{g.title}</a> <small>{g.format}</small></li>)}</ul></>}
+      {!guides && <ul>{games.map((g) => <li key={g.id}><a href="#" onClick={(e) => { e.preventDefault(); run(async () => setGuides(await service.listGuides(g))); }}>{g.title}</a> <small>{g.platform}</small></li>)}</ul>}
+      {guides && <>
+        <button onClick={() => setGuides(null)}>← games</button>
+        {guides.length === 0 && <p>No guides listed for this game.</p>}
+        <ul>{guides.map((g) => <li key={g.id}><a href="#" onClick={(e) => { e.preventDefault(); run(async () => setOpen({ ref: g, doc: toViewDoc(await service.getGuide(g)) })); }}>{g.title}</a>{' '}
+          <small>{[g.platform, g.author, g.size, g.format].filter(Boolean).join(' · ')}</small></li>)}</ul>
+      </>}
     </div>
   );
 }
 
-function Achievements({ http, settings }: { http: ProxyHttpClient; settings: ReturnType<typeof useSettings>[0] }) {
+function Achievements({ http, settings }: { http: ProxyHttpClient; settings: Settings }) {
   const [gameId, setGameId] = useState('');
   const [data, setData] = useState<RaGameProgress | null>(null);
   const [err, setErr] = useState('');

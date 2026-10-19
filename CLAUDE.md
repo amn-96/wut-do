@@ -1,0 +1,26 @@
+# Guide Shelf
+
+Game-guide reader. Fetches guides from external sites (GameFAQs, Neoseeker, Zelda Dungeon), caches them, and shows them in a
+readable form. Target is an Android app (Capacitor); the current web UI is a stand-in. Test device not available yet.
+
+## Goals
+- Fetch guides/content from external sites and display them readable, especially text-heavy GameFAQs/Neoseeker guides.
+- Fetched guides are cached; stub a friendly "offline guide list" for managing downloaded content.
+- Stretch: detect the game on the top screen. Stretch: Steam guide integration (needs API + user auth).
+
+## In scope now
+Architecture plus guide retrieval and display, anything provable in a basic web UI. Not Android/native work.
+
+## Architecture
+- One folder per site under `packages/core/src/providers/<site>/`: that site's scraping and its viewing/rendering quirks live
+  there and nowhere else.
+- Every site exposes the same `GuideProvider` contract and returns the same normalized content types. All sites flow through one
+  central content layer (search, list, fetch, cache, library) in core; the frontend only talks to that layer.
+- Logic goes in `packages/core` (no platform deps; network only via `HttpClient`). `packages/web` is a thin shell; `packages/server`
+  is an optional stateless helper (browser-backed fetching for Cloudflare, proxy, yt-dlp).
+- Details: `docs/ARCHITECTURE.md` (fetching findings), `docs/FIXTURES.md`, `docs/BACKEND_API.md`.
+
+## Constraints
+- Cloudflare sites need real Chromium; curl/fetch get 403. Be gentle with request rate: serialize per host, cache aggressively.
+- Fixtures in `packages/core/test/fixtures/` are gitignored third-party content; provider tests skip when absent.
+- `npm test`, `npm run typecheck`. Run Chromium server with `CHROMIUM_PATH=/path npm run dev:server`.

@@ -1,4 +1,4 @@
-import type { HttpClient } from '../types';
+import type { HttpClient } from '../../types';
 
 const BASE = 'https://retroachievements.org/API';
 

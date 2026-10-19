@@ -1,28 +1,37 @@
-import { looksBlocked, parseHtml, resolveUrl } from '../html';
-import { type Game, type GuideContent, type GuideProvider, type GuideRef, type HttpClient, ProviderError } from '../types';
+import { parseHtml, resolveUrl } from '../../html';
+import { type Game, type GuideContent, type GuideProvider, type GuideRef, type HttpClient, ProviderError } from '../../types';
+import { fetchDoc, fetchText } from '../shared';
 
 const BASE = 'https://gamefaqs.gamespot.com';
 
 /**
  * Selectors verified against real pages (test/fixtures/gamefaqs, captured 2026-10-01).
- * Fetching needs a real browser engine (Cloudflare): see docs/ARCHITECTURE.md. Known open issue: search via a plain
- * GET to /search?game= sometimes returns the empty "popular games" page; results appeared reliably only when the search
- * form was submitted in-page. The HttpClient may need a "submit form" capability for search.
+ * Fetching needs a real browser engine (Cloudflare): see docs/ARCHITECTURE.md. Search is a plain GET to /search?game=; it is
+ * reliable once the host is warmed (server BrowserFetcher loads the homepage first, verified cold and warm 2026-10-19). A
+ * degraded page is still detected and retried in searchGames, so no form-submit capability is needed.
  */
 export class GameFaqsProvider implements GuideProvider {
   readonly id = 'gamefaqs' as const;
   readonly name = 'GameFAQs';
   constructor(private http: HttpClient) {}
 
-  private async page(url: string) {
-    const res = await this.http.get(url);
-    if (looksBlocked(res.status, res.text)) throw new ProviderError(this.id, 'blocked', `blocked (${res.status}) at ${url}`);
-    if (res.status >= 400) throw new ProviderError(this.id, 'http', `HTTP ${res.status} at ${url}`);
-    return parseHtml(res.text);
+  private page(url: string) {
+    return fetchDoc(this.http, this.id, url);
   }
 
   async searchGames(query: string): Promise<Game[]> {
-    const doc = await this.page(`${BASE}/search?game=${encodeURIComponent(query)}`);
+    const url = `${BASE}/search?game=${encodeURIComponent(query)}`;
+    // A degraded page (empty "popular games" list, no results and no "No results were found" notice) means a cold or half-cleared
+    // session, not an empty search. Retry once before reporting it, so callers never mistake it for "no such game".
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const text = await fetchText(this.http, this.id, url);
+      const out = this.parseSearch(await parseHtml(text));
+      if (out.length > 0 || /No results were found/i.test(text)) return out;
+    }
+    throw new ProviderError(this.id, 'parse', 'search page came back degraded (no results and no "no results" notice)');
+  }
+
+  private parseSearch(doc: Document): Game[] {
     const out: Game[] = [];
     for (const row of Array.from(doc.querySelectorAll('.search_result'))) {
       const a = row.querySelector('.sr_name a[href]');
@@ -39,15 +48,20 @@ export class GameFaqsProvider implements GuideProvider {
     for (const li of Array.from(doc.querySelectorAll('ol.gf_guides > li'))) {
       const a = li.querySelector('a.bold[href]');
       const href = a?.getAttribute('href') ?? '';
-      const m = href.match(/\/faqs\/(\d+)$/);
+      const m = href.match(/\/faqs\/(\d+)$/); // "/map/<id>-slug" rows (image maps) are not handled yet
       if (!a || !m) continue;
       const platform = li.getAttribute('data-platform');
+      const meta = li.querySelector('.meta.rec, .meta.float_r')?.textContent ?? '';
       out.push({
         provider: this.id,
         id: m[1]!,
         gameId: game.id,
         title: [a.textContent?.trim(), platform && `(${platform})`].filter(Boolean).join(' '),
         author: li.querySelector('a.link_color')?.textContent?.trim(),
+        platform: platform || undefined,
+        section: li.closest('.body')?.previousElementSibling?.textContent?.trim() || undefined,
+        updated: li.querySelector('.guide_date')?.getAttribute('title') || undefined,
+        size: meta.match(/\b\d+KB\b/)?.[0],
         format: 'txt', // HTML/image guide rows not seen in fixtures yet
         url: resolveUrl(href, BASE),
       });

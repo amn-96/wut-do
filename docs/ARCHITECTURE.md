@@ -29,7 +29,8 @@ clearance cookie, so page 2..N cost one plain navigation each. Further observati
 - Send the previous same-site page as `Referer`; a direct hit on a guide page was challenged, the same page reached from the list passed.
 - Challenge redirect can drop the original query string; re-request after clearing.
 - Repeated fast requests re-trigger challenges (~30 requests in a few minutes got everything challenged). Serialize per host, add delays, cache aggressively.
-- Search is the weak spot: `GET /search?game=` often returns the empty "popular games" page; results appeared reliably when the form was submitted in-page.
+- GameFAQs search via GET returned the empty "popular games" page on cold sessions; with the homepage warm-up it was reliable in repeated cold and warm runs (2026-10-19).
+- Neoseeker's challenge page is titled "Security check" (not "Just a moment"); both are treated as challenges.
 
 `HttpClient` therefore has two real implementations, same core code on top:
 1. **Server `BrowserFetcher`** (built): Playwright/Chromium on the server, behind `/api/v1/proxy`. Used by the web prototype.
@@ -60,10 +61,30 @@ needs native-feeling long-list scrolling at scale; a native Kotlin reader screen
 - Use a content blocker list in the WebView (EasyList) rather than a proxy.
 - Offline store: Room-equivalent (SQLite via Capacitor plugin) + saved HTML as single files with inlined assets.
 
+## Content flow
+```
+frontend (web now, Capacitor later)
+   |  talks only to
+ContentService   core/src/content/service.ts   search / listGuides / getGuide, result TTL cache, offline library
+   |  GuideStore (interface)                    downloaded guides: IndexedDB (web), SQLite/filesystem later
+   |  GuideProvider (interface)
+providers/<site>/   one folder per site: scraping + any site-specific cleanup
+   |  HttpClient (interface)                    ProxyHttpClient -> server BrowserFetcher (Chromium) today
+toViewDoc()      core/src/content/view.ts      GuideContent -> ViewDoc (text blocks + TOC, or sandboxed html) for any UI
+```
+Fetching a guide always saves it, so "cached" and "downloaded" are the same thing; the Library tab is the offline guide list.
+New site = new folder under `providers/` + one line in `createProviders` (core/src/index.ts).
+
 ## Providers
 Contract: `GuideProvider { searchGames, listGuides, fetchGuide }` in `core/src/types.ts`.
-- GameFAQs: selectors **verified against real fixtures** (search results, guide list, multi-chunk TXT guide); search via GET is flaky (see Fetching).
-- Neoseeker, Zelda Dungeon: stubs. Zelda Dungeon is a wiki, likely WebView + save-offline, not scraping.
+- GameFAQs: verified live and on fixtures (search, list with section/size/date, multi-chunk TXT guide). Search is a plain GET; it is reliable
+  once the host is warmed, and a degraded page (no results, no "No results were found" notice) is retried once then reported as an error.
+  Gaps: `/map/<id>` image pages and HTML/image guides are not handled (list skips them); search page 1 is relevance-poor (SNES *Chrono Trigger*
+  was not in the first 20 results for "chrono trigger"; `&page=N` paginates but ordering is odd), so results need paging or re-ranking.
+- Neoseeker: verified live and on fixtures. Search uses the site's own JSONP endpoint `/api_proxy/itemtitles/` (the `/?q=` form is ignored
+  server side). Games `/<slug>/`, list `/<slug>/faqs/`, TXT guides are one page (`#faqtxt pre`). Newer games have no `/faqs/` (404 -> empty list).
+  Gaps: markup (`#markupfaq`) guides are untested, no multi-page walkthrough handling, gallery/map rows (`#&gid=`) are skipped.
+- Zelda Dungeon: stub. It is a wiki, likely WebView + save-offline, not scraping.
 - RetroAchievements: real, uses documented `API_GetGameInfoAndUserProgress` / `API_GetGameList` with user key.
 - YouTube: server `/media/resolve` via yt-dlp. Client side not wired.
 
@@ -72,10 +93,10 @@ Any OpenAI-compatible `/chat/completions` (OpenAI, Ollama, llama.cpp, vLLM, Open
 guides larger than `chunkChars`. Browser needs the endpoint to allow CORS or go through server `/ai/chat`; Android calls it directly.
 
 ## Known gaps / next steps
-1. Neoseeker provider (fixture `search.html` captured; real search is a form on `/` with `q`+`searchby`), multi-page HTML saving; Zelda Dungeon.
-   Make GameFAQs search reliable (form-submit flow).
-2. Offline library storage + saved guides.
-3. HTML reader (sandboxed iframe/WebView, TOC extraction, in-guide search).
-4. YouTube client + player UI.
-5. Capacitor project + native HTTP + secure storage.
-6. RA game-id lookup by title (console list filter).
+1. GameFAQs search ranking/paging; image maps (needs an `image` GuideContent kind + binary proxying); HTML guides.
+2. Neoseeker markup/multi-page guides; Zelda Dungeon.
+3. Library UX: search/filter, re-download, storage quota.
+4. HTML reader polish (TOC extraction, in-guide search) and text reader in-guide search.
+5. YouTube client + player UI.
+6. Capacitor project + native HTTP + secure storage.
+7. RA game-id lookup by title (console list filter).

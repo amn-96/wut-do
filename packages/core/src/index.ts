@@ -8,12 +8,16 @@ export { GameFaqsProvider } from './providers/gamefaqs';
 export { NeoseekerProvider } from './providers/neoseeker';
 export { ZeldaDungeonProvider } from './providers/zeldadungeon';
 export * from './providers/retroachievements';
+export * from './content/store';
+export * from './content/service';
+export * from './content/view';
 
 import type { GuideProvider, HttpClient } from './types';
 import { GameFaqsProvider } from './providers/gamefaqs';
 import { NeoseekerProvider } from './providers/neoseeker';
 import { ZeldaDungeonProvider } from './providers/zeldadungeon';
 
+/** Registry of site folders. Add a new site here and nowhere else. */
 export function createProviders(http: HttpClient): GuideProvider[] {
   return [new GameFaqsProvider(http), new NeoseekerProvider(http), new ZeldaDungeonProvider(http)];
 }

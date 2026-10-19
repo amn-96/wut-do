@@ -1,5 +1,5 @@
-import type { Game, GuideContent, GuideProvider, GuideRef, HttpClient } from '../types';
-import { ProviderError } from '../types';
+import type { Game, GuideContent, GuideProvider, GuideRef, HttpClient } from '../../types';
+import { ProviderError } from '../../types';
 
 /**
  * STUB. Zelda Dungeon is a wiki, not a guide index: "search" is a game->wiki-root mapping and

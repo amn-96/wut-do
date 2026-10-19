@@ -1,7 +1,6 @@
 #!/bin/bash
 # Capture real pages through the running dev server (headless Chromium) into packages/core/test/fixtures (gitignored).
-# Be gentle: Cloudflare re-challenges quickly when hit repeatedly. GameFAQs search is flaky via GET; if search.html has no
-# ".search_result" blocks, save it by submitting the search form in a real browser instead.
+# Be gentle: Cloudflare re-challenges quickly when hit repeatedly (8s between requests).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 F=packages/core/test/fixtures; mkdir -p $F/gamefaqs $F/neoseeker
@@ -10,4 +9,7 @@ cap() { enc=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.a
 cap "https://gamefaqs.gamespot.com/search?game=chrono+trigger" $F/gamefaqs/search.html
 cap "https://gamefaqs.gamespot.com/snes/563538-chrono-trigger/faqs" $F/gamefaqs/faqs.html
 cap "https://gamefaqs.gamespot.com/snes/563538-chrono-trigger/faqs/55027" $F/gamefaqs/guide.html
-cap "https://www.neoseeker.com/?q=chrono+trigger&searchby=games" $F/neoseeker/search.html
+cap "https://www.neoseeker.com/api_proxy/itemtitles/?keywords=chrono+trigger&type_filter%5B0%5D=Game&callback=display_products" $F/neoseeker/search.json.html
+cap "https://www.neoseeker.com/chrono-trigger/faqs/" $F/neoseeker/faqs.html
+cap "https://www.neoseeker.com/chrono-trigger/faqs/3085264-enemy-ai.html" $F/neoseeker/guide.html
+cap "https://www.neoseeker.com/chrono-trigger/faqs/26242-f.html" $F/neoseeker/guide-large.html

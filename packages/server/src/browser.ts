@@ -39,7 +39,7 @@ const lastOk = new Map<string, string>();
 // degraded page (GameFAQs search returns its empty "popular games" page), so each host is warmed up once like a real visit.
 const warmed = new Set<string>();
 
-const isChallenge = (title: string) => /Just a moment|Attention Required/i.test(title);
+const isChallenge = (title: string) => /Just a moment|Attention Required|Security check/i.test(title);
 
 export interface BrowserResponse { status: number; text: string; url: string }
 

@@ -10,5 +10,5 @@ export function resolveUrl(href: string, base: string): string {
 }
 
 export function looksBlocked(status: number, text: string): boolean {
-  return status === 403 || status === 429 || /cf-chl|Just a moment|Attention Required/i.test(text.slice(0, 4000));
+  return status === 403 || status === 429 || /cf-chl|Just a moment|Attention Required|<title>Security check/i.test(text.slice(0, 4000));
 }

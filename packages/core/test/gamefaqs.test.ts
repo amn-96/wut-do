@@ -30,6 +30,7 @@ describe.skipIf(!HAVE)('GameFaqsProvider (real fixtures)', () => {
     const g = guides.find((x) => x.id === '17035');
     expect(g?.author).toBe('Phoenix_1911');
     expect(g?.title).toContain('SNES');
+    expect(g).toMatchObject({ platform: 'SNES', size: '463KB', updated: '05/13/2003', section: 'Full Game Guides' });
   });
 
   it('joins all <pre> chunks of a guide', async () => {
@@ -40,5 +41,33 @@ describe.skipIf(!HAVE)('GameFaqsProvider (real fixtures)', () => {
       expect(c.text.length).toBeGreaterThan(400_000); // ~10 chunks of ~50KB, not just the first
       expect(c.text).toContain('Chrono Trigger DS FAQ/Walkthrough');
     }
+  });
+});
+
+describe('GameFaqsProvider search degradation', () => {
+  const html = (body: string) => `<html><body>${body}</body></html>`;
+  const seq = (...pages: string[]): HttpClient & { n: number } => {
+    const c = { n: 0, async get(url: string) { return { status: 200, text: pages[Math.min(c.n++, pages.length - 1)]!, url }; } };
+    return c;
+  };
+  const degraded = html('<div class="popular">Popular games</div>');
+  const none = html('<p>No results were found for your search for "zzz". Please check your spelling</p>');
+
+  it('treats the explicit no-results notice as an empty result without retrying', async () => {
+    const http = seq(none);
+    expect(await new GameFaqsProvider(http).searchGames('zzz')).toEqual([]);
+    expect(http.n).toBe(1);
+  });
+
+  it('retries a degraded page once, then succeeds', async () => {
+    const ok = html('<div class="search_result"><div class="sr_name"><a href="/snes/563538-chrono-trigger">Chrono Trigger</a></div></div>');
+    const http = seq(degraded, ok);
+    const games = await new GameFaqsProvider(http).searchGames('chrono');
+    expect(games.map((g) => g.id)).toEqual(['snes/563538']);
+    expect(http.n).toBe(2);
+  });
+
+  it('throws when the page stays degraded', async () => {
+    await expect(new GameFaqsProvider(seq(degraded)).searchGames('chrono')).rejects.toThrow(/degraded/);
   });
 });

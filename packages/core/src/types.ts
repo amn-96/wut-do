@@ -33,7 +33,14 @@ export interface GuideRef {
   id: string;
   gameId: string;
   title: string;
+  /** Stamped by ContentService so the offline list can group by game. */
+  gameTitle?: string;
   author?: string;
+  /** Optional listing metadata a UI can show. */
+  platform?: string;
+  section?: string;
+  updated?: string;
+  size?: string;
   format: GuideFormat;
   url: string;
 }
@@ -55,6 +62,7 @@ export class ProviderError extends Error {
     public provider: ProviderId,
     public code: 'blocked' | 'parse' | 'http' | 'config',
     message: string,
+    public status?: number,
   ) {
     super(message);
   }
