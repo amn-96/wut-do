@@ -1,0 +1,92 @@
+import type { GuideRef, ProviderId, SavedAsset } from '../types';
+
+/** A spot in a guide: the source line for text guides, page index plus fraction scrolled through it for site HTML. */
+export interface ReadingPosition { line?: number; page?: number; frac?: number }
+
+export interface Bookmark {
+  id: string;
+  /** Nearest heading at the spot ("2-O: Magus' Castle", page title), or a line/percent fallback. */
+  label: string;
+  pos: ReadingPosition;
+  createdAt: number;
+}
+
+/** A downloaded guide and the user's reading state in it. The body lives in `GuideStore`, keyed by `key` (`<provider>:<guide id>`). */
+export interface SavedGuide {
+  key: string;
+  ref: GuideRef;
+  savedAt: number;
+  bytes: number;
+  lastReadAt?: number;
+  position?: ReadingPosition;
+  /** Text guides: rewrap instead of as authored. */
+  reflow?: boolean;
+  bookmarks: Bookmark[];
+}
+
+export interface GameSource { provider: ProviderId; gameId: string }
+
+/**
+ * Everything the app knows about one game; the unit of the library, of export/import and of the home grid. Small (no guide
+ * bodies), so it is loaded whole and saved whole.
+ */
+export interface GameRecord {
+  /** `gameKey` of the first source. */
+  key: string;
+  title: string;
+  platform?: string;
+  /** The game's ids on each site it was found on. */
+  sources: GameSource[];
+  /** Cover art: where it came from and/or the saved image. Empty until art is scraped. */
+  art?: { url?: string; image?: SavedAsset };
+  meta: { year?: string };
+  guides: SavedGuide[];
+  /** Key of the guide read last; resuming opens it at its `position`. */
+  lastGuide?: string;
+  pinned: boolean;
+  finished: boolean;
+  /** Filled by the RetroAchievements integration. */
+  achievements?: Record<string, unknown>;
+}
+
+/** Persistence seam for game records (web: IndexedDB). */
+export interface GameStore {
+  all(): Promise<GameRecord[]>;
+  put(game: GameRecord): Promise<void>;
+  remove(key: string): Promise<void>;
+}
+
+export class MemoryGameStore implements GameStore {
+  private m = new Map<string, GameRecord>();
+  async all() { return structuredClone([...this.m.values()]); }
+  async put(g: GameRecord) { this.m.set(g.key, structuredClone(g)); }
+  async remove(key: string) { this.m.delete(key); }
+}
+
+export const gameKey = (ref: Pick<GuideRef, 'provider' | 'gameId'>) => `${ref.provider}:${ref.gameId}`;
+
+export const newGame = (ref: GuideRef): GameRecord => ({
+  key: gameKey(ref), title: ref.gameTitle ?? ref.gameId, platform: ref.platform, sources: [{ provider: ref.provider, gameId: ref.gameId }],
+  meta: {}, guides: [], pinned: false, finished: false,
+});
+
+/** Library filter rule: case-insensitive substring of the game title. */
+export const matchesGame = (title: string, filter: string) => title.toLowerCase().includes(filter.trim().toLowerCase());
+
+export interface LibraryGame extends GameRecord {
+  /** Most recent of the guides' last-read (or saved, if never opened) times. */
+  lastActivity: number;
+}
+
+const recent = (g: SavedGuide) => g.lastReadAt ?? g.savedAt;
+
+/**
+ * Games that have saved guides. Pinned games first, then by most recent reading. Guides within a game: last read first.
+ * `filter` matches the game title; content search stays inside a guide.
+ */
+export function groupLibrary(games: GameRecord[], filter = ''): LibraryGame[] {
+  return games
+    .filter((g) => g.guides.length > 0 && matchesGame(g.title, filter))
+    .map((g) => ({ ...g, guides: [...g.guides].sort((a, b) => recent(b) - recent(a)), lastActivity: Math.max(...g.guides.map(recent)) }))
+    .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.lastActivity - a.lastActivity);
+}

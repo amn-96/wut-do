@@ -1,8 +1,9 @@
 import type { FetchGuideOptions, Game, GuideContent, GuideProvider, GuideRef, HttpClient, ProviderId } from '../types';
 import { ProviderError } from '../types';
 import { type AssetLimits, DEFAULT_ASSET_LIMITS, fetchAssets, imageUrls } from './assets';
-import { type Bookmark, type LibraryGame, MemoryShelfStore, type Shelf, type ShelfStore, emptyShelf, groupLibrary } from './shelf';
-import { type GuideStore, type LibraryEntry, MemoryGuideStore } from './store';
+import { type Backup, mergeGame } from './backup';
+import { type Bookmark, type GameRecord, type GameStore, type LibraryGame, MemoryGameStore, type ReadingPosition, type SavedGuide, gameKey, groupLibrary, newGame } from './game';
+import { type GuideStore, MemoryGuideStore } from './store';
 
 export const guideKey = (ref: Pick<GuideRef, 'provider' | 'id'>) => `${ref.provider}:${ref.id}`;
 
@@ -17,8 +18,8 @@ export interface ContentServiceOptions {
   /** Used to save guides' images for offline reading. Without `getBytes`, guides are saved text-only. */
   http?: HttpClient;
   assetLimits?: Partial<AssetLimits>;
-  /** Pins, finished games, last-read times, bookmarks. */
-  shelf?: ShelfStore;
+  /** Game records: saved guides, reading state, bookmarks, pins. */
+  games?: GameStore;
 }
 
 /**
@@ -33,15 +34,15 @@ export class ContentService {
   private now: () => number;
   private http?: HttpClient;
   private limits: AssetLimits;
-  private shelfStore: ShelfStore;
-  private shelf?: Promise<Shelf>;
+  private gameStore: GameStore;
+  private games?: Promise<Map<string, GameRecord>>;
 
   constructor(private providers: GuideProvider[], private store: GuideStore = new MemoryGuideStore(), opts: ContentServiceOptions = {}) {
     this.ttl = opts.listTtlMs ?? 10 * 60_000;
     this.now = opts.now ?? Date.now;
     this.http = opts.http;
     this.limits = { ...DEFAULT_ASSET_LIMITS, ...opts.assetLimits };
-    this.shelfStore = opts.shelf ?? new MemoryShelfStore();
+    this.gameStore = opts.games ?? new MemoryGameStore();
   }
 
   sources(): Array<{ id: ProviderId; name: string }> {
@@ -76,7 +77,7 @@ export class ContentService {
     const key = guideKey(ref);
     if (!opts.refresh) {
       const hit = await this.store.get(key);
-      if (hit) return hit.content;
+      if (hit) return hit;
     }
     const pending = this.inflight.get(key) ?? this.download(ref, key, opts).finally(() => this.inflight.delete(key));
     this.inflight.set(key, pending);
@@ -90,48 +91,97 @@ export class ContentService {
     if (urls.length && http?.getBytes) {
       content.assets = await fetchAssets({ getBytes: (u) => http.getBytes!(u) }, urls, this.limits, (d, t) => opts.onProgress?.(d, t, 'images'));
     }
-    await this.store.put({ key, ref, content, savedAt: this.now(), bytes: byteLength(content) });
+    await this.store.put(key, content);
+    await this.update(gameKey(ref), (game) => {
+      const prev = game.guides.find((g) => g.key === key);
+      game.guides = [...game.guides.filter((g) => g !== prev), { bookmarks: [], ...prev, key, ref, savedAt: this.now(), bytes: byteLength(content) }];
+    }, ref);
     return content;
   }
 
-  // ---- offline guide list ----
-  library(): Promise<LibraryEntry[]> { return this.store.list().then((l) => l.sort((a, b) => b.savedAt - a.savedAt)); }
-  /** Saved guides grouped by game: pinned first, then most recently read. `filter` matches game titles. */
-  async libraryGames(filter = ''): Promise<LibraryGame[]> { return groupLibrary(await this.store.list(), await this.state(), filter); }
-  isSaved(ref: GuideRef): Promise<boolean> { return this.store.get(guideKey(ref)).then(Boolean); }
+  // ---- offline guide list and per-game state ----
+  /** Every saved guide, newest download first. */
+  async library(): Promise<SavedGuide[]> { return [...(await this.records()).values()].flatMap((g) => g.guides).sort((a, b) => b.savedAt - a.savedAt); }
+  /** Games with saved guides: pinned first, then most recently read. `filter` matches game titles. */
+  async libraryGames(filter = ''): Promise<LibraryGame[]> { return groupLibrary([...(await this.records()).values()], filter); }
+  async isSaved(ref: GuideRef): Promise<boolean> { return !!(await this.savedGuide(guideKey(ref))); }
+  async savedGuide(key: string): Promise<SavedGuide | undefined> { return (await this.find(key))?.guide; }
   async removeSaved(key: string): Promise<void> {
     await this.store.remove(key);
-    await this.mutate((s) => { delete s.lastRead[key]; delete s.bookmarks[key]; });
+    const game = (await this.find(key))?.game;
+    if (game) await this.update(game.key, (g) => { g.guides = g.guides.filter((x) => x.key !== key); if (g.lastGuide === key) delete g.lastGuide; });
   }
   async clearLibrary(): Promise<void> {
-    for (const e of await this.store.list()) await this.store.remove(e.key);
-    await this.mutate((s) => { s.lastRead = {}; s.bookmarks = {}; });
+    const games = await this.records();
+    for (const game of games.values()) {
+      for (const g of game.guides) await this.store.remove(g.key);
+      await this.gameStore.remove(game.key);
+    }
+    games.clear();
   }
+  async libraryBytes(): Promise<number> { return (await this.library()).reduce((n, g) => n + g.bytes, 0); }
 
-  // ---- shelf: reading history, pins, completion, bookmarks ----
-  markRead(key: string): Promise<void> { return this.mutate((s) => { s.lastRead[key] = this.now(); }); }
-  setPinned(gameKey: string, on: boolean): Promise<void> { return this.mutate((s) => { s.pinned = toggle(s.pinned, gameKey, on); }); }
-  setFinished(gameKey: string, on: boolean): Promise<void> { return this.mutate((s) => { s.finished = toggle(s.finished, gameKey, on); }); }
-  async bookmarks(key: string): Promise<Bookmark[]> { return [...((await this.state()).bookmarks[key] ?? [])]; }
+  markRead(key: string): Promise<void> { return this.updateGuide(key, (g, game) => { g.lastReadAt = this.now(); game.lastGuide = key; }); }
+  savePosition(key: string, position: ReadingPosition): Promise<void> { return this.updateGuide(key, (g) => { g.position = position; }); }
+  setReflow(key: string, on: boolean): Promise<void> { return this.updateGuide(key, (g) => { g.reflow = on; }); }
+  setPinned(game: string, on: boolean): Promise<void> { return this.update(game, (g) => { g.pinned = on; }); }
+  setFinished(game: string, on: boolean): Promise<void> { return this.update(game, (g) => { g.finished = on; }); }
+  async bookmarks(key: string): Promise<Bookmark[]> { return [...((await this.savedGuide(key))?.bookmarks ?? [])]; }
   async addBookmark(key: string, b: Pick<Bookmark, 'label' | 'pos'>): Promise<Bookmark> {
     const bm: Bookmark = { ...b, id: `${this.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, createdAt: this.now() };
-    await this.mutate((s) => { s.bookmarks[key] = [...(s.bookmarks[key] ?? []), bm]; });
+    await this.updateGuide(key, (g) => { g.bookmarks.push(bm); });
     return bm;
   }
-  removeBookmark(key: string, id: string): Promise<void> {
-    return this.mutate((s) => {
-      const left = (s.bookmarks[key] ?? []).filter((b) => b.id !== id);
-      if (left.length) s.bookmarks[key] = left; else delete s.bookmarks[key];
-    });
+  removeBookmark(key: string, id: string): Promise<void> { return this.updateGuide(key, (g) => { g.bookmarks = g.bookmarks.filter((b) => b.id !== id); }); }
+
+  // ---- backup ----
+  /** The given games (all when omitted) with their guide bodies. Settings and credentials are not included. */
+  async exportGames(keys?: string[]): Promise<Backup> {
+    const games = [...(await this.records()).values()].filter((g) => !keys || keys.includes(g.key));
+    const exported = [];
+    for (const game of games) {
+      const content: Record<string, GuideContent> = {};
+      for (const g of game.guides) content[g.key] = (await this.store.get(g.key))!;
+      exported.push({ game: structuredClone(game), content });
+    }
+    return { format: 'guide-shelf-backup', version: 1, exportedAt: this.now(), games: exported };
+  }
+  /** Merges a backup in (`mergeGame`); guide bodies are only taken when the file's copy is new or newer. Returns the games touched. */
+  async importBackup(backup: Backup): Promise<number> {
+    const games = await this.records();
+    for (const { game, content } of backup.games) {
+      const mine = games.get(game.key);
+      for (const g of game.guides) {
+        const have = mine?.guides.find((x) => x.key === g.key);
+        if (!have || g.savedAt > have.savedAt) await this.store.put(g.key, content[g.key]!);
+      }
+      const merged = mine ? mergeGame(mine, game) : game;
+      games.set(merged.key, merged);
+      await this.gameStore.put(merged);
+    }
+    return backup.games.length;
   }
 
-  private state(): Promise<Shelf> { return (this.shelf ??= this.shelfStore.load().then((s) => emptyShelf(s))); }
-  private async mutate(fn: (s: Shelf) => void): Promise<void> {
-    const s = await this.state();
-    fn(s);
-    await this.shelfStore.save(s);
+  private records(): Promise<Map<string, GameRecord>> { return (this.games ??= this.gameStore.all().then((l) => new Map(l.map((g) => [g.key, g])))); }
+  private async find(guide: string) {
+    for (const game of (await this.records()).values()) {
+      const found = game.guides.find((g) => g.key === guide);
+      if (found) return { game, guide: found };
+    }
   }
-  async libraryBytes(): Promise<number> { return (await this.store.list()).reduce((n, e) => n + e.bytes, 0); }
+  /** Edits a game record and saves it; a game seen for the first time is created from `ref`. */
+  private async update(key: string, fn: (g: GameRecord) => void, ref?: GuideRef): Promise<void> {
+    const games = await this.records();
+    const game = games.get(key) ?? (ref ? newGame(ref) : undefined);
+    if (!game) return;
+    fn(game);
+    games.set(key, game);
+    await this.gameStore.put(game);
+  }
+  private async updateGuide(key: string, fn: (g: SavedGuide, game: GameRecord) => void): Promise<void> {
+    const found = await this.find(key);
+    if (found) await this.update(found.game.key, (game) => fn(game.guides.find((g) => g.key === key)!, game));
+  }
 
   private provider(id: ProviderId): GuideProvider {
     const p = this.providers.find((x) => x.id === id);
@@ -147,5 +197,3 @@ export class ContentService {
     return value;
   }
 }
-
-const toggle = (list: string[], k: string, on: boolean) => (on ? [...new Set([...list, k])] : list.filter((x) => x !== k));

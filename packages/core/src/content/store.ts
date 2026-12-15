@@ -1,30 +1,18 @@
-import type { GuideContent, GuideRef } from '../types';
-
-/** A downloaded guide. `key` is `<provider>:<guide id>`. */
-export interface LibraryEntry {
-  key: string;
-  ref: GuideRef;
-  savedAt: number;
-  bytes: number;
-}
-
-export interface StoredGuide extends LibraryEntry { content: GuideContent }
+import type { GuideContent } from '../types';
 
 /**
- * Persistence seam for downloaded guides, so the same ContentService runs on web (IndexedDB) and Android (SQLite/filesystem).
- * `list` must not load guide bodies: the offline guide list renders from it.
+ * Persistence seam for downloaded guide bodies (large: text, pages, images), keyed by guide key, so the same ContentService runs on
+ * web (IndexedDB) and Android (SQLite/filesystem). What is saved and how it was read lives in the game record.
  */
 export interface GuideStore {
-  get(key: string): Promise<StoredGuide | undefined>;
-  put(entry: StoredGuide): Promise<void>;
+  get(key: string): Promise<GuideContent | undefined>;
+  put(key: string, content: GuideContent): Promise<void>;
   remove(key: string): Promise<void>;
-  list(): Promise<LibraryEntry[]>;
 }
 
 export class MemoryGuideStore implements GuideStore {
-  private m = new Map<string, StoredGuide>();
+  private m = new Map<string, GuideContent>();
   async get(key: string) { return this.m.get(key); }
-  async put(e: StoredGuide) { this.m.set(e.key, e); }
+  async put(key: string, c: GuideContent) { this.m.set(key, c); }
   async remove(key: string) { this.m.delete(key); }
-  async list() { return [...this.m.values()].map(({ content: _c, ...meta }) => meta); }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ContentService, MemoryShelfStore, type Game, type GuideProvider, type GuideRef, type HttpClient, guideKey, imageUrls, localizeImages, toViewDoc } from '../src';
+import { ContentService, MemoryGameStore, type Game, type GuideProvider, type GuideRef, type HttpClient, guideKey, imageUrls, localizeImages, toViewDoc } from '../src';
 
 const game: Game = { provider: 'neoseeker', id: 'g', title: 'Game', url: 'https://x/g/' };
 const ref: GuideRef = { provider: 'neoseeker', id: '1', gameId: 'g', title: 'Walkthrough', format: 'txt', url: 'https://x/g/faqs/1-a.html' };
@@ -68,9 +68,9 @@ describe('library shelf', () => {
   const setup = () => {
     let t = 1000;
     const provider: GuideProvider = { ...fake().provider, async fetchGuide(g) { return { kind: 'txt', text: `text of ${g.id}` }; } };
-    const shelf = new MemoryShelfStore();
-    const svc = new ContentService([provider], undefined, { now: () => (t += 10), shelf });
-    return { svc, shelf, provider };
+    const games = new MemoryGameStore();
+    const svc = new ContentService([provider], undefined, { now: () => (t += 10), games });
+    return { svc, games, provider };
   };
 
   it('groups by game, pinned first, then most recently read', async () => {
@@ -89,8 +89,8 @@ describe('library shelf', () => {
     expect(await svc.libraryGames('zelda')).toEqual([]);
   });
 
-  it('keeps bookmarks per guide, persists the shelf, and forgets a deleted guide', async () => {
-    const { svc, shelf, provider } = setup();
+  it('keeps bookmarks per guide, persists game records, and forgets a deleted guide', async () => {
+    const { svc, games, provider } = setup();
     await svc.getGuide(r('1', 'ct', 'CT'));
     const a = await svc.addBookmark('neoseeker:1', { label: "Magus' Castle", pos: { line: 4210 } });
     await svc.addBookmark('neoseeker:1', { label: 'Page 3', pos: { page: 2, frac: 0.4 } });
@@ -99,11 +99,11 @@ describe('library shelf', () => {
     expect((await svc.bookmarks('neoseeker:1')).map((b) => b.pos)).toEqual([{ page: 2, frac: 0.4 }]);
     await svc.markRead('neoseeker:1');
     // a new service over the same stores sees the same state
-    const again = new ContentService([provider], undefined, { shelf });
+    const again = new ContentService([provider], undefined, { games });
     expect((await again.bookmarks('neoseeker:1')).length).toBe(1);
     await svc.removeSaved('neoseeker:1');
-    expect((await shelf.load())!.bookmarks).toEqual({});
-    expect((await shelf.load())!.lastRead).toEqual({});
+    expect((await games.all())[0]!.guides).toEqual([]);
+    expect((await games.all())[0]!.lastGuide).toBeUndefined();
   });
 
   it('re-download replaces the copy only on success', async () => {
