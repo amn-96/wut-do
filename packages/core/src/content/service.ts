@@ -4,6 +4,7 @@ import { type AssetLimits, DEFAULT_ASSET_LIMITS, fetchAssets, imageUrls, sizeIma
 import { type Backup, mergeGame } from './backup';
 import { type Bookmark, type GameRecord, type GameStore, type LibraryGame, MemoryGameStore, type ReadingPosition, type SavedGuide, gameKey, groupLibrary, newGame } from './game';
 import { type GuideStore, MemoryGuideStore } from './store';
+import { type ViewDoc, toViewDoc } from './view';
 
 export const guideKey = (ref: Pick<GuideRef, 'provider' | 'id'>) => `${ref.provider}:${ref.id}`;
 
@@ -139,6 +140,12 @@ export class ContentService {
   private setDownloads(change: Partial<DownloadState>) {
     this.downloadState = { ...this.downloadState, ...change };
     this.listeners.forEach((l) => l());
+  }
+
+  /** The guide as a reader shows it: saved or freshly downloaded content, adjusted by its provider's `view` hook. */
+  async view(ref: GuideRef, opts: { refresh?: boolean } & FetchGuideOptions = {}): Promise<ViewDoc> {
+    const doc = toViewDoc(await this.getGuide(ref, opts));
+    return this.provider(ref.provider).view?.(doc) ?? doc;
   }
 
   private async download(ref: GuideRef, key: string, opts: FetchGuideOptions): Promise<GuideContent> {

@@ -16,6 +16,8 @@ export type ViewDoc = (
 ) & {
   /** Saved images by original URL. A reader swaps these in for the remote URLs (see `localizeImages`). */
   assets?: Record<string, SavedAsset>;
+  /** The provider's stylesheet, applied by the reader's frame at display time so saved guides pick up CSS fixes. */
+  css?: string;
 };
 
 export function toViewDoc(c: GuideContent): ViewDoc {

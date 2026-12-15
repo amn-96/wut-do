@@ -1,6 +1,6 @@
 import { App as AppPlugin } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
-import { ContentService, type FetchGuideOptions, type GuideRef, ProxyHttpClient, type SavedGuide, type ViewDoc, createProviders, guideKey, toViewDoc } from '@guide-shelf/core';
+import { ContentService, type FetchGuideOptions, type GuideRef, ProxyHttpClient, type SavedGuide, type ViewDoc, createProviders, guideKey } from '@guide-shelf/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { IdleDim, useBurnInShift } from './burnin';
 import { createDeviceHttp } from './deviceHttp';
@@ -41,7 +41,7 @@ export function App() {
   }, [subScreen]);
 
   const openGuide = async (ref: GuideRef, opts?: FetchGuideOptions) => {
-    const doc = toViewDoc(await service.getGuide(ref, opts));
+    const doc = await service.view(ref, opts);
     returnY.current = window.scrollY;
     window.scrollTo(0, 0);
     setOpen({ ref, doc, saved: await service.savedGuide(guideKey(ref)) });

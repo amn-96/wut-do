@@ -55,18 +55,18 @@ export function Reader({ doc, saved, title, guideKey, service, settings, setSett
       {doc.kind === 'text' ? (
         <TextReader doc={doc} fontSize={settings.fontSize} initial={initial} reflow={saved?.reflow ?? false} onReflow={(on) => service.setReflow(guideKey, on)} onPosition={save} chrome={chrome} jump={jump} />
       ) : doc.kind === 'pages' ? (
-        <PagedReader pages={pages} fontSize={settings.fontSize} mode={settings.pageMode} setMode={(pageMode) => setSettings({ ...settings, pageMode })} initial={initial} onPosition={save} chrome={chrome} jump={jump} />
+        <PagedReader pages={pages} css={doc.css} fontSize={settings.fontSize} mode={settings.pageMode} setMode={(pageMode) => setSettings({ ...settings, pageMode })} initial={initial} onPosition={save} chrome={chrome} jump={jump} />
       ) : doc.kind === 'image' ? (
         <ImageReader images={doc.images} urls={urls} chrome={chrome} />
       ) : (
-        <HtmlReader html={html} fontSize={settings.fontSize} initial={initial} onPosition={save} chrome={chrome} jump={jump} />
+        <HtmlReader html={html} css={doc.css} fontSize={settings.fontSize} initial={initial} onPosition={save} chrome={chrome} jump={jump} />
       )}
     </div>
   );
 }
 
 /** Single-page site HTML with in-guide find. Navigation is the author's own TOC links inside the page. */
-function HtmlReader({ html, fontSize, initial, onPosition, chrome, jump }: { html: string; fontSize: number; initial?: Position; onPosition: (p: Position) => void; chrome: Chrome; jump?: Jump }) {
+function HtmlReader({ html, css, fontSize, initial, onPosition, chrome, jump }: { html: string; css?: string; fontSize: number; initial?: Position; onPosition: (p: Position) => void; chrome: Chrome; jump?: Jump }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const marks = useRef<HTMLElement[]>([]);
   const restored = useRef(false);
@@ -93,7 +93,7 @@ function HtmlReader({ html, fontSize, initial, onPosition, chrome, jump }: { htm
   return (
     <>
       <ReaderBar chrome={chrome} find={{ total, index: cur, onQuery, onStep: (d) => show(wrap(cur + d, total)) }} />
-      <HtmlFrame html={html} fontSize={fontSize} frameRef={frame} onReady={onReady} />
+      <HtmlFrame html={html} css={css} fontSize={fontSize} frameRef={frame} onReady={onReady} />
     </>
   );
 }

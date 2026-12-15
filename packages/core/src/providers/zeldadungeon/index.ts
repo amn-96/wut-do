@@ -1,3 +1,4 @@
+import type { ViewDoc } from '../../content/view';
 import { resolveUrl } from '../../html';
 import { type FetchGuideOptions, type Game, type GuideContent, type GuidePage, type GuideProvider, type GuideRef, type HttpClient, ProviderError } from '../../types';
 import { fetchDoc, fetchDocRetrying, sleep } from '../shared';
@@ -46,6 +47,14 @@ export class ZeldaDungeonProvider implements GuideProvider {
       guides.push({ ...base, id: path.replace(/^\/|\/$/g, ''), title: a.textContent?.trim() || url, section: 'More guides', url });
     }
     return guides;
+  }
+
+  /** Guides saved before the stylesheet moved to display time start with their own baked `<style>`; drop it so only the current CSS applies. */
+  view(doc: ViewDoc): ViewDoc {
+    const unbake = (html: string) => html.replace(/^<style>[\s\S]*?<\/style>/, '');
+    if (doc.kind === 'html') return { ...doc, html: unbake(doc.html), css: ZD_CSS };
+    if (doc.kind === 'pages') return { ...doc, pages: doc.pages.map((p) => ({ ...p, html: unbake(p.html) })), css: ZD_CSS };
+    return doc;
   }
 
   async fetchArtUrl(ref: GuideRef): Promise<string | undefined> {
@@ -147,7 +156,7 @@ function cleanPage(doc: Document, url: string, root: string, intro?: 'intro'): s
     if (!href.startsWith('#') && !/^(javascript|mailto):/i.test(href)) a.setAttribute('href', absolute(href, url));
   }
   body.querySelectorAll('p').forEach((p) => { if (!p.childNodes.length) p.remove(); });
-  return `<style>${ZD_CSS}</style>${body.innerHTML.replace(/<!--[\s\S]*?-->/g, '').trim()}`;
+  return body.innerHTML.replace(/<!--[\s\S]*?-->/g, '').trim();
 }
 
 /** Absolute URL; the site's own `http://` links are upgraded (the hub only fetches https). */

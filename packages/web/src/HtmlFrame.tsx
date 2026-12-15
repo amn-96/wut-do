@@ -101,8 +101,10 @@ function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
  * Untrusted site HTML in a sandboxed iframe: scripts never run (no allow-scripts). allow-same-origin lets this component size the
  * frame to its content (so the page scrolls as one) and intercept link clicks. External links open in a new tab.
  */
-export function HtmlFrame({ html, fontSize, onLink, onReady, frameRef }: {
+export function HtmlFrame({ html, css: providerCss, fontSize, onLink, onReady, frameRef }: {
   html: string;
+  /** The guide provider's stylesheet (`ViewDoc.css`). */
+  css?: string;
   fontSize: number;
   /** Return true when the reader handled the link (in-guide navigation). */
   onLink?: (href: string) => boolean;
@@ -119,7 +121,7 @@ export function HtmlFrame({ html, fontSize, onLink, onReady, frameRef }: {
   // Font size is applied in place (below), so changing it does not reload the frame and lose find marks or position.
   const font = useRef(fontSize);
   const [zoomed, setZoomed] = useState<{ src: string; alt: string }>();
-  const srcDoc = useMemo(() => `<!doctype html><meta charset="utf-8"><base target="_blank"><style>${css(font.current)}</style>${deferImages(html)}`, [html]);
+  const srcDoc = useMemo(() => `<!doctype html><meta charset="utf-8"><base target="_blank"><style>${css(font.current)}</style>${providerCss ? `<style>${providerCss}</style>` : ''}${deferImages(html)}`, [html, providerCss]);
 
   useEffect(() => {
     const frame = ref.current;

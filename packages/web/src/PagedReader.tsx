@@ -15,8 +15,9 @@ export type PageMode = 'contents' | 'scroll';
  * Multi-page guide. "contents": table of contents, then one page at a time with prev/next. "scroll": every page joined into one
  * continuous document with a jump-to menu that follows the reading position. Links between pages stay inside the guide.
  */
-export function PagedReader({ pages, fontSize, mode, setMode, initial, onPosition, chrome, jump }: {
+export function PagedReader({ pages, css, fontSize, mode, setMode, initial, onPosition, chrome, jump }: {
   pages: GuidePage[];
+  css?: string;
   fontSize: number;
   mode: PageMode;
   setMode: (m: PageMode) => void;
@@ -195,7 +196,7 @@ export function PagedReader({ pages, fontSize, mode, setMode, initial, onPositio
           },
         }}
       />
-      {mode === 'scroll' && <HtmlFrame html={joined} fontSize={fontSize} onLink={onLink} frameRef={frame} />}
+      {mode === 'scroll' && <HtmlFrame html={joined} css={css} fontSize={fontSize} onLink={onLink} frameRef={frame} />}
       {mode === 'contents' && page === null && (
         <div className="toc">
           <p><small>{pages.length} pages</small></p>
@@ -213,7 +214,7 @@ export function PagedReader({ pages, fontSize, mode, setMode, initial, onPositio
         <>
           {pager}
           <h2 className="page-title">{pages[page]!.title}</h2>
-          <HtmlFrame html={pages[page]!.html} fontSize={fontSize} onLink={onLink} frameRef={frame} />
+          <HtmlFrame html={pages[page]!.html} css={css} fontSize={fontSize} onLink={onLink} frameRef={frame} />
           {pager}
         </>
       )}

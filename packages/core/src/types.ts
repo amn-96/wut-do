@@ -1,3 +1,5 @@
+import type { ViewDoc } from './content/view';
+
 export type ProviderId = 'gamefaqs' | 'neoseeker' | 'zeldadungeon' | 'retroachievements' | 'youtube';
 
 export interface HttpResponse {
@@ -109,6 +111,8 @@ export interface GuideProvider {
   fetchGuide(ref: GuideRef, opts?: FetchGuideOptions): Promise<GuideContent>;
   /** Absolute URL of the game's box/cover art on the site's game page, for the game one of its guides belongs to. Sites without art omit this. */
   fetchArtUrl?(ref: GuideRef): Promise<string | undefined>;
+  /** Display-time adjustments to a guide this provider produced (its stylesheet, cleanup of older saves). Saved content is never rewritten. */
+  view?(doc: ViewDoc): ViewDoc;
 }
 
 export class ProviderError extends Error {

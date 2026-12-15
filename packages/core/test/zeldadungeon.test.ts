@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ContentService, type HttpClient, ZeldaDungeonProvider, imageSize, imageUrls, localizeImages, toViewDoc } from '../src';
+import { ContentService, type HttpClient, MemoryGuideStore, ZeldaDungeonProvider, guideKey, imageSize, imageUrls, localizeImages, toViewDoc } from '../src';
 
 const fx = (n: string) => readFileSync(new URL(`./fixtures/zeldadungeon/${n}`, import.meta.url), 'utf8');
 const pages: Record<string, string> = {};
@@ -89,7 +89,7 @@ describe.skipIf(!HAVE)('ZeldaDungeonProvider (real fixtures)', () => {
       expect(html).toContain('New in this section');
       expect(html).toContain('class="scrn cols-2"');
       expect(html).toContain('Optional: Korok Seeds');
-      expect(html).toContain('<style>');
+      expect(html).not.toContain('<style>'); // the stylesheet is applied at display time
       expect(html).not.toMatch(/<script|<iframe|onclick|<!--|<p><\/p>/);
       expect(html).not.toContain('Chapter 2 –'); // chapter list repeated on every page
       expect(html).toContain('#c1_7'); // but this chapter's own step list stays
@@ -166,6 +166,22 @@ describe.skipIf(!HAVE)('ZeldaDungeonProvider (real fixtures)', () => {
       const html = await single(`${B}/${name}/`, fx(`${name}.html`));
       expect(html).toContain('walkthrough');
       expect(html).not.toMatch(SITE_COLOUR);
+    });
+
+    it('the stylesheet comes with the view; a guide saved with its old baked style shows only the current one', async () => {
+      const svc = new ContentService([provider()]);
+      const ref = { provider: 'zeldadungeon' as const, gameId: 'x', id: 'x', title: 'x', format: 'html' as const, url: `${B}/x-walkthrough/` };
+      pages[ref.url] = fx('botw-shrines.html');
+      const fresh = await svc.view(ref);
+      if (fresh.kind !== 'html') throw new Error('expected html');
+      expect(fresh.html).not.toContain('<style>');
+      expect(fresh.css).toContain('--zd-dim');
+
+      const store = new MemoryGuideStore();
+      await store.put(guideKey(ref), { kind: 'html', html: '<style>.summary{background:#fffbe6}</style><p>hi</p>', baseUrl: ref.url });
+      const old = new ContentService([provider()], store);
+      const saved = await old.view(ref);
+      expect(saved).toMatchObject({ kind: 'html', html: '<p>hi</p>', css: fresh.css });
     });
 
     it('strips colour attributes and painting declarations but keeps layout', async () => {

@@ -1,7 +1,7 @@
 /**
  * The site's own walkthrough CSS (themes/zi5/css/walkthroughs.css) paints cream cards and brown picture frames for a light page.
  * This is the same layout re-expressed with the reader's colours (card and line are mixed from its text and background), so it holds on every reader theme.
- * It ships inside each page's HTML (the reader frame is a separate document that loads no site CSS).
+ * It reaches the reader as `ViewDoc.css` (the frame is a separate document that loads no site CSS), applied when a guide is shown, not stored with it.
  */
 export const ZD_CSS = `
 :root { --zd-card: color-mix(in srgb, var(--reader-fg) 9%, var(--reader-bg)); --zd-line: color-mix(in srgb, var(--reader-fg) 22%, var(--reader-bg)); --zd-dim: color-mix(in srgb, var(--reader-fg) 80%, var(--reader-bg)); }
