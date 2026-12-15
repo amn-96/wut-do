@@ -65,6 +65,15 @@ Hand-rolled CSS stays for now.
    node (150 DOM nodes); rewrap tree cached so toggling back is a swap. Cold start 1.7 s; scrolling p95 7 ms at 1x/4x/6x; panel open no long
    tasks. Remaining miss: the first rewrap toggle (about 1.3 s at 4x, 2.2 s at 6x); fix by grouping prose runs or building the tree incrementally.
    (2) icons/toggles alignment not started.
+   (3) Visual pass (device feedback 2026-12-14). Pick one style from the mockups (`docs/mockups/styles.html`) first, then:
+   - Home: only the library grid scrolls. The header is a fixed bar and "+ Add Game" floats over the grid. The header is too tall for a
+     landscape handheld; make it compact.
+   - Overall look is basic, not the glass/Material You blend in DESIGN.md. The reader looks locked to the amber color cast.
+   - One selector style app-wide. Settings' theme picker differs from every other control, and the segmented pill is busy and
+     disliked; replace both.
+   - The reader top bar is out of step with the rest of the app. Tapping the text should toggle it, like a media player.
+   - Reader scrollbar: when chapters are detected, holding the scrollbar drags between chapters.
+   - Try alternate glyphs for the reader's side-panel button.
 6. **Architecture decision (flagged)**: leaning toward a Flutter port for a native feel (M3, smooth lists, D-pad focus). Gate before any
    porting: (1) the Capacitor app works end to end on device, (2) strong functional tests in core (providers on real fixtures, text
    reader logic, data model, backup, fetch fallback) that act as the port's spec, (3) profiling numbers from phase 5. HTML guides and
