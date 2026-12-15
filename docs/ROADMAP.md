@@ -1,6 +1,6 @@
 # Roadmap
 
-What is next, in priority order. Design and findings live in `docs/ARCHITECTURE.md`; parked ideas in `docs/feature_ideas.md`.
+What is next, in priority order. Design lives in `docs/ARCHITECTURE.md`, measurements in `docs/findings/`; parked ideas in `docs/feature_ideas.md`.
 Update this file when an item is done or the order changes.
 
 ## Done
@@ -39,13 +39,13 @@ Order (decided 2026-12-14): working app with the planned sources first, then UI 
 Hand-rolled CSS stays for now.
 
 3. **Device fetching** (built, partly verified on the Duo): hidden WebView for Cloudflare hosts, `CapacitorHttp` otherwise, server fallback, Settings fetch mode and fetch log.
-   Cloudflare passes on device, but the system WebView aborts the app after several consecutive page loads (multi-page wiki walkthroughs); see ARCHITECTURE.md "Device findings".
+   Cloudflare passes on device, but the system WebView aborts the app after several consecutive page loads (multi-page wiki walkthroughs); see ARCHITECTURE.md "Fetching" and `docs/findings/`.
    Watching (2026-12-14): the Duo only offers "Android System WebView" (AOSP `com.android.webview` 133), which hits a fatal
    dangling-raw_ptr check; Play Store WebView builds (e.g. Pixel) likely don't. Workaround on the Duo: Fetch mode "Server only".
    Fix if it persists or other handhelds show it: run the fetch WebView in its own process so a crash only drops the fetcher and the
    server fallback takes over. Then re-run the Neoseeker HTML / wiki / gallery checks and the interactive-challenge overlay.
 3b. **Paired scraping hub**: built 2026-12-14, tested on a Debian VPS. `packages/server` is the Docker app `guide-shelf-hub` (README: Hub; design and
-   datacenter-IP results in `docs/ARCHITECTURE.md`): Bearer API keys on every endpoint (rotation list, constant-time compare), failed-auth throttle, per-key and per-IP rate
+   datacenter-IP results in `docs/findings/2026-12-cloudflare.md`): Bearer API keys on every endpoint (rotation list, constant-time compare), failed-auth throttle, per-key and per-IP rate
    limits, allowlist plus public-IP-only fetches (SSRF), AI/media allowlists, CORS list, no secrets in logs, lazy Chromium with the sandbox on, non-root/read-only/no caps.
    App: Settings > Server API key (sent by `ProxyHttpClient`; not in backups). Result: GameFAQs passes from the datacenter IP, **Neoseeker does not** (interactive Cloudflare
    challenge never clears), so a VPS hub covers GameFAQs only. Home-server test: everything passes, including 5 consecutive wiki pages.
@@ -82,6 +82,12 @@ Deferred: right-stick scrolling of the bottom screen while a game runs on the to
   image still toggles; the zoom lightbox is phase 4).
 - The near-full-storage warning no longer lists biggest / least-recent guides; delete from a game's menu (it shows the game's size).
 - Delete has no undo yet (phase 9).
+
+## Android hardening (not done)
+- API keys (AI, RA) and the hub key in Android Keystore via a secure-storage plugin, not localStorage (backups never include settings).
+- Content blocker list (EasyList) in the WebView rather than a proxy.
+- Translation only opt-in or ML Kit-free (the audited app's ML Kit pulls Google telemetry libs).
+- Offline store: SQLite via a Capacitor plugin, saved HTML as single files with inlined assets.
 
 ## Smaller follow-ups
 - HTML guide bookmarks show "N% through"; label them from the nearest heading or author anchor.
