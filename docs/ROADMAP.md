@@ -36,6 +36,10 @@ Target is landscape retro handhelds (AYN Thor, Retroid Pocket Duo): the guide on
 Spec: `docs/APP_GUIDING_PRINCIPLES.md` (product), `docs/DESIGN.md` (visual). Phases 0-2 done; phases 0-3 = viable standalone app on device.
 
 3. **Device fetching**: hidden WebView for Cloudflare hosts, plain native HTTP otherwise, server as fallback. App works without the Mac.
+3a. **Device feedback (2026-12-14, phase 2 build)**: (1) noticeable lag/jank opening drawers and scrolling; root-cause with a
+   WebView profile before fixing (suspects: one DOM node per guide line on 10k+ line guides, scroll handlers setting React state,
+   blur/shadows, timers). (2) Icons and toggles misaligned across the reader and app: icons are the Material Symbols font (ligatures),
+   controls are hand-rolled CSS styled after M3; fix alignment or move to a component library (e.g. Material Web).
 4. **Gamepad**: D-pad focus navigation app-wide, button glyphs, X/Y hotkeys, reader D-pad/L/R scroll.
 5. **Sources**: Neoseeker ranking, GameFAQs HTML guides, Zelda Dungeon (+ image lightbox: tap, pinch, double-tap, pan), source
    order/enable settings.
