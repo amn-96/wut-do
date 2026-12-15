@@ -31,6 +31,8 @@ Deferred: right stick scrolling on the bottom screen independent of the top scre
 
 For images in html guides like zelda dungeon, allow tapping to open them large on top of the text and pinch/double tap to zoom, one finger navigation to pan (typical touch screen image controls).
 
+OLED burn-in protection: these handhelds use OLED panels and a guide can sit on screen for hours next to a game. No bright element may stay static for long: reader chrome (header, side panel, progress bar) auto-hides after inactivity, static UI drifts by a few pixels over time, and the screen dims after a configurable idle period (any input restores it). Dark backgrounds avoid pure-white large areas.
+
 In the reader, options should include a screen brightness applying only to the screen that the reader is on, only within the game companion app (like an ebook reader).
 
 

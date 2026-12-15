@@ -31,6 +31,7 @@ Spec: `docs/APP_GUIDING_PRINCIPLES.md` (product), `docs/DESIGN.md` (visual). Pha
 2. **Home + reader per principles**: no rail; game grid with art (scraped from the guide's site, grey name tile fallback); "+ Add Game"
    pill opens search; tap game = resume; game menu (long-press / overflow / X) with bookmarks; reader side options panel (left/right,
    pinnable, hides on scroll) with contents, bookmarks, text, backgrounds, per-screen brightness (native).
+   OLED burn-in protection: chrome auto-hides when idle (incl. the progress hairline), small periodic pixel shift, idle dim.
 3. **Device fetching**: hidden WebView for Cloudflare hosts, plain native HTTP otherwise, server as fallback. App works without the Mac.
 4. **Gamepad**: D-pad focus navigation app-wide, button glyphs, X/Y hotkeys, reader D-pad/L/R scroll.
 5. **Sources**: Neoseeker ranking, GameFAQs HTML guides, Zelda Dungeon (+ image lightbox: tap, pinch, double-tap, pan), source
