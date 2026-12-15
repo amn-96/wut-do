@@ -69,7 +69,7 @@ export class ZeldaDungeonProvider implements GuideProvider {
     if (!chapters.length) return { kind: 'html', html: cleanPage(rootDoc, ref.url, root), baseUrl: ref.url };
     const pages: GuidePage[] = [{ title: 'Introduction', url: ref.url, html: cleanPage(rootDoc, ref.url, root, 'intro') }];
     for (const [i, chapter] of chapters.entries()) {
-      await sleep(this.opts.pageDelayMs ?? 1500);
+      await sleep(this.opts.pageDelayMs ?? 500);
       const doc = await fetchDocRetrying(this.http, this.id, chapter.url, this.opts.retryDelaysMs ?? [10_000, 30_000]);
       pages.push({ title: chapter.title, url: chapter.url, html: cleanPage(doc, chapter.url, root) });
       opts.onProgress?.(i + 1, chapters.length);

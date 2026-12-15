@@ -39,6 +39,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     chromiumSandbox: env.CHROMIUM_SANDBOX !== '0',
     /** Close Chromium after this long without a request; it relaunches (with its cookies) on the next one. */
     browserIdleMs: int(env.BROWSER_IDLE_MS, 120_000),
+    /** Image fetches in flight at once per Cloudflare host (page loads stay one at a time). */
+    browserImageConcurrency: int(env.BROWSER_IMAGE_CONCURRENCY, 4),
     ytDlpBin: env.YTDLP_BIN ?? 'yt-dlp',
     maxBodyBytes: int(env.MAX_BODY_BYTES, 2 * 1024 * 1024),
     maxResponseBytes: int(env.MAX_RESPONSE_BYTES, 25 * 1024 * 1024),
@@ -46,8 +48,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     browserTimeoutMs: int(env.BROWSER_TIMEOUT_MS, 90_000),
     aiTimeoutMs: int(env.AI_TIMEOUT_MS, 120_000),
     /** Token buckets: sustained requests per minute and burst size, applied per key and per client IP. */
-    ratePerMin: int(env.RATE_PER_MIN, 60),
-    rateBurst: int(env.RATE_BURST, 30),
+    ratePerMin: int(env.RATE_PER_MIN, 3000),
+    rateBurst: int(env.RATE_BURST, 1000),
     /** Failed authentications allowed per IP in a 10 minute window before that IP gets 429. */
     authFailuresPer10Min: int(env.AUTH_FAILURES_PER_10_MIN, 10),
   };

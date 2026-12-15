@@ -10,6 +10,7 @@ Update this file when an item is done or the order changes.
   bookmarks.
 - Offline library: guides saved with their images, grouped by game (last read first), pins, finished games, re-download, storage use
   and warning.
+- Download speed (#7, `docs/findings/2026-12-download-speed.md`): hub images fetched in-page, 4 per host (ALttP 74-82 s to 19-20 s); hub rate-limit defaults raised; ZD page delay 0.5 s. Needs a hub redeploy (by hand) and a Duo check of the WebView path.
 - Background downloads (#6): `ContentService.enqueue(ref)` queues guides, one at a time, in memory only (lost if the WebView is killed);
   Add Game stays put, the home FAB shows progress, and a saved-but-never-opened guide (`lastReadAt` unset) is badged New on its tile and in
   the game menu. Guides saved before this change and never opened show New too.

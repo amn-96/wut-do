@@ -10,7 +10,7 @@ healthcheck and uptime monitors; it reveals no version, config or dependency sta
 - `API_KEYS` (comma-separated) and/or `API_KEYS_FILE` (one key per line, `#` comments; use a Docker secret). Several keys may be valid
   at once: add the new key, move clients over, then delete the old one and restart (revocation = removing the line).
 - Keys are SHA-256 hashed and compared with `timingSafeEqual` against every configured key. Wrong or missing: `401`.
-- Rate limits are token buckets per key and per client IP (`RATE_BURST` default 30, refill `RATE_PER_MIN` default 60): `429` with
+- Rate limits are token buckets per key and per client IP (`RATE_BURST` default 1000, refill `RATE_PER_MIN` default 3000; an image-heavy guide is hundreds of requests in seconds): `429` with
   `Retry-After`. An IP with more than `AUTH_FAILURES_PER_10_MIN` (10) failed keys gets `429` for everything until it refills.
 - Client IP is the socket address, or with `TRUSTED_PROXY=<n>` the n-th entry from the right of `X-Forwarded-For`. Set it to the number of
   reverse proxies in front, otherwise all clients share the proxy's address and one bucket.
@@ -27,16 +27,16 @@ healthcheck and uptime monitors; it reveals no version, config or dependency sta
 | `PROXY_ALLOW_HOSTS`, `BROWSER_HOSTS` | the guide/image hosts | `/proxy` allowlist; the Cloudflare subset fetched with Chromium |
 | `AI_ALLOW_BASE_URLS` | empty (endpoint off) | exact base URLs `/ai/chat` may call |
 | `MEDIA_ALLOW_HOSTS` | YouTube hosts | `/media/resolve` |
-| `CHROMIUM_PATH`, `CHROMIUM_SANDBOX` (`0` = `--no-sandbox`), `BROWSER_IDLE_MS` (120000) | | Chromium starts on demand and closes when idle |
+| `CHROMIUM_PATH`, `CHROMIUM_SANDBOX` (`0` = `--no-sandbox`), `BROWSER_IDLE_MS` (120000), `BROWSER_IMAGE_CONCURRENCY` (4) | | Chromium starts on demand and closes when idle; image fetches in flight per Cloudflare host |
 | `MAX_BODY_BYTES` (2 MiB), `MAX_RESPONSE_BYTES` (25 MiB), `FETCH_TIMEOUT_MS` (30000), `BROWSER_TIMEOUT_MS` (90000), `AI_TIMEOUT_MS` (120000) | | limits |
-| `RATE_PER_MIN`, `RATE_BURST`, `AUTH_FAILURES_PER_10_MIN` | 60, 30, 10 | |
+| `RATE_PER_MIN`, `RATE_BURST`, `AUTH_FAILURES_PER_10_MIN` | 3000, 1000, 10 | |
 
 ## GET /health
 `200 {"ok":true,"ytdlp":"2025.01.01"|null,"ai":true|false}`. Authenticated; the app can use it to test a pairing.
 
 ## GET /proxy?url=<https url>[&bytes=1]
 Allowlisted GET. `bytes=1` returns the raw response body (images): for Chromium hosts that is the network response, not the rendered DOM, and an
-HTML answer to it (a challenge) comes back as `403`. Image hosts (`faqs.neoseeker.com`, `i.neoseeker.com`, `cdn.staticneo.com`) are plain fetch. Hosts in `BROWSER_HOSTS` (GameFAQs, Neoseeker, Zelda Dungeon; Cloudflare) are fetched with headless Chromium (returns rendered DOM as `text/html`, can take 3-15s on first hit per host, serialized per host); other allowlisted hosts use plain fetch.
+HTML answer to it (a challenge) comes back as `403`. Image hosts (`faqs.neoseeker.com`, `i.neoseeker.com`, `cdn.staticneo.com`) are plain fetch. Hosts in `BROWSER_HOSTS` (GameFAQs, Neoseeker, Zelda Dungeon; Cloudflare) are fetched with headless Chromium (returns rendered DOM as `text/html`, can take 3-15s on first hit per host, page loads serialized per host); `bytes=1` on those hosts is fetched from a kept-open warmed page, up to `BROWSER_IMAGE_CONCURRENCY` at once per host; other allowlisted hosts use plain fetch.
 - `400` missing/invalid url. `403 {"error":"host not allowed: <host>"}` unless the URL is plain https (default port, no credentials) on a `PROXY_ALLOW_HOSTS` host.
 - Plain fetches connect only to public addresses (loopback, private, link-local, CGNAT and mapped ranges are refused at connect time, so DNS rebinding does
   not help), follow at most 3 redirects and re-check the allowlist on each, and stop at `FETCH_TIMEOUT_MS` / `MAX_RESPONSE_BYTES`. Chromium may only navigate to allowlisted hosts and

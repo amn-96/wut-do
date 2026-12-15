@@ -105,7 +105,7 @@ origin (dead upstream, not a hotlink block); the reader hides failed images.
 
 **Zelda Dungeon** (`providers/zeldadungeon`): WordPress, Zelda only, behind Cloudflare (the hub's Chromium passes from a residential IP; images go through it with `bytes=1`). No search endpoint, so games are the
 homepage `#menu-games` entries (`/<game>-walkthrough/`, interactive maps dropped; 19 games) and `searchGames` filters them (titles omit "The Legend of Zelda", so "zelda" lists all).
-- A game page lists its chapters in the first `ul` of links one level below it. Those are the walkthrough: one `pages` guide (Introduction plus one page per chapter, 1.5 s apart, blocked pages retried), id = the game slug.
+- A game page lists its chapters in the first `ul` of links one level below it. Those are the walkthrough: one `pages` guide (Introduction plus one page per chapter, 0.5 s apart, 2026-12 download-speed measurements: no challenges at that rate, blocked pages retried), id = the game slug.
   Other one-level links on the page (BotW: shrines, side quests, korok seeds, DLC, dragon/star-fragment farming) are listed as separate single-page `html` guides. Art is the page's `og:image` (a wide banner, cropped by the 4:3 tile).
 - Body is `.content.page-content` (nav, sidebar, ads, comments and the ld+json script sit outside or are dropped). Kept: headings, lists, tables, the per-step `.summary` card (progress hearts, items, characters), tip and optional boxes, and
   the screenshot grids (`.scrn > .outwrap > img`). Dropped: scripts, iframes (YouTube), inline handlers, site colours (colour attributes, `style` declarations that paint; layout ones stay), empty `<p>`s (the site spaces with them) and the chapter list repeated above and below every chapter (the chapter's own step list stays).
@@ -135,7 +135,7 @@ GameFAQs, Neoseeker and Zelda Dungeon sit behind a Cloudflare managed challenge.
 1. **Device WebView fetcher** (`WebViewFetchPlugin.java` + `web/src/deviceHttp.ts`): one hidden full-size WebView (alpha 0, so it renders) sharing the `CookieManager` jar. Mirrors `browser.ts`: warm-up, Referer
    chaining, challenge-title polling, re-request, 800 ms per-host gap. After 15 s of challenge the WebView is raised with a Cancel bar for the user (120 s limit; written but not yet seen to work, the one
    interactive case in testing was unattended and timed out as 403). Images on Cloudflare hosts use `fetch()` inside the cleared page and return base64; other hosts (image CDNs) use `CapacitorHttp`.
-2. **Hub `BrowserFetcher`** (`ProxyHttpClient` -> `/api/v1/proxy`): Playwright/Chromium on the server.
+2. **Hub `BrowserFetcher`** (`ProxyHttpClient` -> `/api/v1/proxy`): Playwright/Chromium on the server. Page loads are one new page at a time per host. Images (`bytes=1`) run as same-origin `fetch()` inside one kept-open warmed page per host (Chromium's own network stack and cookies, kept-alive connection), up to `BROWSER_IMAGE_CONCURRENCY` (4) at once; a page per image cost ~65 ms each, now about 8-11 ms effective. Numbers: `docs/findings/2026-12-download-speed.md`.
 
 | | Device WebView | Hub Chromium |
 |---|---|---|

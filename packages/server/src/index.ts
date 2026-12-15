@@ -11,7 +11,7 @@ if (process.argv[2] === 'keygen') {
 }
 
 const config = loadConfig();
-const browser = createBrowser({ chromiumPath: config.chromiumPath, sandbox: config.chromiumSandbox, idleMs: config.browserIdleMs, allowHosts: config.proxyAllowHosts });
+const browser = createBrowser({ chromiumPath: config.chromiumPath, sandbox: config.chromiumSandbox, idleMs: config.browserIdleMs, allowHosts: config.proxyAllowHosts, imageConcurrency: config.browserImageConcurrency });
 const server = serve({ fetch: createApp(config, { browser, plain: safeGet }).fetch, port: config.port, hostname: config.host }, (address) =>
   console.log(`guide-shelf hub on http://${address.address}:${address.port} (${config.apiKeys.length} key(s), sandbox ${config.chromiumSandbox ? 'on' : 'off'})`));
 
