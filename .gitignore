@@ -7,3 +7,5 @@ fixtures/private
 packages/core/test/fixtures/
 *.tsbuildinfo
 packages/web/src/icons.woff2
+packages/server/secrets/
+packages/server/hub.env
