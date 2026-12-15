@@ -40,6 +40,10 @@ Spec: `docs/APP_GUIDING_PRINCIPLES.md` (product), `docs/DESIGN.md` (visual). Pha
    WebView profile before fixing (suspects: one DOM node per guide line on 10k+ line guides, scroll handlers setting React state,
    blur/shadows, timers). (2) Icons and toggles misaligned across the reader and app: icons are the Material Symbols font (ligatures),
    controls are hand-rolled CSS styled after M3; fix alignment or move to a component library (e.g. Material Web).
+3b. **Framework decision (flagged)**: leaning toward a Flutter port for a native feel (M3, smooth lists, D-pad focus). Gate before any
+   porting: (1) the Capacitor app works end to end on device, (2) strong functional tests in core (providers on real fixtures, text
+   reader logic, data model, backup, fetch fallback) that act as the port's spec, (3) profiling numbers from 3a, including the slowest
+   target (Snapdragon 662, RP Duo Lite class). HTML guides and Cloudflare fetching stay WebViews in any framework.
 4. **Gamepad**: D-pad focus navigation app-wide, button glyphs, X/Y hotkeys, reader D-pad/L/R scroll.
 5. **Sources**: Neoseeker ranking, GameFAQs HTML guides, Zelda Dungeon (+ image lightbox: tap, pinch, double-tap, pan), source
    order/enable settings.
