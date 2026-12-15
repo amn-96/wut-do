@@ -1,5 +1,5 @@
-import { type Match, type ViewDoc, findMatches } from '@guide-shelf/core';
-import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type Match, type ViewDoc, findMatches, lastAtOrBefore } from '@guide-shelf/core';
+import { type ReactNode, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { wrap } from './FindBar';
 import { type Chrome, ReaderBar } from './ReaderBar';
 import { stickyOffset } from './HtmlFrame';
@@ -14,6 +14,43 @@ const hangingIndent = (line: string) => {
 type TextDoc = Extract<ViewDoc, { kind: 'text' }>;
 const COLS = 80; // classic guides are hard-wrapped at 79-80 columns
 const MIN_PX = 8; // Android WebView never draws text smaller than this, whatever we ask for
+const CHUNK_LINES = 200; // items per chunk; offscreen chunks skip layout and paint (content-visibility), so a 10k-line guide costs about one screen
+const CHUNK_BLOCKS = 20;
+const MONO_LH = 1.35; // theme.css --reader-lh-mono and -prose: only seed the height guess for chunks not yet rendered
+const PROSE_LH = 1.55;
+type Hit = Match & { n: number };
+
+function highlight(text: string, hits: Hit[] | undefined, cur: number): ReactNode {
+  if (!hits) return text || ' ';
+  const out: ReactNode[] = [];
+  let pos = 0;
+  for (const m of hits) {
+    out.push(text.slice(pos, m.start), <mark key={m.n} className={m.n === cur ? 'gs-cur' : ''}>{text.slice(m.start, m.end)}</mark>);
+    pos = m.end;
+  }
+  out.push(text.slice(pos));
+  return out;
+}
+
+interface ChunkProps { doc: TextDoc; c: number; reflow: boolean; overFit: boolean; fontSize: number; prePx: (i: number) => number | undefined; height: number; hits: Map<number, Hit[]> | undefined; cur: number }
+
+/** One slice of the guide. Memoized: only chunks holding search hits re-render when the query or current match changes. */
+const Chunk = memo(({ doc, c, reflow, overFit, prePx, height, hits, cur }: ChunkProps) => {
+  const size = reflow ? CHUNK_BLOCKS : CHUNK_LINES;
+  const from = c * size;
+  const to = Math.min(from + size, reflow ? doc.blocks.length : doc.lines.length);
+  const rows: ReactNode[] = [];
+  for (let i = from; i < to; i++) {
+    if (reflow) {
+      const b = doc.blocks[i]!;
+      rows.push(b.type === 'prose' ? <p key={i} data-i={i}>{highlight(b.text, hits?.get(i), cur)}</p> : <pre key={i} data-i={i} style={{ fontSize: prePx(i) }}>{highlight(b.text, hits?.get(i), cur)}</pre>);
+    } else {
+      const line = doc.lines[i]!;
+      rows.push(<div key={i} data-i={i} style={overFit ? hangingIndent(line) : undefined}>{highlight(line, hits?.get(i), cur)}</div>);
+    }
+  }
+  return <section className="chunk" data-c={c} style={{ containIntrinsicSize: `auto ${height}px` }}>{rows}</section>;
+});
 
 /**
  * Plain-text guide. Default: exactly as authored, monospace, scaled so 80 columns fit the width at the default text size (larger
@@ -31,18 +68,20 @@ export function TextReader({ doc, fontSize, initial, reflow: initialReflow, onRe
   const topLine = useRef<number | null>(initial?.line ?? null); // null until restored, so early scroll events don't overwrite it
 
   const items = useMemo(() => (reflow ? doc.blocks.map((b) => b.text) : doc.lines), [doc, reflow]);
-  const itemOfLine = (line: number) => {
-    if (!reflow) return line;
-    let lo = 0, hi = doc.blocks.length - 1; // last block starting at or before `line`
-    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (doc.blocks[mid]!.line <= line) lo = mid; else hi = mid - 1; }
-    return lo;
-  };
+  const blockLines = useMemo(() => doc.blocks.map((b) => b.line), [doc]);
+  const itemOfLine = (line: number) => (reflow ? Math.max(0, lastAtOrBefore(blockLines, line)) : line);
+  const size = reflow ? CHUNK_BLOCKS : CHUNK_LINES;
   const matches = useMemo(() => findMatches(items, query), [items, query]);
-  const byItem = useMemo(() => {
-    const m = new Map<number, Array<Match & { n: number }>>();
-    matches.forEach((x, n) => m.set(x.item, [...(m.get(x.item) ?? []), { ...x, n }]));
-    return m;
-  }, [matches]);
+  const hitsByChunk = useMemo(() => {
+    const chunks = new Map<number, Map<number, Hit[]>>();
+    matches.forEach((x, n) => {
+      const inChunk = chunks.get(Math.floor(x.item / size)) ?? new Map<number, Hit[]>();
+      inChunk.set(x.item, [...(inChunk.get(x.item) ?? []), { ...x, n }]);
+      chunks.set(Math.floor(x.item / size), inChunk);
+    });
+    return chunks;
+  }, [matches, size]);
+  const curChunk = matches[cur] ? Math.floor(matches[cur]!.item / size) : -1;
 
   useEffect(() => {
     const el = outer.current;
@@ -53,43 +92,55 @@ export function TextReader({ doc, fontSize, initial, reflow: initialReflow, onRe
   }, []);
 
   const bar = stickyOffset;
+  // Chunks below the viewport are laid out at a guessed height until first shown, so one jump can land short: re-aim until it settles.
   const scrollToItem = (i: number) => {
-    const el = box.current?.querySelector(`[data-i="${i}"]`);
-    if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - bar() });
+    let tries = 0;
+    const aim = () => {
+      const el = box.current?.querySelector(`[data-i="${i}"]`);
+      if (!el) return;
+      const off = el.getBoundingClientRect().top - bar();
+      if (Math.abs(off) < 1) return;
+      window.scrollBy({ top: off });
+      if (++tries < 4) requestAnimationFrame(aim);
+    };
+    aim();
   };
   const step = (d: 1 | -1) => { const n = wrap(cur + d, matches.length); setCur(n); if (matches[n]) scrollToItem(matches[n]!.item); };
   const onQuery = (q: string) => { setQuery(q); setCur(0); };
   useEffect(() => { if (matches[0]) scrollToItem(matches[0].item); }, [matches]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Which of the author's sections is at the top of the screen.
+  // Entries the author gave a line for, as ascending item indexes, with their place in the full contents list.
+  const tocAt = useMemo(() => doc.toc.flatMap((e, k) => (e.line === null ? [] : [{ k, item: itemOfLine(e.line) }])), [doc, reflow]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tocItems = useMemo(() => tocAt.map((t) => t.item), [tocAt]);
+
+  // Which source line and which of the author's sections is at the top of the screen. Layout reads are a handful of rects, never one per line or entry.
   useEffect(() => {
     let raf = 0;
     const onScroll = () => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
         const i = topItem();
-        if (i !== null && topLine.current !== null) { topLine.current = reflow ? doc.blocks[i]!.line : i; onPosition({ line: topLine.current }); }
-        let at = -1;
-        doc.toc.forEach((e, k) => {
-          if (e.line === null) return;
-          const el = box.current?.querySelector(`[data-i="${itemOfLine(e.line)}"]`);
-          if (el && el.getBoundingClientRect().top <= bar() + 2) at = k;
-        });
-        setSection(at);
+        if (i === null) return;
+        if (topLine.current !== null) { topLine.current = reflow ? doc.blocks[i]!.line : i; onPosition({ line: topLine.current }); }
+        setSection(tocAt[lastAtOrBefore(tocItems, i)]?.k ?? -1);
       });
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(raf); };
-  }, [doc, reflow]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [doc, reflow, tocAt, tocItems]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** First rendered item at or below the top of the reading area (binary search; lines are in order). */
+  /** First item at or below the top of the reading area: bisect the chunks, then the items of that one chunk. */
   const topItem = (): number | null => {
-    const kids = box.current?.children;
-    if (!kids?.length) return null;
     const y = bar();
-    let lo = 0, hi = kids.length - 1;
-    while (lo < hi) { const mid = (lo + hi) >> 1; if (kids[mid]!.getBoundingClientRect().bottom <= y) lo = mid + 1; else hi = mid; }
-    return lo;
+    const firstBelow = (kids: HTMLCollection | undefined) => {
+      if (!kids?.length) return null;
+      let lo = 0, hi = kids.length - 1;
+      while (lo < hi) { const mid = (lo + hi) >> 1; if (kids[mid]!.getBoundingClientRect().bottom <= y) lo = mid + 1; else hi = mid; }
+      return lo;
+    };
+    const c = firstBelow(box.current?.children);
+    const j = c === null ? null : firstBelow(box.current!.children[c]!.children);
+    return j === null ? null : c! * size + j;
   };
 
   // At the default size, 80 columns fill the width; A+/A- scale from there.
@@ -99,7 +150,23 @@ export function TextReader({ doc, fontSize, initial, reflow: initialReflow, onRe
   const overFit = fontSize > DEFAULT_FONT || (!!width && width / (0.6 * COLS) < MIN_PX);
   // Kept blocks in rewrap shrink so their widest line fits (minus the pre's 8px padding each side) instead of scrolling sideways.
   const blockCols = useMemo(() => doc.blocks.map((b) => Math.max(...b.text.split('\n').map((l) => l.length))), [doc]);
-  const prePx = (i: number) => (width ? Math.max(7, Math.min(0.8 * fontSize, (width - 16) / (0.6 * blockCols[i]!))) : undefined);
+  const prePx = useMemo(() => (i: number) => (width ? Math.max(7, Math.min(0.8 * fontSize, (width - 16) / (0.6 * blockCols[i]!))) : undefined), [width, fontSize, blockCols]);
+
+  const chunkHeights = useMemo(() => {
+    const rowsOf = (text: string, cols: number) => Math.max(1, Math.ceil(text.length / cols));
+    const proseCols = Math.min((width || 640) - 24, 80 * 0.6 * fontSize) / (0.5 * fontSize);
+    const height = (i: number) => {
+      if (!reflow) return fitPx * MONO_LH * (overFit ? rowsOf(doc.lines[i]!, (width || 640) / (0.6 * fitPx)) : 1);
+      const b = doc.blocks[i]!;
+      if (b.type === 'pre') return b.text.split('\n').length * (prePx(i) ?? fontSize) * MONO_LH + 16 + fontSize;
+      return rowsOf(b.text, proseCols) * fontSize * PROSE_LH + fontSize;
+    };
+    return Array.from({ length: Math.ceil(items.length / size) }, (_, c) => {
+      let total = 0;
+      for (let i = c * size; i < Math.min((c + 1) * size, items.length); i++) total += height(i);
+      return Math.round(total);
+    });
+  }, [doc, items, reflow, size, width, fontSize, fitPx, overFit, prePx]);
 
   useEffect(() => {
     if (jump?.pos.line == null) return;
@@ -114,19 +181,9 @@ export function TextReader({ doc, fontSize, initial, reflow: initialReflow, onRe
     topLine.current = line;
     if (line > 0) scrollToItem(itemOfLine(line));
   }, [width, reflow, fontSize]); // eslint-disable-line react-hooks/exhaustive-deps
-  const hl = (i: number, text: string): ReactNode => {
-    const ms = byItem.get(i);
-    if (!ms) return text || ' ';
-    const out: ReactNode[] = [];
-    let pos = 0;
-    for (const m of ms) {
-      out.push(text.slice(pos, m.start), <mark key={m.n} className={m.n === cur ? 'gs-cur' : ''}>{text.slice(m.start, m.end)}</mark>);
-      pos = m.end;
-    }
-    out.push(text.slice(pos));
-    return out;
-  };
-
+  const chunkEls = chunkHeights.map((height, c) => (
+    <Chunk key={c} doc={doc} c={c} reflow={reflow} overFit={overFit} fontSize={fontSize} prePx={prePx} height={height} hits={hitsByChunk.get(c)} cur={c === curChunk ? cur : -1} />
+  ));
   return (
     <div ref={outer}>
       <ReaderBar
@@ -138,13 +195,9 @@ export function TextReader({ doc, fontSize, initial, reflow: initialReflow, onRe
         }}
       />
       {reflow ? (
-        <article ref={box} style={{ fontSize }}>
-          {doc.blocks.map((b, i) => b.type === 'prose' ? <p key={i} data-i={i}>{hl(i, b.text)}</p> : <pre key={i} data-i={i} style={{ fontSize: prePx(i) }}>{hl(i, b.text)}</pre>)}
-        </article>
+        <article ref={box} style={{ fontSize }}>{chunkEls}</article>
       ) : (
-        <div ref={box} className={`txt-raw${overFit ? ' wrap' : ''}`} style={{ fontSize: fitPx }}>
-          {doc.lines.map((l, i) => <div key={i} data-i={i} style={overFit ? hangingIndent(l) : undefined}>{hl(i, l)}</div>)}
-        </div>
+        <div ref={box} className={`txt-raw${overFit ? ' wrap' : ''}`} style={{ fontSize: fitPx }}>{chunkEls}</div>
       )}
     </div>
   );

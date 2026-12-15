@@ -140,7 +140,7 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 /* Reader */
 .reader { min-height: 100dvh; padding-top: var(--bar-h); background: var(--reader-bg); color: var(--reader-fg); }
 .reader a { color: var(--reader-link); }
-.reader-bar { position: fixed; inset: 0 0 auto 0; z-index: 20; height: var(--bar-h); display: flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-1); background: color-mix(in srgb, var(--md-surface-container-high) 94%, transparent); color: var(--text); border-bottom: 1px solid var(--hairline); transition: transform var(--dur-long) var(--ease-standard); }
+.reader-bar { position: fixed; inset: 0 0 auto 0; z-index: 20; height: var(--bar-h); display: flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-1); background: color-mix(in srgb, var(--md-surface-container-high) 94%, transparent); color: var(--text); border-bottom: 1px solid var(--hairline); contain: layout paint; transition: transform var(--dur-long) var(--ease-standard); }
 .reader-bar.hidden { transform: translateY(-100%); }
 @media (hover: hover) and (pointer: fine) { .reader-bar { background: var(--glass); backdrop-filter: var(--glass-blur); } }
 .reader-bar .icon-btn { margin: -2px 0; }
@@ -152,7 +152,7 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 .find small { color: var(--text-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 .scrim { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center; background: var(--md-scrim); }
-.sheet { width: min(100%, 640px); max-height: 70%; display: flex; flex-direction: column; background: var(--surface-raised); color: var(--text); border-radius: var(--radius-lg) var(--radius-lg) 0 0; box-shadow: var(--shadow-2); animation: rise var(--dur-long) var(--ease-emph-decel); }
+.sheet { width: min(100%, 640px); max-height: 70%; display: flex; flex-direction: column; background: var(--surface-raised); color: var(--text); border-radius: var(--radius-lg) var(--radius-lg) 0 0; contain: layout paint; animation: rise var(--dur-long) var(--ease-emph-decel); }
 .sheet header { display: flex; align-items: center; justify-content: space-between; padding: 0 var(--space-1) 0 var(--space-4); border-bottom: 1px solid var(--hairline); }
 .sheet-body { overflow-y: auto; padding: var(--space-2) var(--space-3) var(--space-3); }
 .contents { list-style: none; margin: 0; padding: 0; }
@@ -163,11 +163,10 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 .contents .bm { display: flex; align-items: center; }
 
 /* Side options panel */
-.panel { position: fixed; top: 0; bottom: 0; z-index: 30; width: var(--panel-w); max-width: 92vw; display: flex; flex-direction: column; background: var(--md-surface-container-high); color: var(--text); box-shadow: var(--shadow-2); transition: transform var(--dur-long) var(--ease-emph-decel), visibility 0s linear var(--dur-long); visibility: hidden; }
+.panel { position: fixed; top: 0; bottom: 0; z-index: 30; width: var(--panel-w); max-width: 92vw; display: flex; flex-direction: column; background: var(--md-surface-container-high); color: var(--text); contain: layout paint; transition: transform var(--dur-long) var(--ease-emph-decel), visibility 0s linear var(--dur-long); visibility: hidden; }
 .panel.left { left: 0; border-right: 1px solid var(--hairline); transform: translateX(-100%); }
 .panel.right { right: 0; border-left: 1px solid var(--hairline); transform: translateX(100%); }
 .panel.shown { transform: none; visibility: visible; transition-delay: 0s; }
-.panel.pinned { box-shadow: none; }
 .panel > header { display: flex; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-1) var(--space-1) var(--space-2); border-bottom: 1px solid var(--hairline); }
 .panel .tabs { flex: 1; display: flex; gap: 2px; min-width: 0; }
 .panel .tabs button { flex: 0 1 auto; min-width: 44px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 2px; border-radius: var(--radius-sm); font: 500 12px/16px var(--font-ui); color: var(--text-dim); white-space: nowrap; }
@@ -194,6 +193,7 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 .reader.pin-right .reader-bar { right: var(--panel-w); }
 
 .txt-raw { padding: 4px 12px; font-family: var(--font-mono); font-variant-ligatures: none; white-space: pre; overflow-x: auto; line-height: var(--reader-lh-mono); }
+.chunk { content-visibility: auto; }
 .txt-raw.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
 article { max-width: var(--reader-measure); margin: 0 auto; padding: 4px 12px; font-family: var(--font-ui); line-height: var(--reader-lh-prose); text-wrap: pretty; }
 article p { margin: 0 0 1em; overflow-wrap: anywhere; }

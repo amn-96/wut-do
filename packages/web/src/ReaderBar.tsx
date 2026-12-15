@@ -33,11 +33,22 @@ export function ReaderBar({ chrome, find, extras }: { chrome: Chrome; find?: Fin
   const closeFind = () => { setFinding(false); find?.onQuery(''); };
   const closePanel = () => setPanelOpen(false);
 
+  // Reading scrollHeight inside a scroll handler forces a layout every frame (virtualized text mutates the DOM as it scrolls), so track it on resize.
+  const maxScroll = useRef(0);
+  useEffect(() => {
+    const measure = () => { maxScroll.current = document.documentElement.scrollHeight - innerHeight; };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(document.body);
+    window.addEventListener('resize', measure);
+    return () => { observer.disconnect(); window.removeEventListener('resize', measure); };
+  }, []);
+
   useEffect(() => {
     let last = window.scrollY;
     const onScroll = () => {
       const y = window.scrollY;
-      const max = document.documentElement.scrollHeight - innerHeight;
+      const max = maxScroll.current;
       progress.current?.style.setProperty('transform', `scaleX(${max > 0 ? y / max : 0})`);
       // Changing text size re-scrolls the page; that must not close the panel being used.
       if (Date.now() - panelUsedAt.current > 800) setPanelOpen(false);

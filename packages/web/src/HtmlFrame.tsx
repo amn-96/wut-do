@@ -147,8 +147,10 @@ export function HtmlFrame({ html, fontSize, onLink, onReady, frameRef }: {
   );
 }
 
-/** Height of the overlaid reader bar (shown or not, so positions never depend on it), so jump targets land below it rather than under it. */
-export const stickyOffset = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bar-h')) + 8;
+/** Height of the overlaid reader bar, shown or not, so positions never depend on it. */
+export const barHeight = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bar-h'));
+/** Where jump targets land: just below the bar rather than under it. */
+export const stickyOffset = () => barHeight() + 8;
 
 const frameTop = (frame: HTMLIFrameElement) => frame.getBoundingClientRect().top + window.scrollY;
 

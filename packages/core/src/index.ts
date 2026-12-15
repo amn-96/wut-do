@@ -5,6 +5,7 @@ export * from './ai';
 export * from './text/reflow';
 export * from './text/toc';
 export * from './text/search';
+export * from './text/position';
 export { GameFaqsProvider } from './providers/gamefaqs';
 export { NeoseekerProvider } from './providers/neoseeker';
 export { ZeldaDungeonProvider } from './providers/zeldadungeon';

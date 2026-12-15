@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { declaredToc, findMatches, splitBlocks } from '../src';
+import { declaredToc, findMatches, lastAtOrBefore, splitBlocks } from '../src';
 
 const prose = `This is a long paragraph that was hard wrapped at about seventy-nine columns
 by the original guide author so that it would fit in a terminal window back in
@@ -94,5 +94,16 @@ describe.skipIf(!HAVE)('declaredToc on the real-guide corpus', () => {
     expect(at('pe-267901-chrysler-a.txt', 'PREPS (SOME THINGS YOU SHOULD KNOW)')).toBe('3-///PREPARATIONS///');
     expect(at('neo-dos-julius.txt', 'Boss Guide')).toBe('~ Boss Guide [#6]');
     expect(at('gf-ct-17035.txt', "Magus' Castle")).toBe("2-O:  MAGUS' CASTLE"); // not the earlier "== ON TO MAGUS' CASTLE! ==" banner
+  });
+});
+
+describe('lastAtOrBefore', () => {
+  const starts = [0, 3, 7, 7, 20];
+  it('finds the block or section a source line falls in', () => {
+    expect([0, 2, 3, 6, 19, 20, 500].map((line) => lastAtOrBefore(starts, line))).toEqual([0, 0, 1, 1, 3, 4, 4]);
+  });
+  it('is -1 before the first entry or in an empty list', () => {
+    expect(lastAtOrBefore([5, 9], 4)).toBe(-1);
+    expect(lastAtOrBefore([], 4)).toBe(-1);
   });
 });
