@@ -15,6 +15,16 @@ const Section = ({ title, children }: { title: string; children: ReactNode }) =>
 
 export function SettingsPane({ service, settings, setSettings }: { service: ContentService; settings: Settings; setSettings: (s: Settings) => void }) {
   const [backupMsg, setBackupMsg] = useState('');
+  const [serverMsg, setServerMsg] = useState('');
+  const testServer = async () => {
+    setServerMsg('Testing...');
+    try {
+      const res = await fetch(`${normalizeServerUrl(settings.serverUrl)}/api/v1/health`, { headers: { authorization: `Bearer ${settings.serverApiKey}` } });
+      setServerMsg({ 200: 'Connected.', 401: 'Server reached, but the API key was rejected.', 429: 'Too many failed attempts from this network; wait 10 minutes.' }[res.status] ?? `Server answered ${res.status}.`);
+    } catch {
+      setServerMsg("Can't reach the server. Check the URL and network.");
+    }
+  };
   const picker = useRef<HTMLInputElement>(null);
   const backup = async (fn: () => Promise<string>) => { try { setBackupMsg(await fn()); } catch (e) { setBackupMsg(`Failed: ${(e as Error).message}`); } };
   const set = (patch: Partial<Settings>) => setSettings({ ...settings, ...patch });
@@ -76,6 +86,8 @@ export function SettingsPane({ service, settings, setSettings }: { service: Cont
         )}
         {field('Server URL (optional)', settings.serverUrl, (serverUrl) => set({ serverUrl }), { url: true, onBlur: () => set({ serverUrl: normalizeServerUrl(settings.serverUrl) }) })}
         {field('Server API key', settings.serverApiKey, (serverApiKey) => set({ serverApiKey: serverApiKey.trim() }), { type: 'password' })}
+        <Row title="Connection"><button className="tonal" disabled={!settings.serverUrl} onClick={testServer}><Icon name="wifi" />Test connection</button></Row>
+        {serverMsg && <p className="note" role="status">{serverMsg}</p>}
       </Section>
       <details className="section">
         <summary><h2>Integrations (not wired up yet)</h2></summary>
