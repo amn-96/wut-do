@@ -1,0 +1,303 @@
+package io.github.amn_96.guideshelf;
+
+import android.annotation.SuppressLint;
+import android.graphics.Color;
+import android.net.Uri;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import androidx.webkit.WebSettingsCompat;
+import androidx.webkit.WebViewFeature;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
+import org.json.JSONTokener;
+
+/**
+ * Fetches Cloudflare-protected pages with a real WebView (same Chromium engine and TLS fingerprint as Chrome), which clears the
+ * managed challenge where curl/OkHttp get 403. Mirrors server/src/browser.ts: one request at a time, host homepage warmed once per
+ * session, Referer chained from the last good page, challenge titles waited out, query re-requested if the challenge drops it.
+ * The WebView lives behind the app's own WebView (alpha 0). A challenge that does not clear by itself brings it to the front with
+ * a Cancel button so the user can tick the checkbox. Cookies are the app-wide CookieManager jar, so clearance survives restarts.
+ */
+@CapacitorPlugin(name = "WebViewFetch")
+public class WebViewFetchPlugin extends Plugin {
+
+    private static final Pattern CHALLENGE = Pattern.compile("Just a moment|Attention Required|Security check", Pattern.CASE_INSENSITIVE);
+    private static final long AUTO_CLEAR_MS = 15_000, USER_CLEAR_MS = 120_000, PAGE_LOAD_MS = 45_000, HOST_GAP_MS = 800;
+
+    private final ExecutorService queue = Executors.newSingleThreadExecutor();
+    private final Set<String> warmed = new HashSet<>();
+    private final Map<String, String> lastOkUrl = new HashMap<>();
+    private final Map<String, Long> lastEnd = new HashMap<>();
+    private volatile CompletableFuture<String[]> pendingBytes;
+    private volatile boolean started, cancelled;
+    private volatile int status = 200;
+    private FrameLayout overlay;
+    private WebView web;
+    private boolean interactiveShown, interactiveSeen;
+
+    @PluginMethod
+    public void get(PluginCall call) {
+        String url = call.getString("url");
+        queue.execute(() -> {
+            try {
+                call.resolve(fetchPage(url));
+            } catch (Exception e) {
+                call.reject(String.valueOf(e.getMessage()));
+            }
+        });
+    }
+
+    @PluginMethod
+    public void getBytes(PluginCall call) {
+        String url = call.getString("url");
+        queue.execute(() -> {
+            try {
+                call.resolve(fetchBytes(url));
+            } catch (Exception e) {
+                call.reject(String.valueOf(e.getMessage()));
+            }
+        });
+    }
+
+    /** What the WebView actually sends: loads a URL and returns the main-frame request headers and navigator.userAgent. */
+    @PluginMethod
+    public void probe(PluginCall call) {
+        String url = call.getString("url");
+        queue.execute(() -> {
+            try {
+                ensureWebView();
+                navigate(url, null);
+                JSObject out = new JSObject();
+                out.put("userAgent", js("navigator.userAgent"));
+                out.put("url", js("location.href"));
+                out.put("body", js("document.body.innerText"));
+                call.resolve(out);
+            } catch (Exception e) {
+                call.reject(String.valueOf(e.getMessage()));
+            }
+        });
+    }
+
+    private JSObject fetchPage(String url) throws Exception {
+        ensureWebView();
+        String host = Uri.parse(url).getHost();
+        long begin = System.currentTimeMillis();
+        boolean challenged = false;
+        interactiveSeen = false;
+        pace(host);
+        if (!warmed.contains(host)) {
+            navigate("https://" + host + "/", null);
+            challenged |= awaitClear();
+            if (!isChallenge(js("document.title"))) {
+                warmed.add(host);
+                lastOkUrl.put(host, js("location.href"));
+            }
+        }
+        String referer = lastOkUrl.containsKey(host) ? lastOkUrl.get(host) : "https://" + host + "/";
+        navigate(url, referer);
+        boolean cleared = awaitClear();
+        challenged |= cleared;
+        if (isChallenge(js("document.title"))) {
+            return page(403, begin, true, interactiveSeen);
+        }
+        if (cleared) {
+            navigate(url, referer);
+            awaitClear();
+        }
+        lastOkUrl.put(host, js("location.href"));
+        lastEnd.put(host, System.currentTimeMillis());
+        return page(status, begin, challenged, interactiveSeen);
+    }
+
+    private JSObject page(int code, long begin, boolean challenged, boolean interactive) throws Exception {
+        JSObject out = new JSObject();
+        out.put("status", code);
+        out.put("url", js("location.href"));
+        out.put("text", js("document.documentElement.outerHTML"));
+        out.put("ms", System.currentTimeMillis() - begin);
+        out.put("challenged", challenged);
+        out.put("interactive", interactive);
+        return out;
+    }
+
+    /** Image on a Cloudflare host: fetch() from inside the cleared page so the request carries the browser's cookies and TLS identity. */
+    private JSObject fetchBytes(String url) throws Exception {
+        ensureWebView();
+        String host = Uri.parse(url).getHost();
+        long begin = System.currentTimeMillis();
+        pace(host);
+        if (!host.equals(Uri.parse(js("location.href")).getHost())) {
+            navigate(lastOkUrl.containsKey(host) ? lastOkUrl.get(host) : "https://" + host + "/", null);
+            awaitClear();
+        }
+        pendingBytes = new CompletableFuture<>();
+        String script = "fetch(" + org.json.JSONObject.quote(url) + ",{credentials:'include'}).then(function(r){return r.blob().then(function(b){"
+            + "var f=new FileReader();f.onload=function(){FetchBridge.done(r.status,b.type,f.result.split(',')[1]||'')};f.readAsDataURL(b)})})"
+            + ".catch(function(e){FetchBridge.done(0,String(e),'')})";
+        js(script);
+        String[] reply = pendingBytes.get(PAGE_LOAD_MS, TimeUnit.MILLISECONDS);
+        lastEnd.put(host, System.currentTimeMillis());
+        int code = Integer.parseInt(reply[0]);
+        JSObject out = new JSObject();
+        boolean html = reply[1].startsWith("text/html");
+        out.put("status", html ? (code < 400 ? 403 : code) : code);
+        out.put("type", reply[1]);
+        out.put("base64", html ? "" : reply[2]);
+        out.put("ms", System.currentTimeMillis() - begin);
+        return out;
+    }
+
+    @JavascriptInterface
+    public void done(int code, String type, String base64) {
+        pendingBytes.complete(new String[] {String.valueOf(code), type, base64});
+    }
+
+    private void pace(String host) throws InterruptedException {
+        Long end = lastEnd.get(host);
+        if (end != null) Thread.sleep(Math.max(0, HOST_GAP_MS - (System.currentTimeMillis() - end)));
+    }
+
+    private static boolean isChallenge(String title) {
+        return CHALLENGE.matcher(title).find();
+    }
+
+    /** Waits for a challenge to clear, asking the user for help if it does not; true if there was a challenge. */
+    private boolean awaitClear() throws Exception {
+        long begin = System.currentTimeMillis();
+        boolean challenged = false;
+        interactiveShown = false;
+        while (true) {
+            long waited = System.currentTimeMillis() - begin;
+            if (started && !"loading".equals(js("document.readyState"))) {
+                if (!isChallenge(js("document.title"))) break;
+                challenged = true;
+            } else if (waited > PAGE_LOAD_MS) {
+                break;
+            }
+            if (challenged && waited > AUTO_CLEAR_MS && !interactiveShown) showOverlay(true);
+            if (challenged && waited > AUTO_CLEAR_MS + USER_CLEAR_MS || cancelled) break;
+            Thread.sleep(500);
+        }
+        if (interactiveShown) showOverlay(false);
+        interactiveSeen |= interactiveShown;
+        cancelled = false;
+        return challenged;
+    }
+
+    private void navigate(String url, String referer) {
+        started = false;
+        status = 200;
+        Map<String, String> headers = new HashMap<>();
+        if (referer != null) headers.put("Referer", referer);
+        getActivity().runOnUiThread(() -> web.loadUrl(url, headers));
+    }
+
+    /** Runs a script in the page and returns its JSON-decoded string value; call from a worker thread. */
+    private String js(String script) throws Exception {
+        CompletableFuture<String> value = new CompletableFuture<>();
+        getActivity().runOnUiThread(() -> web.evaluateJavascript(script, value::complete));
+        Object parsed = new JSONTokener(value.get(PAGE_LOAD_MS, TimeUnit.MILLISECONDS)).nextValue();
+        return parsed == null || parsed.equals(org.json.JSONObject.NULL) ? "" : String.valueOf(parsed);
+    }
+
+    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
+    private void ensureWebView() throws InterruptedException {
+        if (web != null) return;
+        CountDownLatch ready = new CountDownLatch(1);
+        getActivity().runOnUiThread(() -> {
+            web = new WebView(getActivity());
+            WebSettings settings = web.getSettings();
+            settings.setJavaScriptEnabled(true);
+            settings.setDomStorageEnabled(true);
+            settings.setUserAgentString(settings.getUserAgentString().replace("; wv", "").replace(" Version/4.0", ""));
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST)) {
+                WebSettingsCompat.setRequestedWithHeaderOriginAllowList(settings, Collections.<String>emptySet());
+            }
+            CookieManager.getInstance().setAcceptCookie(true);
+            CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
+            web.addJavascriptInterface(this, "FetchBridge");
+            web.setWebViewClient(new WebViewClient() {
+                @Override
+                public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
+                    started = true;
+                    status = 200;
+                }
+
+                @Override
+                public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
+                    if (request.isForMainFrame()) status = response.getStatusCode();
+                }
+
+                @Override
+                public void onPageFinished(WebView view, String url) {
+                    CookieManager.getInstance().flush();
+                }
+            });
+            buildOverlay();
+            ready.countDown();
+        });
+        ready.await();
+    }
+
+    private void buildOverlay() {
+        Button cancel = new Button(getActivity());
+        cancel.setText("Cancel");
+        cancel.setOnClickListener((view) -> cancelled = true);
+        TextView message = new TextView(getActivity());
+        message.setText("Complete the check to continue");
+        message.setTextColor(Color.WHITE);
+        message.setPadding(24, 0, 24, 0);
+        LinearLayout bar = new LinearLayout(getActivity());
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackgroundColor(Color.BLACK);
+        bar.addView(message, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        bar.addView(cancel);
+        overlay = new FrameLayout(getActivity());
+        overlay.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        overlay.addView(bar, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
+        bar.setVisibility(View.GONE);
+        overlay.setAlpha(0f);
+        overlay.setTag(bar);
+        ((ViewGroup) getActivity().findViewById(android.R.id.content)).addView(overlay, 0, new ViewGroup.LayoutParams(-1, -1));
+    }
+
+    private void showOverlay(boolean visible) {
+        interactiveShown |= visible;
+        getActivity().runOnUiThread(() -> {
+            ((View) overlay.getTag()).setVisibility(visible ? View.VISIBLE : View.GONE);
+            overlay.setAlpha(visible ? 1f : 0f);
+            if (visible) overlay.bringToFront();
+            else {
+                ViewGroup parent = (ViewGroup) overlay.getParent();
+                parent.removeView(overlay);
+                parent.addView(overlay, 0);
+            }
+        });
+    }
+}

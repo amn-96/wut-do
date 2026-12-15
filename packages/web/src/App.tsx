@@ -1,7 +1,9 @@
 import { App as AppPlugin } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 import { ContentService, type FetchGuideOptions, type GuideRef, ProxyHttpClient, type SavedGuide, type ViewDoc, createProviders, guideKey, toViewDoc } from '@guide-shelf/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { IdleDim, useBurnInShift } from './burnin';
+import { createDeviceHttp } from './deviceHttp';
 import { Home } from './Home';
 import { IndexedDbGameStore, IndexedDbGuideStore, migrateLegacyData } from './idbStore';
 import { Reader } from './Reader';
@@ -23,7 +25,10 @@ export function App() {
   const [ready, setReady] = useState(false);
   useEffect(() => { migrateLegacyData().then(() => setReady(true)); }, []);
   const returnY = useRef(0);
-  const http = useMemo(() => new ProxyHttpClient(settings.serverUrl), [settings.serverUrl]);
+  const http = useMemo(() => {
+    const server = settings.serverUrl ? new ProxyHttpClient(settings.serverUrl) : undefined;
+    return Capacitor.isNativePlatform() && settings.fetchMode === 'device' ? createDeviceHttp(server) : new ProxyHttpClient(settings.serverUrl);
+  }, [settings.serverUrl, settings.fetchMode]);
   const service = useMemo(() => new ContentService(createProviders(http), new IndexedDbGuideStore(), { http, games: new IndexedDbGameStore() }), [http]); // http also saves guide images
 
   const go = (to: View) => { setView(to); window.scrollTo(0, 0); };

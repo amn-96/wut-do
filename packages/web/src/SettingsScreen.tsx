@@ -1,6 +1,8 @@
 import type { ContentService } from '@guide-shelf/core';
+import { Capacitor } from '@capacitor/core';
 import { type ReactNode, useRef, useState } from 'react';
 import { exportBackup, importBackup } from './backupFile';
+import { fetchLog } from './deviceHttp';
 import { Icon } from './Icon';
 import { DEFAULT_FONT, FONT_MAX, FONT_MIN, SEED_HUES, type Settings, normalizeServerUrl } from './settings';
 import { Segmented, Switch } from './ui';
@@ -67,7 +69,12 @@ export function SettingsPane({ service, settings, setSettings }: { service: Cont
         </Row>
       </Section>
       <Section title="Sources and server">
-        {field('Server URL', settings.serverUrl, (serverUrl) => set({ serverUrl }), { url: true, onBlur: () => set({ serverUrl: normalizeServerUrl(settings.serverUrl) }) })}
+        {Capacitor.isNativePlatform() && (
+          <Row title="Fetch mode" hint="On device reads the sites directly; the server is only a fallback, and only when a URL is set">
+            <Segmented label="Fetch mode" value={settings.fetchMode} onChange={(fetchMode) => set({ fetchMode })} options={[{ id: 'device', label: 'On device' }, { id: 'server', label: 'Server only' }]} />
+          </Row>
+        )}
+        {field('Server URL (optional)', settings.serverUrl, (serverUrl) => set({ serverUrl }), { url: true, onBlur: () => set({ serverUrl: normalizeServerUrl(settings.serverUrl) }) })}
       </Section>
       <details className="section">
         <summary><h2>Integrations (not wired up yet)</h2></summary>
@@ -78,7 +85,8 @@ export function SettingsPane({ service, settings, setSettings }: { service: Cont
         {field('RetroAchievements Web API key', settings.ra.apiKey, (apiKey) => set({ ra: { ...settings.ra, apiKey } }), { type: 'password' })}
         <p className="note">Stored in localStorage for now. The Android build should move keys to the Keystore (docs/ARCHITECTURE.md).</p>
       </details>
-      <Section title="About"><p className="note">Guide Shelf. Guides are fetched through the server above and saved on this device.</p></Section>
+      {Capacitor.isNativePlatform() && <details className="section"><summary><h2>Fetch log</h2></summary><pre className="note">{fetchLog.join('\n') || 'Nothing fetched yet.'}</pre></details>}
+      <Section title="About"><p className="note">Guide Shelf. Guides are fetched on this device (or through the server above) and saved on this device.</p></Section>
     </main>
   );
 }
