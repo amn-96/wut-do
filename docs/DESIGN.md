@@ -145,11 +145,11 @@ Color is user-selectable, as in most Android apps: Settings > Theme offers "Dyna
   --reader-measure: 80ch;                            /* max prose line length in rewrap mode */
   --reader-lh-mono: 1.35;  --reader-lh-prose: 1.55;
 }
-:root[data-reader="black"]  { --reader-bg: #000; --reader-fg: #D8D2C4; }          /* OLED handhelds */
-:root[data-reader="sepia"]  { --reader-bg: #F1E7D0; --reader-fg: #2B2518; --reader-dim: #6A5F47; --reader-code-bg: #E8DCC0; }
+:root[data-reader="paper"] { --reader-bg: #F7F3EA; --reader-fg: #1D1B16; /* ... */ }
+:root[data-reader="oled"]  { --reader-bg: #000; --reader-fg: #DCDCDC; }          /* OLED handhelds; grey (#2D2F33 on #E3E3E3) is the :root default */
 ```
 
-Three reader themes (follow app / black / sepia) are per-device, independent of app theme.
+Three reader themes (Paper / Grey / OLED Black) are per-device, independent of app theme.
 
 ### 3.5 Type scale (M3, tightened for short screens)
 
@@ -284,7 +284,7 @@ Goal: ~95% of window height is reading area when the bar is hidden; >= 88% when 
 ### 7.4 Settings (rail: Settings)
 
 Single scrolling column, max width 640dp centered, grouped by section header (title-medium, `--text-dim`). Row = 56dp+ with title, supporting text, trailing control. Sections:
-1. Reading: Text size (slider with live mono preview), Reader theme (follow app / black / sepia), Reader bar behavior, Keep screen on, Default view (as authored / rewrap), Multi-page guides (contents / all in one scroll), Reduce motion.
+1. Reading: Text size (slider with live mono preview), Reader theme (Paper / Grey / OLED Black), Reader bar behavior, Keep screen on, Default view (as authored / rewrap), Multi-page guides (contents / all in one scroll), Reduce motion.
 2. Theme: Dark / Light / System; Color: Dynamic (Android 12+) or a preset seed (section 3.3).
 3. Library: storage use, "Delete all saved guides" (destructive text button, confirm dialog), Persist storage.
 4. Sources and server: Server URL, per-source status.

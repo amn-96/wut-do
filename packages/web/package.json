@@ -3,7 +3,10 @@
   "version": "0.0.1",
   "type": "module",
   "scripts": {
+    "icons": "node scripts/subset-icons.mjs",
+    "predev": "npm run icons",
     "dev": "vite --host 0.0.0.0",
+    "prebuild": "npm run icons",
     "build": "tsc --noEmit && vite build",
     "android:apk": "npm run build && cap sync android && cd android && ./gradlew assembleDebug",
     "android": "npm run android:apk && adb -s ${ADB_SERIAL:-192.168.1.30:5555} install -r android/app/build/outputs/apk/debug/app-debug.apk"
@@ -11,7 +14,8 @@
   "dependencies": {
     "@capacitor/app": "^9.0.2",
     "@capacitor/core": "^9.2.0",
-    "material-symbols": "^0.51.0",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/share": "^9.0.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
@@ -21,6 +25,8 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "material-symbols": "^0.51.0",
+    "subset-font": "^2.10.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.0"
   }

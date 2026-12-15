@@ -1,4 +1,4 @@
-import { type Bookmark, type ContentService, type GuidePage, type ViewDoc, localizeImages } from '@guide-shelf/core';
+import { type Bookmark, type ContentService, type GuidePage, type SavedGuide, type ViewDoc, localizeImages } from '@guide-shelf/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { wrap } from './FindBar';
 import { HtmlFrame, fracInFrame, scrollToFrac, scrollToInFrame } from './HtmlFrame';
@@ -9,7 +9,7 @@ import { type Chrome, ReaderBar } from './ReaderBar';
 import { Sheet } from './Sheet';
 import { TextReader } from './TextReader';
 import { focusMark, markAll } from './find';
-import { type Jump, type Position, useLocalUrls, usePosition } from './position';
+import { type Jump, type Position, useLocalUrls } from './position';
 import type { Settings } from './settings';
 
 const FONT_MIN = 10, FONT_MAX = 28;
@@ -30,10 +30,11 @@ function labelFor(doc: ViewDoc, pos: Position): string {
 }
 
 /** Renders any ViewDoc. Knows nothing about which site the guide came from. */
-export function Reader({ doc, title, guideKey, service, settings, setSettings, onBack }: { doc: ViewDoc; title: string; guideKey: string; service: ContentService; settings: Settings; setSettings: (s: Settings) => void; onBack: () => void }) {
-  const [initial, savePosition] = usePosition(guideKey);
+export function Reader({ doc, saved, title, guideKey, service, settings, setSettings, onBack }: { doc: ViewDoc; saved?: SavedGuide; title: string; guideKey: string; service: ContentService; settings: Settings; setSettings: (s: Settings) => void; onBack: () => void }) {
+  const initial = saved?.position;
   const here = useRef<Position>(initial ?? {});
-  const save = useCallback((p: Position) => { here.current = p; savePosition(p); }, [savePosition]);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const save = useCallback((p: Position) => { here.current = p; clearTimeout(timer.current); timer.current = setTimeout(() => service.savePosition(guideKey, p), 400); }, [service, guideKey]);
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [sheet, setSheet] = useState<'size' | 'bookmarks' | null>(null);
   const [jump, setJump] = useState<Jump>();
@@ -91,7 +92,7 @@ export function Reader({ doc, title, guideKey, service, settings, setSettings, o
   return (
     <div className="reader">
       {doc.kind === 'text' ? (
-        <TextReader doc={doc} fontSize={settings.fontSize} guideKey={guideKey} initial={initial} onPosition={save} chrome={chrome} jump={jump} />
+        <TextReader doc={doc} fontSize={settings.fontSize} initial={initial} reflow={saved?.reflow ?? false} onReflow={(on) => service.setReflow(guideKey, on)} onPosition={save} chrome={chrome} jump={jump} />
       ) : doc.kind === 'pages' ? (
         <PagedReader pages={pages} fontSize={settings.fontSize} mode={settings.pageMode} setMode={(pageMode) => setSettings({ ...settings, pageMode })} initial={initial} onPosition={save} chrome={chrome} jump={jump} />
       ) : doc.kind === 'image' ? (

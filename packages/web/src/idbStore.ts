@@ -1,18 +1,19 @@
-import type { GuideStore, LibraryEntry, Shelf, ShelfStore, StoredGuide } from '@guide-shelf/core';
+import { type GameRecord, type GameStore, type GuideContent, type GuideStore, type LegacyData, gamesFromLegacy } from '@guide-shelf/core';
 
 const DB = 'guide-shelf';
-// Metadata and bodies live in separate stores so the offline list never loads 400KB guides just to show titles.
-const META = 'meta';
 const BODY = 'body';
-// Shelf (pins, finished games, last read, bookmarks): one small document.
+const GAMES = 'games';
+// Flags (one-time migration done).
 const STATE = 'state';
+// Before game records: guide metadata (`meta`) and the shelf document (`state`/'shelf'). Left in place after migration as a backup.
+const LEGACY_META = 'meta';
 
 let db: Promise<IDBDatabase> | undefined;
 function open(): Promise<IDBDatabase> {
   return (db ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB, 2);
+    const req = indexedDB.open(DB, 3);
     req.onupgradeneeded = () => {
-      for (const [name, opts] of [[META, { keyPath: 'key' }], [BODY, undefined], [STATE, undefined]] as const) {
+      for (const [name, opts] of [[LEGACY_META, { keyPath: 'key' }], [BODY, undefined], [STATE, undefined], [GAMES, { keyPath: 'key' }]] as const) {
         if (!req.result.objectStoreNames.contains(name)) req.result.createObjectStore(name, opts);
       }
     };
@@ -25,40 +26,49 @@ const wrap = <T,>(r: IDBRequest<T>) => new Promise<T>((resolve, reject) => { r.o
 const done = (tx: IDBTransaction) => new Promise<void>((resolve, reject) => { tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error); });
 
 export class IndexedDbGuideStore implements GuideStore {
-  private db = open();
-
-  async get(key: string): Promise<StoredGuide | undefined> {
-    const tx = (await this.db).transaction([META, BODY]);
-    const [meta, content] = await Promise.all([wrap<LibraryEntry | undefined>(tx.objectStore(META).get(key)), wrap(tx.objectStore(BODY).get(key))]);
-    return meta && content ? { ...meta, content } : undefined;
+  async get(key: string): Promise<GuideContent | undefined> {
+    return wrap((await open()).transaction(BODY).objectStore(BODY).get(key));
   }
-
-  async put({ content, ...meta }: StoredGuide): Promise<void> {
-    const tx = (await this.db).transaction([META, BODY], 'readwrite');
-    tx.objectStore(META).put(meta);
-    tx.objectStore(BODY).put(content, meta.key);
+  async put(key: string, content: GuideContent): Promise<void> {
+    const tx = (await open()).transaction(BODY, 'readwrite');
+    tx.objectStore(BODY).put(content, key);
     await done(tx);
   }
-
   async remove(key: string): Promise<void> {
-    const tx = (await this.db).transaction([META, BODY], 'readwrite');
-    tx.objectStore(META).delete(key);
+    const tx = (await open()).transaction(BODY, 'readwrite');
     tx.objectStore(BODY).delete(key);
     await done(tx);
   }
+}
 
-  async list(): Promise<LibraryEntry[]> {
-    return wrap<LibraryEntry[]>((await this.db).transaction(META).objectStore(META).getAll());
+export class IndexedDbGameStore implements GameStore {
+  async all(): Promise<GameRecord[]> { return wrap((await open()).transaction(GAMES).objectStore(GAMES).getAll()); }
+  async put(game: GameRecord): Promise<void> {
+    const tx = (await open()).transaction(GAMES, 'readwrite');
+    tx.objectStore(GAMES).put(game);
+    await done(tx);
+  }
+  async remove(key: string): Promise<void> {
+    const tx = (await open()).transaction(GAMES, 'readwrite');
+    tx.objectStore(GAMES).delete(key);
+    await done(tx);
   }
 }
 
-export class IndexedDbShelfStore implements ShelfStore {
-  async load(): Promise<Partial<Shelf> | undefined> {
-    return wrap<Partial<Shelf> | undefined>((await open()).transaction(STATE).objectStore(STATE).get('shelf'));
-  }
-  async save(shelf: Shelf): Promise<void> {
-    const tx = (await open()).transaction(STATE, 'readwrite');
-    tx.objectStore(STATE).put(shelf, 'shelf');
-    await done(tx);
-  }
+const readLocal = <T,>(key: string): Record<string, T> => { try { return JSON.parse(localStorage.getItem(key) ?? '{}'); } catch { return {}; } };
+
+/**
+ * One-time move of the pre-game-record data (guide metadata and shelf in IndexedDB, positions and rewrap choices in localStorage)
+ * into game records. Games and the done flag are written in one transaction; the old stores and keys are left untouched.
+ */
+export async function migrateLegacyData(): Promise<void> {
+  const idb = await open();
+  if (await wrap(idb.transaction(STATE).objectStore(STATE).get('games-migrated'))) return;
+  const read = idb.transaction([LEGACY_META, STATE]);
+  const [guides, shelf] = await Promise.all([wrap(read.objectStore(LEGACY_META).getAll()), wrap(read.objectStore(STATE).get('shelf'))]);
+  const legacy: LegacyData = { guides, shelf: shelf ?? {}, positions: readLocal('guide-shelf.position'), reflow: readLocal('guide-shelf.reflow') };
+  const tx = idb.transaction([GAMES, STATE], 'readwrite');
+  for (const game of gamesFromLegacy(legacy)) tx.objectStore(GAMES).put(game);
+  tx.objectStore(STATE).put(true, 'games-migrated');
+  await done(tx);
 }

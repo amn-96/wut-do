@@ -6,3 +6,4 @@ dist
 fixtures/private
 packages/core/test/fixtures/
 *.tsbuildinfo
+packages/web/src/icons.woff2

@@ -1,5 +1,6 @@
-import { type ContentService, type GuideRef, type LibraryGame, type LibraryGuide, matchesGame } from '@guide-shelf/core';
+import { type ContentService, type GuideRef, type LibraryGame, type SavedGuide, matchesGame } from '@guide-shelf/core';
 import { useCallback, useEffect, useState } from 'react';
+import { exportBackup } from './backupFile';
 import { Icon } from './Icon';
 import { Empty, Notice, Switch } from './ui';
 
@@ -48,7 +49,7 @@ export function Library({ service, onOpen }: { service: ContentService; onOpen: 
 
   const act = async (fn: () => Promise<unknown>) => { setErr(''); try { await fn(); } catch (e) { setErr(String((e as Error).message ?? e)); } reload(); };
   const open = (ref: GuideRef) => act(() => onOpen(ref));
-  const redownload = (e: LibraryGuide) => act(async () => {
+  const redownload = (e: SavedGuide) => act(async () => {
     setBusy((b) => ({ ...b, [e.key]: 'starting…' }));
     try {
       await service.getGuide(e.ref, { refresh: true, onProgress: (d, t, phase) => setBusy((b) => ({ ...b, [e.key]: `${phase === 'images' ? 'images' : 'page'} ${d}/${t}` })) });
@@ -56,7 +57,7 @@ export function Library({ service, onOpen }: { service: ContentService; onOpen: 
       setBusy(({ [e.key]: _, ...rest }) => rest);
     }
   });
-  const remove = (e: LibraryGuide) => act(() => service.removeSaved(e.key));
+  const remove = (e: SavedGuide) => act(() => service.removeSaved(e.key));
 
   const near = storage && storage.quota > 0 && storage.usage / storage.quota >= WARN_AT;
   const pinned = new Set(all.filter((g) => g.pinned).flatMap((g) => g.guides.map((x) => x.key)));
@@ -64,13 +65,13 @@ export function Library({ service, onOpen }: { service: ContentService; onOpen: 
     biggest: [...guides].sort((a, b) => b.bytes - a.bytes).slice(0, 5),
     oldest: guides.filter((x) => !pinned.has(x.key)).sort((a, b) => (a.lastReadAt ?? a.savedAt) - (b.lastReadAt ?? b.savedAt)).slice(0, 5),
   };
-  const guideRow = (e: LibraryGuide, extra?: string) => (
+  const guideRow = (e: SavedGuide, extra?: string) => (
     <div className="guide-row" key={e.key}>
       <button className="row" onClick={() => open(e.ref)}>
         <span className="row-main">
           <span className="row-title">{e.ref.title}</span>
           <span className="row-meta">
-            {busy[e.key] ? `re-downloading ${busy[e.key]}` : [extra, e.ref.author, fmt(e.bytes), e.lastReadAt ? `read ${day(e.lastReadAt)}` : `saved ${day(e.savedAt)}`, e.bookmarks ? `${e.bookmarks} bookmark${e.bookmarks > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ')}
+            {busy[e.key] ? `re-downloading ${busy[e.key]}` : [extra, e.ref.author, fmt(e.bytes), e.lastReadAt ? `read ${day(e.lastReadAt)}` : `saved ${day(e.savedAt)}`, e.bookmarks.length ? `${e.bookmarks.length} bookmark${e.bookmarks.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ')}
           </span>
         </span>
       </button>
@@ -112,9 +113,10 @@ export function Library({ service, onOpen }: { service: ContentService; onOpen: 
         <details key={g.key} className={`group${g.finished ? ' finished' : ''}`} open={!g.finished}>
           <summary>
             <Icon name="chevron_right" />
+            <button className="icon-btn" onClick={(e) => { e.preventDefault(); act(() => exportBackup(service, [g.key], g.title)); }} aria-label={`Export ${g.title}`} title="Export this game with its guides, bookmarks and position"><Icon name="download" /></button>
             <button className={`icon-btn${g.pinned ? ' on' : ''}`} onClick={(e) => { e.preventDefault(); act(() => service.setPinned(g.key, !g.pinned)); }} aria-pressed={g.pinned} aria-label={g.pinned ? 'Unpin' : 'Pin to top'}><Icon name={g.pinned ? 'star' : 'star_outline'} /></button>
             <span className="row-main"><span className="row-title">{g.title}</span></span>
-            <span className="chip">{g.provider}</span>
+            <span className="chip">{g.sources[0]!.provider}</span>
             <button className={`chip toggle${g.finished ? ' ok' : ''}`} onClick={(e) => { e.preventDefault(); act(() => service.setFinished(g.key, !g.finished)); }} aria-pressed={g.finished}>{g.finished && <Icon name="check" />}finished</button>
             <span className="count">{g.guides.length}</span>
           </summary>

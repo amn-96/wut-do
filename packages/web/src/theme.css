@@ -87,19 +87,17 @@
   --ease-emph-decel: cubic-bezier(.05, .7, .1, 1);
   --ease-emph-accel: cubic-bezier(.3, 0, .8, .15);
 
-  --reader-bg: var(--md-surface-container-lowest);
-  --reader-fg: var(--md-on-surface);
-  --reader-dim: var(--md-on-surface-variant);
-  --reader-code-bg: var(--md-surface-container-low);
-  --reader-hit: color-mix(in srgb, var(--md-tertiary) 35%, transparent);
-  --reader-hit-cur: var(--md-primary);
-  --reader-on-hit-cur: var(--md-on-primary);
-  --reader-link: var(--md-tertiary);
+  /* Reader backgrounds are fixed colors, independent of the app theme. Grey is the default; see :root[data-reader] below. */
+  --reader-bg: #2D2F33;
+  --reader-fg: #E3E3E3;
+  --reader-dim: #A5A8AD;
+  --reader-code-bg: #383B40;
+  --reader-hit: rgba(255, 200, 60, .3);
+  --reader-hit-cur: #FFC83C;
+  --reader-on-hit-cur: #1A1400;
+  --reader-link: #8AB4F8;
   --reader-measure: 80ch;
   --reader-lh-mono: 1.35; --reader-lh-prose: 1.55;
 }
-:root[data-reader="black"] { --reader-bg: #000; --reader-fg: #D8D2C4; }
-:root[data-reader="sepia"] { --reader-bg: #F1E7D0; --reader-fg: #2B2518; --reader-dim: #6A5F47; --reader-code-bg: #E8DCC0; --reader-link: #1F6678; }
-
-:root[data-motion="reduce"] { --dur-short: 0ms; --dur-medium: 0ms; --dur-long: 0ms; }
-@media (prefers-reduced-motion: reduce) { :root { --dur-short: 0ms; --dur-medium: 0ms; --dur-long: 0ms; } }
+:root[data-reader="paper"] { --reader-bg: #F7F3EA; --reader-fg: #1D1B16; --reader-dim: #5C574B; --reader-code-bg: #ECE6D6; --reader-hit: rgba(255, 190, 0, .45); --reader-hit-cur: #1A5E8C; --reader-on-hit-cur: #fff; --reader-link: #1A5E8C; }
+:root[data-reader="oled"] { --reader-bg: #000; --reader-fg: #DCDCDC; --reader-dim: #9A9A9A; --reader-code-bg: #141414; }

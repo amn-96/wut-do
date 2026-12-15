@@ -8,25 +8,21 @@ import { stickyOffset } from './HtmlFrame';
 import type { Jump, Position } from './position';
 import { DEFAULT_FONT } from './settings';
 
+const hangingIndent = (line: string) => {
+  const indent = line.length - line.trimStart().length;
+  return indent ? { paddingLeft: `${indent}ch`, textIndent: `-${indent}ch` } : undefined;
+};
+
 type TextDoc = Extract<ViewDoc, { kind: 'text' }>;
 const COLS = 80; // classic guides are hard-wrapped at 79-80 columns
 
-/** Per-guide "rewrap" preference. Off by default: the text as authored is the reliable view. */
-function useReflow(guideKey: string) {
-  const KEY = 'guide-shelf.reflow';
-  const read = (): Record<string, boolean> => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { return {}; } };
-  const [on, setOn] = useState(() => read()[guideKey] ?? false);
-  const set = (v: boolean) => { setOn(v); try { localStorage.setItem(KEY, JSON.stringify({ ...read(), [guideKey]: v })); } catch { /* private mode */ } };
-  return [on, set] as const;
-}
-
 /**
  * Plain-text guide. Default: exactly as authored, monospace, scaled so 80 columns fit the width at the default text size (larger
- * sizes scroll sideways). Optional per-guide rewrap joins hard-wrapped prose. Contents come only from the author's own list;
+ * sizes wrap lines with a hanging indent). Optional per-guide rewrap joins hard-wrapped prose. Contents come only from the author's own list;
  * search is literal. The reading position is a source line, so it survives rewrap and size changes.
  */
-export function TextReader({ doc, fontSize, guideKey, initial, onPosition, chrome, jump }: { doc: TextDoc; fontSize: number; guideKey: string; initial?: Position; onPosition: (p: Position) => void; chrome: Chrome; jump?: Jump }) {
-  const [reflow, setReflow] = useReflow(guideKey);
+export function TextReader({ doc, fontSize, initial, reflow: initialReflow, onReflow, onPosition, chrome, jump }: { doc: TextDoc; fontSize: number; initial?: Position; reflow: boolean; onReflow: (on: boolean) => void; onPosition: (p: Position) => void; chrome: Chrome; jump?: Jump }) {
+  const [reflow, setReflow] = useState(initialReflow);
   const [query, setQuery] = useState('');
   const [cur, setCur] = useState(0);
   const [section, setSection] = useState(-1);
@@ -100,6 +96,8 @@ export function TextReader({ doc, fontSize, guideKey, initial, onPosition, chrom
 
   // At the default size, 80 columns fill the width; A+/A- scale from there.
   const fitPx = width ? Math.max(7, (Math.min(DEFAULT_FONT, width / (0.6 * COLS)) * fontSize) / DEFAULT_FONT) : fontSize;
+  // Past the fit size lines are longer than the screen: wrap them under their own indentation instead of scrolling sideways.
+  const overFit = fontSize > DEFAULT_FONT;
   // Kept blocks in rewrap shrink so their widest line fits (minus the pre's 8px padding each side) instead of scrolling sideways.
   const blockCols = useMemo(() => doc.blocks.map((b) => Math.max(...b.text.split('\n').map((l) => l.length))), [doc]);
   const prePx = (i: number) => (width ? Math.max(7, Math.min(0.8 * fontSize, (width - 16) / (0.6 * blockCols[i]!))) : undefined);
@@ -137,7 +135,7 @@ export function TextReader({ doc, fontSize, guideKey, initial, onPosition, chrom
         find={{ total: matches.length, index: cur, onQuery, onStep: step }}
         actions={<>
           {doc.toc.length > 0 && <button className="icon-btn" onClick={() => setContentsOpen(true)} aria-label="Contents"><Icon name="list" /></button>}
-          <button className={`icon-btn${reflow ? ' on' : ''}`} aria-pressed={reflow} aria-label="Rewrap" title="Join hard-wrapped lines into paragraphs. Can misjudge tables; off shows the guide exactly as written." onClick={() => { setReflow(!reflow); setCur(0); }}><Icon name="wrap_text" /></button>
+          <button className={`icon-btn${reflow ? ' on' : ''}`} aria-pressed={reflow} aria-label="Rewrap" title="Join hard-wrapped lines into paragraphs. Can misjudge tables; off shows the guide exactly as written." onClick={() => { setReflow(!reflow); onReflow(!reflow); setCur(0); }}><Icon name="wrap_text" /></button>
         </>}
       />
       {contentsOpen && (
@@ -153,8 +151,8 @@ export function TextReader({ doc, fontSize, guideKey, initial, onPosition, chrom
           {doc.blocks.map((b, i) => b.type === 'prose' ? <p key={i} data-i={i}>{hl(i, b.text)}</p> : <pre key={i} data-i={i} style={{ fontSize: prePx(i) }}>{hl(i, b.text)}</pre>)}
         </article>
       ) : (
-        <div ref={box} className="txt-raw" style={{ fontSize: fitPx }}>
-          {doc.lines.map((l, i) => <div key={i} data-i={i}>{hl(i, l)}</div>)}
+        <div ref={box} className={`txt-raw${overFit ? ' wrap' : ''}`} style={{ fontSize: fitPx }}>
+          {doc.lines.map((l, i) => <div key={i} data-i={i} style={overFit ? hangingIndent(l) : undefined}>{hl(i, l)}</div>)}
         </div>
       )}
     </div>

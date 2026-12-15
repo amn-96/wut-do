@@ -1,5 +1,6 @@
 import type { ContentService } from '@guide-shelf/core';
-import type { ReactNode } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
+import { exportBackup, importBackup } from './backupFile';
 import { Icon } from './Icon';
 import { DEFAULT_FONT, SEED_HUES, type Settings } from './settings';
 import { Segmented, Switch } from './ui';
@@ -11,6 +12,9 @@ const Row = ({ title, hint, children }: { title: string; hint?: string; children
 const Section = ({ title, children }: { title: string; children: ReactNode }) => <section><h2>{title}</h2>{children}</section>;
 
 export function SettingsPane({ service, settings, setSettings }: { service: ContentService; settings: Settings; setSettings: (s: Settings) => void }) {
+  const [backupMsg, setBackupMsg] = useState('');
+  const picker = useRef<HTMLInputElement>(null);
+  const backup = async (fn: () => Promise<string>) => { try { setBackupMsg(await fn()); } catch (e) { setBackupMsg(`Failed: ${(e as Error).message}`); } };
   const set = (patch: Partial<Settings>) => setSettings({ ...settings, ...patch });
   const field = (label: string, value: string, on: (v: string) => void, type = 'text') => (
     <label className="outlined">{label}<input type={type} value={value} onChange={(e) => on(e.target.value)} /></label>
@@ -23,7 +27,7 @@ export function SettingsPane({ service, settings, setSettings }: { service: Cont
           <input type="range" min={10} max={28} value={settings.fontSize} onChange={(e) => set({ fontSize: Number(e.target.value) })} aria-label="Text size" />
         </Row>
         <pre className="preview" style={{ fontSize: settings.fontSize }}>{'+--------+\n| Chrono |\n+--------+'}</pre>
-        <Row title="Reader theme"><Segmented label="Reader theme" value={settings.readerTheme} onChange={(readerTheme) => set({ readerTheme })} options={[{ id: 'app', label: 'App' }, { id: 'black', label: 'Black' }, { id: 'sepia', label: 'Sepia' }]} /></Row>
+        <Row title="Reader theme"><Segmented label="Reader theme" value={settings.readerTheme} onChange={(readerTheme) => set({ readerTheme })} options={[{ id: 'paper', label: 'Paper' }, { id: 'grey', label: 'Grey' }, { id: 'oled', label: 'OLED Black' }]} /></Row>
         <Row title="Reader bar"><Segmented label="Reader bar" value={settings.readerBar} onChange={(readerBar) => set({ readerBar })} options={[{ id: 'auto', label: 'Auto-hide' }, { id: 'always', label: 'Always' }, { id: 'hide', label: 'Hidden' }]} /></Row>
         <Row title="Multi-page guides"><Segmented label="Multi-page guides" value={settings.pageMode} onChange={(pageMode) => set({ pageMode })} options={[{ id: 'contents', label: 'Contents' }, { id: 'scroll', label: 'One scroll' }]} /></Row>
         <Row title="Reduce motion"><Switch checked={settings.reduceMotion} onChange={(reduceMotion) => set({ reduceMotion })} label="Reduce motion" /></Row>
@@ -42,6 +46,14 @@ export function SettingsPane({ service, settings, setSettings }: { service: Cont
         </Row>
       </Section>
       <Section title="Library">
+        <Row title="Backup" hint="Games with their guides, images, bookmarks and position; never settings or keys. Import merges into what is here.">
+          <div className="seeds">
+            <button className="tonal" onClick={() => backup(async () => { await exportBackup(service); return 'Exported.'; })}><Icon name="download" />Export</button>
+            <button className="tonal" onClick={() => picker.current?.click()}><Icon name="upload" />Import</button>
+          </div>
+          <input ref={picker} type="file" accept=".json,application/json" hidden onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) backup(async () => `Imported ${await importBackup(service, file)} game(s).`); }} />
+        </Row>
+        {backupMsg && <p className="note" role="status">{backupMsg}</p>}
         <Row title="Saved guides" hint="Removes every guide, image and bookmark saved on this device">
           <button className="text danger" onClick={() => { if (confirm('Delete all saved guides?')) service.clearLibrary(); }}>Delete all</button>
         </Row>

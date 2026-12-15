@@ -11,7 +11,7 @@ export interface Settings {
   pageMode: PageMode;
   theme: 'dark' | 'light' | 'system';
   seed: keyof typeof SEED_HUES;
-  readerTheme: 'app' | 'black' | 'sepia';
+  readerTheme: 'paper' | 'grey' | 'oled';
   readerBar: 'auto' | 'always' | 'hide';
   reduceMotion: boolean;
 }
@@ -31,16 +31,21 @@ const DEFAULTS: Settings = {
   pageMode: 'contents',
   theme: 'dark',
   seed: 'amber',
-  readerTheme: 'app',
+  readerTheme: 'grey',
   readerBar: 'auto',
   reduceMotion: false,
 };
 
 const KEY = 'guide-shelf.settings';
+/** Reader themes saved before Paper / Grey / OLED. */
+const RENAMED_READER_THEMES: Record<string, Settings['readerTheme']> = { app: 'grey', black: 'oled', sepia: 'paper' };
 
 export function useSettings() {
   const [s, setS] = useState<Settings>(() => {
-    try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return DEFAULTS; }
+    try {
+      const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}');
+      return { ...DEFAULTS, ...saved, readerTheme: RENAMED_READER_THEMES[saved.readerTheme] ?? saved.readerTheme ?? DEFAULTS.readerTheme };
+    } catch { return DEFAULTS; }
   });
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private mode */ } }, [s]);
   return [s, setS] as const;

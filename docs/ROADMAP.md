@@ -10,6 +10,11 @@ Update this file when an item is done or the order changes.
   bookmarks.
 - Offline library: guides saved with their images, grouped by game (last read first), pins, finished games, re-download, storage use
   and warning.
+- Phase 0: text above the fit size wraps with a hanging indent (no sideways scroll); reader backgrounds Paper / Grey / OLED Black;
+  icon font subset at build time (5.4MB -> ~300KB, `packages/web/scripts/subset-icons.mjs`).
+- Phase 1: per-game records (`GameRecord`: identity, art/meta/achievements slots, saved guides with position and bookmarks, last read,
+  pinned/finished), one-time migration from the old IndexedDB/localStorage data, export/import per game and full app (JSON, no credentials;
+  Capacitor Filesystem + Share on Android). See ARCHITECTURE.md "Data model".
 - UI per `docs/DESIGN.md`: M3 tokens (`theme.css`), nav rail, one shared reader bar (auto-hide), contents/bookmark/text-size sheets,
   restyled search, library, settings; theme mode and preset color seeds. Android shell via Capacitor (immersive, installs with `npm run android`).
 
@@ -22,12 +27,8 @@ Target is landscape retro handhelds (AYN Thor, Retroid Pocket Duo): the guide on
 - Browser chrome takes ~30% of the 960px bottom screen; the Capacitor shell removes it.
 
 ## Next
-Spec: `docs/APP_GUIDING_PRINCIPLES.md` (product), `docs/DESIGN.md` (visual). Phases 0-3 = viable standalone app on device.
+Spec: `docs/APP_GUIDING_PRINCIPLES.md` (product), `docs/DESIGN.md` (visual). Phases 0-1 done; phases 0-3 = viable standalone app on device.
 
-0. **Quick fixes**: text size above fit wraps overflowing lines instead of sideways scroll; reader backgrounds Paper / Grey / OLED Black
-   (off-white text); subset the icon font (5.4MB).
-1. **Per-game data model + backup**: one record per game (guides, positions, bookmarks, art, metadata, achievements slot), migrated
-   from today's IndexedDB/localStorage; export/import per game and full app (no credentials).
 2. **Home + reader per principles**: no rail; game grid with art (scraped from the guide's site, grey name tile fallback); "+ Add Game"
    pill opens search; tap game = resume; game menu (long-press / overflow / X) with bookmarks; reader side options panel (left/right,
    pinnable, hides on scroll) with contents, bookmarks, text, backgrounds, per-screen brightness (native).

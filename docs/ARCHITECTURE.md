@@ -65,8 +65,9 @@ needs native-feeling long-list scrolling at scale; a native Kotlin reader screen
 ```
 frontend (web now, Capacitor later)
    |  talks only to
-ContentService   core/src/content/service.ts   search / listGuides / getGuide, result TTL cache, offline library
-   |  GuideStore (interface)                    downloaded guides: IndexedDB (web), SQLite/filesystem later
+ContentService   core/src/content/service.ts   search / listGuides / getGuide, result TTL cache, offline library, backup
+   |  GameStore (interface)                     one record per game (see Data model): IndexedDB (web)
+   |  GuideStore (interface)                    downloaded guide bodies: IndexedDB (web), SQLite/filesystem later
    |  GuideProvider (interface)
 providers/<site>/   one folder per site: scraping + any site-specific cleanup
    |  HttpClient (interface)                    ProxyHttpClient -> server BrowserFetcher (Chromium) today
@@ -88,21 +89,46 @@ images over 8MB and anything past 80MB per guide stay remote). Readers swap in l
 sandboxed frame because it keeps the app's origin. GameFAQs map images live on the Cloudflare host, so they only work saved (via Chromium,
 `/proxy?bytes=1`). Guides saved before this have no assets and load images remotely.
 
-**Library.** Saved guides grouped by game (`groupLibrary`, core/src/content/shelf.ts): pinned games first, then most recently read. Filter
+**Library.** Games with saved guides (`groupLibrary`, core/src/content/game.ts): pinned games first, then most recently read. Filter
 matches game titles only; search inside content stays within one guide. A game can be marked finished (and hidden). Re-download is per
 guide and replaces the saved copy only once the new one has fully arrived. Storage: usage against the browser quota
 (`navigator.storage.estimate`), `persist()` requested once, warning at 80% with the biggest and least recently read (unpinned) guides as
 candidates. Nothing is ever deleted automatically. `navigator.storage` only exists in secure contexts (https, localhost, the Capacitor app),
-so over plain-http LAN the storage line is absent. The shelf (pins, finished games, last-read times, bookmarks) is one small document behind
-`ShelfStore` (web: IndexedDB `state` store). Bookmarks are reading positions with a label from the nearest author contents heading or page
+so over plain-http LAN the storage line is absent. Bookmarks are reading positions with a label from the nearest author contents heading or page
 title; "bookmark here" or pick a contents entry/page.
 
-**Reader state.** Reading position is saved per guide (localStorage): the source line for text guides, page plus fraction through it for site
+### Data model
+One `GameRecord` per game (core/src/content/game.ts), keyed `<provider>:<gameId>`; small (no guide bodies), loaded whole, saved whole behind `GameStore`.
+- Identity: `title`, `platform`, `sources` (provider + game id on each site). Slots for later phases: `art` (`url` and/or saved `image`), `meta`
+  (`year`), `achievements`. All empty today.
+- `guides: SavedGuide[]`: `key` (`<provider>:<guide id>`), `ref`, `savedAt`, `bytes`, and the reading state: `lastReadAt`, `position`
+  (source line, or page + fraction), `reflow`, `bookmarks`. Guide bodies (text/pages/images with saved assets) stay in `GuideStore`, keyed by
+  guide key, so the list never loads 400KB bodies.
+- `lastGuide` (resume target; its `position` is where to resume), `pinned`, `finished`.
+- A game record outlives its last guide (pin/finished/art are kept); the Library only lists games with saved guides.
+
+Web persistence is IndexedDB db `guide-shelf` v3: `games` (records), `body` (guide bodies), `state` (flags). **Migration** (`migrateLegacyData`,
+web/src/idbStore.ts; pure transform `gamesFromLegacy` in core) runs once at startup, before the UI: it folds the old `meta` store (guide list),
+`state/shelf` (pins, finished, last read, bookmarks) and localStorage `guide-shelf.position` / `guide-shelf.reflow` into game records, writing
+games and the `games-migrated` flag in one transaction. The old stores and keys are left in place untouched (a rollback copy; nothing reads them).
+Settings (including AI/RetroAchievements keys) stay in localStorage and are never part of game data.
+
+**Backup** (core/src/content/backup.ts): `exportGames(keys?)` -> one JSON file (`format: guide-shelf-backup`, `version: 1`) holding whole games:
+the records plus guide bodies, binary (images, art) as `{"$b64": ...}`. Per game or everything. No settings or credentials by construction.
+`importBackup` merges (`mergeGame`), never drops: guides are unioned; for a guide on both sides the newer download supplies the copy, the more
+recently read side supplies position/reflow/`lastReadAt`, bookmarks are unioned by id; `pinned`/`finished` are kept if either side has them;
+`lastGuide` is the most recently read guide; title, platform, art, meta, achievements stay as here unless empty. Web UI: per-game export in the
+Library row, export all / import in Settings > Library. In the Android app the file goes through Capacitor Filesystem (cache) + Share (the
+WebView ignores download links); import uses a plain file input, which the WebView hands to the system picker. The whole file is built as one
+string, so a very large library should be exported per game.
+
+**Reader state.** Reading position is saved per guide in its game record: the source line for text guides, page plus fraction through it for site
 HTML, so it survives text size, rewrap and rotation. A−/A+ sit in each reader's sticky bar; text guides scale from the size at which 80
 columns fit, HTML guides change size in place (no frame reload, so find marks and position stay).
 
 ### Text guides
-- Shown **as authored** by default: monospace, scaled so 80 columns fit the width (wider lines scroll sideways). "Rewrap" (`splitBlocks`, joins
+- Shown **as authored** by default: monospace, scaled so 80 columns fit the width at the default size; larger sizes wrap lines (pre-wrap, hanging
+  indent under each line's own indentation) instead of scrolling sideways. "Rewrap" (`splitBlocks`, joins
   hard-wrapped prose) is an opt-in per guide, because it can misjudge tables. Blocks it keeps as authored shrink so their widest line fits.
   80 columns fit the target landscape screens (4:3 and 16:9 handhelds) at a readable size.
 - **Contents = the author's own list** (`declaredToc`, core/src/text/toc.ts). It finds the guide's declared "Table of Contents"/"Contents"/"Index",
