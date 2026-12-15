@@ -21,12 +21,12 @@ Cold start to home, median: 1738 / 1665 / 1706 ms (budget 2 s).
 | panel open/close x5 | 6x | 3.0 / 13 / 351 | 2.6 / 7 / 1327 | 0 / 7 / 58 |
 | rewrap toggle (first) | 1x | 3.9 / 21 / 649 | 6.6 / 16 / 271 | 1.9 / 11 / 299 |
 | rewrap toggle (first) | 4x | 3.6 / 13 / 221 | 3.8 / 9 / 2211 | 2.2 / 13 / 1320 |
-| rewrap toggle (first) | 6x | 0 / 5 / 0 (stalled) | 3.7 / 15 / 3335 | 1.7 / 10 / 2167 |
+| rewrap toggle (first) | 6x | 0 / 5 / 0 | 3.7 / 15 / 3335 | 1.7 / 10 / 2167 |
 | rewrap toggle back / again (cached) | 4x | - | - | 0.9 / 7 / 98 ; 1.2 / 6 / 237 |
 | rewrap toggle back / again (cached) | 6x | - | - | 1.3 / 13 / 158 ; 0.6 / 6 / 362 |
 | scroll rewrap | 6x | 0.1 / 7 / 115 | 1.5 / 7 / 701 | 0 / 7 / 63 |
 
-The baseline rewrap-toggle rows are not comparable (the old reader's toggle path was measured differently and at 6x did not register).
+The baseline rewrap-toggle rows look unreliable (the 6x row shows no work at all, so the toggle was probably not captured); I did not investigate.
 Panel pin toggle (30-45% janky at 7d01a76) was removed, so it has no final row.
 Run-to-run noise on long-task maxima is large (a single outlier task decides it); treat differences under about 2x as noise.
 
