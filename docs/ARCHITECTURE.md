@@ -45,7 +45,7 @@ clearance cookie, so page 2..N cost one plain navigation each. Further observati
 | Ops | none | Chromium + RAM on host |
 | yt-dlp | impractical (Python) | works |
 
-Server stays required for YouTube regardless. Do not host it publicly: it has no auth and fetches arbitrary allowlisted URLs.
+YouTube offline download uses yt-dlp: on the server (built), or on device via `youtubedl-android` (bundled Python + ffmpeg, ~30-60MB APK, self-updating yt-dlp) if standalone matters. Streaming can use the embedded player or hand off to the YouTube app with no yt-dlp. Do not host it publicly: it has no auth and fetches arbitrary allowlisted URLs.
 
 ## Platform choice
 
