@@ -130,6 +130,12 @@ export class NeoseekerProvider implements GuideProvider {
     };
   }
 
+  /** The game page shows the box as a small `.minipic` image (about 70px) in its header. */
+  async fetchArtUrl(ref: GuideRef): Promise<string | undefined> {
+    const doc = await fetchDoc(this.http, this.id, `${BASE}/${ref.gameId}/`);
+    return doc.querySelector('.minipic img')?.getAttribute('src') ?? undefined;
+  }
+
   private walkthroughRef(game: Game, root: string): GuideRef {
     // Id carries the slug: FAQ ids are site-global numbers, the walkthrough is one per game.
     return { provider: this.id, id: `${game.id}/walkthrough`, gameId: game.id, title: `${game.title} Walkthrough`, author: 'Neoseeker wiki', section: 'Neoseeker Walkthrough', format: 'html', url: `${root}walkthrough` };

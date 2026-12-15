@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ContentService, MemoryGameStore, MemoryGuideStore, type GuideProvider, type GuideRef, type LegacyData, gamesFromLegacy, mergeGame, parseBackup, serializeBackup } from '../src';
+import { ContentService, MemoryGameStore, MemoryGuideStore, type GuideProvider, type GuideRef, type HttpClient, type LegacyData, resumeGuide, gamesFromLegacy, mergeGame, parseBackup, serializeBackup } from '../src';
 
 const ref = (id: string, gameId: string, gameTitle: string): GuideRef => ({ provider: 'neoseeker', id, gameId, gameTitle, title: `Guide ${id}`, format: 'txt', url: `https://x/${id}` });
 const provider: GuideProvider = {
@@ -105,3 +105,54 @@ describe('backup', () => {
     expect(merged).toMatchObject({ title: 'Mine', platform: 'SNES', art: { url: 'u' } });
   });
 });
+
+describe('game art', () => {
+  const png = Uint8Array.of(137, 80, 78, 71);
+  const setup = (artUrl: () => Promise<string | undefined>) => {
+    const calls = { art: 0, bytes: 0 };
+    const withArt: GuideProvider = { ...provider, async fetchArtUrl() { calls.art++; return artUrl(); } };
+    const http: HttpClient = { async get() { throw new Error('unused'); }, async getBytes() { calls.bytes++; return { status: 200, type: 'image/png; charset=x', bytes: png }; } };
+    const games = new MemoryGameStore();
+    return { svc: new ContentService([withArt], new MemoryGuideStore(), { games, http }), calls };
+  };
+
+  it('is scraped and saved with the record when a game is first saved, once', async () => {
+    const { svc, calls } = setup(async () => 'https://x/box.png');
+    await svc.getGuide(ref('1', 'ct', 'Chrono Trigger'));
+    await svc.ensureArt('neoseeker:ct');
+    await svc.getGuide(ref('2', 'ct', 'Chrono Trigger'));
+    await svc.ensureArt('neoseeker:ct');
+    const [game] = await svc.libraryGames();
+    expect(game!.art).toEqual({ url: 'https://x/box.png', image: { type: 'image/png', bytes: png } });
+    expect(calls).toEqual({ art: 1, bytes: 1 });
+  });
+
+  it('backfills a game saved before art existed, and a failed scrape just leaves the tile art-less', async () => {
+    const { svc, calls } = setup(async () => { throw new Error('blocked'); });
+    await svc.getGuide(ref('1', 'ct', 'Chrono Trigger'));
+    expect(await svc.ensureArt('neoseeker:ct')).toBe(false);
+    expect((await svc.libraryGames())[0]!.art).toBeUndefined();
+    expect(calls.art).toBe(1);
+  });
+
+  it('is dropped with the game', async () => {
+    const { svc } = setup(async () => 'https://x/box.png');
+    await svc.getGuide(ref('1', 'ct', 'Chrono Trigger'));
+    await svc.ensureArt('neoseeker:ct');
+    await svc.removeGame('neoseeker:ct');
+    expect(await svc.libraryGames()).toEqual([]);
+    expect(await svc.isSaved(ref('1', 'ct', 'x'))).toBe(false);
+  });
+});
+
+describe('resume', () => {
+  it('opens the last-read guide, else the most recent one', async () => {
+    const { svc } = newService();
+    await svc.getGuide(ref('1', 'ct', 'Chrono Trigger'));
+    await svc.getGuide(ref('2', 'ct', 'Chrono Trigger'));
+    expect(resumeGuide((await svc.libraryGames())[0]!).key).toBe('neoseeker:2');
+    await svc.markRead('neoseeker:1');
+    expect(resumeGuide((await svc.libraryGames())[0]!).key).toBe('neoseeker:1');
+  });
+});
+

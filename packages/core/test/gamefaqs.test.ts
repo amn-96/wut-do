@@ -128,3 +128,13 @@ describe('GameFaqsProvider search degradation', () => {
     await expect(new GameFaqsProvider(seq(degraded)).searchGames('chrono')).rejects.toThrow(/degraded/);
   });
 });
+
+describe.skipIf(!existsSync(new URL('./fixtures/gamefaqs/game.html', import.meta.url)))('GameFaqsProvider art (real fixture)', () => {
+  it('finds the full-size box from the game page, whichever guide it is asked from', async () => {
+    const p = new GameFaqsProvider(stub({ '/snes/563538-chrono-trigger': fx('game.html') }));
+    const ref = { provider: 'gamefaqs' as const, id: '55027', gameId: 'snes/563538', title: 'FAQ', format: 'txt' as const, url: 'https://gamefaqs.gamespot.com/snes/563538-chrono-trigger/faqs/55027' };
+    expect(await p.fetchArtUrl(ref)).toBe('https://gamefaqs.gamespot.com/a/box/3/0/2/20302_front.jpg');
+    expect(await p.fetchArtUrl({ ...ref, id: 'map/7704', format: 'image', url: 'https://gamefaqs.gamespot.com/snes/563538-chrono-trigger/map/7704-1000-ad-guardia-forest-map' })).toBe('https://gamefaqs.gamespot.com/a/box/3/0/2/20302_front.jpg');
+  });
+});
+

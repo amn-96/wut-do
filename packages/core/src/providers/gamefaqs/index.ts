@@ -113,4 +113,14 @@ export class GameFaqsProvider implements GuideProvider {
     if (pres.length === 0) throw new ProviderError(this.id, 'parse', 'no #faqtext <pre> chunks found');
     return { kind: 'txt', text: pres.map((p) => p.textContent ?? '').join('') };
   }
+
+  /**
+   * The game page's header is `<div class="header_image" style="background-image:url(/a/box/3/0/2/20302_thumb.jpg)">`; the same box
+   * exists full size as `_front.jpg` (~640px wide, thumbs are 100px).
+   */
+  async fetchArtUrl(ref: GuideRef): Promise<string | undefined> {
+    const doc = await this.page(ref.url.replace(/\/(faqs|map)\/.*$/, ''));
+    const thumb = doc.querySelector('.header_image')?.getAttribute('style')?.match(/url\(([^)]+)\)/)?.[1];
+    return thumb && resolveUrl(thumb.replace('_thumb.', '_front.'), BASE);
+  }
 }

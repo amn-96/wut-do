@@ -155,3 +155,12 @@ describe.skipIf(!HAVE_HTML)('NeoseekerProvider HTML guides (real fixtures)', () 
     expect(c.html).toContain('src="https://i.neoseeker.com/ffi/1238458/202.jpg"');
   });
 });
+
+describe.skipIf(!existsSync(new URL('./fixtures/neoseeker/game.html', import.meta.url)))('NeoseekerProvider art (real fixture)', () => {
+  it('finds the box image on the game page', async () => {
+    const p = new NeoseekerProvider(stub({ '/chrono-trigger/': fx('game.html') }));
+    const ref = { provider: 'neoseeker' as const, id: '1', gameId: 'chrono-trigger', title: 'FAQ', format: 'txt' as const, url: 'https://www.neoseeker.com/chrono-trigger/faqs/1-a.html' };
+    expect(await p.fetchArtUrl(ref)).toBe('https://cdn.staticneo.com/mp/1990/chrono_trigger_mini.gif');
+  });
+});
+

@@ -90,3 +90,6 @@ export function groupLibrary(games: GameRecord[], filter = ''): LibraryGame[] {
     .map((g) => ({ ...g, guides: [...g.guides].sort((a, b) => recent(b) - recent(a)), lastActivity: Math.max(...g.guides.map(recent)) }))
     .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.lastActivity - a.lastActivity);
 }
+
+/** The guide tapping a game opens: the one read last, else the most recently saved or read. Expects `groupLibrary` ordering. */
+export const resumeGuide = (g: LibraryGame): SavedGuide => g.guides.find((x) => x.key === g.lastGuide) ?? g.guides[0]!;

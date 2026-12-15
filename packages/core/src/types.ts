@@ -107,6 +107,8 @@ export interface GuideProvider {
   searchGames(query: string): Promise<Game[]>;
   listGuides(game: Game): Promise<GuideRef[]>;
   fetchGuide(ref: GuideRef, opts?: FetchGuideOptions): Promise<GuideContent>;
+  /** Absolute URL of the game's box/cover art on the site's game page, for the game one of its guides belongs to. Sites without art omit this. */
+  fetchArtUrl?(ref: GuideRef): Promise<string | undefined>;
 }
 
 export class ProviderError extends Error {

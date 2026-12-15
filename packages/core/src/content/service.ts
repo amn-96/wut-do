@@ -36,6 +36,8 @@ export class ContentService {
   private limits: AssetLimits;
   private gameStore: GameStore;
   private games?: Promise<Map<string, GameRecord>>;
+  private artJobs = new Map<string, Promise<boolean>>();
+  private artTail: Promise<unknown> = Promise.resolve();
 
   constructor(private providers: GuideProvider[], private store: GuideStore = new MemoryGuideStore(), opts: ContentServiceOptions = {}) {
     this.ttl = opts.listTtlMs ?? 10 * 60_000;
@@ -96,7 +98,36 @@ export class ContentService {
       const prev = game.guides.find((g) => g.key === key);
       game.guides = [...game.guides.filter((g) => g !== prev), { bookmarks: [], ...prev, key, ref, savedAt: this.now(), bytes: byteLength(content) }];
     }, ref);
+    void this.ensureArt(gameKey(ref));
     return content;
+  }
+
+  /**
+   * Gives a game its cover art, scraped by the provider of one of its guides and saved with the record. Runs once per game per
+   * session, one game at a time (it costs a page request plus an image), and never throws: a game without art shows its name on a
+   * grey tile. Resolves true when art was added. Called when a game is first saved, and lazily for games saved before art existed.
+   */
+  ensureArt(key: string): Promise<boolean> {
+    let job = this.artJobs.get(key);
+    if (!job) {
+      job = this.artTail.then(() => this.fetchArt(key)).catch(() => false);
+      this.artTail = job;
+      this.artJobs.set(key, job);
+    }
+    return job;
+  }
+
+  private async fetchArt(key: string): Promise<boolean> {
+    const game = (await this.records()).get(key);
+    const ref = game?.guides.map((g) => g.ref).find((r) => this.provider(r.provider).fetchArtUrl);
+    if (!game || game.art?.image || !ref || !this.http?.getBytes) return false;
+    const url = await this.provider(ref.provider).fetchArtUrl!(ref);
+    if (!url) return false;
+    const res = await this.http.getBytes(url);
+    const type = res.type.split(';')[0]!.trim().toLowerCase();
+    if (res.status >= 400 || !type.startsWith('image/')) return false;
+    await this.update(key, (g) => { g.art = { url, image: { type, bytes: res.bytes } }; });
+    return true;
   }
 
   // ---- offline guide list and per-game state ----
@@ -111,13 +142,15 @@ export class ContentService {
     const game = (await this.find(key))?.game;
     if (game) await this.update(game.key, (g) => { g.guides = g.guides.filter((x) => x.key !== key); if (g.lastGuide === key) delete g.lastGuide; });
   }
+  async removeGame(key: string): Promise<void> {
+    const game = (await this.records()).get(key);
+    for (const g of game?.guides ?? []) await this.store.remove(g.key);
+    (await this.records()).delete(key);
+    this.artJobs.delete(key);
+    await this.gameStore.remove(key);
+  }
   async clearLibrary(): Promise<void> {
-    const games = await this.records();
-    for (const game of games.values()) {
-      for (const g of game.guides) await this.store.remove(g.key);
-      await this.gameStore.remove(game.key);
-    }
-    games.clear();
+    for (const key of [...(await this.records()).keys()]) await this.removeGame(key);
   }
   async libraryBytes(): Promise<number> { return (await this.library()).reduce((n, g) => n + g.bytes, 0); }
 
