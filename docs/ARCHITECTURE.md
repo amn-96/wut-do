@@ -103,8 +103,8 @@ columns fit, HTML guides change size in place (no frame reload, so find marks an
 
 ### Text guides
 - Shown **as authored** by default: monospace, scaled so 80 columns fit the width (wider lines scroll sideways). "Rewrap" (`splitBlocks`, joins
-  hard-wrapped prose) is an opt-in per guide, because it can misjudge tables. 80 columns do not fit a portrait phone at a readable size; a
-  landscape top screen fits, and portrait users can turn rewrap on.
+  hard-wrapped prose) is an opt-in per guide, because it can misjudge tables. Blocks it keeps as authored shrink so their widest line fits.
+  80 columns fit the target landscape screens (4:3 and 16:9 handhelds) at a readable size.
 - **Contents = the author's own list** (`declaredToc`, core/src/text/toc.ts). It finds the guide's declared "Table of Contents"/"Contents"/"Index",
   parses entries (numbering, levels by numbering style, Ctrl+F search codes like `[WK01]`/`CNTR`/`#1`), then locates each entry in the body:
   by search code, then by a heading that repeats the entry's number, then by a standalone heading-shaped line; always after the previous

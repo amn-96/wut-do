@@ -96,6 +96,9 @@ export function TextReader({ doc, fontSize, guideKey, initial, onPosition, contr
 
   // At the default size, 80 columns fill the width; A+/A- scale from there.
   const fitPx = width ? Math.max(7, (Math.min(DEFAULT_FONT, width / (0.6 * COLS)) * fontSize) / DEFAULT_FONT) : fontSize;
+  // Kept blocks in rewrap shrink so their widest line fits (minus the pre's 8px padding each side) instead of scrolling sideways.
+  const blockCols = useMemo(() => doc.blocks.map((b) => Math.max(...b.text.split('\n').map((l) => l.length))), [doc]);
+  const prePx = (i: number) => (width ? Math.max(7, Math.min(0.8 * fontSize, (width - 16) / (0.6 * blockCols[i]!))) : undefined);
 
   useEffect(() => {
     if (jump?.pos.line == null) return;
@@ -140,7 +143,7 @@ export function TextReader({ doc, fontSize, guideKey, initial, onPosition, contr
       </div>
       {reflow ? (
         <article ref={box} style={{ fontSize }}>
-          {doc.blocks.map((b, i) => b.type === 'prose' ? <p key={i} data-i={i}>{hl(i, b.text)}</p> : <pre key={i} data-i={i}>{hl(i, b.text)}</pre>)}
+          {doc.blocks.map((b, i) => b.type === 'prose' ? <p key={i} data-i={i}>{hl(i, b.text)}</p> : <pre key={i} data-i={i} style={{ fontSize: prePx(i) }}>{hl(i, b.text)}</pre>)}
         </article>
       ) : (
         <div ref={box} className="txt-raw" style={{ fontSize: fitPx }}>

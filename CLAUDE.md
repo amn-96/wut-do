@@ -1,7 +1,7 @@
 # Guide Shelf
 
 Game-guide reader. Fetches guides from external sites (GameFAQs, Neoseeker, Zelda Dungeon), caches them, and shows them in a
-readable form. Target is an Android app (Capacitor); the current web UI is a stand-in. Test device not available yet.
+readable form. Target is an Android app (Capacitor) on landscape retro handhelds (Retroid Pocket Duo, AYN Thor).
 
 ## Goals
 - Fetch guides/content from external sites and display them readable, especially text-heavy GameFAQs/Neoseeker guides.
@@ -9,7 +9,8 @@ readable form. Target is an Android app (Capacitor); the current web UI is a sta
 - Stretch: detect the game on the top screen. Stretch: Steam guide integration (needs API + user auth).
 
 ## In scope now
-Architecture plus guide retrieval and display, anything provable in a basic web UI. Not Android/native work.
+MVP on device: Capacitor Android shell, touch/landscape UI per `docs/DESIGN.md`, then more backends. Test device: Retroid Pocket Duo
+(landscape, bottom screen 640x480 CSS px), reachable over adb.
 
 ## Architecture
 - One folder per site under `packages/core/src/providers/<site>/`: that site's scraping and its viewing/rendering quirks live

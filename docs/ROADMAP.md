@@ -11,14 +11,16 @@ Update this file when an item is done or the order changes.
 - Offline library: guides saved with their images, grouped by game (last read first), pins, finished games, re-download, storage use
   and warning.
 
+## Device testing (2026-12-14, Retroid Pocket Duo, web UI in Chrome over LAN)
+Target is landscape retro handhelds (AYN Thor, Retroid Pocket Duo): the guide on one screen at 4:3 or 16:9, not portrait phones.
+- 80-column text guides fit as authored on 16:9 and 4:3; scrolling is smooth.
+- GameFAQs top-3 picks are a reasonable first pass with the full list as fallback.
+- Offline: a saved guide opened with the fetch server stopped.
+- Rewrap reads well; kept blocks (tables, dividers) now shrink to fit instead of scrolling sideways.
+- Browser chrome takes ~30% of the 960px bottom screen; the Capacitor shell removes it.
+
 ## Next
-1. **Device testing** (needs the test device). Decide or verify:
-   - Default for text guides in portrait: 80 columns as authored drops to ~9px at 412px wide. As authored in landscape, rewrap in
-     portrait, or one default?
-   - Pinch-zoom on maps (fit width / actual size).
-   - Storage line, `persist()` and the 80% warning (only available in a secure context, so not testable on the http LAN prototype).
-   - Whether the GameFAQs top-3 picks are the guides you would actually choose.
-   - General reading comfort: text size defaults, sticky bars, tap targets.
+1. **Touch pass**: tap targets and the crowded reader bar, sized for small landscape screens.
 2. **Capacitor project**: Android shell, native HTTP (device fetching instead of the server proxy where Cloudflare allows), secure
    storage for keys. Store implementations for guides and the shelf on device.
 3. **Neoseeker ranking**: top picks from the list's rating column; the wiki walkthrough is the natural first pick.
