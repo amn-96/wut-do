@@ -193,10 +193,10 @@ async function startSession() {
   const panelCycle = async (times) => { for (let i = 0; i < times; i++) { await openPanel(); await closePanel(); } };
   /** Flip the rewrap switch and wait until the reader shows the requested mode. */
   const setRewrap = async (on) => {
-    if ((await cdp.run('!!document.querySelector("article")')) === on) return;
+    if ((await cdp.run('!!document.querySelector("article:not(.off)")')) === on) return;
     await openPanel();
     await tap('.switch[aria-label="Rewrap text"]');
-    await until(on ? "document.querySelector('article')" : "document.querySelector('.txt-raw')");
+    await until(on ? "document.querySelector('article:not(.off)')" : "document.querySelector('.txt-raw:not(.off)')");
     await sleep(500);
     await closePanel();
   };
@@ -230,7 +230,7 @@ async function profile(session) {
   await setMotion(false);
   await record('open-guide', openGuide);
   const initialY = await cdp.run('scrollY');
-  const raw = await cdp.run('!!document.querySelector(".txt-raw")');
+  const raw = await cdp.run('!!document.querySelector(".txt-raw:not(.off)")');
   await setRewrap(false);
   await scrollTo(0.4);
   await record('scroll-asauthored', () => measure(() => swipes(10)));
@@ -245,6 +245,8 @@ async function profile(session) {
   await record('rewrap-toggle', () => measure(() => setRewrap(true)));
   await scrollTo(0.4);
   await record('scroll-rewrap', () => measure(() => swipes(10)));
+  await record('rewrap-toggle-back', () => measure(() => setRewrap(false)));
+  await record('rewrap-toggle-again', () => measure(() => setRewrap(true)));
   await scrollTo(0);
   await wait(600);
   await setRewrap(false);

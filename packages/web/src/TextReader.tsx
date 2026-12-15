@@ -72,6 +72,13 @@ const Chunk = memo(({ doc, c, reflow, overFit, prePx, height, hits, cur }: Chunk
   return <section className="chunk" data-c={c} style={style}>{rows}</section>;
 });
 
+interface ChunksProps extends Omit<ChunkProps, 'c' | 'height' | 'hits'> { active: boolean; heights: number[]; hitsByChunk: Map<number, Map<number, Hit[]>>; curChunk: number }
+
+/** All chunks of one tree. An inactive tree is left exactly as it was, so toggling back to it re-renders nothing it had already built. */
+const Chunks = memo(({ heights, hitsByChunk, curChunk, cur, ...rest }: ChunksProps) => (
+  <>{heights.map((height, c) => <Chunk key={c} {...rest} c={c} height={height} hits={hitsByChunk.get(c)} cur={c === curChunk ? cur : -1} />)}</>
+), (before, after) => !after.active || (Object.keys(before) as (keyof ChunksProps)[]).every((k) => before[k] === after[k]));
+
 /**
  * Plain-text guide. Default: exactly as authored, monospace, scaled so 80 columns fit the width at the default text size (larger
  * sizes wrap lines with a hanging indent). Optional per-guide rewrap joins hard-wrapped prose. Contents come only from the author's own list;
@@ -83,7 +90,13 @@ export function TextReader({ doc, fontSize, initial, reflow: initialReflow, onRe
   const [cur, setCur] = useState(0);
   const [section, setSection] = useState(-1);
   const [width, setWidth] = useState(0);
-  const box = useRef<HTMLDivElement>(null);
+  const rawBox = useRef<HTMLDivElement>(null);
+  const articleBox = useRef<HTMLElement>(null);
+  const box = reflow ? articleBox : rawBox;
+  // Rewrap and as-authored are both kept in the DOM once shown (the hidden one costs no layout or paint), so toggling back is a swap.
+  // Building the other tree ahead in idle time was tried: it does not shorten the first toggle, whose cost is the first style recalc and commit.
+  const built = useRef(new Set<boolean>());
+  built.current.add(reflow);
   const outer = useRef<HTMLDivElement>(null);
   const topLine = useRef<number | null>(initial?.line ?? null); // null until restored, so early scroll events don't overwrite it
 
@@ -214,9 +227,7 @@ export function TextReader({ doc, fontSize, initial, reflow: initialReflow, onRe
     topLine.current = line;
     if (line > 0) scrollToItem(itemOfLine(line));
   }, [width, reflow, fontSize]); // eslint-disable-line react-hooks/exhaustive-deps
-  const chunkEls = chunkHeights.map((height, c) => (
-    <Chunk key={c} doc={doc} c={c} reflow={reflow} overFit={overFit} fontSize={fontSize} prePx={prePx} height={height} hits={hitsByChunk.get(c)} cur={c === curChunk ? cur : -1} />
-  ));
+  const chunks = (mode: boolean) => <Chunks doc={doc} reflow={mode} active={reflow === mode} overFit={overFit} fontSize={fontSize} prePx={prePx} heights={chunkHeights} hitsByChunk={hitsByChunk} curChunk={curChunk} cur={cur} />;
   return (
     <div ref={outer}>
       <ReaderBar
@@ -227,11 +238,8 @@ export function TextReader({ doc, fontSize, initial, reflow: initialReflow, onRe
           contents: { entries: doc.toc.map((e) => ({ label: e.title, indent: e.level === 2, disabled: e.line === null })), current: section, onPick: (k) => { const line = doc.toc[k]!.line; if (line !== null) scrollToItem(itemOfLine(line)); } },
         }}
       />
-      {reflow ? (
-        <article ref={box} style={{ fontSize }}>{chunkEls}</article>
-      ) : (
-        <div ref={box} className={`txt-raw${overFit ? ' wrap' : ''}`} style={{ fontSize: fitPx }}>{chunkEls}</div>
-      )}
+      {built.current.has(true) && <article ref={articleBox} className={reflow ? undefined : 'off'} style={{ fontSize }}>{chunks(true)}</article>}
+      {built.current.has(false) && <div ref={rawBox} className={`txt-raw${overFit ? ' wrap' : ''}${reflow ? ' off' : ''}`} style={{ fontSize: fitPx }}>{chunks(false)}</div>}
     </div>
   );
 }
