@@ -32,6 +32,24 @@ function highlight(text: string, hits: Hit[] | undefined, cur: number): ReactNod
   return out;
 }
 
+/** A chunk's lines as one string, one newline each. Marks split it into text nodes only where a hit sits. */
+function flatText(lines: string[], from: number, hits: Map<number, Hit[]> | undefined, cur: number): ReactNode {
+  if (!hits) return `${lines.join('\n')}\n`;
+  const out: ReactNode[] = [];
+  let text = '';
+  lines.forEach((line, k) => {
+    let pos = 0;
+    for (const m of hits.get(from + k) ?? []) {
+      out.push(text + line.slice(pos, m.start), <mark key={m.n} className={m.n === cur ? 'gs-cur' : ''}>{line.slice(m.start, m.end)}</mark>);
+      text = '';
+      pos = m.end;
+    }
+    text += `${line.slice(pos)}\n`;
+  });
+  out.push(text);
+  return out;
+}
+
 interface ChunkProps { doc: TextDoc; c: number; reflow: boolean; overFit: boolean; fontSize: number; prePx: (i: number) => number | undefined; height: number; hits: Map<number, Hit[]> | undefined; cur: number }
 
 /** One slice of the guide. Memoized: only chunks holding search hits re-render when the query or current match changes. */
@@ -39,6 +57,8 @@ const Chunk = memo(({ doc, c, reflow, overFit, prePx, height, hits, cur }: Chunk
   const size = reflow ? CHUNK_BLOCKS : CHUNK_LINES;
   const from = c * size;
   const to = Math.min(from + size, reflow ? doc.blocks.length : doc.lines.length);
+  const style = { containIntrinsicSize: `auto ${height}px` };
+  if (!reflow && !overFit) return <section className="chunk" data-c={c} style={style}>{flatText(doc.lines.slice(from, to), from, hits, cur)}</section>;
   const rows: ReactNode[] = [];
   for (let i = from; i < to; i++) {
     if (reflow) {
@@ -49,7 +69,7 @@ const Chunk = memo(({ doc, c, reflow, overFit, prePx, height, hits, cur }: Chunk
       rows.push(<div key={i} data-i={i} style={overFit ? hangingIndent(line) : undefined}>{highlight(line, hits?.get(i), cur)}</div>);
     }
   }
-  return <section className="chunk" data-c={c} style={{ containIntrinsicSize: `auto ${height}px` }}>{rows}</section>;
+  return <section className="chunk" data-c={c} style={style}>{rows}</section>;
 });
 
 /**
@@ -92,13 +112,22 @@ export function TextReader({ doc, fontSize, initial, reflow: initialReflow, onRe
   }, []);
 
   const bar = stickyOffset;
+  // As-authored text at the fit size is one text node per chunk, so a line sits at chunk top + line x line height.
+  const itemTop = (i: number): number | null => {
+    const chunk = box.current?.children[Math.floor(i / size)];
+    if (!chunk) return null;
+    if (!flat) return chunk.querySelector(`[data-i="${i}"]`)?.getBoundingClientRect().top ?? null;
+    const rect = chunk.getBoundingClientRect();
+    return rect.top + ((i % size) * rect.height) / linesIn(Math.floor(i / size));
+  };
+  const linesIn = (c: number) => Math.min(size, items.length - c * size);
   // Chunks below the viewport are laid out at a guessed height until first shown, so one jump can land short: re-aim until it settles.
   const scrollToItem = (i: number) => {
     let tries = 0;
     const aim = () => {
-      const el = box.current?.querySelector(`[data-i="${i}"]`);
-      if (!el) return;
-      const off = el.getBoundingClientRect().top - bar();
+      const top = itemTop(i);
+      if (top === null) return;
+      const off = top - bar();
       if (Math.abs(off) < 1) return;
       window.scrollBy({ top: off });
       if (++tries < 4) requestAnimationFrame(aim);
@@ -139,8 +168,11 @@ export function TextReader({ doc, fontSize, initial, reflow: initialReflow, onRe
       return lo;
     };
     const c = firstBelow(box.current?.children);
-    const j = c === null ? null : firstBelow(box.current!.children[c]!.children);
-    return j === null ? null : c! * size + j;
+    if (c === null) return null;
+    const chunk = box.current!.children[c]!;
+    if (!flat) { const j = firstBelow(chunk.children); return j === null ? null : c * size + j; }
+    const rect = chunk.getBoundingClientRect();
+    return c * size + Math.min(linesIn(c) - 1, Math.max(0, Math.floor(((y - rect.top) * linesIn(c)) / rect.height)));
   };
 
   // At the default size, 80 columns fill the width; A+/A- scale from there.
@@ -148,6 +180,7 @@ export function TextReader({ doc, fontSize, initial, reflow: initialReflow, onRe
   // Past the fit size (or when the width is too narrow for 80 columns at the smallest size) lines are longer than the screen:
   // wrap them under their own indentation instead of scrolling sideways.
   const overFit = fontSize > DEFAULT_FONT || (!!width && width / (0.6 * COLS) < MIN_PX);
+  const flat = !reflow && !overFit;
   // Kept blocks in rewrap shrink so their widest line fits (minus the pre's 8px padding each side) instead of scrolling sideways.
   const blockCols = useMemo(() => doc.blocks.map((b) => Math.max(...b.text.split('\n').map((l) => l.length))), [doc]);
   const prePx = useMemo(() => (i: number) => (width ? Math.max(7, Math.min(0.8 * fontSize, (width - 16) / (0.6 * blockCols[i]!))) : undefined), [width, fontSize, blockCols]);

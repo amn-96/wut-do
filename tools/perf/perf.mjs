@@ -173,7 +173,7 @@ async function startSession() {
     await sleep(400);
     const started = await cdp.run('performance.now()');
     await clickText('.sheet .row', 'Guide and Walkthrough');
-    await cdp.run('new Promise((resolve) => { const poll = () => (document.querySelector(".txt-raw div, article p") ? resolve() : setTimeout(poll, 5)); poll(); })');
+    await cdp.run('new Promise((resolve) => { const poll = () => (document.querySelector(".txt-raw .chunk, article .chunk") ? resolve() : setTimeout(poll, 5)); poll(); })');
     await settle();
     return { readyMs: Math.round((await cdp.run('performance.now()')) - started) };
   });
