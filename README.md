@@ -47,4 +47,7 @@ https URL and Server API key to a line from `api_keys.txt`. Rotate a key by addi
 The proxy must pass `X-Forwarded-For` and `TRUSTED_PROXY` must equal the number of proxies in front, or all clients share one rate limit. The container runs with all capabilities
 dropped except `SYS_CHROOT`, `no-new-privileges`, a 768 MB memory cap, and the Chromium sandbox on (via `seccomp-chromium.json`, Playwright's profile: Docker's default plus user-namespace syscalls).
 If your host forbids unprivileged user namespaces, set `CHROMIUM_SANDBOX=0` in `hub.env` and drop the `seccomp=` and `cap_add` lines. yt-dlp is not in the image.
-Cloudflare is harsher on datacenter IPs: from a VPS, GameFAQs works and Neoseeker stays on its challenge page (403); see `docs/ARCHITECTURE.md`.
+Cloudflare is harsher on datacenter IPs: from a VPS, GameFAQs works and Neoseeker stays on its challenge page (403); from a home (residential) IP both work; see `docs/ARCHITECTURE.md`.
+
+Home server behind Pangolin: publish the port on a LAN address Newt can reach (`ports: ["192.168.1.10:8797:8787"]`, not `0.0.0.0`) and set `TRUSTED_PROXY=1`. Create the Pangolin
+resource with its own authentication turned off: the app cannot pass an SSO page, so the hub key is the only gate (use a long key from `keygen`). Home egress is what lets Neoseeker pass Cloudflare.
