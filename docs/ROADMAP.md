@@ -50,7 +50,8 @@ Hand-rolled CSS stays for now.
    App: Settings > Server API key (sent by `ProxyHttpClient`; not in backups). Result: GameFAQs passes from the datacenter IP, **Neoseeker does not** (interactive Cloudflare
    challenge never clears), so a VPS hub covers GameFAQs only. Home-server test: everything passes, including 5 consecutive wiki pages.
    **Deployment: home server behind Pangolin** at a public https URL, Pangolin auth off, hub key as the gate, 1536 MB cap.
-   Still open: move the home-server test override (LAN bind, port 8797, memory) into documented config; Neoseeker gallery images 403 on the
+   Deployed permanently at `/srv/wutdo-hub` on the home server (compose project `guide-shelf-hub`, host settings in `packages/server/.env`).
+   Still open: CI deploy (Forgejo, like other `/serve` apps); Neoseeker gallery images 403 on the
    plain fetch of `faqs.neoseeker.com` (fetch through Chromium); end-to-end app-to-hub test over TLS; pairing UX (test connection,
    QR/paste); Keystore storage for the key; yt-dlp and local AI on the hub.
 4. **Sources**: Neoseeker ranking, GameFAQs HTML guides, Zelda Dungeon (+ image lightbox: tap, pinch, double-tap, pan), source

@@ -49,5 +49,5 @@ dropped except `SYS_CHROOT`, `no-new-privileges`, a 768 MB memory cap, and the C
 If your host forbids unprivileged user namespaces, set `CHROMIUM_SANDBOX=0` in `hub.env` and drop the `seccomp=` and `cap_add` lines. yt-dlp is not in the image.
 Cloudflare is harsher on datacenter IPs: from a VPS, GameFAQs works and Neoseeker stays on its challenge page (403); from a home (residential) IP both work; see `docs/ARCHITECTURE.md`.
 
-Home server behind Pangolin: publish the port on a LAN address Newt can reach (`ports: ["192.168.1.10:8797:8787"]`, not `0.0.0.0`) and set `TRUSTED_PROXY=1`. Create the Pangolin
+Home server behind Pangolin: publish the port on a LAN address Newt can reach (in `packages/server/.env`: `HUB_BIND=192.168.1.10`, `HUB_PORT=8797`, `HUB_MEM=1536m`; not `0.0.0.0`) and set `TRUSTED_PROXY=1`. Create the Pangolin
 resource with its own authentication turned off: the app cannot pass an SSO page, so the hub key is the only gate (use a long key from `keygen`). Home egress is what lets Neoseeker pass Cloudflare.

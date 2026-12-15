@@ -9,3 +9,4 @@ packages/core/test/fixtures/
 packages/web/src/icons.woff2
 packages/server/secrets/
 packages/server/hub.env
+packages/server/.env
