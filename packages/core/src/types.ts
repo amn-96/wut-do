@@ -52,6 +52,8 @@ export interface GuideRef {
   /** Optional listing metadata a UI can show. */
   platform?: string;
   section?: string;
+  /** The site's one main guide for the game; a UI may download it as soon as the game is picked. */
+  primary?: boolean;
   updated?: string;
   size?: string;
   format: GuideFormat;

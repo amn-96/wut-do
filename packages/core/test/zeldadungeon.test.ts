@@ -34,6 +34,7 @@ describe.skipIf(!HAVE)('ZeldaDungeonProvider (real fixtures)', () => {
   it('lists the walkthrough, plus other one-level guides when the game page has them', async () => {
     pages[alttp.url] = fx('alttp-root.html');
     expect((await provider().listGuides(alttp)).map((g) => g.id)).toEqual(['a-link-to-the-past-walkthrough']); // the chapters are the walkthrough
+    expect((await provider().listGuides(alttp)).filter((g) => g.primary).map((g) => g.id)).toEqual([alttp.id]);
     pages[botw.url] = fx('botw-root.html');
     const guides = await provider().listGuides(botw);
     expect(guides[0]).toMatchObject({ id: botw.id, title: 'Breath of the Wild Walkthrough', format: 'html', url: botw.url });
@@ -42,6 +43,7 @@ describe.skipIf(!HAVE)('ZeldaDungeonProvider (real fixtures)', () => {
       'breath-of-the-wild-walkthrough/downloadable-content', 'breath-of-the-wild-walkthrough/dragon-guide', 'breath-of-the-wild-walkthrough/star-fragment-guide',
     ]);
     expect(guides.every((g) => g.url.startsWith(B))).toBe(true);
+    expect(guides.filter((g) => g.primary).map((g) => g.id)).toEqual([botw.id]);
   });
 
   it('art is the page share image', async () => {

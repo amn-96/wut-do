@@ -37,7 +37,7 @@ export class ZeldaDungeonProvider implements GuideProvider {
     const doc = await fetchDoc(this.http, this.id, game.url);
     const root = rootPath(game.url);
     const base = { provider: this.id, gameId: game.id, format: 'html' as const };
-    const guides: GuideRef[] = [{ ...base, id: game.id, title: `${game.title} Walkthrough`, section: 'Walkthrough', url: game.url }];
+    const guides: GuideRef[] = [{ ...base, id: game.id, title: `${game.title} Walkthrough`, section: 'Walkthrough', primary: true, url: game.url }];
     const chapters = new Set(chapterLinks(doc, root).map((c) => c.url));
     for (const a of Array.from(doc.querySelectorAll('.page-content a[href]'))) {
       const url = resolveUrl(a.getAttribute('href')!, BASE).split('#')[0]!;

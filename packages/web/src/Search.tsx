@@ -23,7 +23,7 @@ export function Search({ service, onOpen }: Props) {
   useEffect(() => { service.libraryGames().then((all) => setSaved(new Set(all.flatMap((g) => g.guides.map((x) => x.key))))); }, [service, downloads.current?.ref.id, downloads.queued.length]);
 
   const search = () => run(async () => { setGuides(null); setGame(null); setGames(await service.searchGames(pid, q)); });
-  const pick = (g: Game) => run(async () => { setGame(g); const all = await service.listGuides(g); setTop(await service.topGuides(g)); setGuides(all); });
+  const pick = (g: Game) => run(async () => { setGame(g); const all = await service.listGuides(g); const primary = all.find((x) => x.primary); if (primary && !saved.has(guideKey(primary))) void service.enqueue(primary); setTop(await service.topGuides(g)); setGuides(all); });
   const tap = (g: GuideRef) => (saved.has(guideKey(g)) ? run(() => onOpen(g)) : void service.enqueue(g));
   const status = (g: GuideRef) => {
     const key = guideKey(g);
