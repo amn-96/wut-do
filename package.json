@@ -9,7 +9,7 @@
   "scripts": {
     "dev:server": "npm run dev -w @guide-shelf/server",
     "dev:web": "npm run dev -w @guide-shelf/web",
-    "test": "npm run test -w @guide-shelf/core",
+    "test": "npm run test -w @guide-shelf/core -w @guide-shelf/server",
     "typecheck": "tsc -b packages/core packages/server packages/web",
     "android": "npm run android -w @guide-shelf/web"
   }

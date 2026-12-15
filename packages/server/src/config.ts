@@ -1,16 +1,56 @@
-export const config = {
-  port: Number(process.env.PORT ?? 8787),
-  /** Bind to loopback by default: this server fetches arbitrary allowlisted URLs and holds no auth. */
-  host: process.env.HOST ?? '127.0.0.1',
-  /** '*' allows any origin. Fine on a LAN-locked box; do not combine with a public bind. */
-  corsOrigin: process.env.CORS_ORIGIN ?? 'http://localhost:5173',
-  proxyAllowHosts: (process.env.PROXY_ALLOW_HOSTS ??
-    // Image hosts: Neoseeker gallery (faqs.), wiki (cdn.staticneo.com) and old HTML guides (i.).
-    'gamefaqs.gamespot.com,www.neoseeker.com,faqs.neoseeker.com,i.neoseeker.com,cdn.staticneo.com,www.zeldadungeon.net,retroachievements.org,media.retroachievements.org,www.vgmaps.com')
-    .split(',').map((h) => h.trim()).filter(Boolean),
-  /** Hosts that need a real browser (Cloudflare). Everything else uses plain fetch. */
-  browserHosts: (process.env.BROWSER_HOSTS ?? 'gamefaqs.gamespot.com,www.neoseeker.com,www.zeldadungeon.net').split(',').map((h) => h.trim()).filter(Boolean),
-  /** Path to a Chromium binary. Unset = playwright-core's own resolution. */
-  chromiumPath: process.env.CHROMIUM_PATH || undefined,
-  ytDlpBin: process.env.YTDLP_BIN ?? 'yt-dlp',
-};
+import { readFileSync } from 'node:fs';
+
+/** Minimum length of a key: 32 random bytes as base64url. */
+export const KEY_MIN_LENGTH = 43;
+
+const list = (value: string | undefined, fallback = '') => (value ?? fallback).split(',').map((entry) => entry.trim()).filter(Boolean);
+const int = (value: string | undefined, fallback: number) => (value ? Number(value) : fallback);
+
+function loadKeys(env: NodeJS.ProcessEnv): string[] {
+  const fromFile = env.API_KEYS_FILE ? readFileSync(env.API_KEYS_FILE, 'utf8').split('\n').filter((line) => line.trim() && !line.startsWith('#')) : [];
+  const keys = [...list(env.API_KEYS), ...fromFile.map((line) => line.trim())];
+  if (!keys.length) throw new Error('No API keys: set API_KEYS or API_KEYS_FILE (generate one with `keygen`)');
+  const weak = keys.find((key) => key.length < KEY_MIN_LENGTH);
+  if (weak) throw new Error(`API key "${weak.slice(0, 4)}..." is shorter than ${KEY_MIN_LENGTH} characters; generate one with \`keygen\``);
+  return keys;
+}
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
+  return {
+    port: int(env.PORT, 8787),
+    host: env.HOST ?? '127.0.0.1',
+    apiKeys: loadKeys(env),
+    /** Allowed browser origins. CORS is not the security boundary (the key is); it only stops other web pages from reading answers. */
+    corsOrigins: list(env.CORS_ORIGINS, 'http://localhost,http://localhost:5173'),
+    /** Number of reverse proxies in front (0 = none). X-Forwarded-For is trusted only then, counting that many hops from the right. */
+    trustedProxyHops: int(env.TRUSTED_PROXY, 0),
+    proxyAllowHosts: list(
+      env.PROXY_ALLOW_HOSTS,
+      // Image hosts: Neoseeker gallery (faqs.), wiki (cdn.staticneo.com) and old HTML guides (i.).
+      'gamefaqs.gamespot.com,www.neoseeker.com,faqs.neoseeker.com,i.neoseeker.com,cdn.staticneo.com,www.zeldadungeon.net,retroachievements.org,media.retroachievements.org,www.vgmaps.com',
+    ),
+    /** Hosts that need a real browser (Cloudflare). Everything else uses plain fetch. */
+    browserHosts: list(env.BROWSER_HOSTS, 'gamefaqs.gamespot.com,www.neoseeker.com,www.zeldadungeon.net'),
+    /** Exact OpenAI-compatible base URLs /ai/chat may call (they may be on a private network, so the SSRF IP block does not apply). Empty = endpoint off. */
+    aiBaseUrls: list(env.AI_ALLOW_BASE_URLS).map((url) => url.replace(/\/+$/, '')),
+    mediaAllowHosts: list(env.MEDIA_ALLOW_HOSTS, 'www.youtube.com,m.youtube.com,youtube.com,youtu.be'),
+    chromiumPath: env.CHROMIUM_PATH || undefined,
+    /** The Chromium sandbox needs user namespaces (a seccomp profile that allows them inside Docker). Set 0 to run with --no-sandbox. */
+    chromiumSandbox: env.CHROMIUM_SANDBOX !== '0',
+    /** Close Chromium after this long without a request; it relaunches (with its cookies) on the next one. */
+    browserIdleMs: int(env.BROWSER_IDLE_MS, 120_000),
+    ytDlpBin: env.YTDLP_BIN ?? 'yt-dlp',
+    maxBodyBytes: int(env.MAX_BODY_BYTES, 2 * 1024 * 1024),
+    maxResponseBytes: int(env.MAX_RESPONSE_BYTES, 25 * 1024 * 1024),
+    fetchTimeoutMs: int(env.FETCH_TIMEOUT_MS, 30_000),
+    browserTimeoutMs: int(env.BROWSER_TIMEOUT_MS, 90_000),
+    aiTimeoutMs: int(env.AI_TIMEOUT_MS, 120_000),
+    /** Token buckets: sustained requests per minute and burst size, applied per key and per client IP. */
+    ratePerMin: int(env.RATE_PER_MIN, 60),
+    rateBurst: int(env.RATE_BURST, 30),
+    /** Failed authentications allowed per IP in a 10 minute window before that IP gets 429. */
+    authFailuresPer10Min: int(env.AUTH_FAILURES_PER_10_MIN, 10),
+  };
+}
+
+export type Config = ReturnType<typeof loadConfig>;

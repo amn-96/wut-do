@@ -75,6 +75,7 @@ export function SettingsPane({ service, settings, setSettings }: { service: Cont
           </Row>
         )}
         {field('Server URL (optional)', settings.serverUrl, (serverUrl) => set({ serverUrl }), { url: true, onBlur: () => set({ serverUrl: normalizeServerUrl(settings.serverUrl) }) })}
+        {field('Server API key', settings.serverApiKey, (serverApiKey) => set({ serverApiKey: serverApiKey.trim() }), { type: 'password' })}
       </Section>
       <details className="section">
         <summary><h2>Integrations (not wired up yet)</h2></summary>

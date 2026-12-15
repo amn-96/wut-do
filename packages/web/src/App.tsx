@@ -26,9 +26,9 @@ export function App() {
   useEffect(() => { migrateLegacyData().then(() => setReady(true)); }, []);
   const returnY = useRef(0);
   const http = useMemo(() => {
-    const server = settings.serverUrl ? new ProxyHttpClient(settings.serverUrl) : undefined;
-    return Capacitor.isNativePlatform() && settings.fetchMode === 'device' ? createDeviceHttp(server) : new ProxyHttpClient(settings.serverUrl);
-  }, [settings.serverUrl, settings.fetchMode]);
+    const server = settings.serverUrl ? new ProxyHttpClient(settings.serverUrl, settings.serverApiKey) : undefined;
+    return Capacitor.isNativePlatform() && settings.fetchMode === 'device' ? createDeviceHttp(server) : new ProxyHttpClient(settings.serverUrl, settings.serverApiKey);
+  }, [settings.serverUrl, settings.serverApiKey, settings.fetchMode]);
   const service = useMemo(() => new ContentService(createProviders(http), new IndexedDbGuideStore(), { http, games: new IndexedDbGameStore() }), [http]); // http also saves guide images
 
   const go = (to: View) => { setView(to); window.scrollTo(0, 0); };

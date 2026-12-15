@@ -4,6 +4,8 @@ import type { PageMode } from './PagedReader';
 
 export interface Settings {
   serverUrl: string;
+  /** Bearer key of the paired hub. Never part of a backup (those hold games only). */
+  serverApiKey: string;
   /** App only: fetch on the device (server as fallback when a URL is set), or only through the server. */
   fetchMode: 'device' | 'server';
   ai: { baseUrl: string; apiKey: string; model: string };
@@ -37,6 +39,7 @@ export const DEFAULT_FONT = 17;
 const DEFAULTS: Settings = {
   // In a browser: the host the UI was served from, so it works from other LAN devices. In the app the page origin is the app itself.
   serverUrl: Capacitor.isNativePlatform() ? 'http://192.168.1.20:8787' : `http://${location.hostname}:8787`,
+  serverApiKey: '',
   fetchMode: 'device',
   ai: { baseUrl: 'http://localhost:11434/v1', apiKey: '', model: 'llama3' },
   ra: { username: '', apiKey: '' },

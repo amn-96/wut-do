@@ -1,0 +1,139 @@
+import { describe, expect, it } from 'vitest';
+import { RateLimiter } from '../src/auth.js';
+import { createApp } from '../src/app.js';
+import { loadConfig } from '../src/config.js';
+import { HttpError, assertAllowed, isBlockedAddress, safeGet } from '../src/guard.js';
+
+const KEY_A = 'A'.repeat(43);
+const KEY_B = 'B'.repeat(43);
+
+function hub(env: Record<string, string> = {}) {
+  const config = loadConfig({ API_KEYS: `${KEY_A},${KEY_B}`, TRUSTED_PROXY: '1', AI_ALLOW_BASE_URLS: 'http://ollama.lan:11434/v1', ...env });
+  const calls: string[] = [];
+  const lines: string[] = [];
+  const browser = { get: async (url: string) => { calls.push(url); return { status: 200, text: '<html>guide</html>', url }; }, getBytes: async () => ({ status: 200, type: 'image/png', bytes: Buffer.from([1, 2]) }) };
+  const plain = async () => ({ status: 200, type: 'image/png', body: Buffer.from([3]), url: 'u' });
+  const app = createApp(config, { browser, plain }, (line) => lines.push(line));
+  const ask = (path: string, key: string | undefined, init: RequestInit = {}, ip = '9.9.9.9') =>
+    app.request(`/api/v1${path}`, { ...init, headers: { 'x-forwarded-for': ip, ...(key ? { authorization: `Bearer ${key}` } : {}), ...init.headers } });
+  return { app, ask, calls, lines };
+}
+
+describe('config', () => {
+  it('refuses to start without keys or with a short one', () => {
+    expect(() => loadConfig({})).toThrow(/No API keys/);
+    expect(() => loadConfig({ API_KEYS: 'short' })).toThrow(/shorter than 43/);
+  });
+});
+
+describe('auth', () => {
+  it('rejects a missing, wrong or malformed key and accepts every key in the list', async () => {
+    const { ask } = hub();
+    expect((await ask('/health', undefined)).status).toBe(401);
+    expect((await ask('/health', 'C'.repeat(43))).status).toBe(401);
+    expect((await ask('/health', KEY_A, { headers: { authorization: `Basic ${KEY_A}` } })).status).toBe(401);
+    expect((await ask('/health', KEY_A)).status).toBe(200);
+    expect((await ask('/health', KEY_B)).status).toBe(200);
+  });
+  it('protects every endpoint, and leaves only the bare liveness check open', async () => {
+    const { app, ask } = hub();
+    for (const [path, init] of [['/proxy?url=https://gamefaqs.gamespot.com/', {}], ['/media/resolve', { method: 'POST', body: '{}' }], ['/ai/chat', { method: 'POST', body: '{}' }]] as const) {
+      expect((await ask(path, undefined, init)).status).toBe(401);
+    }
+    const live = await app.request('/healthz');
+    expect([live.status, await live.text()]).toEqual([200, 'ok']);
+  });
+  it('throttles an IP after repeated failures, even when it then sends a good key', async () => {
+    const { ask } = hub({ AUTH_FAILURES_PER_10_MIN: '3' });
+    for (let i = 0; i < 3; i++) expect((await ask('/health', 'bad', {}, '6.6.6.6')).status).toBe(401);
+    expect((await ask('/health', KEY_A, {}, '6.6.6.6')).status).toBe(429);
+    expect((await ask('/health', KEY_A, {}, '7.7.7.7')).status).toBe(200);
+  });
+  it('does not log keys or headers', async () => {
+    const { ask, lines } = hub();
+    await ask('/health', KEY_A);
+    await ask('/health', 'wrong-secret-value');
+    expect(lines.join('\n')).not.toMatch(new RegExp(`${KEY_A}|wrong-secret-value|authorization`, 'i'));
+    expect(JSON.parse(lines[0]!)).toMatchObject({ path: '/api/v1/health', status: 200 });
+  });
+  it('limits per client IP taken from X-Forwarded-For (behind one trusted proxy)', async () => {
+    const { ask } = hub({ TRUSTED_PROXY: '1', RATE_BURST: '1' });
+    expect((await ask('/health', KEY_A, {}, '1.1.1.1')).status).toBe(200);
+    expect((await ask('/health', KEY_A, {}, '1.1.1.1')).status).toBe(429);
+    expect((await ask('/health', KEY_B, {}, '2.2.2.2')).status).toBe(200);
+  });
+});
+
+describe('rate limiting', () => {
+  it('refills at the configured rate', () => {
+    let now = 0;
+    const limiter = new RateLimiter(2, 1 / 1000, () => now);
+    expect([limiter.take('k'), limiter.take('k'), limiter.take('k')]).toEqual([true, true, false]);
+    now = 1000;
+    expect(limiter.take('k')).toBe(true);
+  });
+  it('limits per key across different IPs', async () => {
+    const { ask } = hub({ RATE_BURST: '2' });
+    const statuses = [];
+    for (const ip of ['1.1.1.1', '2.2.2.2', '3.3.3.3']) statuses.push((await ask('/health', KEY_A, {}, ip)).status);
+    expect(statuses).toEqual([200, 200, 429]);
+    expect((await ask('/health', KEY_B, {}, '4.4.4.4')).status).toBe(200);
+  });
+});
+
+describe('proxy allowlist and SSRF', () => {
+  const rejected = ['http://gamefaqs.gamespot.com/', 'https://evil.example/', 'https://gamefaqs.gamespot.com@evil.example/', 'https://gamefaqs.gamespot.com:8443/', 'https://user:pw@gamefaqs.gamespot.com/', 'https://169.254.169.254/latest/meta-data/', 'https://127.0.0.1/', 'file:///etc/passwd'];
+  it.each(rejected)('rejects %s', async (target) => {
+    const { ask, calls } = hub();
+    expect((await ask(`/proxy?url=${encodeURIComponent(target)}`, KEY_A)).status).toBe(403);
+    expect(calls).toEqual([]);
+  });
+  it('fetches an allowlisted guide through the browser', async () => {
+    const { ask, calls } = hub();
+    const response = await ask(`/proxy?url=${encodeURIComponent('https://gamefaqs.gamespot.com/x')}`, KEY_A);
+    expect([response.status, await response.text()]).toEqual([200, '<html>guide</html>']);
+    expect(calls).toEqual(['https://gamefaqs.gamespot.com/x']);
+  });
+  it('blocks private, loopback, link-local and mapped addresses', () => {
+    for (const [address, family] of [['10.1.2.3', 4], ['127.0.0.1', 4], ['169.254.169.254', 4], ['192.168.1.1', 4], ['172.16.0.9', 4], ['100.64.0.1', 4], ['::1', 6], ['fd00::1', 6], ['fe80::1', 6], ['::ffff:10.0.0.1', 6]] as const) expect(isBlockedAddress(address, family), address).toBe(true);
+    for (const [address, family] of [['93.184.216.34', 4], ['2606:4700::1111', 6]] as const) expect(isBlockedAddress(address, family), address).toBe(false);
+  });
+  it('refuses an allowlisted name that resolves to a loopback address (DNS trick)', async () => {
+    const config = loadConfig({ API_KEYS: KEY_A, PROXY_ALLOW_HOSTS: 'localhost' });
+    await expect(safeGet(new URL('https://localhost/'), config)).rejects.toThrow(/non-public address/);
+  });
+  it('re-checks a redirect target against the allowlist', () => {
+    const redirectTarget = new URL('//evil.example/x', 'https://gamefaqs.gamespot.com/a');
+    expect(() => assertAllowed(redirectTarget, ['gamefaqs.gamespot.com'])).toThrow(HttpError);
+  });
+});
+
+describe('ai and media', () => {
+  it('only relays to configured AI base URLs', async () => {
+    const { ask } = hub();
+    const post = (baseUrl: string) => ask('/ai/chat', KEY_A, { method: 'POST', body: JSON.stringify({ baseUrl, messages: [] }) });
+    expect((await post('http://169.254.169.254/v1')).status).toBe(403);
+    expect((await post('http://ollama.lan:11434/v1.evil/')).status).toBe(403);
+    const none = hub({ AI_ALLOW_BASE_URLS: '' });
+    expect((await none.ask('/ai/chat', KEY_A, { method: 'POST', body: JSON.stringify({ baseUrl: 'http://localhost:11434/v1' }) })).status).toBe(403);
+  });
+  it('only resolves media from configured hosts', async () => {
+    const { ask } = hub();
+    expect((await ask('/media/resolve', KEY_A, { method: 'POST', body: JSON.stringify({ url: 'https://evil.example/v' }) })).status).toBe(403);
+    expect((await ask('/media/resolve', KEY_A, { method: 'POST', body: JSON.stringify({ url: 'http://www.youtube.com/watch?v=1' }) })).status).toBe(403);
+  });
+  it('rejects oversized bodies', async () => {
+    const { ask } = hub({ MAX_BODY_BYTES: '100' });
+    const response = await ask('/ai/chat', KEY_A, { method: 'POST', body: 'x'.repeat(500), headers: { 'content-length': '500' } });
+    expect(response.status).toBe(413);
+  });
+});
+
+describe('cors', () => {
+  it('answers preflight without a key for listed origins only', async () => {
+    const { app } = hub();
+    const preflight = (origin: string) => app.request('/api/v1/proxy', { method: 'OPTIONS', headers: { origin, 'access-control-request-method': 'GET', 'access-control-request-headers': 'authorization', 'x-forwarded-for': '5.5.5.5' } });
+    expect((await preflight('http://localhost')).headers.get('access-control-allow-origin')).toBe('http://localhost');
+    expect((await preflight('https://evil.example')).headers.get('access-control-allow-origin')).toBeNull();
+  });
+});
