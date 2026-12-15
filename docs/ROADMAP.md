@@ -35,33 +35,38 @@ Target is landscape retro handhelds (AYN Thor, Retroid Pocket Duo): the guide on
 ## Next
 Spec: `docs/APP_GUIDING_PRINCIPLES.md` (product), `docs/DESIGN.md` (visual). Phases 0-2 done; phases 0-3 = viable standalone app on device.
 
+Order (decided 2026-12-14): working app with the planned sources first, then UI discipline, then the architecture decision.
+Hand-rolled CSS stays for now.
+
 3. **Device fetching**: hidden WebView for Cloudflare hosts, plain native HTTP otherwise, server as fallback. App works without the Mac.
-3a. **Device feedback (2026-12-14, phase 2 build)**: (1) noticeable lag/jank opening drawers and scrolling; root-cause with a
-   WebView profile before fixing (suspects: one DOM node per guide line on 10k+ line guides, scroll handlers setting React state,
-   blur/shadows, timers). (2) Icons and toggles misaligned across the reader and app: icons are the Material Symbols font (ligatures),
-   controls are hand-rolled CSS styled after M3; fix alignment or move to a component library (e.g. Material Web).
-3b. **Framework decision (flagged)**: leaning toward a Flutter port for a native feel (M3, smooth lists, D-pad focus). Gate before any
-   porting: (1) the Capacitor app works end to end on device, (2) strong functional tests in core (providers on real fixtures, text
-   reader logic, data model, backup, fetch fallback) that act as the port's spec, (3) profiling numbers from 3a, including the slowest
-   target (Snapdragon 662, RP Duo Lite class). HTML guides and Cloudflare fetching stay WebViews in any framework.
-4. **Gamepad**: D-pad focus navigation app-wide, button glyphs, X/Y hotkeys, reader D-pad/L/R scroll.
-5. **Sources**: Neoseeker ranking, GameFAQs HTML guides, Zelda Dungeon (+ image lightbox: tap, pinch, double-tap, pan), source
+4. **Sources**: Neoseeker ranking, GameFAQs HTML guides, Zelda Dungeon (+ image lightbox: tap, pinch, double-tap, pan), source
    order/enable settings.
-6. **Integrations**: RomM (browse library to search, artwork), RetroAchievements per game; credentials in Keystore.
-7. **Polish**: dynamic color, motion, keep-screen-on, delete undo. YouTube walkthroughs.
+5. **UI discipline (device feedback 2026-12-14, phase 2 build)**: (1) noticeable lag/jank opening drawers and scrolling; root-cause
+   with a WebView profile before fixing (suspects: one DOM node per guide line on 10k+ line guides, scroll handlers setting React
+   state, shadows, layout-triggering animations, timers). Budget: 60fps scrolling a large guide and opening the panel, <2s cold start,
+   measured with CPU throttled to Snapdragon 662 class. (2) Icons and toggles misaligned: icons are the Material Symbols font
+   (ligatures), controls are hand-rolled CSS styled after M3; fix alignment in our CSS.
+6. **Architecture decision (flagged)**: leaning toward a Flutter port for a native feel (M3, smooth lists, D-pad focus). Gate before any
+   porting: (1) the Capacitor app works end to end on device, (2) strong functional tests in core (providers on real fixtures, text
+   reader logic, data model, backup, fetch fallback) that act as the port's spec, (3) profiling numbers from phase 5. HTML guides and
+   Cloudflare fetching stay WebViews in any framework.
+7. **Gamepad**: D-pad focus navigation app-wide, button glyphs, X/Y hotkeys, reader D-pad/L/R scroll. After the decision, since focus
+   handling depends on the framework.
+8. **Integrations**: RomM (browse library to search, artwork), RetroAchievements per game; credentials in Keystore.
+9. **Polish**: dynamic color, motion, keep-screen-on, delete undo. YouTube walkthroughs.
 
 Deferred: right-stick scrolling of the bottom screen while a game runs on the top screen.
 
 ## Phase 2 skips and follow-ups
-- Controller X hook: the game menu opens from `Home`'s `menuKey` state; phase 4 only has to set it for the focused tile.
+- Controller X hook: the game menu opens from `Home`'s `menuKey` state; phase 7 only has to set it for the focused tile.
 - Idle dim is a black veil over the web view, not a lowered window brightness; it works the same in a browser. Revisit if the veil
   turns out not to save enough power on the Duo's panels.
 - A game whose art scrape fails (or whose site has none) is retried once per app session, not remembered. Neoseeker's game page only
   offers a ~70px box image, so its tiles are soft.
 - The reader's "bookmark a section" picker and the image reader's fit/actual-size button were dropped with the bottom sheets (tapping an
-  image still toggles; the zoom lightbox is phase 5).
+  image still toggles; the zoom lightbox is phase 4).
 - The near-full-storage warning no longer lists biggest / least-recent guides; delete from a game's menu (it shows the game's size).
-- Delete has no undo yet (phase 7).
+- Delete has no undo yet (phase 9).
 
 ## Smaller follow-ups
 - HTML guide bookmarks show "N% through"; label them from the nearest heading or author anchor.
