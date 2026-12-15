@@ -3,11 +3,14 @@
   "private": true,
   "version": "0.0.1",
   "type": "module",
-  "workspaces": ["packages/*"],
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "dev:server": "npm run dev -w @guide-shelf/server",
     "dev:web": "npm run dev -w @guide-shelf/web",
     "test": "npm run test -w @guide-shelf/core",
-    "typecheck": "tsc -b packages/core packages/server packages/web"
+    "typecheck": "tsc -b packages/core packages/server packages/web",
+    "android": "npm run android -w @guide-shelf/web"
   }
 }
