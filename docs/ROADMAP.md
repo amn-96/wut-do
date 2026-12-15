@@ -61,6 +61,10 @@ Hand-rolled CSS stays for now.
    state, shadows, layout-triggering animations, timers). Budget: scrolling a large guide and opening the panel at 120fps on the Duo (both
    panels run at 120Hz) and 60fps on Snapdragon 662 class (CPU throttled, or a real Duo Lite); <2s cold start. (2) Icons and toggles misaligned: icons are the Material Symbols font
    (ligatures), controls are hand-rolled CSS styled after M3; fix alignment in our CSS.
+   **Status (2026-12-14): (1) mostly done**, see `docs/findings/2026-12-reader-perf.md`. Panel pin removed; as-authored chunks are one text
+   node (150 DOM nodes); rewrap tree cached so toggling back is a swap. Cold start 1.7 s; scrolling p95 7 ms at 1x/4x/6x; panel open no long
+   tasks. Remaining miss: the first rewrap toggle (about 1.3 s at 4x, 2.2 s at 6x); fix by grouping prose runs or building the tree incrementally.
+   (2) icons/toggles alignment not started.
 6. **Architecture decision (flagged)**: leaning toward a Flutter port for a native feel (M3, smooth lists, D-pad focus). Gate before any
    porting: (1) the Capacitor app works end to end on device, (2) strong functional tests in core (providers on real fixtures, text
    reader logic, data model, backup, fetch fallback) that act as the port's spec, (3) profiling numbers from phase 5. HTML guides and
