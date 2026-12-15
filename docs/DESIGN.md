@@ -1,6 +1,6 @@
 # Guide Shelf: UI design
 
-Target: Android (Capacitor + React/CSS) on dual-screen retro handhelds (Retroid Pocket Duo: 1920x1080 top, 1280x960 bottom; AYN Thor). The guide lives on one landscape screen, 16:9 or 4:3, short height, controller plus touch. Portrait phones are not a target. Current stand-in UI: `packages/web/src` (`App.tsx`, `Reader.tsx`, `TextReader.tsx`, `Library.tsx`, `styles.css`).
+Target: Android (Capacitor + React/CSS) on dual-screen retro handhelds (Retroid Pocket Duo: 1920x1080 top, 1280x960 bottom; AYN Thor). The guide lives on one landscape screen, 16:9 or 4:3, short height, controller plus touch. Portrait phones are not a target. Current stand-in UI: `packages/web/src` (`App.tsx`, `Home.tsx`, `Reader.tsx`, `ReaderPanel.tsx`, `TextReader.tsx`, `styles.css`).
 
 ## 1. What we take from romm_sync
 
@@ -12,7 +12,7 @@ Source: `~/Documents/romm_sync/src/webui_static/` (`styles.css`, `index.html`, `
 | Surfaces | Translucent `--surface` + 1px hairline + `--radius: 14px`; big/repeated cards use opaque `--surface-flat` (no blur) | L5-8, L262-266 | Cards are flat tonal surfaces; hairline kept |
 | Glass | `backdrop-filter: blur(20px) saturate(1.3)` only on the bar and menu panels (the only things content scrolls under), only on `(hover:hover) and (pointer:fine)`; touch gets a 94% opaque fill | L575-585 | Same rule: blur is a pointer-device nicety. On handhelds (touch/gamepad) every surface is opaque. Never blur over the reading area |
 | Elevation | Two shadows only: card (1px + soft 24px) and raised (menus, modals, toasts) | L40-41, L65-66 | Keep two levels; tonal surface steps carry most hierarchy (M3), shadows only for overlays |
-| Navigation | Desktop: sticky pill bar at top (`top:12px`, radius 22, height 60). Phone: same bar `position:fixed` at the bottom with safe-area insets. Secondary tools in a popover (desktop) / bottom sheet (phone, `max-height:75vh`) | L575-660, L757-830, `index.html` L22-45 | Replace with a navigation rail (section 4). Keep the "tools in a popover/sheet" idea for reader settings |
+| Navigation | Desktop: sticky pill bar at top (`top:12px`, radius 22, height 60). Phone: same bar `position:fixed` at the bottom with safe-area insets. Secondary tools in a popover (desktop) / bottom sheet (phone, `max-height:75vh`) | L575-660, L757-830, `index.html` L22-45 | No navigation: home grid plus a FAB (section 4). The "tools in a popover/sheet" idea became the game menu sheet and the reader's side panel |
 | Lists | Grouped `details.tree` rows (chevron rotates 90deg, hover = `--chip-bg`), game rows with cover, status chip on right; auto-fill card grids `minmax(168px,1fr)` | L318-330, L262-316 | Library game groups; search result rows |
 | Search | Pill input 46px high, leading icon, clear button, focus ring = border color + 4px tint halo | L395-405 | Same field, 48dp high |
 | Segmented control | Pill track `--chip-bg`, selected thumb `--surface-solid` + card shadow | L407-413 | Source picker (GameFAQs/Neoseeker/...), library filter |
@@ -29,11 +29,11 @@ Takeaways to avoid: the 60px floating top pill (eats 15-20% of a 360dp-high scre
 
 ## 2. Principles
 
-1. Reading area first. Everything else collapses, auto-hides, or moves to a side rail.
+1. Reading area first. Everything else collapses, auto-hides, or moves to the side panel.
 2. Height is the scarce axis. Budget in dp of vertical space, not width breakpoints.
 3. Controller-parity: every action reachable by D-pad focus order; visible focus ring always on.
 4. Restrained glass: tonal opaque surfaces by default, blur only on transient overlays that float over content.
-5. Targets >= 48dp (rail items, list rows, bar buttons). Dense bar icons may be 40dp visual with a 48dp hit area.
+5. Targets >= 48dp (list rows, bar buttons). Dense bar icons may be 40dp visual with a 48dp hit area.
 
 ## 3. Tokens (CSS custom properties)
 
@@ -61,7 +61,7 @@ Chosen to be distinct from RomM violet, warm to suit long-form reading, and a bo
   --md-surface:               #131210;    /* app background */
   --md-surface-container-lowest: #0E0D0B;
   --md-surface-container-low: #1A1815;
-  --md-surface-container:     #1F1D19;    /* cards, rail */
+  --md-surface-container:     #1F1D19;    /* cards */
   --md-surface-container-high:#2A2722;    /* bars, menus, dialogs */
   --md-surface-container-highest:#34312B; /* selected row, input fill */
   --md-on-surface:            #E8E2D6;
@@ -111,7 +111,8 @@ Chosen to be distinct from RomM violet, warm to suit long-form reading, and a bo
   --target: 48px;
 
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px;
-  --rail-w: 72px;                  /* 56 collapsed on 4:3 if needed */
+  --panel-w: 280px;                /* reader side options panel; 80 mono columns stop fitting the bottom screen beside a pinned one */
+  --tile-grey: #4b4e53;            /* home tile without art */
   --bar-h: 44px;                   /* reader bar, visible state */
 
   --font-ui: system-ui, "Roboto Flex", Roboto, sans-serif;
@@ -160,20 +161,22 @@ Three reader themes (Paper / Grey / OLED Black) are per-device, independent of a
 | body-large | 16/24 | 400 | list secondary lines, settings |
 | body-medium | 14/20 | 400 | metadata |
 | label-large | 14/20 | 500 | buttons, tabs |
-| label-medium | 12/16 | 500 | chips, rail labels |
+| label-medium | 12/16 | 500 | chips, panel tab labels |
 | reader-mono | 12-24px, user-set, default fits 80 cols | 400 | text as authored; `--font-mono`; `font-variant-ligatures: none` (ASCII art must not ligate) |
 | reader-prose | 14-26px, default 17 (`DEFAULT_FONT`) | 400 | rewrap prose, HTML guides; `--font-ui`, `max-width: var(--reader-measure)`, `text-wrap: pretty` |
 
-Chrome type never scales with reader text size. Respect Android system font scale for chrome (rem units), clamp at 1.3 so the rail stays usable.
+Chrome type never scales with reader text size. Respect Android system font scale for chrome (rem units), clamp at 1.3 so the panel stays usable.
 
 ## 4. App shell and navigation
 
 No navigation rail. Structure follows `docs/APP_GUIDING_PRINCIPLES.md`: the home screen is the game library; everything else hangs off it.
 
-- **Home**: grid of offline games with title art (scraped from the guide's site; fallback = game name on a grey tile). Settings icon top right. "+ Add Game" extended FAB (pill) bottom right opens the search flow. Tap a game = open its reader at the last position. Long-press / overflow / controller X = game menu (guides, bookmarks to jump straight in, mark finished, re-download, export, delete).
-- **Add Game**: full-screen search (source, query, results, top-3 picks, full list); saving a guide adds the game to home. Back returns home.
-- **Reader**: full-bleed. Top header hides on scroll down, returns on scroll up. Side options panel (left or right per setting, pinnable, hides on scroll): text size, rewrap, background (Paper / Grey / OLED Black), brightness, contents, bookmarks.
-- **Achievements**: per game (game menu / reader panel), placeholder until the integration ships.
+- **Home** (`Home.tsx`): title, game filter, "Hide finished", settings icon (top right); a one-line storage summary with a slim meter (turns `--warn` at 80%); a grid of game tiles; "+ Add Game" extended FAB (pill, `--md-primary-container`) bottom right. Tiles are 4:3, `minmax(176px, 1fr)`, art cover-fit with the game name on a bottom scrim, or the name centered on `--tile-grey` when there is no art. Pinned games first, then most recently read. Badges: pin (top left), finished check (finished tiles are dimmed). Tap = open the game's last-read guide at its saved position (no last guide: the most recent). Long-press or the 3-dot overflow (top right of the tile) = game menu. Controller X will call the same open-menu path (`menuKey` in `Home`).
+- **Game menu** (`GameMenu.tsx`): bottom sheet titled with the game: Pin, Mark finished, Re-download, Export, Delete (confirm) as a row of buttons; its guides (tap opens at the saved position, "Last read" chip); its bookmarks across all guides (tap opens the guide at that spot).
+- **Add Game**: full screen under a top bar with Back; the search flow of 7.1. Picking a guide downloads it, which adds the game to home (and fetches its art in the background), then opens the reader; Back from the reader returns to the search results, Back again returns home.
+- **Settings**: full screen with a top bar and Back (7.4).
+- **Reader**: full-bleed. Top header hides on scroll down, returns on scroll up. Side options panel (left or right per setting, pinnable, closes on scroll unless pinned): Display (text size, rewrap, background Paper / Grey / OLED Black, brightness), Contents, Bookmarks (add at the current line, list, remove). Details in 7.2.
+- **Achievements**: per game, placeholder until the integration ships (no screen yet).
 - Back = Android back / controller B, always one level up.
 - Safe areas: pad with `env(safe-area-inset-*)`; handheld bezels are usually inset-free, but keep it.
 - Height budget (dp, assuming a 360-540dp-high window; see open questions): app screens 100% minus a 56dp top app bar, which collapses on scroll (M3 "small, scroll-away"). No persistent bottom bars on any screen except the reader's own bar.
@@ -193,7 +196,7 @@ No navigation rail. Structure follows `docs/APP_GUIDING_PRINCIPLES.md`: the home
 - **Chip** (format badge, platform): label-medium, height 28, radius 8, `--surface-sel` fill; tinted variants only for state (`--accent-tint` for "top pick", `--md-secondary-container` for "finished"). Non-interactive chips are not focusable.
 - **Segmented control**: height 40 in a 48 hit area; selected = `--md-secondary-container` with check icon.
 - **Search field**: 48dp, radius full, `--md-surface-container-highest` fill, leading icon, clear button 48dp hit area, focus = 2px `--accent` border (no layout shift).
-- **Sheet / dialog**: bottom sheet only in the reader (settings, contents); `--surface-raised` + `--glass` where blur is allowed, radius `--radius-lg` top corners, max height 70% of window with scroll inside, scrim `--md-scrim`. Dialogs max 560dp wide, max-height 92dvh, actions right aligned.
+- **Sheet / dialog**: bottom sheet for the game menu; `--surface-raised` + `--glass` where blur is allowed, radius `--radius-lg` top corners, max height 70% of window with scroll inside, scrim `--md-scrim`. Dialogs max 560dp wide, max-height 92dvh, actions right aligned.
 - **Snackbar**: bottom-center, inverse colors (`--text` on `--bg`), 4s, one action. Never covers the reader bar (sits above it, or at the bottom edge when bar is hidden).
 - **Progress**: linear 4dp for downloads (determinate when known, `phase page 3/12 / images 4/20` label); button-embedded fill for re-download (romm_sync `.menu-action.busy` pattern).
 
@@ -216,20 +219,18 @@ No navigation rail. Structure follows `docs/APP_GUIDING_PRINCIPLES.md`: the home
 
 ## 7. Screens
 
-Section 4 supersedes the rail-era layouts below where they conflict (search is the Add Game flow, library is home, reader options live in the side panel).
+### 7.1 Search (Add Game)
 
-### 7.1 Search (rail: Search)
-
-Layout (16:9, ~960x540dp window minus 72 rail):
+Layout (16:9, ~960x540dp window, below the Add Game top bar):
 
 ```
- rail | [source seg: GameFAQs | Neoseeker | ...]  [ search field............ ] [Go]
-      | --------------------------------------------------------------
-      | Games (left, 40%)                     | Guides for selected game (right, 60%)
-      |  Chrono Trigger  SNES                 |  TOP PICKS
-      |  Chrono Cross    PS1                  |   [ walkthrough title   author   size  badges ]  x3
-      |                                       |  ALL GUIDES  (collapsed after top picks)
-      |                                       |  Maps and images (n)  v
+ [source seg: GameFAQs | Neoseeker | ...]  [ search field............ ] [Go]
+ --------------------------------------------------------------
+ Games (left, 40%)                     | Guides for selected game (right, 60%)
+  Chrono Trigger  SNES                 |  TOP PICKS
+  Chrono Cross    PS1                  |   [ walkthrough title   author   size  badges ]  x3
+                                       |  ALL GUIDES  (collapsed after top picks)
+                                       |  Maps and images (n)  v
 ```
 
 - Top row 56dp: source segmented control + search field in one line (saves a row). Field gets focus on screen open; on submit the soft keyboard closes so results are visible (keyboard eats ~50% of a short screen; keep results above `visualViewport`).
@@ -238,60 +239,68 @@ Layout (16:9, ~960x540dp window minus 72 rail):
 - Each guide row shows a "saved" check chip if in library; tap opens reader (downloads first with progress row in place of the row's meta line).
 - Tap target = whole row (>= 56dp).
 
-### 7.2 Guide reader (full bleed, rail hidden)
+### 7.2 Guide reader (full bleed)
 
 Goal: ~95% of window height is reading area when the bar is hidden; >= 88% when visible on a 360dp-high window.
 
-**Reader bar** (replaces the prototype's wrapping `.reader-bar` and `select`s):
+**Reader bar** (`ReaderBar.tsx`, one component for text, paged and HTML guides):
 - Single row, 44dp high (`--bar-h`), never wraps, over the content (overlay, not push) so showing/hiding does not reflow text or lose position. Background `--glass` with blur where `(hover:hover) and (pointer:fine)`, else `--md-surface-container-high` at 94% (romm_sync pattern, L575-585). Bottom hairline.
-- Left to right: Back, title (ellipsis, title-medium), then icon buttons (48dp hit areas, 40dp visuals, 4dp gaps): Contents, Find, Rewrap (toggle, shown for text guides only), Text size (opens popover with A-/slider/A+ and mono/prose family), Bookmark (tap = toggle at current line, long-press = list), More (reader theme, page mode, keep screen on, share).
-- Auto-hide (reader-mode style, default): the bar slides away as soon as you scroll down into the text; tap the center third of the text, Start button, or scroll-up gesture reveals it; a 2dp progress hairline (reading position) stays visible at the top edge when hidden. Pinned (do not auto-hide) while Find or a popover is open. Setting: "Reader bar: auto-hide / always show / hide".
-- On a controller: L/R page up/down, D-pad up/down line-scroll, Y = find, X = contents, Select = bookmark, Start = bar.
+- Left to right: Back (to wherever the reader was opened from), title (ellipsis, title-medium), Find, Options (opens the side panel; hidden while the panel is pinned).
+- Auto-hide (reader-mode style, default): the bar slides away as soon as you scroll down into the text; scroll up or a tap on the center third of the text reveals it. A 2dp progress hairline (reading position) at the top edge shows while the chrome is awake. Pinned (do not auto-hide) while Find is open. Setting: "Reader bar: auto-hide / always show / hide".
+- Idle hide (OLED protection): after `chromeHideSec` (setting, default 10 s, Never allowed) without any input the header, the hairline and an unpinned panel hide, even without scrolling. Any input restores them; the touch that wakes them is not also a tap.
+- On a controller (phase 4): L/R page up/down, D-pad up/down line-scroll, Y = find, X = options panel, Select = bookmark, Start = bar.
 - Position is saved as a source line (existing `Position {line}`), survives rewrap, text size and bar toggles.
+
+**Options panel** (`ReaderPanel.tsx`): `--panel-w` (280dp) wide, full height, `--md-surface-container-high`, on the left or right edge (setting "Options panel side", default right, because that is where the thumbs are). Opened from the bar; slides in over the text. Closes on scroll, on idle, on Back, on Close and after picking a contents or bookmark entry, unless pinned (push-pin button, `panelPinned` setting). A pinned panel reserves its side of the reader and the bar (padding), stays when the chrome idle-hides, and drifts a few px like other static UI. A burst of panel input suppresses the close-on-scroll for 800 ms, because changing text size scrolls the page. Three tabs, icon only except the active one: Display, Contents, Bookmarks.
+- Display: text size (A-, slider, A+), Rewrap (text guides only), Background (Paper / Grey / OLED Black), Brightness (slider 2-100% plus a "System" reset; see below).
+- Contents: the author's sections (text) or pages (multi-page, with the Pages / Scroll switch on top); current entry highlighted with `--accent-tint`; tap jumps.
+- Bookmarks: "Bookmark here" at the current line, then the list (tap jumps, trash removes). Image guides have no bookmarks and no text size.
+- Brightness is per screen and per app: a native plugin (`ScreenBrightnessPlugin.java`) sets the Activity window's `screenBrightness`, so it only touches the display the app is on, only while the app is in front. Leaving the reader or pausing the app restores the system value (`BRIGHTNESS_OVERRIDE_NONE`); returning reapplies it. A value of "System" sends no override. No-op in a browser.
 
 **Find**: replaces the title area in the bar with an input + "3 / 17" + prev/next (48dp); closes with B or X; matches `--reader-hit`, current `--reader-hit-cur`. Soft keyboard covers half the screen, so the text region scrolls to keep the current hit in the visible top half (`visualViewport`-aware).
 
-**Contents**: bottom sheet (max 70% height), list of the author's own sections, current section highlighted with `--accent-tint`, tap jumps and closes. Replaces the native `<select>`. In 16:9 the sheet may dock to the right as a 320dp side panel instead of covering text.
-
-**Text as authored (default)**: monospace, `--reader-lh-mono`, no wrap, `white-space: pre`. Default size auto-fits 80 columns to the reader width (existing `fitPx`: capped at `DEFAULT_FONT` and floored at 7px; raise the floor to 10px on handhelds, below which horizontal scroll is preferred to unreadable text). Horizontal pad 12dp. Larger sizes scroll sideways; show a thin horizontal scroll indicator. Text is never reflowed in this mode.
+**Text as authored (default)**: monospace, `--reader-lh-mono`, no wrap, `white-space: pre`. Default size auto-fits 80 columns to the reader width (existing `fitPx`: capped at `DEFAULT_FONT` and floored at 8px, the smallest size Android WebView draws). Horizontal pad 12dp. Larger sizes, or a width too narrow for 80 columns at 8px (pinned panel on the 4:3 screen), wrap lines under their own indentation instead of scrolling sideways. Text is never reflowed in this mode.
 
 **Rewrap**: prose paragraphs in `--font-ui` at `--reader-lh-prose`, `max-width: var(--reader-measure)` (centered on wide screens); tables/dividers/ASCII art blocks (existing `pre` blocks) keep monospace on `--reader-code-bg` with `--radius-sm`, 8dp padding, shrunk to fit (existing `prePx`) with a floor of 10px, then horizontal scroll. A small "monospace" label is not needed; background marks them.
 
-**HTML guides** (iframe, `HtmlFrame.tsx`): injected stylesheet maps theme tokens to the frame (`--reader-bg/fg/link`), forces `img{max-width:100%}`, tables scroll horizontally inside their own container, text size scales via `font-size` on the frame root. Same bar and the same Find. Paged (multi-page wiki) guides add a compact page selector inside Contents, and next/previous page buttons at the end of the page (48dp, tonal).
+**HTML guides** (iframe, `HtmlFrame.tsx`): injected stylesheet maps theme tokens to the frame (`--reader-bg/fg/link`), forces `img{max-width:100%}`, tables scroll horizontally inside their own container, text size scales via `font-size` on the frame root. Same bar and the same Find. Paged (multi-page wiki) guides add a Pages / Scroll switch to the panel's Contents tab, and next/previous page buttons at the end of the page (48dp, tonal).
 
-**Image maps**: viewer on `--reader-bg`, fit-to-screen by default (`object-fit: contain`), double-tap or pinch to zoom up to 6x with pan; `image-rendering: pixelated` at >= 2x (existing behavior in `styles.css`). Bar shows Zoom fit / 100% toggle, caption is below the image in `label-medium` and hides with the bar. Controller: left stick pans, L/R zoom out/in, A toggles fit/100%. Multi-image galleries: swipe or L2/R2 to step, "3 / 12" counter in the bar.
+**Image maps**: viewer on `--reader-bg`, fit-to-screen by default (`object-fit: contain`), double-tap or pinch to zoom up to 6x with pan; `image-rendering: pixelated` at >= 2x (existing behavior in `styles.css`). Tap the image to toggle fit / 100% (the bar has no zoom button yet); caption is below the image in `label-medium`. Controller: left stick pans, L/R zoom out/in, A toggles fit/100%. Multi-image galleries: swipe or L2/R2 to step, "3 / 12" counter in the bar.
 
-**Reading density rules**: no margins larger than 12dp at top/bottom, no section headings, no sticky footers; status (position, find count) only inside the bar.
+**Reading density rules**: no margins larger than 12dp at top/bottom, no section headings, no sticky footers; status (position, find count) only inside the bar or panel.
 
-### 7.3 Library (rail: Library)
+### 7.3 Home (game grid)
 
 ```
- rail | Library     [filter field]  [hide finished]        12 guides, 48 MB  [storage bar]
-      | ---------------------------------------------------------------
-      | * Chrono Trigger        SNES · GameFAQs    [finished]   v
-      |     Walkthrough  by ...   1.2 MB  read 3 Dec  2 bookmarks   [re-download][delete]
-      | o Final Fantasy VI ...
+ Guide Shelf   [filter field............]  [hide finished]            [settings]
+ 12 guides, 48 MB · 48 MB of 2.1 GB (2%)
+ [==--------------------------------------------]   storage meter
+ +----------+ +----------+ +----------+
+ | art    : | | art    : | |  Name on |
+ | Name     | | Name     | |  grey    |
+ +----------+ +----------+ +----------+
+                                              ( + Add Game )
 ```
 
-- Header: title-large + search/filter field (48dp) + "Hide finished" switch. Storage summary becomes a slim 4dp bar with "48 MB of 2.1 GB (2%)" and a protected/unprotected indicator; at >= 80% the bar turns `--warn` and a dismissible notice lists deletion candidates (biggest, least recently read, unpinned). Nothing deleted automatically (existing behavior).
-- Groups: collapsible per game (romm_sync `details.tree` pattern: chevron rotate 220ms, row hover/press `--state-*`). Header row 56dp: pin star (48dp hit), game title (title-medium), platform/source chips, "finished" chip, guide count. Pinned groups first (with a pin icon), then most recently read. Finished groups dimmed to 60% text, collapsed.
-- Guide row (inside group, 56dp): title, one meta line (`author · size · read/saved date · n bookmarks`), trailing overflow menu (48dp: Re-download, Mark finished/unfinished on the group, Delete). Prefer the overflow menu over two inline text buttons (prototype) to keep rows from wrapping at small widths. Whole row opens the guide at the saved position ("Resume" shown as a small progress hairline at the row bottom).
-- Re-download: row meta line becomes a progress line (`page 3/12`), saved copy stays until the new one is complete (existing).
-- Delete: snackbar with Undo for single guide (soft delete for 5s); a confirm dialog only for "Delete all" (Settings).
+- Header scrolls with the page (no sticky bar; the FAB is the only fixed element). Storage meter and warning at >= 80% as before; the warning no longer lists candidates, it points at the game menu, where each game shows its size. Nothing is deleted automatically.
+- Tiles, menu and resume: section 4. Art is scraped from the game's page on the guide's site when the game is first saved (a provider's optional `fetchArtUrl`), stored in the game record as an image blob so it works offline, and backfilled lazily, one game at a time, for games saved before art existed. A scrape or download failure just leaves the grey name tile.
+- Re-download in the game menu refreshes every guide of the game in turn with a progress line; the saved copies stay until each new one is complete.
+- Delete: confirm dialog for the game and its guides. Soft delete with Undo is phase 7.
+- Burn-in: the header and the FAB drift (`.drift`, translate by up to 3px, one step a minute, no animation under reduce-motion). After `dimSec` of no input (setting, default 1 min, Never allowed) a black veil at 70% covers the app on every screen; input passes through and restores it.
 - Empty: see states table.
-- Long press / controller Y on a row = multi-select mode (checkbox leading) for bulk delete.
 
-### 7.4 Settings (rail: Settings)
+### 7.4 Settings
 
-Single scrolling column, max width 640dp centered, grouped by section header (title-medium, `--text-dim`). Row = 56dp+ with title, supporting text, trailing control. Sections:
-1. Reading: Text size (slider with live mono preview), Reader theme (Paper / Grey / OLED Black), Reader bar behavior, Keep screen on, Default view (as authored / rewrap), Multi-page guides (contents / all in one scroll), Reduce motion.
-2. Theme: Dark / Light / System; Color: Dynamic (Android 12+) or a preset seed (section 3.3).
-3. Library: storage use, "Delete all saved guides" (destructive text button, confirm dialog), Persist storage.
-4. Sources and server: Server URL, per-source status.
-5. Integrations (collapsed, advanced; placeholders in v1, not wired up): AI endpoint, RetroAchievements keys (password fields; keys move to Keystore on Android per `docs/ARCHITECTURE.md`).
-6. About.
+Full screen under a top bar with Back. Single scrolling column, max width 640dp centered, grouped by section header (title-medium, `--text-dim`). Row = 56dp+ with title, supporting text, trailing control. Sections:
+1. Reading: Text size (slider with live mono preview), Reader theme (Paper / Grey / OLED Black), Reader bar behavior, Options panel side (left / right), Keep screen on, Default view (as authored / rewrap), Multi-page guides (contents / all in one scroll), Reduce motion.
+2. Screen protection (OLED): Hide reader controls after (never / 5 s / 10 s / 30 s), Dim the screen after (never / 30 s / 1 / 2 / 5 min).
+3. Theme: Dark / Light / System; Color: Dynamic (Android 12+) or a preset seed (section 3.3).
+4. Library: backup export / import,  "Delete all saved guides" (destructive text button, confirm dialog), Persist storage.
+5. Sources and server: Server URL (no autocapitalize or autocorrect, URL keyboard; the scheme is lowercased when loaded and when the field loses focus), per-source status.
+6. Integrations (collapsed, advanced; placeholders in v1, not wired up): AI endpoint, RetroAchievements keys (password fields; keys move to Keystore on Android per `docs/ARCHITECTURE.md`).
+7. About.
 
-Text fields use outlined variant (visible 1px outline, 2px accent focus), 56dp high.
+Text fields use outlined variant (visible 1px outline, 2px accent focus), 56dp high. URL and key fields turn autocapitalize, autocorrect and spellcheck off.
 
 ## 8. Handheld-specific rules (checklist)
 
@@ -306,14 +315,13 @@ Text fields use outlined variant (visible 1px outline, 2px accent focus), 56dp h
 ## 9. Implementation notes (for later)
 
 - Put tokens in `packages/web/src/theme.css`; replace the hardcoded hex in `styles.css` (`#0e0e10`, `#18181b`, `#8ab4ff`, `#6b5b00`, ...) with aliases. Component CSS references aliases only.
-- Replace native `<select>` for contents and top nav text buttons with the sheet/rail components. Replace emoji-ish glyphs (`★`, `←`) with an icon set (Material Symbols Rounded, subset; the project already needs no network at runtime).
-- Reader bar: single component with `visible` state, shared by Text, Paged and HTML readers (today each builds its own `.reader-bar` plus `controls` prop).
+Replace emoji-ish glyphs (`★`, `←`) with an icon set (Material Symbols Rounded, subset; the project already needs no network at runtime).
 - Dynamic color: Capacitor plugin returning the system tonal palette as the `--md-*` set; web build uses the fixed seed.
 
 ## 10. Decisions (2026-12-14)
 
 - Duo CSS viewports measured via adb: bottom 640x480, top ~832x468. 80 mono columns fit the bottom screen at ~13px.
-- Reader bar hides on scroll by default (reader mode); scroll up, tap or Start brings it back.
+- Reader bar hides on scroll by default (reader mode); scroll up or tap brings it back (Start later, with the gamepad).
 - Achievements and integration inputs ship as unwired placeholders.
 - Color: user picks Dynamic or a preset seed; amber is the default.
 - System monospace; bundle a font later only if ASCII art renders badly on a device.

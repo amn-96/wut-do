@@ -3,7 +3,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { wrap } from './FindBar';
 import { Icon } from './Icon';
 import { type Chrome, ReaderBar } from './ReaderBar';
-import { ContentsSheet } from './Sheet';
 import { HtmlFrame, findAnchor, fracInFrame, scrollToFrac, scrollToInFrame, stickyOffset } from './HtmlFrame';
 import { countMatches, focusMark, markAll } from './find';
 import type { Jump, Position } from './position';
@@ -28,7 +27,6 @@ export function PagedReader({ pages, fontSize, mode, setMode, initial, onPositio
   const start = initial?.page !== undefined && initial.page >= 0 && initial.page < pages.length ? { page: initial.page, frac: initial.frac } : null;
   const [page, setPage] = useState<number | null>(mode === 'contents' && start ? start.page : null); // contents mode: null = TOC
   const [current, setCurrent] = useState(0); // scroll mode: page in view
-  const [contentsOpen, setContentsOpen] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
   const pending = useRef<{ page: number; hash?: string; hit?: number; frac?: number } | null>(start);
   const restored = useRef(!start); // don't save positions until the saved one has been applied
@@ -173,23 +171,21 @@ export function PagedReader({ pages, fontSize, mode, setMode, initial, onPositio
       <ReaderBar
         chrome={chrome}
         find={{ total, index: hit, onQuery, onStep: (d) => showHit(wrap(hit + d, total)) }}
-        actions={<button className="icon-btn" onClick={() => setContentsOpen(true)} aria-label="Contents"><Icon name="list" /></button>}
+        extras={{
+          contents: {
+            entries,
+            current: pageOfEntry.indexOf(mode === 'scroll' ? current : page ?? -2),
+            onPick: (k) => go(pageOfEntry[k]!),
+            extra: (
+              <div className="seg" role="group" aria-label="Page mode">
+                {(['contents', 'scroll'] as const).map((m) => (
+                  <button key={m} className={mode === m ? 'on' : ''} aria-pressed={mode === m} onClick={() => switchMode(m)}>{mode === m && <Icon name="check" />}{m === 'contents' ? 'Pages' : 'Scroll'}</button>
+                ))}
+              </div>
+            ),
+          },
+        }}
       />
-      {contentsOpen && (
-        <ContentsSheet
-          entries={entries}
-          current={pageOfEntry.indexOf(mode === 'scroll' ? current : page ?? -2)}
-          onPick={(k) => go(pageOfEntry[k]!)}
-          onClose={() => setContentsOpen(false)}
-          extra={
-            <div className="seg" role="group" aria-label="Page mode">
-              {(['contents', 'scroll'] as const).map((m) => (
-                <button key={m} className={mode === m ? 'on' : ''} aria-pressed={mode === m} onClick={() => switchMode(m)}>{mode === m && <Icon name="check" />}{m === 'contents' ? 'Pages' : 'Scroll'}</button>
-              ))}
-            </div>
-          }
-        />
-      )}
       {mode === 'scroll' && <HtmlFrame html={joined} fontSize={fontSize} onLink={onLink} frameRef={frame} />}
       {mode === 'contents' && page === null && (
         <div className="toc">

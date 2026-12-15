@@ -14,10 +14,20 @@ export interface Settings {
   readerTheme: 'paper' | 'grey' | 'oled';
   readerBar: 'auto' | 'always' | 'hide';
   reduceMotion: boolean;
+  /** Which edge the reader options panel sits on, and whether it stays open while reading. */
+  panelSide: 'left' | 'right';
+  panelPinned: boolean;
+  /** Window brightness while reading, 0.02-1; null leaves the system brightness alone. */
+  brightness: number | null;
+  /** OLED burn-in protection: seconds without input until reader chrome hides / the screen dims. 0 = never. */
+  chromeHideSec: number;
+  dimSec: number;
 }
 
 /** Hue of each preset color seed; amber is the stylesheet default. */
 export const SEED_HUES = { amber: null, 'blue-grey': 205, green: 140, rose: 340, violet: 270 } as const;
+
+export const FONT_MIN = 10, FONT_MAX = 28;
 
 /** Reader default text size; also the size at which a plain-text guide's 80 columns fill the width. */
 export const DEFAULT_FONT = 17;
@@ -34,7 +44,15 @@ const DEFAULTS: Settings = {
   readerTheme: 'grey',
   readerBar: 'auto',
   reduceMotion: false,
+  panelSide: 'right',
+  panelPinned: false,
+  brightness: null,
+  chromeHideSec: 10,
+  dimSec: 60,
 };
+
+/** Phone keyboards capitalize the first letter ("Https://..."); URL schemes are case-insensitive but only lowercase reads right. */
+export const normalizeServerUrl = (url: string) => url.trim().replace(/^[a-z][a-z0-9+.-]*(?=:\/\/)/i, (scheme) => scheme.toLowerCase());
 
 const KEY = 'guide-shelf.settings';
 /** Reader themes saved before Paper / Grey / OLED. */
@@ -44,7 +62,7 @@ export function useSettings() {
   const [s, setS] = useState<Settings>(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}');
-      return { ...DEFAULTS, ...saved, readerTheme: RENAMED_READER_THEMES[saved.readerTheme] ?? saved.readerTheme ?? DEFAULTS.readerTheme };
+      return { ...DEFAULTS, ...saved, serverUrl: normalizeServerUrl(saved.serverUrl ?? DEFAULTS.serverUrl), readerTheme: RENAMED_READER_THEMES[saved.readerTheme] ?? saved.readerTheme ?? DEFAULTS.readerTheme };
     } catch { return DEFAULTS; }
   });
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private mode */ } }, [s]);

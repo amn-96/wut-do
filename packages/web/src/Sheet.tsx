@@ -24,17 +24,14 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
 export interface ContentsEntry { label: string; indent?: boolean; heading?: boolean; disabled?: boolean }
 
 /** Jump list for a guide's sections (or pages). `current` is an index into `entries`. */
-export function ContentsSheet({ entries, current, onPick, onClose, extra }: { entries: ContentsEntry[]; current: number; onPick: (i: number) => void; onClose: () => void; extra?: ReactNode }) {
+export function ContentsList({ entries, current, onPick }: { entries: ContentsEntry[]; current: number; onPick: (i: number) => void }) {
   return (
-    <Sheet title="Contents" onClose={onClose}>
-      {extra}
-      <ul className="contents">
-        {entries.map((e, i) => (
-          <li key={i} className={e.heading ? 'group' : ''}>
-            {e.heading ? e.label : <button className={`row${i === current ? ' current' : ''}${e.indent ? ' indent' : ''}`} disabled={e.disabled} onClick={() => { onPick(i); onClose(); }}>{e.label}</button>}
-          </li>
-        ))}
-      </ul>
-    </Sheet>
+    <ul className="contents">
+      {entries.map((e, i) => (
+        <li key={i} className={e.heading ? 'group' : ''}>
+          {e.heading ? e.label : <button className={`row${i === current ? ' current' : ''}${e.indent ? ' indent' : ''}`} disabled={e.disabled} onClick={() => onPick(i)}>{e.label}</button>}
+        </li>
+      ))}
+    </ul>
   );
 }

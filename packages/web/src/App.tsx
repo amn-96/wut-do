@@ -1,34 +1,39 @@
+import { App as AppPlugin } from '@capacitor/app';
 import { ContentService, type FetchGuideOptions, type GuideRef, ProxyHttpClient, type SavedGuide, type ViewDoc, createProviders, guideKey, toViewDoc } from '@guide-shelf/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Achievements } from './Achievements';
-import { Icon } from './Icon';
+import { IdleDim, useBurnInShift } from './burnin';
+import { Home } from './Home';
 import { IndexedDbGameStore, IndexedDbGuideStore, migrateLegacyData } from './idbStore';
-import { Library } from './Library';
 import { Reader } from './Reader';
 import { Search } from './Search';
 import { SettingsPane } from './SettingsScreen';
 import { useSettings } from './settings';
 import { useApplyTheme } from './theme';
-
-const TABS = [
-  { id: 'search', label: 'Search', icon: 'search' },
-  { id: 'library', label: 'Library', icon: 'collections_bookmark' },
-  { id: 'achievements', label: 'Achievements', icon: 'emoji_events' },
-  { id: 'settings', label: 'Settings', icon: 'settings' },
-] as const;
+import { TopBar } from './ui';
 
 interface Open { ref: GuideRef; doc: ViewDoc; saved?: SavedGuide }
+type View = 'home' | 'add' | 'settings';
 
 export function App() {
   const [settings, setSettings] = useSettings();
   useApplyTheme(settings);
-  const [tab, setTab] = useState<(typeof TABS)[number]['id']>('search');
+  useBurnInShift();
+  const [view, setView] = useState<View>('home');
   const [open, setOpen] = useState<Open | null>(null);
   const [ready, setReady] = useState(false);
   useEffect(() => { migrateLegacyData().then(() => setReady(true)); }, []);
   const returnY = useRef(0);
   const http = useMemo(() => new ProxyHttpClient(settings.serverUrl), [settings.serverUrl]);
   const service = useMemo(() => new ContentService(createProviders(http), new IndexedDbGuideStore(), { http, games: new IndexedDbGameStore() }), [http]); // http also saves guide images
+
+  const go = (to: View) => { setView(to); window.scrollTo(0, 0); };
+  // Back from Add Game / Settings goes home. At home (and in the reader, which handles its own) the system default applies.
+  const subScreen = view !== 'home' && !open;
+  useEffect(() => {
+    if (!subScreen) return;
+    const back = AppPlugin.addListener('backButton', () => go('home'));
+    return () => { back.then((h) => h.remove()); };
+  }, [subScreen]);
 
   const openGuide = async (ref: GuideRef, opts?: FetchGuideOptions) => {
     const doc = toViewDoc(await service.getGuide(ref, opts));
@@ -43,18 +48,11 @@ export function App() {
     <>
       {open && <Reader service={service} doc={open.doc} saved={open.saved} title={open.ref.title} guideKey={guideKey(open.ref)} settings={settings} setSettings={setSettings} onBack={closeGuide} />}
       <div className="shell" hidden={!!open}>
-        <nav className="rail" aria-label="Main">
-          {TABS.map((t) => (
-            <button key={t.id} aria-current={t.id === tab ? 'page' : undefined} onClick={() => { setTab(t.id); window.scrollTo(0, 0); }}>
-              <span className="indicator"><Icon name={t.icon} /></span>{t.label}
-            </button>
-          ))}
-        </nav>
-        {tab === 'search' && <Search service={service} onOpen={openGuide} />}
-        {tab === 'library' && <Library service={service} onOpen={openGuide} />}
-        {tab === 'achievements' && <Achievements />}
-        {tab === 'settings' && <SettingsPane service={service} settings={settings} setSettings={setSettings} />}
+        <Home service={service} active={view === 'home'} onOpenGuide={openGuide} onAdd={() => go('add')} onSettings={() => go('settings')} />
+        {view === 'add' && <><TopBar title="Add game" onBack={() => go('home')} /><Search service={service} onOpen={openGuide} /></>}
+        {view === 'settings' && <><TopBar title="Settings" onBack={() => go('home')} /><SettingsPane service={service} settings={settings} setSettings={setSettings} /></>}
       </div>
+      <IdleDim seconds={settings.dimSec} />
     </>
   );
 }

@@ -1,0 +1,46 @@
+import { useEffect, useRef, useState } from 'react';
+
+const INPUTS = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'scroll'] as const;
+
+/** True after `seconds` without any input (0 = never). Any input clears it at once; `onWake` runs when it does. */
+export function useIdle(seconds: number, onWake?: () => void): boolean {
+  const [idle, setIdle] = useState(false);
+  const wake = useRef(onWake);
+  wake.current = onWake;
+  useEffect(() => {
+    setIdle(false);
+    if (!seconds) return;
+    let last = Date.now();
+    let isIdle = false;
+    const set = (v: boolean) => { isIdle = v; setIdle(v); };
+    const onInput = () => {
+      last = Date.now();
+      if (isIdle) { set(false); wake.current?.(); }
+    };
+    const tick = setInterval(() => { if (!isIdle && Date.now() - last >= seconds * 1000) set(true); }, 1000);
+    INPUTS.forEach((e) => window.addEventListener(e, onInput, { capture: true, passive: true }));
+    return () => { clearInterval(tick); INPUTS.forEach((e) => window.removeEventListener(e, onInput, { capture: true })); };
+  }, [seconds]);
+  return idle;
+}
+
+const ORBIT = [[0, 0], [3, 2], [-2, 3], [-3, -2], [2, -3]] as const;
+
+/** Moves anything with the `drift` class a few px every minute so static UI never lights the same pixels for long. */
+export function useBurnInShift() {
+  useEffect(() => {
+    let step = 0;
+    const apply = () => {
+      const [x, y] = ORBIT[step++ % ORBIT.length]!;
+      document.documentElement.style.setProperty('--shift-x', `${x}px`);
+      document.documentElement.style.setProperty('--shift-y', `${y}px`);
+    };
+    const timer = setInterval(apply, 60_000);
+    return () => clearInterval(timer);
+  }, []);
+}
+
+/** Full-screen black veil after the idle period. It lets input through, so the touch that wakes the screen also lands. */
+export function IdleDim({ seconds }: { seconds: number }) {
+  return <div className={`dim${useIdle(seconds) ? ' on' : ''}`} aria-hidden="true" />;
+}

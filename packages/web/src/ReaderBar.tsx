@@ -1,27 +1,37 @@
 import { App as AppPlugin } from '@capacitor/app';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useIdle } from './burnin';
 import { FindBar } from './FindBar';
 import { Icon } from './Icon';
+import { type PanelExtras, type PanelProps, ReaderPanel } from './ReaderPanel';
 import type { Settings } from './settings';
 
 export interface FindProps { total: number; index: number; onQuery: (q: string) => void; onStep: (delta: 1 | -1) => void }
 
-/** What every reader shares: the title, how to leave, bar behavior, and the text-size/bookmark buttons. */
-export interface Chrome { title: string; onBack: () => void; mode: Settings['readerBar']; controls: ReactNode }
+/** What every reader shares: the title, how to leave, bar behavior, and what the options panel needs. */
+export interface Chrome { title: string; onBack: () => void; mode: Settings['readerBar']; panel: PanelProps }
 
 /** Tap in the middle third of the reading area toggles the bar. Frames report their own taps, since those never reach the document. */
 export const TAP_EVENT = 'reader-tap';
 
 /**
- * The single reader bar for text, paged and HTML guides. It overlays the content (never pushes it), slides away while scrolling
- * down, and returns on scroll up or a center tap. A hairline at the top edge shows reading progress while it is hidden.
+ * The reader's chrome for text, paged and HTML guides: the header bar, the side options panel and the progress hairline. All of it
+ * overlays the content (never pushes it, except a pinned panel, which reserves its side). The header slides away while scrolling down
+ * and returns on scroll up or a center tap; the panel closes on scroll unless pinned. After `chromeHideSec` without input everything
+ * unpinned hides, so no bright element stays lit on an OLED screen.
  */
-export function ReaderBar({ chrome, find, actions }: { chrome: Chrome; find?: FindProps; actions?: ReactNode }) {
-  const { mode, onBack } = chrome;
+export function ReaderBar({ chrome, find, extras }: { chrome: Chrome; find?: FindProps; extras?: PanelExtras }) {
+  const { mode, onBack, panel } = chrome;
+  const { panelPinned: pinned, panelSide: side, chromeHideSec } = panel.settings;
   const [visible, setVisible] = useState(mode !== 'hide');
   const [finding, setFinding] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(false);
   const progress = useRef<HTMLDivElement>(null);
+  const wokeAt = useRef(0);
+  const panelUsedAt = useRef(0);
+  const idle = useIdle(chromeHideSec, () => { wokeAt.current = Date.now(); });
   const closeFind = () => { setFinding(false); find?.onQuery(''); };
+  const closePanel = () => setPanelOpen(false);
 
   useEffect(() => {
     let last = window.scrollY;
@@ -29,12 +39,17 @@ export function ReaderBar({ chrome, find, actions }: { chrome: Chrome; find?: Fi
       const y = window.scrollY;
       const max = document.documentElement.scrollHeight - innerHeight;
       progress.current?.style.setProperty('transform', `scaleX(${max > 0 ? y / max : 0})`);
+      // Changing text size re-scrolls the page; that must not close the panel being used.
+      if (Date.now() - panelUsedAt.current > 800) setPanelOpen(false);
       if (mode !== 'auto' || Math.abs(y - last) < 6) return;
       setVisible(finding || y < last || y < 44);
       last = y;
     };
-    const onTap = (x: number) => { if (mode !== 'always' && x > 1 / 3 && x < 2 / 3) setVisible((v) => !v); };
-    const onClick = (e: MouseEvent) => { if (!(e.target as Element).closest('a, button, input, select, summary, header, img')) onTap(e.clientX / innerWidth); };
+    const onTap = (x: number) => {
+      if (Date.now() - wokeAt.current < 500) return;
+      if (mode !== 'always' && x > 1 / 3 && x < 2 / 3) setVisible((v) => !v);
+    };
+    const onClick = (e: MouseEvent) => { if (!(e.target as Element).closest('a, button, input, select, summary, header, aside, img')) onTap(e.clientX / innerWidth); };
     const onFrameTap = (e: Event) => onTap((e as CustomEvent<number>).detail);
     window.addEventListener('scroll', onScroll, { passive: true });
     document.addEventListener('click', onClick);
@@ -42,25 +57,33 @@ export function ReaderBar({ chrome, find, actions }: { chrome: Chrome; find?: Fi
     return () => { window.removeEventListener('scroll', onScroll); document.removeEventListener('click', onClick); window.removeEventListener(TAP_EVENT, onFrameTap); };
   }, [mode, finding]);
 
-  const latest = useRef({ finding, onBack, closeFind });
-  latest.current = { finding, onBack, closeFind };
+  useEffect(() => { if (idle) setPanelOpen(false); }, [idle]);
+
+  // A pinned panel takes room from the text; frames only re-measure on window resize.
+  useEffect(() => { requestAnimationFrame(() => window.dispatchEvent(new Event('resize'))); }, [pinned, side]);
+
+  const latest = useRef({ finding, panelOpen, onBack, closeFind });
+  latest.current = { finding, panelOpen, onBack, closeFind };
   useEffect(() => {
     const back = AppPlugin.addListener('backButton', () => {
       if (document.querySelector('.scrim')) return;
-      if (latest.current.finding) latest.current.closeFind(); else latest.current.onBack();
+      if (latest.current.finding) latest.current.closeFind();
+      else if (latest.current.panelOpen) closePanel();
+      else latest.current.onBack();
     });
     return () => { back.then((h) => h.remove()); };
   }, []);
 
   return (
     <>
-    <header className={`reader-bar${visible ? '' : ' hidden'}`} inert={!visible}>
-      <button className="icon-btn" onClick={onBack} aria-label="Back to guides"><Icon name="arrow_back" /></button>
+    <header className={`reader-bar${visible && !idle ? '' : ' hidden'}`} inert={!visible || idle}>
+      <button className="icon-btn" onClick={onBack} aria-label="Back to home"><Icon name="arrow_back" /></button>
       {finding && find ? <FindBar {...find} /> : <h1>{chrome.title}</h1>}
       {find && <button className="icon-btn" onClick={() => (finding ? closeFind() : setFinding(true))} aria-label={finding ? 'Close find' : 'Find in guide'}><Icon name={finding ? 'close' : 'search'} /></button>}
-      {!finding && <>{actions}{chrome.controls}</>}
+      {!finding && !pinned && <button className="icon-btn" onClick={() => setPanelOpen(true)} aria-label="Reader options"><Icon name="tune" /></button>}
     </header>
-    <div className="progress" ref={progress} />
+    <ReaderPanel {...extras} panel={panel} shown={pinned || (panelOpen && !idle)} onClose={closePanel} onUse={() => { panelUsedAt.current = Date.now(); }} />
+    <div className={`progress${idle ? ' hidden' : ''}`} ref={progress} />
     </>
   );
 }

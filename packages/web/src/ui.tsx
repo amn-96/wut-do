@@ -28,3 +28,7 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
 export const Switch = ({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) => (
   <input type="checkbox" role="switch" className="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-label={label} />
 );
+
+export const TopBar = ({ title, onBack }: { title: string; onBack: () => void }) => (
+  <header className="top-bar"><button className="icon-btn" onClick={onBack} aria-label="Back"><Icon name="arrow_back" /></button><h1>{title}</h1></header>
+);
