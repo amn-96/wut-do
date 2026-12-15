@@ -1,9 +1,9 @@
-import { type ContentService, type FetchGuideOptions, type Game, type GuideRef, type ProviderId, guideKey } from '@guide-shelf/core';
+import { type ContentService, type Game, type GuideRef, type ProviderId, guideKey } from '@guide-shelf/core';
 import { useEffect, useState } from 'react';
 import { Icon } from './Icon';
-import { Choice, Empty, Notice, useGuard } from './ui';
+import { Choice, Empty, Notice, progressLabel, useDownloads, useGuard } from './ui';
 
-interface Props { service: ContentService; onOpen: (ref: GuideRef, opts?: FetchGuideOptions) => Promise<void> }
+interface Props { service: ContentService; onOpen: (ref: GuideRef) => Promise<void> }
 
 const meta = (g: GuideRef) => [g.platform, g.author, g.size, g.format, ...(g.badges ?? [])].filter(Boolean).join(' · ');
 
@@ -17,25 +17,29 @@ export function Search({ service, onOpen }: Props) {
   const [top, setTop] = useState<GuideRef[]>([]);
   const [saved, setSaved] = useState(new Set<string>());
   const [busy, setBusy] = useState(false);
-  const [opening, setOpening] = useState<{ id: string; progress: string } | null>(null);
+  const downloads = useDownloads(service);
   const { err, guard, retry } = useGuard();
   const run = (fn: () => Promise<void>) => { setBusy(true); return guard(fn).finally(() => setBusy(false)); };
-  useEffect(() => { service.libraryGames().then((all) => setSaved(new Set(all.flatMap((g) => g.guides.map((x) => x.key))))); }, [service, opening]);
+  useEffect(() => { service.libraryGames().then((all) => setSaved(new Set(all.flatMap((g) => g.guides.map((x) => x.key))))); }, [service, downloads.current?.ref.id, downloads.queued.length]);
 
   const search = () => run(async () => { setGuides(null); setGame(null); setGames(await service.searchGames(pid, q)); });
   const pick = (g: Game) => run(async () => { setGame(g); const all = await service.listGuides(g); setTop(await service.topGuides(g)); setGuides(all); });
-  const open = (g: GuideRef) => run(async () => {
-    setOpening({ id: g.id, progress: 'starting…' });
-    try { await onOpen(g, { onProgress: (d, t, phase) => setOpening({ id: g.id, progress: `${phase === 'images' ? 'saving images' : 'page'} ${d}/${t}` }) }); } finally { setOpening(null); }
-  });
+  const tap = (g: GuideRef) => (saved.has(guideKey(g)) ? run(() => onOpen(g)) : void service.enqueue(g));
+  const status = (g: GuideRef) => {
+    const key = guideKey(g);
+    if (downloads.current && guideKey(downloads.current.ref) === key) return progressLabel(downloads.current);
+    if (downloads.queued.some((r) => guideKey(r) === key)) return 'queued';
+    const failure = downloads.failed.find((f) => guideKey(f.ref) === key);
+    return failure ? `failed: ${failure.error} (tap to retry)` : meta(g);
+  };
 
   const maps = guides?.filter((g) => g.format === 'image') ?? [];
   const text = guides?.filter((g) => g.format !== 'image') ?? [];
   const guideRow = (g: GuideRef, pick = false, ranked = false) => (
-    <button key={g.id} className={`row${pick ? ' pick' : ''}`} disabled={busy} onClick={() => open(g)}>
+    <button key={g.id} className={`row${pick ? ' pick' : ''}`} disabled={busy} onClick={() => tap(g)}>
       <span className="row-main">
         <span className="row-title">{g.title}</span>
-        <span className="row-meta">{opening?.id === g.id ? opening.progress : meta(g)}</span>
+        <span className="row-meta">{status(g)}</span>
       </span>
       {ranked && <span className="chip tint">Top pick</span>}
       {saved.has(guideKey(g)) && <span className="chip ok"><Icon name="check" />saved</span>}
@@ -54,7 +58,7 @@ export function Search({ service, onOpen }: Props) {
         </div>
       </form>
       <Notice err={err} onRetry={retry} />
-      {busy && !opening && !games.length && <div className="skeleton" aria-busy="true">{[0, 1, 2, 3].map((i) => <div key={i} />)}<small>First request to a site can take 10s+</small></div>}
+      {busy && !games.length && <div className="skeleton" aria-busy="true">{[0, 1, 2, 3].map((i) => <div key={i} />)}<small>First request to a site can take 10s+</small></div>}
       {!busy && !err && !games.length && <Empty icon="search" title="Find a guide">Pick a source and search for a game.</Empty>}
       <div className="panes">
         {games.length > 0 && (

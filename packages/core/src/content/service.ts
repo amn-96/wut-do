@@ -11,6 +11,14 @@ const byteLength = (c: GuideContent) =>
   (c.kind === 'txt' ? c.text.length : c.kind === 'html' ? c.html.length : c.kind === 'pages' ? c.pages.reduce((n, p) => n + p.html.length, 0) : 0) +
   Object.values(c.assets ?? {}).reduce((n, a) => n + a.bytes.length, 0);
 
+/** The download queue as the UI sees it. A new object each time it changes. */
+export interface DownloadState {
+  current?: { ref: GuideRef; done: number; total: number; phase?: 'pages' | 'images' };
+  queued: GuideRef[];
+  /** Downloads that failed since last retried; `enqueue` the ref again to retry. */
+  failed: Array<{ ref: GuideRef; error: string }>;
+}
+
 export interface ContentServiceOptions {
   /** How long search/list results are reused before hitting the site again (sites rate-limit hard). */
   listTtlMs?: number;
@@ -38,6 +46,10 @@ export class ContentService {
   private games?: Promise<Map<string, GameRecord>>;
   private artJobs = new Map<string, Promise<boolean>>();
   private artTail: Promise<unknown> = Promise.resolve();
+  private downloadTail: Promise<unknown> = Promise.resolve();
+  private downloadJobs = new Map<string, Promise<void>>();
+  private downloadState: DownloadState = { queued: [], failed: [] };
+  private listeners = new Set<() => void>();
 
   constructor(private providers: GuideProvider[], private store: GuideStore = new MemoryGuideStore(), opts: ContentServiceOptions = {}) {
     this.ttl = opts.listTtlMs ?? 10 * 60_000;
@@ -84,6 +96,49 @@ export class ContentService {
     const pending = this.inflight.get(key) ?? this.download(ref, key, opts).finally(() => this.inflight.delete(key));
     this.inflight.set(key, pending);
     return pending;
+  }
+
+  /**
+   * Queues a guide for download and returns at once; downloads run one at a time, in order, so a pile of requests never hammers a
+   * site. Queueing a guide that is already queued or downloading joins that job. A saved guide is not fetched again unless
+   * `refresh`. The promise settles when the job ends and never rejects: failures are in `downloads().failed`.
+   * The queue is in memory only.
+   */
+  enqueue(ref: GuideRef, opts: { refresh?: boolean } = {}): Promise<void> {
+    const key = guideKey(ref);
+    let job = this.downloadJobs.get(key);
+    if (!job) {
+      this.setDownloads({ queued: [...this.downloadState.queued, ref], failed: this.downloadState.failed.filter((f) => guideKey(f.ref) !== key) });
+      job = this.downloadTail.then(() => this.runDownload(ref, key, opts));
+      this.downloadTail = job;
+      this.downloadJobs.set(key, job);
+    }
+    return job;
+  }
+
+  private async runDownload(ref: GuideRef, key: string, opts: { refresh?: boolean }): Promise<void> {
+    const progress = (done: number, total: number, phase?: 'pages' | 'images') => this.setDownloads({ current: { ref, done, total, phase } });
+    this.setDownloads({ queued: this.downloadState.queued.filter((r) => guideKey(r) !== key) });
+    progress(0, 0);
+    let failed = this.downloadState.failed;
+    try {
+      await this.getGuide(ref, { refresh: opts.refresh, onProgress: progress });
+    } catch (e) {
+      failed = [...failed, { ref, error: String((e as Error).message ?? e) }];
+    }
+    this.downloadJobs.delete(key);
+    this.setDownloads({ current: undefined, failed });
+  }
+
+  /** Current queue state; the same object until something changes (fits `useSyncExternalStore`). */
+  downloads(): DownloadState { return this.downloadState; }
+  subscribeDownloads(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => { this.listeners.delete(listener); };
+  }
+  private setDownloads(change: Partial<DownloadState>) {
+    this.downloadState = { ...this.downloadState, ...change };
+    this.listeners.forEach((l) => l());
   }
 
   private async download(ref: GuideRef, key: string, opts: FetchGuideOptions): Promise<GuideContent> {

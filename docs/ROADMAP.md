@@ -10,6 +10,9 @@ Update this file when an item is done or the order changes.
   bookmarks.
 - Offline library: guides saved with their images, grouped by game (last read first), pins, finished games, re-download, storage use
   and warning.
+- Background downloads (#6): `ContentService.enqueue(ref)` queues guides, one at a time, in memory only (lost if the WebView is killed);
+  Add Game stays put, the home FAB shows progress, and a saved-but-never-opened guide (`lastReadAt` unset) is badged New on its tile and in
+  the game menu. Guides saved before this change and never opened show New too.
 - Phase 0: text above the fit size wraps with a hanging indent (no sideways scroll); reader backgrounds Paper / Grey / OLED Black;
   icon font subset at build time (5.4MB -> ~300KB, `packages/web/scripts/subset-icons.mjs`).
 - Phase 1: per-game records (`GameRecord`: identity, art/meta/achievements slots, saved guides with position and bookmarks, last read,

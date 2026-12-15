@@ -1,4 +1,5 @@
-import { type ReactNode, useRef, useState } from 'react';
+import type { ContentService, DownloadState } from '@guide-shelf/core';
+import { type ReactNode, useRef, useState, useSyncExternalStore } from 'react';
 import { Icon } from './Icon';
 
 /** Runs an async action, keeping its error for display and the action itself for Retry. */
@@ -8,6 +9,9 @@ export function useGuard() {
   const guard = async (fn: () => Promise<void>) => { last.current = fn; setErr(''); try { await fn(); } catch (e) { setErr(String((e as Error).message ?? e)); } };
   return { err, guard, retry: () => last.current && guard(last.current) };
 }
+
+export const useDownloads = (service: ContentService) => useSyncExternalStore((cb) => service.subscribeDownloads(cb), () => service.downloads());
+export const progressLabel = ({ done, total, phase }: NonNullable<DownloadState['current']>) => (total ? `${phase === 'images' ? 'images' : 'page'} ${done}/${total}` : 'starting…');
 
 export const Notice = ({ err, onRetry }: { err: string; onRetry?: () => void }) => err ? (
   <div className="notice" role="alert"><Icon name="error" /><span>{err}</span>{onRetry && <button className="tonal" onClick={onRetry}>Retry</button>}</div>

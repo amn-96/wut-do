@@ -156,3 +156,58 @@ describe('resume', () => {
   });
 });
 
+describe('download queue', () => {
+  const gate = () => { let open!: () => void; const wait = new Promise<void>((r) => (open = r)); return { wait, open }; };
+  const queueService = (fetchGuide: GuideProvider['fetchGuide']) => new ContentService([{ ...provider, fetchGuide }], new MemoryGuideStore(), { games: new MemoryGameStore() });
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+
+  it('downloads one guide at a time, in the order queued, and reports progress', async () => {
+    const log: string[] = [];
+    const first = gate();
+    const svc = queueService(async (g, o) => {
+      log.push(`start ${g.id}`);
+      if (g.id === '1') { o?.onProgress?.(1, 2); await first.wait; o?.onProgress?.(2, 2); }
+      log.push(`end ${g.id}`);
+      return { kind: 'txt', text: g.id };
+    });
+    const seen: string[] = [];
+    svc.subscribeDownloads(() => { const { current, queued } = svc.downloads(); seen.push(`${current ? `${current.ref.id}:${current.done}/${current.total}` : '-'} +${queued.length}`); });
+    const jobs = [svc.enqueue(ref('1', 'g', 'G')), svc.enqueue(ref('2', 'g', 'G')), svc.enqueue(ref('3', 'g', 'G'))];
+    await flush();
+    expect(log).toEqual(['start 1']);
+    expect(svc.downloads().current?.ref.id).toBe('1');
+    expect(svc.downloads().queued.map((r) => r.id)).toEqual(['2', '3']);
+    first.open();
+    await Promise.all(jobs);
+    expect(log).toEqual(['start 1', 'end 1', 'start 2', 'end 2', 'start 3', 'end 3']);
+    expect(seen).toContain('1:1/2 +2');
+    expect(seen).toContain('1:2/2 +2');
+    expect(svc.downloads()).toMatchObject({ current: undefined, queued: [], failed: [] });
+    expect((await svc.library()).map((g) => g.key).sort()).toEqual(['neoseeker:1', 'neoseeker:2', 'neoseeker:3']);
+  });
+
+  it('a failed download is reported and does not block the next; retrying clears the failure', async () => {
+    let fail = true;
+    const svc = queueService(async (g) => { if (g.id === '1' && fail) throw new Error('boom'); return { kind: 'txt', text: g.id }; });
+    await Promise.all([svc.enqueue(ref('1', 'g', 'G')), svc.enqueue(ref('2', 'g', 'G'))]);
+    expect(svc.downloads().failed.map((f) => [f.ref.id, f.error])).toEqual([['1', 'boom']]);
+    expect(await svc.isSaved(ref('2', 'g', 'G'))).toBe(true);
+    fail = false;
+    await svc.enqueue(ref('1', 'g', 'G'));
+    expect(svc.downloads().failed).toEqual([]);
+    expect(await svc.isSaved(ref('1', 'g', 'G'))).toBe(true);
+  });
+
+  it('queueing the same guide twice downloads it once; a saved guide is skipped unless refreshed', async () => {
+    let fetches = 0;
+    const svc = queueService(async (g) => { fetches++; return { kind: 'txt', text: g.id }; });
+    const a = svc.enqueue(ref('1', 'g', 'G'));
+    expect(svc.enqueue(ref('1', 'g', 'G'))).toBe(a);
+    await a;
+    await svc.enqueue(ref('1', 'g', 'G'));
+    expect(fetches).toBe(1);
+    await svc.enqueue(ref('1', 'g', 'G'), { refresh: true });
+    expect(fetches).toBe(2);
+  });
+});
+

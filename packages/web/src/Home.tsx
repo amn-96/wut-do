@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { GameMenu, fmt } from './GameMenu';
 import { Icon } from './Icon';
 import { type Position, useLocalUrls } from './position';
-import { Empty, Notice } from './ui';
+import { Empty, Notice, progressLabel, useDownloads } from './ui';
 
 const WARN_AT = 0.8; // of the browser's storage quota
 
@@ -30,7 +30,7 @@ function GameTile({ game, artUrl, onOpen, onMenu }: { game: LibraryGame; artUrl?
   return (
     <div className={`tile${artUrl ? '' : ' blank'}${game.finished ? ' finished' : ''}`} onContextMenu={(e) => { e.preventDefault(); onMenu(); }}>
       <button className="tile-main" onClick={onOpen} aria-label={`Open ${game.title}`}>
-        <span className="art">{artUrl ? <img src={artUrl} alt="" draggable={false} /> : <span className="name">{game.title}</span>}</span>
+        <span className="art">{game.guides.some((g) => !g.lastReadAt) && <span className="badge-new">New</span>}{artUrl ? <img src={artUrl} alt="" draggable={false} /> : <span className="name">{game.title}</span>}</span>
         <span className="meta"><b>{game.title}</b><small>{game.finished ? 'Finished' : `${n} guide${n === 1 ? '' : 's'}`}</small></span>
       </button>
       {game.pinned && <span className="badge-pin" title="Pinned"><Icon name="push_pin" /></span>}
@@ -59,7 +59,9 @@ export function Home({ service, active, onOpenGuide, onAdd, onSettings }: {
   const [menuKey, setMenuKey] = useState<string | null>(null);
   const [err, setErr] = useState('');
   const reload = useCallback(() => { service.libraryGames().then(setAll); }, [service]);
-  useEffect(() => { if (active) reload(); }, [active, reload]);
+  const downloads = useDownloads(service);
+  const downloading = downloads.current;
+  useEffect(() => { if (active) reload(); }, [active, reload, downloading?.ref.id]);
   useEffect(() => {
     if (!active || !all) return;
     let changed = false;
@@ -125,7 +127,14 @@ export function Home({ service, active, onOpenGuide, onAdd, onSettings }: {
           {storage && storage.quota > 0 && <div className={`meter${pct >= WARN_AT ? ' warn' : ''}`}><div style={{ width: `${Math.max(1, pct * 100)}%` }} /></div>}
         </footer>
       )}
-      <button className="fab drift" onClick={onAdd}><Icon name="add" />Add Game</button>
+      {downloading ? (
+        <button className="fab busy drift" onClick={onAdd} role="status">
+          <span className="spinner" />
+          <span className="fab-text"><b>{downloading.ref.title}</b><small>{progressLabel(downloading)}{downloads.queued.length > 0 && ` · +${downloads.queued.length} queued`}</small></span>
+        </button>
+      ) : (
+        <button className="fab drift" onClick={onAdd}><Icon name="add" />{downloads.failed.length ? `${downloads.failed.length} failed · ` : ''}Add Game</button>
+      )}
       {menuGame && <GameMenu game={menuGame} service={service} onOpen={open} onChanged={reload} onClose={() => setMenuKey(null)} />}
     </main>
   );

@@ -1,10 +1,9 @@
-import { type ContentService, type LibraryGame, type SavedGuide } from '@guide-shelf/core';
-import { useState } from 'react';
+import { type ContentService, type GuideRef, type LibraryGame, type SavedGuide, guideKey } from '@guide-shelf/core';
 import { exportBackup } from './backupFile';
 import { Icon } from './Icon';
 import type { Position } from './position';
 import { Sheet } from './Sheet';
-import { Notice, useGuard } from './ui';
+import { Notice, progressLabel, useDownloads, useGuard } from './ui';
 
 export const fmt = (n: number) => (n > 2 ** 30 ? `${(n / 2 ** 30).toFixed(1)} GB` : n > 2 ** 20 ? `${(n / 2 ** 20).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 const day = (t?: number) => (t ? new Date(t).toLocaleDateString() : '');
@@ -23,13 +22,11 @@ export function GameMenu({ game, service, onOpen, onChanged, onClose }: {
   onClose: () => void;
 }) {
   const { err, guard } = useGuard();
-  const [progress, setProgress] = useState('');
+  const downloads = useDownloads(service);
   const act = (fn: () => Promise<unknown>, close = false) => guard(async () => { await fn(); onChanged(); if (close) onClose(); });
-  const redownload = () => act(async () => {
-    try {
-      for (const g of game.guides) await service.getGuide(g.ref, { refresh: true, onProgress: (d, t, phase) => setProgress(`${g.ref.title}: ${phase === 'images' ? 'images' : 'page'} ${d}/${t}`) });
-    } finally { setProgress(''); }
-  });
+  const mine = (ref: GuideRef) => game.guides.some((g) => g.key === guideKey(ref));
+  const working = downloads.queued.some(mine) || (!!downloads.current && mine(downloads.current.ref));
+  const redownload = () => act(() => Promise.all(game.guides.map((g) => service.enqueue(g.ref, { refresh: true }))));
   const bookmarks = game.guides.flatMap((g) => g.bookmarks.map((b) => ({ guide: g, bookmark: b })));
   const size = game.guides.reduce((n, g) => n + g.bytes, 0);
 
@@ -38,11 +35,11 @@ export function GameMenu({ game, service, onOpen, onChanged, onClose }: {
       <div className="menu-actions">
         <button className={`tonal${game.pinned ? ' on' : ''}`} aria-pressed={game.pinned} onClick={() => act(() => service.setPinned(game.key, !game.pinned))}><Icon name="push_pin" />{game.pinned ? 'Unpin' : 'Pin'}</button>
         <button className={`tonal${game.finished ? ' on' : ''}`} aria-pressed={game.finished} onClick={() => act(() => service.setFinished(game.key, !game.finished))}><Icon name="check_circle" />{game.finished ? 'Finished' : 'Mark finished'}</button>
-        <button className="tonal" disabled={!!progress} onClick={redownload}><Icon name="refresh" />Re-download</button>
+        <button className="tonal" disabled={working} onClick={redownload}><Icon name="refresh" />Re-download</button>
         <button className="tonal" onClick={() => act(() => exportBackup(service, [game.key], game.title))}><Icon name="download" />Export</button>
         <button className="text danger" onClick={() => { if (confirm(`Delete ${game.title} and its ${game.guides.length} saved guide(s)?`)) act(() => service.removeGame(game.key), true); }}><Icon name="delete" />Delete</button>
       </div>
-      {progress && <p className="note" role="status">Re-downloading {progress}</p>}
+      {downloads.current && mine(downloads.current.ref) && <p className="note" role="status">Re-downloading {downloads.current.ref.title}: {progressLabel(downloads.current)}</p>}
       <Notice err={err} />
       <h3>Guides <small>{fmt(size)}</small></h3>
       {game.guides.map((g) => (
@@ -51,6 +48,7 @@ export function GameMenu({ game, service, onOpen, onChanged, onClose }: {
             <span className="row-title">{g.ref.title}</span>
             <span className="row-meta">{[g.ref.author, fmt(g.bytes), g.lastReadAt ? `read ${day(g.lastReadAt)}` : `saved ${day(g.savedAt)}`].filter(Boolean).join(' · ')}</span>
           </span>
+          {!g.lastReadAt && <span className="chip new">New</span>}
           {g.key === game.lastGuide && <span className="chip tint">Last read</span>}
         </button>
       ))}
