@@ -104,14 +104,13 @@ Same image, compose file and 8 s pacing, cold start, requests sent over the LAN 
 | GameFAQs search / FAQ list / TXT guide (497 KB) | 200, 7.5 s / 3.3 s / 4 s | 200, 1.9 s / 0.6 s / 0.8 s |
 | GameFAQs map image (`.../map/7704?raw=1`, `bytes=1`) | 200, 153 KB, 1.2 s | 200 `image/png`, 153 KB, 0.6 s |
 | Neoseeker search (JSONP) | 403, never cleared (42 s) | 200, 20.5 s (challenge cleared) |
-| Neoseeker FAQ list | 403 | 200, 21.1 s (second cold page; cleared again) |
+| Neoseeker FAQ list | 403 | 200, 21.1 s (waited again) |
 | Neoseeker TXT guide / HTML guide (830 KB) | 403 | 200, 1.0 s / 1.9 s |
 | Neoseeker wiki walkthrough index / page | 403 | 200, 1.1 s / 1.7 s |
 | Neoseeker gallery image (`faqs.neoseeker.com/Games/DS/*.gif`, `bytes=1`) | not tested | **403** `Neoseeker - Error 403 : Access Denied` in 0.4 s |
 
 - Neoseeker passes from the residential IP: the first Neoseeker request of a cold Chromium waits out the Turnstile check (~20 s, `cf-mitigated` never reaches the client because the page is returned after clearing); once cleared, pages take 1-2 s.
-  The search and FAQ list both took ~20 s, so the second wait is not always avoided by the cleared cookie; later requests did not wait. This confirms the VPS failure is the datacenter IP, not the fetcher.
-- GameFAQs search was plain text-heavy with no visible challenge.
+  The search and FAQ list both took ~20 s, so the cleared cookie did not avoid the second wait; later requests did not wait. This confirms the VPS failure is the datacenter IP, not the fetcher.
 - The gallery image 403 comes from Neoseeker's own error page (not Cloudflare: no challenge, 0.4 s) for the plain, non-Chromium fetch of `faqs.neoseeker.com`. Not investigated further (working around it would mean spoofing headers); gallery images need a follow-up, e.g. fetch them through Chromium.
 - Multi-page stress, as the app downloads: 5 consecutive Castlevania Dawn of Sorrow wiki pages 8 s apart all returned 200 in 1.0-2.8 s (95-102 KB each), no challenge, no restart.
 - Resources (768 MB cap, 1.5 CPU): idle hub before any browser fetch 85 MB; peak 713 MB (cold start through the first Neoseeker challenge, close to the cap, so do not lower `mem_limit`); 430-520 MB and ~150 % CPU during the stress;
