@@ -235,6 +235,7 @@ async function profile(session) {
   await scrollTo(0.4);
   await record('scroll-asauthored', () => measure(() => swipes(10)));
   await record('scroll-asauthored-back', () => measure(() => swipes(10, false)));
+  await record('scroll-asauthored-second', () => measure(() => swipes(10)));
   await scrollTo(0);
   await wait(600);
   for (const motion of [false, true]) {
