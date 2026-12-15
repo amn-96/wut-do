@@ -40,7 +40,10 @@ Hand-rolled CSS stays for now.
 
 3. **Device fetching** (built, partly verified on the Duo): hidden WebView for Cloudflare hosts, `CapacitorHttp` otherwise, server fallback, Settings fetch mode and fetch log.
    Cloudflare passes on device, but the system WebView aborts the app after several consecutive page loads (multi-page wiki walkthroughs); see ARCHITECTURE.md "Device findings".
-   Open: isolate the fetch WebView in its own process or find another provider, then re-run the Neoseeker HTML / wiki / gallery checks and the interactive-challenge overlay.
+   Watching (2026-12-14): the Duo only offers "Android System WebView" (AOSP `com.android.webview` 133), which hits a fatal
+   dangling-raw_ptr check; Play Store WebView builds (e.g. Pixel) likely don't. Workaround on the Duo: Fetch mode "Server only".
+   Fix if it persists or other handhelds show it: run the fetch WebView in its own process so a crash only drops the fetcher and the
+   server fallback takes over. Then re-run the Neoseeker HTML / wiki / gallery checks and the interactive-challenge overlay.
 3b. **Paired scraping hub**: turn `packages/server` into a self-hosted Docker app (Chromium included) the app pairs with by URL + API
    key. Hardening to make public exposure reasonable: long random revocable API keys on every endpoint, host allowlist kept, rate
    limits, CORS for the app origin, HTTPS via the user's reverse proxy, no secrets in logs. App: pairing in Settings, key in secure
