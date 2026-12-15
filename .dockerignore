@@ -1,0 +1,9 @@
+*
+!package.json
+!package-lock.json
+!tsconfig.base.json
+!packages/core/package.json
+!packages/web/package.json
+!packages/server/package.json
+!packages/server/tsconfig*.json
+!packages/server/src

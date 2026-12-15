@@ -46,7 +46,9 @@ export function createBrowser(options: BrowserOptions) {
       const browser = await chromium.launch({
         executablePath: options.chromiumPath,
         headless: true,
-        args: ['--disable-blink-features=AutomationControlled', '--disable-dev-shm-usage', '--disable-gpu', ...(options.sandbox ? [] : ['--no-sandbox'])],
+        // Playwright adds --no-sandbox unless told otherwise.
+        chromiumSandbox: options.sandbox,
+        args: ['--disable-blink-features=AutomationControlled', '--disable-dev-shm-usage', '--disable-gpu'],
       });
       browser.on('disconnected', () => { ctx = undefined; });
       const context = await browser.newContext({ userAgent: UA, locale: 'en-US', storageState: cookies });

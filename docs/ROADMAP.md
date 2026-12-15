@@ -44,10 +44,12 @@ Hand-rolled CSS stays for now.
    dangling-raw_ptr check; Play Store WebView builds (e.g. Pixel) likely don't. Workaround on the Duo: Fetch mode "Server only".
    Fix if it persists or other handhelds show it: run the fetch WebView in its own process so a crash only drops the fetcher and the
    server fallback takes over. Then re-run the Neoseeker HTML / wiki / gallery checks and the interactive-challenge overlay.
-3b. **Paired scraping hub**: turn `packages/server` into a self-hosted Docker app (Chromium included) the app pairs with by URL + API
-   key. Hardening to make public exposure reasonable: long random revocable API keys on every endpoint, host allowlist kept, rate
-   limits, CORS for the app origin, HTTPS via the user's reverse proxy, no secrets in logs. App: pairing in Settings, key in secure
-   storage, hub used as the fetch fallback (or primary if device fetching proves infeasible). Later home for yt-dlp and local AI.
+3b. **Paired scraping hub**: built 2026-12-14, tested on a Debian VPS. `packages/server` is the Docker app `guide-shelf-hub` (README: Hub; design and
+   datacenter-IP results in `docs/ARCHITECTURE.md`): Bearer API keys on every endpoint (rotation list, constant-time compare), failed-auth throttle, per-key and per-IP rate
+   limits, allowlist plus public-IP-only fetches (SSRF), AI/media allowlists, CORS list, no secrets in logs, lazy Chromium with the sandbox on, non-root/read-only/no caps.
+   App: Settings > Server API key (sent by `ProxyHttpClient`; not in backups). Result: GameFAQs passes from the datacenter IP, **Neoseeker does not** (interactive Cloudflare
+   challenge never clears), so a VPS hub covers GameFAQs only until Neoseeker gets a residential egress or on-device fetching is primary. Still open: pairing UX (test
+   connection, QR/paste), Keystore storage for the key, yt-dlp and local AI on the hub.
 4. **Sources**: Neoseeker ranking, GameFAQs HTML guides, Zelda Dungeon (+ image lightbox: tap, pinch, double-tap, pan), source
    order/enable settings.
 5. **UI discipline (device feedback 2026-12-14, phase 2 build)**: (1) noticeable lag/jank opening drawers and scrolling; root-cause

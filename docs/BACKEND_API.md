@@ -1,20 +1,50 @@
 # Server API (v1)
 
-Base: `http://127.0.0.1:8787/api/v1`. Stateless, unauthenticated, loopback by default. Do **not** expose publicly without
-adding auth: `/proxy` and `/ai/chat` make outbound requests on behalf of the caller.
-Config via env: `PORT`, `HOST`, `CORS_ORIGIN` (`*` ok on LAN), `PROXY_ALLOW_HOSTS`, `BROWSER_HOSTS`, `CHROMIUM_PATH`, `YTDLP_BIN`.
+Base: `https://<hub>/api/v1` (dev: `http://127.0.0.1:8787/api/v1`). Stateless. Every endpoint needs `Authorization: Bearer <key>`;
+the only open path is `GET /healthz` (outside `/api/v1`), which answers `200 ok` and nothing else. It exists for the container
+healthcheck and uptime monitors; it reveals no version, config or dependency state.
+
+## Auth
+- Keys are 32 random bytes as base64url (43 chars; shorter keys stop the server from starting). Generate one:
+  `docker run --rm guide-shelf-hub keygen` (or `openssl rand -base64 32 | tr '+/' '-_' | tr -d '='`).
+- `API_KEYS` (comma-separated) and/or `API_KEYS_FILE` (one key per line, `#` comments; use a Docker secret). Several keys may be valid
+  at once: add the new key, move clients over, then delete the old one and restart (revocation = removing the line).
+- Keys are SHA-256 hashed and compared with `timingSafeEqual` against every configured key. Wrong or missing: `401`.
+- Rate limits are token buckets per key and per client IP (`RATE_BURST` default 30, refill `RATE_PER_MIN` default 60): `429` with
+  `Retry-After`. An IP with more than `AUTH_FAILURES_PER_10_MIN` (10) failed keys gets `429` for everything until it refills.
+- Client IP is the socket address, or with `TRUSTED_PROXY=<n>` the n-th entry from the right of `X-Forwarded-For`. Set it to the number of
+  reverse proxies in front, otherwise all clients share the proxy's address and one bucket.
+- Logs are one JSON line per request (time, ip, key label = first 8 hex chars of the key hash, method, path, target host, status, ms). Headers
+  and bodies are never logged, so keys and AI `apiKey`s cannot appear.
+
+## Env
+| Var | Default | |
+|---|---|---|
+| `PORT`, `HOST` | `8787`, `127.0.0.1` (image: `0.0.0.0`) | bind |
+| `API_KEYS`, `API_KEYS_FILE` | required | see Auth |
+| `CORS_ORIGINS` | `http://localhost,http://localhost:5173` | comma-separated; the Capacitor origin is `http://localhost`. Not a security boundary |
+| `TRUSTED_PROXY` | `0` | reverse-proxy hops to trust for `X-Forwarded-For` |
+| `PROXY_ALLOW_HOSTS`, `BROWSER_HOSTS` | the guide/image hosts | `/proxy` allowlist; the Cloudflare subset fetched with Chromium |
+| `AI_ALLOW_BASE_URLS` | empty (endpoint off) | exact base URLs `/ai/chat` may call |
+| `MEDIA_ALLOW_HOSTS` | YouTube hosts | `/media/resolve` |
+| `CHROMIUM_PATH`, `CHROMIUM_SANDBOX` (`0` = `--no-sandbox`), `BROWSER_IDLE_MS` (120000) | | Chromium starts on demand and closes when idle |
+| `MAX_BODY_BYTES` (2 MiB), `MAX_RESPONSE_BYTES` (25 MiB), `FETCH_TIMEOUT_MS` (30000), `BROWSER_TIMEOUT_MS` (90000), `AI_TIMEOUT_MS` (120000) | | limits |
+| `RATE_PER_MIN`, `RATE_BURST`, `AUTH_FAILURES_PER_10_MIN` | 60, 30, 10 | |
 
 ## GET /health
-`200 {"ok":true,"ytdlp":"2025.01.01"|null}`
+`200 {"ok":true,"ytdlp":"2025.01.01"|null,"ai":true|false}`. Authenticated; the app can use it to test a pairing.
 
 ## GET /proxy?url=<https url>[&bytes=1]
 Allowlisted GET. `bytes=1` returns the raw response body (images): for Chromium hosts that is the network response, not the rendered DOM, and an
 HTML answer to it (a challenge) comes back as `403`. Image hosts (`faqs.neoseeker.com`, `i.neoseeker.com`, `cdn.staticneo.com`) are plain fetch. Hosts in `BROWSER_HOSTS` (GameFAQs, Neoseeker, Zelda Dungeon; Cloudflare) are fetched with headless Chromium (returns rendered DOM as `text/html`, can take 3-15s on first hit per host, serialized per host); other allowlisted hosts use plain fetch.
-- `400` missing/invalid url, `403 {"error":"host not allowed: <host>"}` if not https or not in `PROXY_ALLOW_HOSTS`.
-- Otherwise upstream status and body are returned verbatim; headers: `content-type`, `x-final-url` (after redirects).
+- `400` missing/invalid url. `403 {"error":"host not allowed: <host>"}` unless the URL is plain https (default port, no credentials) on a `PROXY_ALLOW_HOSTS` host.
+- Plain fetches connect only to public addresses (loopback, private, link-local, CGNAT and mapped ranges are refused at connect time, so DNS rebinding does
+  not help), follow at most 3 redirects and re-check the allowlist on each, and stop at `FETCH_TIMEOUT_MS` / `MAX_RESPONSE_BYTES`. Chromium may only navigate to allowlisted hosts and
+  does not load page images, media or fonts.
+- Otherwise upstream status and body are returned verbatim; headers: `content-type`, `x-final-url` (after redirects). `504` on timeout, `502` on other upstream failure.
 
 ## POST /media/resolve
-Request `{"url":"https://youtube.com/watch?v=..."}`. Runs `yt-dlp -J --no-playlist`.
+Request `{"url":"https://www.youtube.com/watch?v=..."}` (https, host in `MEDIA_ALLOW_HOSTS`, else `403`). Runs `yt-dlp -J --no-playlist`. The published image does not include yt-dlp, so this answers `501` there.
 Response `200`:
 ```json
 {"id":"", "title":"", "uploader":"", "duration":0, "thumbnail":"", "webpageUrl":"",
@@ -26,9 +56,9 @@ Errors: `501 yt-dlp not installed`, `502 <yt-dlp stderr>`, `400 url required`.
 
 ## POST /ai/chat
 Passthrough to an OpenAI-compatible endpoint. Body: `{"baseUrl":"http://host:11434/v1","apiKey":"optional", "model":"", "messages":[...], "stream":true}`.
-`baseUrl`/`apiKey` are stripped, the rest is forwarded to `<baseUrl>/chat/completions`. Response (JSON or SSE) is streamed back unchanged.
-Key is never stored or logged. SSRF note: any `baseUrl` is accepted, which is why loopback binding matters.
+`baseUrl` must equal (ignoring a trailing slash) an entry of `AI_ALLOW_BASE_URLS`, else `403`; redirects are not followed. `baseUrl`/`apiKey` are stripped, the rest is forwarded to `<baseUrl>/chat/completions`.
+Response (JSON or SSE) is streamed back unchanged. The key is forwarded to that endpoint only, never stored or logged.
 
 ## Client contract for ports
 A port needs only: (1) core's `HttpClient` implemented with native HTTP, (2) the OpenAI-compatible AI calls (direct), (3) optionally
-`/media/resolve` if YouTube is wanted. Everything else is client-side logic in `packages/core`.
+`/media/resolve` if YouTube is wanted. Everything else is client-side logic in `packages/core`. The app's `ProxyHttpClient(url, apiKey)` already sends the Bearer key.

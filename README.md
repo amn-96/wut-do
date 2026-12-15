@@ -6,7 +6,7 @@ Inspired by Pixel Guide / Pocket Codex. See `docs/ARCHITECTURE.md`.
 ```sh
 npm install
 npm test                  # core unit tests (reflow, TOC, AI client)
-npm run dev:server        # http://127.0.0.1:8787  (proxy, yt-dlp, AI passthrough)
+API_KEYS=$(npm run -s keygen -w @guide-shelf/server) npm run dev:server   # http://127.0.0.1:8787 (needs a key; see Hub)
 npm run dev:web           # http://localhost:5173
 ```
 
@@ -19,8 +19,7 @@ npm run android           # build web, sync, assemble debug APK, adb install -r 
 ```
 
 The app fetches on the device by default (Settings > Fetch mode; a hidden WebView for the Cloudflare sites) and falls back to the server when a Server URL is set; "Server only" skips the device path. Its page origin is `http://localhost`, so start the server with
-`HOST=0.0.0.0 CORS_ORIGIN=http://localhost` (add `CHROMIUM_PATH=...`), and set Settings > Server URL in the app to the server's LAN address
-(default `http://192.168.1.20:8787`). The Android Back button goes one level up (reader panel, reader, Add Game / Settings, home).
+`HOST=0.0.0.0 CORS_ORIGINS=http://localhost API_KEYS=<key>` (add `CHROMIUM_PATH=...`), and set Settings > Server URL and Server API key in the app (default URL `http://192.168.1.20:8787`). The Android Back button goes one level up (reader panel, reader, Add Game / Settings, home).
 
 Status: GameFAQs (TXT guides, maps, ranked search and top-3 guide picks) and Neoseeker (TXT and HTML guides, gallery maps, multi-page wiki
 walkthroughs) work end to end: search, guide list, reader (text as authored with the author's own contents list, optional rewrap; multi-page
@@ -29,3 +28,23 @@ that saves guides with their images (grouped by game, last read first, pins, fin
 Core text tooling, AI client and RetroAchievements client work. Zelda Dungeon is a stub.
 The target sites sit behind Cloudflare and need a real browser engine, so the server fetches them with headless Chromium
 (`CHROMIUM_PATH=/path/to/chrome npm run dev:server`). See `docs/ARCHITECTURE.md`.
+
+## Hub (self-hosted scraping server)
+
+`packages/server` ships as a Docker image (Debian slim, Node 24, system Chromium, non-root, read-only root filesystem) that the app pairs with by URL and API key. Every
+endpoint needs `Authorization: Bearer <key>`; fetches are limited to the guide/image hosts; rate limits and failed-auth throttling are built in. Details and env: `docs/BACKEND_API.md`.
+
+```sh
+cd packages/server
+mkdir -p secrets && (umask 177; docker run --rm guide-shelf-hub keygen > secrets/api_keys.txt)   # build the image first: docker compose build
+sudo chown 1000:1000 secrets/api_keys.txt       # the container user is uid 1000; skip if you are uid 1000
+cp hub.env.example hub.env                      # TRUSTED_PROXY=1 behind a reverse proxy, CORS_ORIGINS, AI_ALLOW_BASE_URLS
+docker compose up -d --build                    # listens on 127.0.0.1:8787 only
+```
+
+Put it behind your TLS reverse proxy (Caddy, nginx, Traefik, Pangolin...) pointing at `127.0.0.1:8787`, then in the app set Settings > Server URL to the public
+https URL and Server API key to a line from `api_keys.txt`. Rotate a key by adding a second line, switching the app, deleting the old line and `docker compose restart hub`.
+The proxy must pass `X-Forwarded-For` and `TRUSTED_PROXY` must equal the number of proxies in front, or all clients share one rate limit. The container runs with all capabilities
+dropped except `SYS_CHROOT`, `no-new-privileges`, a 768 MB memory cap, and the Chromium sandbox on (via `seccomp-chromium.json`, Playwright's profile: Docker's default plus user-namespace syscalls).
+If your host forbids unprivileged user namespaces, set `CHROMIUM_SANDBOX=0` in `hub.env` and drop the `seccomp=` and `cap_add` lines. yt-dlp is not in the image.
+Cloudflare is harsher on datacenter IPs: from a VPS, GameFAQs works and Neoseeker stays on its challenge page (403); see `docs/ARCHITECTURE.md`.

@@ -1,0 +1,30 @@
+# Run from this directory:  docker compose up -d --build
+# Needs ./secrets/api_keys.txt (one key per line; `docker run --rm guide-shelf-hub keygen`), owned by uid 1000, mode 600.
+name: guide-shelf-hub
+services:
+  hub:
+    build: { context: ../.., dockerfile: packages/server/Dockerfile }
+    image: guide-shelf-hub
+    restart: unless-stopped
+    env_file: [{ path: ./hub.env, required: false }]
+    environment:
+      API_KEYS_FILE: /run/secrets/hub_api_keys
+    secrets: [hub_api_keys]
+    ports: ["127.0.0.1:8787:8787"]
+    read_only: true
+    tmpfs: ["/tmp:size=256m,mode=1777"]
+    cap_drop: [ALL]
+    # Chromium's sandbox chroots inside its own user namespace; Docker's seccomp rules only allow chroot with this capability.
+    cap_add: [SYS_CHROOT]
+    security_opt:
+      - no-new-privileges:true
+      # Docker's default profile plus the user-namespace syscalls Chromium's sandbox needs.
+      - seccomp=./seccomp-chromium.json
+    mem_limit: 768m
+    memswap_limit: 768m
+    cpus: 1.5
+    pids_limit: 256
+
+secrets:
+  hub_api_keys:
+    file: ./secrets/api_keys.txt

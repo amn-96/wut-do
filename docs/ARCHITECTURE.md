@@ -60,7 +60,41 @@ Device findings (Duo, Android 16, system WebView 133.0.6943.137, residential IP)
 | Ops | none | Chromium + RAM on host |
 | yt-dlp | impractical (Python) | works |
 
-YouTube offline download uses yt-dlp: on the server (built), or on device via `youtubedl-android` (bundled Python + ffmpeg, ~30-60MB APK, self-updating yt-dlp) if standalone matters. Streaming can use the embedded player or hand off to the YouTube app with no yt-dlp. Do not host it publicly: it has no auth and fetches arbitrary allowlisted URLs.
+YouTube offline download uses yt-dlp: on the server (built), or on device via `youtubedl-android` (bundled Python + ffmpeg, ~30-60MB APK, self-updating yt-dlp) if standalone matters. Streaming can use the embedded player or hand off to the YouTube app with no yt-dlp. The server is now the hardened "hub" (API keys, see below), so it can sit behind a reverse proxy.
+
+## Hub: the server as a self-hosted Docker app (built 2026-12-14)
+
+`packages/server` runs as `guide-shelf-hub` (Debian trixie-slim + Node 24 + apt Chromium, ~370 MB compressed, 1.38 GB unpacked; deploy steps in the README, API in `docs/BACKEND_API.md`).
+Choices and what they were based on:
+- **Debian, not Alpine.** Alpine was not smaller anyway (448 MB compressed / 1.58 GB unpacked vs 370 MB / 1.38 GB with `chromium` and `font-noto`), and with the Chromium sandbox on its renderer is killed by Chromium's own seccomp-bpf
+  policy (`seccomp-bpf failure in syscall nr=0x148`, i.e. `pwritev2`, which musl issues). Alpine would force `--no-sandbox`. Debian's glibc build runs sandboxed.
+- **Sandbox kept.** Docker's default seccomp profile blocks the user-namespace syscalls Chromium needs ("failed to move to new namespace"). The compose file uses Playwright's published profile
+  (`seccomp-chromium.json`: Docker's default plus `clone`/`unshare`/`setns`) and adds back only `SYS_CHROOT` (Docker's profile gates `chroot` on that capability; without it the namespace sandbox's
+  `chroot("/proc/self/fdinfo/")` fails). All other capabilities are dropped; the process is uid 1000 on a read-only root filesystem with `/tmp` as tmpfs. Playwright adds `--no-sandbox` itself unless
+  launched with `chromiumSandbox: true`, which is what `CHROMIUM_SANDBOX` (default on) controls. The host needs unprivileged user namespaces (Debian 13: on).
+- **Not the Playwright image.** It bundles Chromium, Firefox and WebKit and the Node/TS toolchain; the hub needs one Chromium driven over CDP by `playwright-core` (not pulled for a size comparison here).
+- **yt-dlp left out** of the image (the standalone binary is ~35 MB and nothing in the app uses `/media/resolve` yet). It answers `501` until added.
+- Chromium starts on the first browser fetch and closes after 120 s idle (cookies kept in memory, so a cleared challenge survives the restart). Idle hub: ~100 MB; during fetches 300-620 MB and up to 1.5 cores.
+  Images, media and fonts are not loaded in pages, and main-frame navigations are limited to the allowlist.
+
+### Cloudflare from a datacenter IP (RackNerd VPS, Debian 13, 2026-12-14)
+Same code and settings as the residential-IP findings above; mobile Chrome UA, Chromium 159, headless, 8 s between requests, cold start (homepage warm-up on the first request per host).
+
+| Request through `/proxy` | Result |
+|---|---|
+| GameFAQs search (`search_advanced`) | 200, 7.5-7.9 s (includes homepage warm-up and challenge clearing) |
+| GameFAQs FAQ list / TXT guide (497 KB) | 200, 3.2-3.4 s / 3.7-4.5 s |
+| GameFAQs map image (`?raw=1`) | 200 `image/png`, 153 KB, 1.2-1.3 s |
+| Neoseeker search (JSONP), FAQ list, guide, wiki walkthrough index and page | **403, "Just a moment..." never cleared** (42 s each: 20 s homepage wait + 20 s page wait) |
+| Plain fetch of an allowlisted image host (`media.retroachievements.org`, `cdn.staticneo.com`) | 200 / 404 (real answer), ~0.2 s |
+
+Neoseeker on the same box, probed directly in the container for 60 s: the response to the first request is `403` with `cf-mitigated: challenge`, the page title goes "Security check | Neoseeker" then
+"Just a moment...", a `challenges.cloudflare.com` frame loads, and the page text says "If prompted, please complete the verification below". Nothing clears on its own. A consistent desktop Linux
+Chrome UA instead of the mobile one made no difference, and neither did loading images and fonts. So this is IP reputation of the datacenter range plus an interactive (Turnstile) challenge, not a
+bug in the fetcher. GameFAQs does not challenge that IP at all. Not tried, by design: challenge-solving services or anything beyond a normal browser.
+
+Consequences: GameFAQs works from a VPS hub. For Neoseeker the hub needs a residential egress (a hub on the home server, or a VPS routing that traffic through a home exit), or the on-device fetcher
+(which cleared it on the Duo) as primary. This is a per-site, per-IP property; re-test after any change of VPS provider or IP.
 
 ## Platform choice
 
@@ -70,7 +104,7 @@ prototype *be* the app, with native plugins for HTTP, filesystem, Keystore, and 
 needs native-feeling long-list scrolling at scale; a native Kotlin reader screen can be dropped in later via a Capacitor plugin.
 
 ## Android hardening checklist (not done yet)
-- API keys (AI, RA) in Android Keystore via a secure-storage plugin, not localStorage.
+- API keys (AI, RA) and the hub key in Android Keystore via a secure-storage plugin, not localStorage. (The hub key currently sits in localStorage with the other settings; backups never include settings.)
 - WebView-based fetcher plugin for provider fetches (see Fetching). CapacitorHttp for non-Cloudflare hosts only.
 - ML Kit-free translation or opt-in only (the audited app's ML Kit pulls Google telemetry libs).
 - Use a content blocker list in the WebView (EasyList) rather than a proxy.
