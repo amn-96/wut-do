@@ -22,14 +22,23 @@ Target is landscape retro handhelds (AYN Thor, Retroid Pocket Duo): the guide on
 - Browser chrome takes ~30% of the 960px bottom screen; the Capacitor shell removes it.
 
 ## Next
-1. **Touch pass**: tap targets and the crowded reader bar, sized for small landscape screens.
-2. **Native device work**: native HTTP (device fetching instead of the server proxy where Cloudflare allows), secure storage for keys,
-   Dynamic color plugin, keep-screen-on, controller key mapping (L/R page, Start bar, Y find, X contents), map pinch zoom.
-3. **Neoseeker ranking**: top picks from the list's rating column; the wiki walkthrough is the natural first pick.
-4. **GameFAQs HTML guides** (none in fixtures yet; capture one first).
-5. **YouTube**: client and player UI on top of the server's `/media/resolve`.
-6. **Zelda Dungeon**: likely a WebView with save-offline rather than scraping.
-7. **RetroAchievements**: look up the game id by title (console list filter).
+Spec: `docs/APP_GUIDING_PRINCIPLES.md` (product), `docs/DESIGN.md` (visual). Phases 0-3 = viable standalone app on device.
+
+0. **Quick fixes**: text size above fit wraps overflowing lines instead of sideways scroll; reader backgrounds Paper / Grey / OLED Black
+   (off-white text); subset the icon font (5.4MB).
+1. **Per-game data model + backup**: one record per game (guides, positions, bookmarks, art, metadata, achievements slot), migrated
+   from today's IndexedDB/localStorage; export/import per game and full app (no credentials).
+2. **Home + reader per principles**: no rail; game grid with art (scraped from the guide's site, grey name tile fallback); "+ Add Game"
+   pill opens search; tap game = resume; game menu (long-press / overflow / X) with bookmarks; reader side options panel (left/right,
+   pinnable, hides on scroll) with contents, bookmarks, text, backgrounds, per-screen brightness (native).
+3. **Device fetching**: hidden WebView for Cloudflare hosts, plain native HTTP otherwise, server as fallback. App works without the Mac.
+4. **Gamepad**: D-pad focus navigation app-wide, button glyphs, X/Y hotkeys, reader D-pad/L/R scroll.
+5. **Sources**: Neoseeker ranking, GameFAQs HTML guides, Zelda Dungeon (+ image lightbox: tap, pinch, double-tap, pan), source
+   order/enable settings.
+6. **Integrations**: RomM (browse library to search, artwork), RetroAchievements per game; credentials in Keystore.
+7. **Polish**: dynamic color, motion, keep-screen-on, delete undo. YouTube walkthroughs.
+
+Deferred: right-stick scrolling of the bottom screen while a game runs on the top screen.
 
 ## Smaller follow-ups
 - HTML guide bookmarks show "N% through"; label them from the nearest heading or author anchor.

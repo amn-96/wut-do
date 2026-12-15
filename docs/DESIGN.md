@@ -168,23 +168,16 @@ Chrome type never scales with reader text size. Respect Android system font scal
 
 ## 4. App shell and navigation
 
-Navigation rail on the left edge, not a bottom bar (a bottom bar costs 56-80dp of a ~360-540dp-high screen; a rail costs width, which we have). M3 guidance for landscape medium/expanded windows.
+No navigation rail. Structure follows `docs/APP_GUIDING_PRINCIPLES.md`: the home screen is the game library; everything else hangs off it.
 
-```
- +----+--------------------------------------------------+
- | R  |  content pane                                    |
- | a  |                                                  |
- | i  |                                                  |
- | l  |                                                  |
- +----+--------------------------------------------------+
-```
-
-- Destinations (4): Search, Library, Achievements, Settings. Achievements is a placeholder in v1: the screen and its inputs render but are not wired up.
-- Rail: width `--rail-w` 72dp, items 56dp tall (icon 24 + label-medium), `--surface` fill, 1px right hairline. Selected = pill indicator 56x32 in `--md-secondary-container`. No glass (opaque; nothing scrolls beneath it).
-- In the reader the rail is hidden entirely (full-bleed). Back = Android back / controller B. A 24dp-wide edge handle on the left reveals it for one-handed use.
+- **Home**: grid of offline games with title art (scraped from the guide's site; fallback = game name on a grey tile). Settings icon top right. "+ Add Game" extended FAB (pill) bottom right opens the search flow. Tap a game = open its reader at the last position. Long-press / overflow / controller X = game menu (guides, bookmarks to jump straight in, mark finished, re-download, export, delete).
+- **Add Game**: full-screen search (source, query, results, top-3 picks, full list); saving a guide adds the game to home. Back returns home.
+- **Reader**: full-bleed. Top header hides on scroll down, returns on scroll up. Side options panel (left or right per setting, pinnable, hides on scroll): text size, rewrap, background (Paper / Grey / OLED Black), brightness, contents, bookmarks.
+- **Achievements**: per game (game menu / reader panel), placeholder until the integration ships.
+- Back = Android back / controller B, always one level up.
 - Safe areas: pad with `env(safe-area-inset-*)`; handheld bezels are usually inset-free, but keep it.
 - Height budget (dp, assuming a 360-540dp-high window; see open questions): app screens 100% minus a 56dp top app bar, which collapses on scroll (M3 "small, scroll-away"). No persistent bottom bars on any screen except the reader's own bar.
-- Window classes: `>= 840dp` wide = rail + two-pane where useful (search: list left, preview right); `< 840dp` = rail + single pane. Media queries use both axes: `@media (max-height: 480px)` switches to compact density (rows 48dp instead of 56dp, 8dp paddings). `@media (orientation: portrait)` is not styled beyond not breaking.
+- Window classes: `>= 840dp` wide = two-pane where useful (search: list left, preview right); `< 840dp` = single pane. Media queries use both axes: `@media (max-height: 480px)` switches to compact density (rows 48dp instead of 56dp, 8dp paddings). `@media (orientation: portrait)` is not styled beyond not breaking.
 - Dual screen: app opens on whichever screen it was launched; the reader never spans the hinge. A "reader on top screen, search/library on bottom" mode is out of scope for v1; layouts must not assume either screen exclusively (4:3 and 16:9 both work with the same rules).
 
 ### Input model
@@ -222,6 +215,8 @@ Navigation rail on the left edge, not a bottom bar (a bottom bar costs 56-80dp o
 - `@media (prefers-reduced-motion: reduce)` and a Settings toggle ("Reduce motion") disable all but opacity changes.
 
 ## 7. Screens
+
+Section 4 supersedes the rail-era layouts below where they conflict (search is the Add Game flow, library is home, reader options live in the side panel).
 
 ### 7.1 Search (rail: Search)
 
