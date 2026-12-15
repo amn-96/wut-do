@@ -39,6 +39,11 @@ it to its content and intercept links.
 ContentService also saves every image the guide shows (`imageUrls`/`fetchAssets`, core/src/content/assets.ts) into `content.assets`, keyed by original URL, via `HttpClient.getBytes`
 (best effort: failures, non-images, images over 8 MB and anything past 80 MB per guide stay remote). Readers swap in local URLs with `localizeImages`; blob URLs work inside the sandboxed frame
 because it keeps the app's origin. GameFAQs map images live on the Cloudflare host, so they only work saved (via Chromium, `/proxy?bytes=1`).
+After saving, `sizeImages` stamps each html `<img>` with its real `width`/`height` read from the file header (site values are often stale), so the frame reserves the right box. `HtmlFrame` holds such images in `data-src` and
+sets `src` from a parent-side `IntersectionObserver` (1500 px margin) with `decoding="async"`: native `loading="lazy"` is ignored in the script-less sandboxed frame, so every image loaded at once before. Unsized images load as before.
+**Lightbox** (`web/src/Lightbox.tsx`): tapping a figure (natural width 96 px or more, not inside a link) in an html guide opens it fit to the screen over the text; pinch (to 8x), double-tap (2.5x and back) and one-finger pan while zoomed;
+tap outside the image, the close button or Android back closes. Hand-rolled on pointer events (about 100 lines, no dependency; the monorepo had no gesture library); gestures write only `transform` on the image, no layout and no React state.
+Images of 320 px or less render `pixelated` (the pixel-art screenshots stay crisp zoomed).
 
 **Library** (`groupLibrary`, core/src/content/game.ts): games with saved guides, pinned first, then most recently read. Filter matches game titles only; search inside content stays within
 one guide. Re-download is per guide and replaces the saved copy only once the new one has fully arrived. Storage use is read from `navigator.storage.estimate` (secure contexts only, so absent over
@@ -98,7 +103,17 @@ origin (dead upstream, not a hotlink block); the reader hides failed images.
   page's PhotoSwipe items (`src` + `elId`), else the thumbnail minus `_thumb`. The same image is sometimes listed twice (88 rows, 82 images for Chrono Trigger).
 - The plain (non-Chromium) fetch of gallery images on `faqs.neoseeker.com` returns 403 from Neoseeker's own error page; see ROADMAP.
 
-**Zelda Dungeon**: stub (`providers/zeldadungeon`). A wiki, so probably WebView + save-offline rather than scraping.
+**Zelda Dungeon** (`providers/zeldadungeon`): WordPress, Zelda only, behind Cloudflare (the hub's Chromium passes from a residential IP; images go through it with `bytes=1`). No search endpoint, so games are the
+homepage `#menu-games` entries (`/<game>-walkthrough/`, interactive maps dropped; 19 games) and `searchGames` filters them (titles omit "The Legend of Zelda", so "zelda" lists all).
+- A game page lists its chapters in the first `ul` of links one level below it. Those are the walkthrough: one `pages` guide (Introduction plus one page per chapter, 1.5 s apart, blocked pages retried), id = the game slug.
+  Other one-level links on the page (BotW: shrines, side quests, korok seeds, DLC, dragon/star-fragment farming) are listed as separate single-page `html` guides. Art is the page's `og:image` (a wide banner, cropped by the 4:3 tile).
+- Body is `.content.page-content` (nav, sidebar, ads, comments and the ld+json script sit outside or are dropped). Kept: headings, lists, tables, the per-step `.summary` card (progress hearts, items, characters), tip and optional boxes, and
+  the screenshot grids (`.scrn > .outwrap > img`). Dropped: scripts, iframes (YouTube), inline handlers, empty `<p>`s (the site spaces with them) and the chapter list repeated above and below every chapter (the chapter's own step list stays).
+  The site's walkthrough CSS is re-expressed in `style.ts` with colours mixed from the reader's text and background, and ships in each page's HTML because the reader frame loads no site CSS.
+- Images are same-host (`www.zeldadungeon.net`: `/ZeldaNN/Walkthrough/..`, `/wp-content/uploads/..`, `/GuidePics/` icons written as `http://`, which the hub refuses, so URLs are upgraded to https). Image links to a full-size copy are unwrapped and
+  the shown size is saved. A chapter has about 50 (ALttP, 256x224 PNG, ~5 KB) to 80 (BotW, 640x363 JPEG, ~20 KB) screenshots; ALttP is ~650 images, BotW ~1,200.
+- Not covered: Tears of the Kingdom, Echoes of Wisdom and the `/wiki/` pages (MediaWiki: shrines, quests, temple walkthroughs, "More Info" galleries) are not scraped, so those games' walkthrough is only the index page with outbound links.
+  Videos are dropped. Interactive maps are not listed.
 **RetroAchievements**: `API_GetGameInfoAndUserProgress` / `API_GetGameList` with the user key.
 **YouTube**: hub `/media/resolve` via yt-dlp; not in the image and not wired in the client.
 **AI**: any OpenAI-compatible `/chat/completions`. `summarizeGuide` map-reduces guides larger than `chunkChars`. The browser needs the endpoint to allow CORS or goes through the hub `/ai/chat`; Android calls it directly.
