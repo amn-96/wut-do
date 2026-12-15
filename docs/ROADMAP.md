@@ -43,8 +43,8 @@ Hand-rolled CSS stays for now.
    order/enable settings.
 5. **UI discipline (device feedback 2026-12-14, phase 2 build)**: (1) noticeable lag/jank opening drawers and scrolling; root-cause
    with a WebView profile before fixing (suspects: one DOM node per guide line on 10k+ line guides, scroll handlers setting React
-   state, shadows, layout-triggering animations, timers). Budget: 60fps scrolling a large guide and opening the panel, <2s cold start,
-   measured with CPU throttled to Snapdragon 662 class. (2) Icons and toggles misaligned: icons are the Material Symbols font
+   state, shadows, layout-triggering animations, timers). Budget: scrolling a large guide and opening the panel at 120fps on the Duo (both
+   panels run at 120Hz) and 60fps on Snapdragon 662 class (CPU throttled, or a real Duo Lite); <2s cold start. (2) Icons and toggles misaligned: icons are the Material Symbols font
    (ligatures), controls are hand-rolled CSS styled after M3; fix alignment in our CSS.
 6. **Architecture decision (flagged)**: leaning toward a Flutter port for a native feel (M3, smooth lists, D-pad focus). Gate before any
    porting: (1) the Capacitor app works end to end on device, (2) strong functional tests in core (providers on real fixtures, text
