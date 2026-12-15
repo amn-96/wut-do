@@ -1,17 +1,27 @@
 import { type RefObject, useEffect, useMemo, useRef } from 'react';
+import { TAP_EVENT } from './ReaderBar';
+
+const TOKENS = ['--reader-bg', '--reader-fg', '--reader-dim', '--reader-code-bg', '--reader-hit', '--reader-hit-cur', '--reader-on-hit-cur', '--reader-link', '--hairline', '--surface-sel'];
+
+/** The frame is its own document, so the reader tokens are copied in as resolved values. */
+const readTokens = () => {
+  const style = getComputedStyle(document.documentElement);
+  return TOKENS.map((t) => `${t}: ${style.getPropertyValue(t).trim()};`).join(' ');
+};
 
 const css = (fontSize: number) => `
-  body { margin: 0; padding: 4px 2px; font: ${fontSize}px/1.55 system-ui, sans-serif; background: #0e0e10; color: #e6e6e6; overflow: hidden; }
-  a { color: #8ab4ff; } img { max-width: 100%; height: auto; }
+  :root { ${readTokens()} }
+  body { margin: 0; padding: 4px 2px; font: ${fontSize}px/var(--reader-lh-prose, 1.55) system-ui, sans-serif; background: var(--reader-bg); color: var(--reader-fg); overflow: hidden; }
+  a { color: var(--reader-link); } img { max-width: 100%; height: auto; }
   table { border-collapse: collapse; display: block; max-width: 100%; overflow-x: auto; margin: 0 0 1em; }
-  th, td { border: 1px solid #333; padding: 4px 6px; vertical-align: top; } th { background: #1d1d22; }
-  pre { overflow-x: auto; background: #18181b; padding: 8px; font-size: 0.8em; }
-  .gs-page-title { font-size: 1.4em; border-bottom: 1px solid #333; padding-bottom: 4px; margin-top: 1.5em; }
+  th, td { border: 1px solid var(--hairline); padding: 4px 6px; vertical-align: top; } th { background: var(--surface-sel); }
+  pre { overflow-x: auto; background: var(--reader-code-bg); padding: 8px; font-size: 0.8em; border-radius: 10px; }
+  .gs-page-title { font-size: 1.4em; border-bottom: 1px solid var(--hairline); padding-bottom: 4px; margin-top: 1.5em; }
   .gs-page:first-child .gs-page-title { margin-top: 0; }
-  .thumb, .thumbinner { max-width: 100%; } .alert { border-left: 3px solid #555; padding: 4px 10px; margin: 0 0 1em; }
-  .gs-spoiler:not(.gs-shown) { background: #3a3a40; color: transparent !important; border-radius: 3px; cursor: pointer; }
+  .thumb, .thumbinner { max-width: 100%; } .alert { border-left: 3px solid var(--reader-dim); padding: 4px 10px; margin: 0 0 1em; }
+  .gs-spoiler:not(.gs-shown) { background: var(--surface-sel); color: transparent !important; border-radius: 3px; cursor: pointer; }
   .gs-spoiler:not(.gs-shown) * { visibility: hidden; }
-  mark.gs-hit { background: #6b5b00; color: inherit; } mark.gs-hit.gs-cur { background: #e0a800; color: #000; }`;
+  mark.gs-hit { background: var(--reader-hit); color: inherit; } mark.gs-hit.gs-cur { background: var(--reader-hit-cur); color: var(--reader-on-hit-cur); }`;
 
 /** Find an in-document link target: `id`, or the legacy `<a name>` many guides use. */
 export const findAnchor = (d: Document, raw: string) => {
@@ -24,6 +34,8 @@ export const findAnchor = (d: Document, raw: string) => {
  * of inline colors that would lack contrast, keeping their hue, so authors' color coding survives.
  */
 function adaptColors(d: Document) {
+  const bg = toRgb(getComputedStyle(document.documentElement).getPropertyValue('--reader-bg').trim());
+  if (bg && rgbToHsl(...bg)[2] > 0.5) return; // light reader: the authors' colors already fit
   d.querySelectorAll<HTMLElement>('[style*="color"], font[color], [bgcolor]').forEach((el) => {
     const fg = el.style.color || el.getAttribute('color');
     if (fg) el.style.color = flip(fg, (l) => (l < 0.6 ? Math.max(1 - l, 0.65) : l));
@@ -114,7 +126,7 @@ export function HtmlFrame({ html, fontSize, onLink, onReady, frameRef }: {
         if (spoiler) { e.preventDefault(); spoiler.classList.add('gs-shown'); return; }
         const a = (e.target as Element | null)?.closest?.('a[href]');
         const href = a?.getAttribute('href');
-        if (!href) return;
+        if (!href) { window.dispatchEvent(new CustomEvent(TAP_EVENT, { detail: e.clientX / (d.defaultView?.innerWidth || 1) })); return; }
         if (href.startsWith('#')) { e.preventDefault(); scrollToInFrame(frame, findAnchor(d, href.slice(1))); return; }
         if (onLinkRef.current?.(href)) e.preventDefault();
       });
@@ -135,8 +147,8 @@ export function HtmlFrame({ html, fontSize, onLink, onReady, frameRef }: {
   );
 }
 
-/** Height of the reader's sticky bars, so jump targets land below them rather than under them. */
-export const stickyOffset = () => [...document.querySelectorAll('.paged-bar, .reader-bar')].reduce((h, e) => h + e.getBoundingClientRect().height, 0) + 8;
+/** Height of the overlaid reader bar (shown or not, so positions never depend on it), so jump targets land below it rather than under it. */
+export const stickyOffset = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bar-h')) + 8;
 
 const frameTop = (frame: HTMLIFrameElement) => frame.getBoundingClientRect().top + window.scrollY;
 

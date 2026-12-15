@@ -10,6 +10,8 @@ Update this file when an item is done or the order changes.
   bookmarks.
 - Offline library: guides saved with their images, grouped by game (last read first), pins, finished games, re-download, storage use
   and warning.
+- UI per `docs/DESIGN.md`: M3 tokens (`theme.css`), nav rail, one shared reader bar (auto-hide), contents/bookmark/text-size sheets,
+  restyled search, library, settings; theme mode and preset color seeds. Android shell via Capacitor (immersive, installs with `npm run android`).
 
 ## Device testing (2026-12-14, Retroid Pocket Duo, web UI in Chrome over LAN)
 Target is landscape retro handhelds (AYN Thor, Retroid Pocket Duo): the guide on one screen at 4:3 or 16:9, not portrait phones.
@@ -21,8 +23,8 @@ Target is landscape retro handhelds (AYN Thor, Retroid Pocket Duo): the guide on
 
 ## Next
 1. **Touch pass**: tap targets and the crowded reader bar, sized for small landscape screens.
-2. **Capacitor project**: Android shell, native HTTP (device fetching instead of the server proxy where Cloudflare allows), secure
-   storage for keys. Store implementations for guides and the shelf on device.
+2. **Native device work**: native HTTP (device fetching instead of the server proxy where Cloudflare allows), secure storage for keys,
+   Dynamic color plugin, keep-screen-on, controller key mapping (L/R page, Start bar, Y find, X contents), map pinch zoom.
 3. **Neoseeker ranking**: top picks from the list's rating column; the wiki walkthrough is the natural first pick.
 4. **GameFAQs HTML guides** (none in fixtures yet; capture one first).
 5. **YouTube**: client and player UI on top of the server's `/media/resolve`.

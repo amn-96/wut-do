@@ -1,6 +1,9 @@
 import { type GuidePage, findPage, joinPages, pageAnchor } from '@guide-shelf/core';
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { FindBar, wrap } from './FindBar';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { wrap } from './FindBar';
+import { Icon } from './Icon';
+import { type Chrome, ReaderBar } from './ReaderBar';
+import { ContentsSheet } from './Sheet';
 import { HtmlFrame, findAnchor, fracInFrame, scrollToFrac, scrollToInFrame, stickyOffset } from './HtmlFrame';
 import { countMatches, focusMark, markAll } from './find';
 import type { Jump, Position } from './position';
@@ -11,7 +14,7 @@ export type PageMode = 'contents' | 'scroll';
  * Multi-page guide. "contents": table of contents, then one page at a time with prev/next. "scroll": every page joined into one
  * continuous document with a jump-to menu that follows the reading position. Links between pages stay inside the guide.
  */
-export function PagedReader({ pages, fontSize, mode, setMode, initial, onPosition, controls, jump }: {
+export function PagedReader({ pages, fontSize, mode, setMode, initial, onPosition, chrome, jump }: {
   pages: GuidePage[];
   fontSize: number;
   mode: PageMode;
@@ -19,12 +22,13 @@ export function PagedReader({ pages, fontSize, mode, setMode, initial, onPositio
   /** Saved position: page index and fraction through it. Restored once, in either mode. */
   initial?: Position;
   onPosition: (p: Position) => void;
-  controls?: ReactNode;
+  chrome: Chrome;
   jump?: Jump;
 }) {
   const start = initial?.page !== undefined && initial.page >= 0 && initial.page < pages.length ? { page: initial.page, frac: initial.frac } : null;
   const [page, setPage] = useState<number | null>(mode === 'contents' && start ? start.page : null); // contents mode: null = TOC
   const [current, setCurrent] = useState(0); // scroll mode: page in view
+  const [contentsOpen, setContentsOpen] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
   const pending = useRef<{ page: number; hash?: string; hit?: number; frac?: number } | null>(start);
   const restored = useRef(!start); // don't save positions until the saved one has been applied
@@ -152,36 +156,40 @@ export function PagedReader({ pages, fontSize, mode, setMode, initial, onPositio
     return out;
   }, [pages]);
 
-  const jumpMenu = (
-    <select value={mode === 'scroll' ? current : page ?? ''} onChange={(e) => go(Number(e.target.value))} aria-label="Jump to page">
-      {mode === 'contents' && page === null && <option value="">Jump to…</option>}
-      {groups.map((g, gi) => (
-        <optgroup key={gi} label={g.group ?? 'Start'}>
-          {g.items.map((i) => <option key={i} value={i}>{pages[i]!.title}</option>)}
-        </optgroup>
-      ))}
-    </select>
-  );
+  const entries = groups.flatMap((g) => [...(g.group ? [{ label: g.group, heading: true }] : []), ...g.items.map((i) => ({ label: pages[i]!.title, indent: !!g.group }))]);
+  const pageOfEntry = groups.flatMap((g) => [...(g.group ? [-1] : []), ...g.items]);
 
   const pager = page !== null && (
     <div className="pager">
-      <button disabled={page === 0} onClick={() => go(page - 1)}>‹ prev</button>
-      <button onClick={() => { setPage(null); window.scrollTo({ top: 0 }); }}>contents</button>
+      <button className="tonal" disabled={page === 0} onClick={() => go(page - 1)}><Icon name="chevron_left" />prev</button>
+      <button className="tonal" onClick={() => { setPage(null); window.scrollTo({ top: 0 }); }}>contents</button>
       <span>{page + 1} / {pages.length}</span>
-      <button disabled={page === pages.length - 1} onClick={() => go(page + 1)}>next ›</button>
+      <button className="tonal" disabled={page === pages.length - 1} onClick={() => go(page + 1)}>next<Icon name="chevron_right" /></button>
     </div>
   );
 
   return (
     <div className="paged">
-      <div className="paged-bar">
-        <span className="seg">
-          <button className={mode === 'contents' ? 'on' : ''} onClick={() => switchMode('contents')}>Pages</button>
-          <button className={mode === 'scroll' ? 'on' : ''} onClick={() => switchMode('scroll')}>Scroll</button>
-        </span>
-        {jumpMenu}
-      </div>
-      <div className="reader-bar"><FindBar total={total} index={hit} onQuery={onQuery} onStep={(d) => showHit(wrap(hit + d, total))} />{controls}</div>
+      <ReaderBar
+        chrome={chrome}
+        find={{ total, index: hit, onQuery, onStep: (d) => showHit(wrap(hit + d, total)) }}
+        actions={<button className="icon-btn" onClick={() => setContentsOpen(true)} aria-label="Contents"><Icon name="list" /></button>}
+      />
+      {contentsOpen && (
+        <ContentsSheet
+          entries={entries}
+          current={pageOfEntry.indexOf(mode === 'scroll' ? current : page ?? -2)}
+          onPick={(k) => go(pageOfEntry[k]!)}
+          onClose={() => setContentsOpen(false)}
+          extra={
+            <div className="seg" role="group" aria-label="Page mode">
+              {(['contents', 'scroll'] as const).map((m) => (
+                <button key={m} className={mode === m ? 'on' : ''} aria-pressed={mode === m} onClick={() => switchMode(m)}>{mode === m && <Icon name="check" />}{m === 'contents' ? 'Pages' : 'Scroll'}</button>
+              ))}
+            </div>
+          }
+        />
+      )}
       {mode === 'scroll' && <HtmlFrame html={joined} fontSize={fontSize} onLink={onLink} frameRef={frame} />}
       {mode === 'contents' && page === null && (
         <div className="toc">

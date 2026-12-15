@@ -1,6 +1,9 @@
 import { type Match, type ViewDoc, findMatches } from '@guide-shelf/core';
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { FindBar, wrap } from './FindBar';
+import { wrap } from './FindBar';
+import { Icon } from './Icon';
+import { type Chrome, ReaderBar } from './ReaderBar';
+import { ContentsSheet } from './Sheet';
 import { stickyOffset } from './HtmlFrame';
 import type { Jump, Position } from './position';
 import { DEFAULT_FONT } from './settings';
@@ -22,11 +25,12 @@ function useReflow(guideKey: string) {
  * sizes scroll sideways). Optional per-guide rewrap joins hard-wrapped prose. Contents come only from the author's own list;
  * search is literal. The reading position is a source line, so it survives rewrap and size changes.
  */
-export function TextReader({ doc, fontSize, guideKey, initial, onPosition, controls, jump }: { doc: TextDoc; fontSize: number; guideKey: string; initial?: Position; onPosition: (p: Position) => void; controls?: ReactNode; jump?: Jump }) {
+export function TextReader({ doc, fontSize, guideKey, initial, onPosition, chrome, jump }: { doc: TextDoc; fontSize: number; guideKey: string; initial?: Position; onPosition: (p: Position) => void; chrome: Chrome; jump?: Jump }) {
   const [reflow, setReflow] = useReflow(guideKey);
   const [query, setQuery] = useState('');
   const [cur, setCur] = useState(0);
   const [section, setSection] = useState(-1);
+  const [contentsOpen, setContentsOpen] = useState(false);
   const [width, setWidth] = useState(0);
   const box = useRef<HTMLDivElement>(null);
   const outer = useRef<HTMLDivElement>(null);
@@ -128,19 +132,22 @@ export function TextReader({ doc, fontSize, guideKey, initial, onPosition, contr
 
   return (
     <div ref={outer}>
-      <div className="reader-bar">
-        {doc.toc.length > 0 && (
-          <select value={section} onChange={(e) => { const e2 = doc.toc[Number(e.target.value)]; if (e2?.line != null) scrollToItem(itemOfLine(e2.line)); }} aria-label="Contents">
-            <option value={-1}>Contents ({doc.toc.filter((e) => e.line !== null).length})</option>
-            {doc.toc.map((e, k) => <option key={k} value={k} disabled={e.line === null}>{e.level === 2 ? ' ' : ''}{e.title}</option>)}
-          </select>
-        )}
-        <FindBar total={matches.length} index={cur} onQuery={onQuery} onStep={step} />
-        <label className="toggle" title="Join hard-wrapped lines into paragraphs. Can misjudge tables; off shows the guide exactly as written.">
-          <input type="checkbox" checked={reflow} onChange={(e) => { setReflow(e.target.checked); setCur(0); }} /> rewrap
-        </label>
-        {controls}
-      </div>
+      <ReaderBar
+        chrome={chrome}
+        find={{ total: matches.length, index: cur, onQuery, onStep: step }}
+        actions={<>
+          {doc.toc.length > 0 && <button className="icon-btn" onClick={() => setContentsOpen(true)} aria-label="Contents"><Icon name="list" /></button>}
+          <button className={`icon-btn${reflow ? ' on' : ''}`} aria-pressed={reflow} aria-label="Rewrap" title="Join hard-wrapped lines into paragraphs. Can misjudge tables; off shows the guide exactly as written." onClick={() => { setReflow(!reflow); setCur(0); }}><Icon name="wrap_text" /></button>
+        </>}
+      />
+      {contentsOpen && (
+        <ContentsSheet
+          entries={doc.toc.map((e) => ({ label: e.title, indent: e.level === 2, disabled: e.line === null }))}
+          current={section}
+          onPick={(k) => { const line = doc.toc[k]!.line; if (line !== null) scrollToItem(itemOfLine(line)); }}
+          onClose={() => setContentsOpen(false)}
+        />
+      )}
       {reflow ? (
         <article ref={box} style={{ fontSize }}>
           {doc.blocks.map((b, i) => b.type === 'prose' ? <p key={i} data-i={i}>{hl(i, b.text)}</p> : <pre key={i} data-i={i} style={{ fontSize: prePx(i) }}>{hl(i, b.text)}</pre>)}
