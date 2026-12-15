@@ -1,4 +1,6 @@
-# Guide Shelf: UI design
+# Game Guide Duo: UI design
+
+Visual reference: `docs/mockups/blend.html` (chosen 2026-12-14; `styles.html` keeps the three directions it came from). App name is a working title.
 
 Target: Android (Capacitor + React/CSS) on dual-screen retro handhelds (Retroid Pocket Duo: 1920x1080 top, 1280x960 bottom; AYN Thor). The guide lives on one landscape screen, 16:9 or 4:3, short height, controller plus touch. Portrait phones are not a target. Current stand-in UI: `packages/web/src` (`App.tsx`, `Home.tsx`, `Reader.tsx`, `ReaderPanel.tsx`, `TextReader.tsx`, `styles.css`).
 
@@ -32,140 +34,69 @@ Takeaways to avoid: the 60px floating top pill (eats 15-20% of a 360dp-high scre
 1. Reading area first. Everything else collapses, auto-hides, or moves to the side panel.
 2. Height is the scarce axis. Budget in dp of vertical space, not width breakpoints.
 3. Controller-parity: every action reachable by D-pad focus order; visible focus ring always on.
-4. Restrained glass: tonal opaque surfaces by default, blur only on transient overlays that float over content.
-5. Targets >= 48dp (list rows, bar buttons). Dense bar icons may be 40dp visual with a 48dp hit area.
+4. Faithful Material You: tonal surfaces, large radii, M3 color roles, Android 12+ dynamic color. Glass (blur + translucency) only on the bars and the side panel, the things content scrolls under. Low Performance Mode turns all of it off.
+5. Targets >= 40dp visual with a 48dp hit area where space allows.
+6. Settings carry labels, not explanations. No supporting text under a setting unless the label alone would mislead.
 
-## 3. Tokens (CSS custom properties)
+## 3. Tokens
 
-Names follow M3 roles. On Android 12+ a small native hook (Capacitor plugin reading `system_accent1_*`/`neutral` tonal palette) writes the same `--md-*` values onto `:root` at startup, so dynamic color is a drop-in override of the fixed seed below. If the hook is unavailable (older Android, web), the seed values apply.
+### 3.1 Color: M3 roles generated from a seed
 
-### 3.1 Fixed fallback palette (seed: warm amber `#D9A441`, "lamplit paper")
+Every app color is an M3 role variable (`--md-primary`, `--md-on-primary`, `--md-primary-container`, `--md-secondary-container`,
+`--md-surface`, `--md-surface-container-low/-/-high/-highest`, `--md-on-surface`, `--md-on-surface-variant`, `--md-outline`,
+`--md-outline-variant`, ...). Components use roles only, never raw hex (except the reader tokens, 3.3, and game art).
 
-Chosen to be distinct from RomM violet, warm to suit long-form reading, and a book-ish tone rather than a tech blue. Dark is the default theme.
+Roles are generated at runtime with `@material/material-color-utilities` (`themeFromSourceColor(seed).palettes`), taking each role
+as a tone of its tonal palette, exactly like Android:
 
-```css
-:root {                                   /* dark (default) */
-  color-scheme: dark;
-  --md-primary:               #E9B85A;
-  --md-on-primary:            #3F2E00;
-  --md-primary-container:     #5A4300;
-  --md-on-primary-container:  #FFDEA0;
-  --md-secondary:             #B8C8B0;    /* sage: finished, secondary actions */
-  --md-secondary-container:   #3B4A37;
-  --md-on-secondary-container:#D4E5CB;
-  --md-tertiary:              #9CCBD8;    /* cool contrast: search highlights, links */
-  --md-tertiary-container:    #1F4D5A;
-  --md-error:                 #FFB4A8;
-  --md-error-container:       #5F1A12;
+| Role | Light tone | Dark tone |
+|---|---|---|
+| primary / on-primary | 40 / 100 | 80 / 20 |
+| primary-container / on- | 90 / 10 | 30 / 90 |
+| secondary(-container), tertiary(-container) | same as primary on their palettes | same |
+| surface | 98 | 6 |
+| surface-container lowest / low / - / high / highest | 100 / 96 / 94 / 92 / 90 | 4 / 10 / 12 / 17 / 22 |
+| on-surface / on-surface-variant | 10 / 30 (neutral-variant) | 90 / 80 |
+| outline / outline-variant | 50 / 80 | 60 / 30 |
 
-  --md-surface:               #131210;    /* app background */
-  --md-surface-container-lowest: #0E0D0B;
-  --md-surface-container-low: #1A1815;
-  --md-surface-container:     #1F1D19;    /* cards */
-  --md-surface-container-high:#2A2722;    /* bars, menus, dialogs */
-  --md-surface-container-highest:#34312B; /* selected row, input fill */
-  --md-on-surface:            #E8E2D6;
-  --md-on-surface-variant:    #BDB6A6;    /* secondary text, 7.6:1 on surface */
-  --md-outline:               #8A8374;
-  --md-outline-variant:       #4A463D;    /* hairlines */
-  --md-scrim:                 rgba(0,0,0,.5);
-}
-:root[data-theme="light"] {
-  color-scheme: light;
-  --md-primary: #7A5900;  --md-on-primary: #FFFFFF;
-  --md-primary-container: #FFDEA0;  --md-on-primary-container: #261900;
-  --md-secondary: #53624F;  --md-secondary-container: #D6E8CE;  --md-on-secondary-container: #111F0E;
-  --md-tertiary: #1F6678;  --md-tertiary-container: #BCEBFA;
-  --md-error: #B3261E;  --md-error-container: #F9DEDC;
-  --md-surface: #FBF6EC;
-  --md-surface-container-lowest: #FFFFFF;  --md-surface-container-low: #F5EFE3;
-  --md-surface-container: #EFE8DA;  --md-surface-container-high: #E8E0D0;  --md-surface-container-highest: #E0D8C7;
-  --md-on-surface: #1D1B16;  --md-on-surface-variant: #4C473B;
-  --md-outline: #7D7667;  --md-outline-variant: #CFC7B5;
-}
-```
+Palettes (Settings > Color):
+- **Material You (Dynamic)**, default. On Android 12+ the seed is the system accent (`DynamicColorPlugin`, `system_accent1_500`), so it
+  follows the wallpaper. Elsewhere the fallback seed `#2a7f8f` (Lagoon).
+- **Pastels**: Sage `#7fa38a`, Lavender `#a79bd6`, Sky `#7aaee0`, Rose `#e08fab`, Peach `#eba883`. The library enforces a minimum
+  primary chroma, so buttons and the FAB are stronger than the seed swatch while surfaces stay soft. That is faithful M3; keep it.
+- **Monochrome**, fixed light/dark: Paper (light, hue 100 chroma 3, surface tone 95, matches the reader's Paper), Grey (dark, chroma 0,
+  surface tone 17), OLED Black (dark, chroma 0, surface tone 0 = `#000`).
 
-### 3.2 Aliases used by components (never reference `--md-*` directly in components)
+Theme: Light / Dark / System for Dynamic and pastels; the monochromes fix their own. Verified: every palette, light and dark, keeps
+text >= 4.5:1, including text on glass over pure white or black content (contrast table in the mockup).
+
+### 3.2 Shape, glass, elevation, type
 
 ```css
-:root {
-  --bg: var(--md-surface);
-  --surface: var(--md-surface-container);
-  --surface-raised: var(--md-surface-container-high);
-  --surface-sel: var(--md-surface-container-highest);
-  --text: var(--md-on-surface);
-  --text-dim: var(--md-on-surface-variant);
-  --hairline: var(--md-outline-variant);
-  --accent: var(--md-primary);
-  --accent-tint: color-mix(in srgb, var(--md-primary) 14%, transparent);
-  --state-hover: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
-  --state-press: color-mix(in srgb, var(--md-on-surface) 12%, transparent);
-  --focus-ring: 3px solid var(--md-tertiary);        /* D-pad focus: thick, high contrast, offset 2px */
-  --ok: var(--md-secondary);  --warn: #E0A33A;  --crit: var(--md-error);
-
-  --radius-xs: 6px;  --radius-sm: 10px;  --radius-md: 14px;  --radius-lg: 20px;  --radius-full: 999px;
-  --shadow-1: 0 1px 2px rgba(0,0,0,.4), 0 6px 18px -10px rgba(0,0,0,.6);      /* menus, snackbar */
-  --shadow-2: 0 2px 8px rgba(0,0,0,.5), 0 20px 40px -18px rgba(0,0,0,.75);    /* dialogs */
-  --glass: color-mix(in srgb, var(--md-surface-container-high) 82%, transparent);
-  --glass-blur: blur(16px) saturate(1.2);
-  --target: 48px;
-
-  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px;
-  --panel-w: 280px;                /* reader side options panel; 80 mono columns stop fitting the bottom screen beside a pinned one */
-  --tile-grey: #4b4e53;            /* home tile without art */
-  --bar-h: 44px;                   /* reader bar, visible state */
-
-  --font-ui: system-ui, "Roboto Flex", Roboto, sans-serif;
-  --font-mono: ui-monospace, "Roboto Mono", "Droid Sans Mono", Menlo, Consolas, monospace;
-  --dur-short: 120ms; --dur-medium: 220ms; --dur-long: 320ms;
-  --ease-standard: cubic-bezier(.2,0,0,1);
-  --ease-emph-decel: cubic-bezier(.05,.7,.1,1);       /* things entering */
-  --ease-emph-accel: cubic-bezier(.3,0,.8,.15);       /* things leaving */
-}
+--radius-s: 10px; --radius-m: 14px; --radius-l: 20px; --radius-xl: 28px; --radius-full: 999px;
+--glass-a: 86%;                          /* bar/panel fill opacity; lower fails contrast over white/black content */
+--glass-blur: blur(22px) saturate(1.5);
+--shadow: 0 1px 3px rgb(0 0 0/.3), 0 8px 20px -6px rgb(0 0 0/.4);   /* FAB, panel, sheets only */
 ```
 
-Contrast checks (dark): `--text` on `--bg` 14.5:1; `--text-dim` on `--surface` 8.3:1; `--accent` on `--bg` 10.2:1; `--md-on-primary` on `--md-primary` 7.2:1. Re-verify when dynamic color is applied; if a dynamic text pair falls below 7:1 for reader text, the reader uses its own tokens (3.4).
+- Glass surface = `color-mix(in srgb, <surface role> var(--glass-a), transparent)` + `backdrop-filter: var(--glass-blur)`. Home header
+  and reader bar use `surface-container`; the side panel uses `surface-container-low` over a 34% scrim.
+- Home header: no outline, blends with the background (M3 has no layering there). A hairline variant is the alternative if it reads
+  poorly on device. Reader bar and panel keep a hairline `outline-variant` edge at 70%.
+- **Low Performance Mode** (`data-perf="low"` on `<html>`): `--glass-a: 100%`, `--glass-blur: none`, `--shadow: none`.
+- Type: system UI font (Roboto on Android). Bar titles 16-17/600; labels 12.5/600 `on-surface-variant`; body 14-15; chips 12.
+- Icons: Material Symbols Rounded, subset at build time. Reader side-panel button: `view_sidebar`.
 
-### 3.3 Dynamic color rule
+### 3.3 Reader tokens
 
-Only M3 roles are overridden by the system palette. The reader surface tokens (3.4) are derived from `--md-surface`/`--md-on-surface` but clamp luminance so body text stays >= 10:1. The fixed `--warn` stays fixed.
+Reader backgrounds are neutral and independent of the palette: Paper `#f2f2ee` / `#1b1b1a`, Grey `#2d2f33` / `#e6e6e6`, OLED `#000` /
+`#dcdcdc`. Only chrome takes the accent. `--reader-measure: 80ch`, `--reader-lh-mono: 1.35`, `--reader-lh-prose: 1.55`.
 
-Color is user-selectable, as in most Android apps: Settings > Theme offers "Dynamic (wallpaper)" on Android 12+ plus a few preset seeds (amber default, blue-grey, green, rose, violet). Picking a preset regenerates the `--md-*` primary/secondary/tertiary roles from that seed; the reader tokens keep their contrast clamp.
+### 3.4 Selection controls
 
-### 3.4 Reader tokens
-
-```css
-:root {
-  --reader-bg: var(--md-surface-container-lowest);   /* darker than app chrome so bars float above it */
-  --reader-fg: var(--md-on-surface);
-  --reader-dim: var(--md-on-surface-variant);        /* separators, line gutters, kept-block frames */
-  --reader-code-bg: var(--md-surface-container-low);
-  --reader-hit: color-mix(in srgb, var(--md-tertiary) 35%, transparent);
-  --reader-hit-cur: var(--md-primary);               /* current find hit, text uses --md-on-primary */
-  --reader-link: var(--md-tertiary);
-  --reader-measure: 80ch;                            /* max prose line length in rewrap mode */
-  --reader-lh-mono: 1.35;  --reader-lh-prose: 1.55;
-}
-:root[data-reader="paper"] { --reader-bg: #F7F3EA; --reader-fg: #1D1B16; /* ... */ }
-:root[data-reader="oled"]  { --reader-bg: #000; --reader-fg: #DCDCDC; }          /* OLED handhelds; grey (#2D2F33 on #E3E3E3) is the :root default */
-```
-
-Three reader themes (Paper / Grey / OLED Black) are per-device, independent of app theme.
-
-### 3.5 Type scale (M3, tightened for short screens)
-
-| Role | size/line | weight | use |
-|---|---|---|---|
-| title-large | 22/28 | 500 | screen titles, game name in library group |
-| title-medium | 16/24 | 500 | result rows, reader bar title |
-| body-large | 16/24 | 400 | list secondary lines, settings |
-| body-medium | 14/20 | 400 | metadata |
-| label-large | 14/20 | 500 | buttons, tabs |
-| label-medium | 12/16 | 500 | chips, panel tab labels |
-| reader-mono | 12-24px, user-set, default fits 80 cols | 400 | text as authored; `--font-mono`; `font-variant-ligatures: none` (ASCII art must not ligate) |
-| reader-prose | 14-26px, default 17 (`DEFAULT_FONT`) | 400 | rewrap prose, HTML guides; `--font-ui`, `max-width: var(--reader-measure)`, `text-wrap: pretty` |
-
-Chrome type never scales with reader text size. Respect Android system font scale for chrome (rem units), clamp at 1.3 so the panel stays usable.
+One style for every single choice, app-wide: **radio rows** (a rounded list on `surface-container-high`, 40dp rows, hairline
+dividers, 20dp radio ring; the selected row fills `secondary-container`, ring and dot `primary`). Rows may carry a swatch or icon.
+Short sets may lay out in 2-3 columns. No segmented pills. Booleans are M3 switches; numbers are a stepper (A- / value / A+) or a slider.
 
 ## 4. App shell and navigation
 
@@ -174,8 +105,8 @@ No navigation rail. Structure follows `docs/APP_GUIDING_PRINCIPLES.md`: the home
 - **Home** (`Home.tsx`): title, game filter, "Hide finished", settings icon (top right); a one-line storage summary with a slim meter (turns `--warn` at 80%); a grid of game tiles; "+ Add Game" extended FAB (pill, `--md-primary-container`) bottom right. Tiles are 4:3, `minmax(176px, 1fr)`, art cover-fit with the game name on a bottom scrim, or the name centered on `--tile-grey` when there is no art. Pinned games first, then most recently read. Badges: pin (top left), finished check (finished tiles are dimmed). Tap = open the game's last-read guide at its saved position (no last guide: the most recent). Long-press or the 3-dot overflow (top right of the tile) = game menu. Controller X will call the same open-menu path (`menuKey` in `Home`).
 - **Game menu** (`GameMenu.tsx`): bottom sheet titled with the game: Pin, Mark finished, Re-download, Export, Delete (confirm) as a row of buttons; its guides (tap opens at the saved position, "Last read" chip); its bookmarks across all guides (tap opens the guide at that spot).
 - **Add Game**: full screen under a top bar with Back; the search flow of 7.1. Picking a guide downloads it, which adds the game to home (and fetches its art in the background), then opens the reader; Back from the reader returns to the search results, Back again returns home.
-- **Settings**: full screen with a top bar and Back (7.4).
-- **Reader**: full-bleed. Top header hides on scroll down, returns on scroll up. Side options panel (left or right per setting, pinnable, closes on scroll unless pinned): Display (text size, rewrap, background Paper / Grey / OLED Black, brightness), Contents, Bookmarks (add at the current line, list, remove). Details in 7.2.
+- **Settings**: full screen with a glass top bar, Back, and a Connection (wifi) button at the right (7.4).
+- **Reader**: full-bleed. Top header hides on scroll down, returns on scroll up or any tap on the text. Side options panel (left or right per setting, overlays the text, closes on scroll): Display (text size, rewrap, background Paper / Grey / OLED Black, brightness), Contents, Bookmarks (add at the current line, list, remove). Details in 7.2.
 - **Achievements**: per game, placeholder until the integration ships (no screen yet).
 - Back = Android back / controller B, always one level up.
 - Safe areas: pad with `env(safe-area-inset-*)`; handheld bezels are usually inset-free, but keep it.
@@ -194,7 +125,7 @@ No navigation rail. Structure follows `docs/APP_GUIDING_PRINCIPLES.md`: the home
 - **Button** (label-large, height 48 / compact 40 with 48 hit area, radius full). Filled (`--md-primary`), tonal (`--md-secondary-container`), text (no fill, accent text), icon (48x48, radius full). One filled button per screen at most.
 - **Card/row**: `--surface`, radius `--radius-md`, 1px `--hairline`, no resting shadow. Press = overlay, no `translateY` lift. Row min height 56dp (48 compact), 16dp horizontal padding.
 - **Chip** (format badge, platform): label-medium, height 28, radius 8, `--surface-sel` fill; tinted variants only for state (`--accent-tint` for "top pick", `--md-secondary-container` for "finished"). Non-interactive chips are not focusable.
-- **Segmented control**: height 40 in a 48 hit area; selected = `--md-secondary-container` with check icon.
+- **Selection**: radio rows (3.4).
 - **Search field**: 48dp, radius full, `--md-surface-container-highest` fill, leading icon, clear button 48dp hit area, focus = 2px `--accent` border (no layout shift).
 - **Sheet / dialog**: bottom sheet for the game menu; `--surface-raised` + `--glass` where blur is allowed, radius `--radius-lg` top corners, max height 70% of window with scroll inside, scrim `--md-scrim`. Dialogs max 560dp wide, max-height 92dvh, actions right aligned.
 - **Snackbar**: bottom-center, inverse colors (`--text` on `--bg`), 4s, one action. Never covers the reader bar (sits above it, or at the bottom edge when bar is hidden).
@@ -233,7 +164,7 @@ Layout (16:9, ~960x540dp window, below the Add Game top bar):
                                        |  Maps and images (n)  v
 ```
 
-- Top row 56dp: source segmented control + search field in one line (saves a row). Field gets focus on screen open; on submit the soft keyboard closes so results are visible (keyboard eats ~50% of a short screen; keep results above `visualViewport`).
+- Top row 56dp: source picker + search field in one line (saves a row). Field gets focus on screen open; on submit the soft keyboard closes so results are visible (keyboard eats ~50% of a short screen; keep results above `visualViewport`).
 - Two-pane when width >= 840dp: games list left, guide list right. Selecting a game loads guides into the right pane, left stays. Single pane below that: guides replace the games list; back chevron returns (prototype behaviour: "← games").
 - Top picks: 3 cards, `--accent-tint` leading bar (4dp), title-medium title + body-medium meta (`platform · author · size · format`), "Top pick" chip on the first only if ranked. Directly below, "All guides" list in compact rows. Maps and images are a collapsed disclosure row ("Maps and images (n)").
 - Each guide row shows a "saved" check chip if in library; tap opens reader (downloads first with progress row in place of the row's meta line).
@@ -244,22 +175,22 @@ Layout (16:9, ~960x540dp window, below the Add Game top bar):
 Goal: ~95% of window height is reading area when the bar is hidden; >= 88% when visible on a 360dp-high window.
 
 **Reader bar** (`ReaderBar.tsx`, one component for text, paged and HTML guides):
-- Single row, 44dp high (`--bar-h`), never wraps, over the content (overlay, not push) so showing/hiding does not reflow text or lose position. Background `--glass` with blur where `(hover:hover) and (pointer:fine)`, else `--md-surface-container-high` at 94% (romm_sync pattern, L575-585). Bottom hairline.
-- Left to right: Back (to wherever the reader was opened from), title (ellipsis, title-medium), Find, Options (opens the side panel; hidden while the panel is pinned).
-- Auto-hide (reader-mode style, default): the bar slides away as soon as you scroll down into the text; scroll up or a tap on the center third of the text reveals it. A 2dp progress hairline (reading position) at the top edge shows while the chrome is awake. Pinned (do not auto-hide) while Find is open. Setting: "Reader bar: auto-hide / always show / hide".
-- Idle hide (OLED protection): after `chromeHideSec` (setting, default 10 s, Never allowed) without any input the header, the hairline and an unpinned panel hide, even without scrolling. Any input restores them; the touch that wakes them is not also a tap.
+- Single row, 48dp high (`--bar-h`), never wraps, over the content (overlay, not push) so showing/hiding does not reflow text or lose position. Glass (3.2) with a hairline bottom edge; 3dp progress track under it.
+- Left to right: Back, title with the current section below it (ellipsis), reading percent, Find, Bookmark here, Options (`view_sidebar`).
+- Auto-hide (reader-mode style, default): the bar slides away as soon as you scroll down into the text; scroll up or any tap on the text toggles it, like a media player. A 2dp progress hairline (reading position) at the top edge shows while the chrome is awake. Pinned (do not auto-hide) while Find is open. Setting: "Reader bar: auto-hide / always show / hide".
+- Idle hide (OLED protection): after `chromeHideSec` (setting, default 10 s, Never allowed) without any input the header, the progress track and the panel hide, even without scrolling. Any input restores them; the touch that wakes them is not also a tap.
 - On a controller (phase 4): L/R page up/down, D-pad up/down line-scroll, Y = find, X = options panel, Select = bookmark, Start = bar.
 - Position is saved as a source line (existing `Position {line}`), survives rewrap, text size and bar toggles.
 
-**Options panel** (`ReaderPanel.tsx`): `--panel-w` (280dp) wide, full height, `--md-surface-container-high`, on the left or right edge (setting "Options panel side", default right, because that is where the thumbs are). Opened from the bar; slides in over the text. Closes on scroll, on idle, on Back, on Close and after picking a contents or bookmark entry, unless pinned (push-pin button, `panelPinned` setting). A pinned panel reserves its side of the reader and the bar (padding), stays when the chrome idle-hides, and drifts a few px like other static UI. A burst of panel input suppresses the close-on-scroll for 800 ms, because changing text size scrolls the page. Three tabs, icon only except the active one: Display, Contents, Bookmarks.
-- Display: text size (A-, slider, A+), Rewrap (text guides only), Background (Paper / Grey / OLED Black), Brightness (slider 2-100% plus a "System" reset; see below).
+**Options panel** (`ReaderPanel.tsx`): 312dp wide, full height, glass on `surface-container-low` with `--radius-xl` on its inner corners, over a 34% scrim, on the left or right edge (setting "Options panel side", default right). Opened from the bar; slides in over the text and never changes the reading width. Closes on scroll, on idle, on Back, on Close, on a scrim tap and after picking a contents or bookmark entry. A burst of panel input suppresses the close-on-scroll for 800 ms, because changing text size scrolls the page. Three text tabs with an underline indicator: Display, Contents, Bookmarks.
+- Display: Background (radio rows with swatches), Text size (stepper), Brightness (slider + System), Rewrap (switch).
 - Contents: the author's sections (text) or pages (multi-page, with the Pages / Scroll switch on top); current entry highlighted with `--accent-tint`; tap jumps.
 - Bookmarks: "Bookmark here" at the current line, then the list (tap jumps, trash removes). Image guides have no bookmarks and no text size.
 - Brightness is per screen and per app: a native plugin (`ScreenBrightnessPlugin.java`) sets the Activity window's `screenBrightness`, so it only touches the display the app is on, only while the app is in front. Leaving the reader or pausing the app restores the system value (`BRIGHTNESS_OVERRIDE_NONE`); returning reapplies it. A value of "System" sends no override. No-op in a browser.
 
 **Find**: replaces the title area in the bar with an input + "3 / 17" + prev/next (48dp); closes with B or X; matches `--reader-hit`, current `--reader-hit-cur`. Soft keyboard covers half the screen, so the text region scrolls to keep the current hit in the visible top half (`visualViewport`-aware).
 
-**Text as authored (default)**: monospace, `--reader-lh-mono`, no wrap, `white-space: pre`. Default size auto-fits 80 columns to the reader width (existing `fitPx`: capped at `DEFAULT_FONT` and floored at 8px, the smallest size Android WebView draws). Horizontal pad 12dp. Larger sizes, or a width too narrow for 80 columns at 8px (pinned panel on the 4:3 screen), wrap lines under their own indentation instead of scrolling sideways. Text is never reflowed in this mode.
+**Text as authored (default)**: monospace, `--reader-lh-mono`, no wrap, `white-space: pre`. Default size auto-fits 80 columns to the reader width (existing `fitPx`: capped at `DEFAULT_FONT` and floored at 8px, the smallest size Android WebView draws). Horizontal pad 12dp. Larger sizes, or a width too narrow for 80 columns at 8px wrap lines under their own indentation instead of scrolling sideways. Text is never reflowed in this mode.
 
 **Rewrap**: prose paragraphs in `--font-ui` at `--reader-lh-prose`, `max-width: var(--reader-measure)` (centered on wide screens); tables/dividers/ASCII art blocks (existing `pre` blocks) keep monospace on `--reader-code-bg` with `--radius-sm`, 8dp padding, shrunk to fit (existing `prePx`) with a floor of 10px, then horizontal scroll. A small "monospace" label is not needed; background marks them.
 
@@ -271,36 +202,25 @@ Goal: ~95% of window height is reading area when the bar is hidden; >= 88% when 
 
 ### 7.3 Home (game grid)
 
-```
- Guide Shelf   [filter field............]  [hide finished]            [settings]
- 12 guides, 48 MB · 48 MB of 2.1 GB (2%)
- [==--------------------------------------------]   storage meter
- +----------+ +----------+ +----------+
- | art    : | | art    : | |  Name on |
- | Name     | | Name     | |  grey    |
- +----------+ +----------+ +----------+
-                                              ( + Add Game )
-```
-
-- Header scrolls with the page (no sticky bar; the FAB is the only fixed element). Storage meter and warning at >= 80% as before; the warning no longer lists candidates, it points at the game menu, where each game shows its size. Nothing is deleted automatically.
-- Tiles, menu and resume: section 4. Art is scraped from the game's page on the guide's site when the game is first saved (a provider's optional `fetchArtUrl`), stored in the game record as an image blob so it works offline, and backfilled lazily, one game at a time, for games saved before art existed. A scrape or download failure just leaves the grey name tile.
-- Re-download in the game menu refreshes every guide of the game in turn with a progress line; the saved copies stay until each new one is complete.
-- Delete: confirm dialog for the game and its guides. Soft delete with Undo is phase 7.
-- Burn-in: the header and the FAB drift (`.drift`, translate by up to 3px, one step a minute, no animation under reduce-motion). After `dimSec` of no input (setting, default 1 min, Never allowed) a black veil at 70% covers the app on every screen; input passes through and restores it.
-- Empty: see states table.
+- Fixed glass header, 48dp, no outline: app icon + name, guide count, then filter (search icon), hide finished, settings. Only the grid
+  scrolls, under the header; "+ Add Game" is an extended FAB (radius 18, `primary-container`) floating bottom right over the grid.
+- Tiles: art with radius 16 and the name and platform/progress line below it; grey name tile when there is no art. Storage summary
+  sits below the grid, not in the header.
+- Art scraping, resume, menu, re-download and delete as before (section 4). Burn-in: header and FAB drift; idle dim veil.
 
 ### 7.4 Settings
 
-Full screen under a top bar with Back. Single scrolling column, max width 640dp centered, grouped by section header (title-medium, `--text-dim`). Row = 56dp+ with title, supporting text, trailing control. Sections:
-1. Reading: Text size (slider with live mono preview), Reader theme (Paper / Grey / OLED Black), Reader bar behavior, Options panel side (left / right), Keep screen on, Default view (as authored / rewrap), Multi-page guides (contents / all in one scroll), Reduce motion.
-2. Screen protection (OLED): Hide reader controls after (never / 5 s / 10 s / 30 s), Dim the screen after (never / 30 s / 1 / 2 / 5 min).
-3. Theme: Dark / Light / System; Color: Dynamic (Android 12+) or a preset seed (section 3.3).
-4. Library: backup export / import,  "Delete all saved guides" (destructive text button, confirm dialog), Persist storage.
-5. Sources and server: Server URL (no autocapitalize or autocorrect, URL keyboard; the scheme is lowercased when loaded and when the field loses focus), per-source status.
-6. Integrations (collapsed, advanced; placeholders in v1, not wired up): AI endpoint, RetroAchievements keys (password fields; keys move to Keystore on Android per `docs/ARCHITECTURE.md`).
-7. About.
+Full screen under a glass top bar (Back, title; Connection icon `wifi` at the right). Cards (`surface-container-low`, radius 20,
+section title in `primary`), in this order:
+1. Appearance: Theme (Light / Dark / System), Color (Material You, pastels, monochrome; radio rows with swatches), Reader background.
+2. Performance: Low Performance Mode, Reduce motion.
+3. Reading: Reader bar, Options panel side, Multi-page guides, text size.
+4. Screen protection: hide controls after, dim after.
+5. Library: export / import, delete all.
+6. Integrations (placeholders until wired): RetroAchievements, RomM, AI.
 
-Text fields use outlined variant (visible 1px outline, 2px accent focus), 56dp high. URL and key fields turn autocapitalize, autocorrect and spellcheck off.
+Connection (hub URL, API key, fetch mode, Test connection) lives in a sheet behind the wifi icon: it is set once and forgotten.
+No supporting text under settings (principle 6).
 
 ## 8. Handheld-specific rules (checklist)
 
@@ -320,8 +240,13 @@ Replace emoji-ish glyphs (`★`, `←`) with an icon set (Material Symbols Round
 
 ## 10. Decisions (2026-12-14)
 
+- Style: Tonal Sage base (Material You) + glass bars and panel from Glass Night; Low Performance Mode removes the effects.
+- Palettes: Material You dynamic (default), five pastels, Paper / Grey / OLED Black monochromes. Faithful M3 accent strength.
+- Home header has no outline (a hairline variant is the fallback to try on device).
+- Settings order: Appearance, Performance, then the rest; Connection behind a wifi icon. No explanatory text.
+- Reader side-panel glyph: `view_sidebar`. Working name: Game Guide Duo.
+
 - Duo CSS viewports measured via adb: bottom 640x480, top ~832x468. 80 mono columns fit the bottom screen at ~13px.
 - Reader bar hides on scroll by default (reader mode); scroll up or tap brings it back (Start later, with the gamepad).
 - Achievements and integration inputs ship as unwired placeholders.
-- Color: user picks Dynamic or a preset seed; amber is the default.
 - System monospace; bundle a font later only if ASCII art renders badly on a device.
