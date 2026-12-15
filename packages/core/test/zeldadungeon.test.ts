@@ -152,4 +152,28 @@ describe.skipIf(!HAVE)('ZeldaDungeonProvider (real fixtures)', () => {
       expect(Array.from(shown.matchAll(/<img\b[^>]*?\ssrc="([^"]+)"/g), (m) => m[1]!).every((s) => s.startsWith('blob:'))).toBe(true);
     });
   });
+
+  describe('reader colours', () => {
+    const SITE_COLOUR = /\s(bgcolor|color|text|link|vlink|alink|background|bordercolor)=|style="[^"]*(color|background|border(-\w+)?\s*:|outline\s*:)/i;
+    const single = async (url: string, html: string) => {
+      pages[url] = html;
+      const guide = await provider().fetchGuide({ provider: 'zeldadungeon', gameId: 'x', id: 'x', title: 'x', format: 'html', url });
+      if (guide.kind !== 'html') throw new Error('expected html');
+      return guide.html;
+    };
+
+    it.each(['alttp-eastern', 'botw-plateau', 'oot-forest-temple', 'botw-shrines', 'botw-shrine-guide'])('%s carries no site colours', async (name) => {
+      const html = await single(`${B}/${name}/`, fx(`${name}.html`));
+      expect(html).toContain('walkthrough');
+      expect(html).not.toMatch(SITE_COLOUR);
+    });
+
+    it('strips colour attributes and painting declarations but keeps layout', async () => {
+      const html = await single(`${B}/y/`, '<div class="page-content"><table bgcolor="#fff" width="50%"><tr><td style="color: #000; width: 10px; BACKGROUND-COLOR:red; border: 1px solid red; float:left">a <font color="red" size="2">b</font></td></tr></table><p style="background: url(x.png)">c</p></div>');
+      expect(html).toContain('<table width="50%">');
+      expect(html).toContain('<td style="width: 10px; float:left">');
+      expect(html).toContain('<font size="2">b</font>');
+      expect(html).toContain('<p>c</p>');
+    });
+  });
 });

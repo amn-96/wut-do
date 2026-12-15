@@ -59,7 +59,7 @@ Hand-rolled CSS stays for now.
    QR/paste); Keystore storage for the key; yt-dlp and local AI on the hub.
 4. **Sources**: Neoseeker ranking, GameFAQs HTML guides, source order/enable settings.
    **Zelda Dungeon built 2026-12-14** (provider, image lightbox, lazy sized images, offline images; see ARCHITECTURE.md "Providers"): verified in desktop Chromium at 640x480 with touch emulation against captured real pages,
-   not yet on the Duo. Open: the hub on the home server needs no change (the host is already allowed), `/wiki/` guides (Tears of the Kingdom, Echoes of Wisdom, BotW shrines/quests pages), videos, lightbox close button does not idle-hide.
+   not yet on the Duo. Reader backgrounds (Paper/Grey/OLED) verified with a contrast check on six real pages (#4). Open: the hub on the home server needs no change (the host is already allowed), `/wiki/` guides (Tears of the Kingdom, Echoes of Wisdom, BotW shrines/quests pages), videos, lightbox close button does not idle-hide.
 5. **UI discipline (device feedback 2026-12-14, phase 2 build)**: (1) noticeable lag/jank opening drawers and scrolling; root-cause
    with a WebView profile before fixing (suspects: one DOM node per guide line on 10k+ line guides, scroll handlers setting React
    state, shadows, layout-triggering animations, timers). Budget: scrolling a large guide and opening the panel at 120fps on the Duo (both

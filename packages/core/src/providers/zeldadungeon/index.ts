@@ -71,6 +71,9 @@ export class ZeldaDungeonProvider implements GuideProvider {
 
 const normalize = (s: string) => s.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const rootPath = (url: string) => new URL(url).pathname;
+/** Site colours the reader themes must win over: legacy attributes, and style declarations that paint (the border shorthands carry a colour). */
+const COLOR_ATTRS = /^(bgcolor|color|text|link|vlink|alink|background|bordercolor)$/i;
+const COLOR_DECL = /color|^background|^(border|outline)(-(top|right|bottom|left))?$|^(fill|stroke)$/i;
 
 /** Exposed for tests: the homepage's game menu (desktop and mobile copies de-duplicated, interactive maps left out). */
 export function parseGames(doc: Document): Game[] {
@@ -106,7 +109,7 @@ const isChapter = (url: string, root: string) => { const p = new URL(url).pathna
 
 /**
  * The page body without site chrome (nav, sidebar, comments and ads sit outside `.page-content`). Inside it: scripts, embeds and
- * handlers go; the chapter list repeated above and below every chapter is dropped (the reader has its own contents) except the
+ * handlers and site colours (colour attributes, painting style declarations) go, so the reader theme decides every colour; the chapter list repeated above and below every chapter is dropped (the reader has its own contents) except the
  * current chapter's own step list; empty `<p>`s go (the site spaces with them); images become absolute https and unwrapped
  * from links to their full-size copy. `intro` keeps only what precedes the first heading or list.
  */
@@ -118,7 +121,13 @@ function cleanPage(doc: Document, url: string, root: string, intro?: 'intro'): s
     if (cut >= 0) Array.from(body.children).slice(cut).forEach((n) => n.remove());
   }
   body.querySelectorAll('script, style, iframe, noscript, form, ins, [data-fuse], .adsbygoogle').forEach((n) => n.remove());
-  body.querySelectorAll('*').forEach((el) => { for (const attr of Array.from(el.attributes)) if (/^on/i.test(attr.name)) el.removeAttribute(attr.name); });
+  body.querySelectorAll('*').forEach((el) => {
+    for (const attr of Array.from(el.attributes)) if (/^on/i.test(attr.name) || COLOR_ATTRS.test(attr.name)) el.removeAttribute(attr.name);
+    const style = el.getAttribute('style');
+    if (style === null) return;
+    const layout = style.split(';').map((d) => d.trim()).filter((d) => d && !COLOR_DECL.test(d.split(':')[0]!)).join('; ');
+    if (layout) el.setAttribute('style', layout); else el.removeAttribute('style');
+  });
   let navs = 0;
   for (const ul of Array.from(body.querySelectorAll('ul'))) {
     if (!chapterItems(ul, root).length) continue;

@@ -26,4 +26,8 @@ cap "https://www.zeldadungeon.net/a-link-to-the-past-walkthrough/" $F/zeldadunge
 cap "https://www.zeldadungeon.net/a-link-to-the-past-walkthrough/eastern-palace/" $F/zeldadungeon/alttp-eastern.html
 cap "https://www.zeldadungeon.net/breath-of-the-wild-walkthrough/" $F/zeldadungeon/botw-root.html
 cap "https://www.zeldadungeon.net/breath-of-the-wild-walkthrough/great-plateau/" $F/zeldadungeon/botw-plateau.html
+cap "https://www.zeldadungeon.net/ocarina-of-time-walkthrough/" $F/zeldadungeon/oot-root.html
+cap "https://www.zeldadungeon.net/ocarina-of-time-walkthrough/forest-temple/" $F/zeldadungeon/oot-forest-temple.html
+cap "https://www.zeldadungeon.net/breath-of-the-wild-walkthrough/shrine-locations/" $F/zeldadungeon/botw-shrines.html
+cap "https://www.zeldadungeon.net/breath-of-the-wild-walkthrough/shrine-locations/dagah-keek-shrine-guide/" $F/zeldadungeon/botw-shrine-guide.html
 # images (bytes=1): img1.png, b1.jpg, heart.gif are one screenshot of each kind; save with ?bytes=1 by hand if needed.

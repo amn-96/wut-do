@@ -4,7 +4,7 @@
  * It ships inside each page's HTML (the reader frame is a separate document that loads no site CSS).
  */
 export const ZD_CSS = `
-:root { --zd-card: color-mix(in srgb, var(--reader-fg) 9%, var(--reader-bg)); --zd-line: color-mix(in srgb, var(--reader-fg) 22%, var(--reader-bg)); }
+:root { --zd-card: color-mix(in srgb, var(--reader-fg) 9%, var(--reader-bg)); --zd-line: color-mix(in srgb, var(--reader-fg) 22%, var(--reader-bg)); --zd-dim: color-mix(in srgb, var(--reader-fg) 80%, var(--reader-bg)); }
 .scrn { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0 0 14px; }
 .scrn > .outwrap { box-sizing: border-box; flex: 0 1 calc(50% - 3px); min-width: 0; padding: 3px; border: 1px solid var(--zd-line); border-radius: 6px; background: var(--zd-card); }
 .scrn.cols-1 > .outwrap { flex-basis: 100%; }
@@ -15,8 +15,8 @@ export const ZD_CSS = `
 .summary aside { box-sizing: border-box; padding: 6px; }
 .summary aside + aside { border-top: 1px dashed var(--zd-line); }
 @media (min-width: 600px) { .summary aside { display: inline-block; vertical-align: top; width: 50%; } .summary aside + aside { border-top: 0; border-left: 1px dashed var(--zd-line); } }
-.summary h6 { margin: 0 0 4px; font-size: .85em; color: var(--reader-dim); }
-.summary dl { margin: 0; } .summary dt { float: left; clear: left; width: 7em; margin-right: 1em; text-align: right; font-size: .85em; color: var(--reader-dim); }
+.summary h6 { margin: 0 0 4px; font-size: .85em; color: var(--zd-dim); }
+.summary dl { margin: 0; } .summary dt { float: left; clear: left; width: 7em; margin-right: 1em; text-align: right; font-size: .85em; color: var(--zd-dim); }
 .summary dd { margin: 0 0 4px 8em; }
 .summary table { margin: 0; } .summary th, .summary td { border: 0; padding: 2px 6px; } .summary th { text-align: right; background: none; }
 .summary img { display: inline; margin: 0 1px; vertical-align: middle; }
