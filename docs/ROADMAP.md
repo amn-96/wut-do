@@ -81,7 +81,7 @@ Hand-rolled CSS stays for now.
    **Status (2026-12-14):** blend style built (`docs/DESIGN.md` 3, `docs/mockups/blend.html`): M3 roles from material-color-utilities,
    Material You via `DynamicColorPlugin`, pastels and monochromes, glass bars/panel, Low Performance Mode, radio rows everywhere, fixed
    home bar, settings reordered with Connection behind the wifi icon, tap toggles the reader bar, `view_sidebar`. Renamed Game Guide Duo
-   (working title; app id unchanged). Not done: chapter scrub on the scrollbar; home-bar hairline variant to compare on device.
+   (working title; app id unchanged). Chapter scrub on the scrollbar built (#5, `ScrubBar.tsx`; device feel test pending). Not done: home-bar hairline variant to compare on device.
    **Scroll lock (#8, 2026-12-15):** open sheets, the reader panel and the lightbox lock the page scroll (`body:has(...)` in `styles.css`); scrims swallow drags. Verified in desktop Chromium at 640x480 with touch emulation; not yet on the Duo.
 6. **Architecture decision (flagged)**: leaning toward a Flutter port for a native feel (M3, smooth lists, D-pad focus). Gate before any
    porting: (1) the Capacitor app works end to end on device, (2) strong functional tests in core (providers on real fixtures, text

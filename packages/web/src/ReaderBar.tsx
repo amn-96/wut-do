@@ -4,6 +4,7 @@ import { useIdle } from './burnin';
 import { FindBar } from './FindBar';
 import { Icon } from './Icon';
 import { type PanelExtras, type PanelProps, ReaderPanel } from './ReaderPanel';
+import { type Chapters, ScrubBar, useMaxScroll } from './ScrubBar';
 import type { Settings } from './settings';
 
 export interface FindProps { total: number; index: number; onQuery: (q: string) => void; onStep: (delta: 1 | -1) => void }
@@ -20,7 +21,7 @@ export const TAP_EVENT = 'reader-tap';
  * and returns on scroll up or a tap, like a media player; an open panel locks the page scroll. After `chromeHideSec` without input everything
  * hides, so no bright element stays lit on an OLED screen.
  */
-export function ReaderBar({ chrome, find, extras }: { chrome: Chrome; find?: FindProps; extras?: PanelExtras }) {
+export function ReaderBar({ chrome, find, extras, chapters }: { chrome: Chrome; find?: FindProps; extras?: PanelExtras; chapters?: Chapters }) {
   const { mode, onBack, panel } = chrome;
   const { chromeHideSec } = panel.settings;
   const [visible, setVisible] = useState(mode !== 'hide');
@@ -34,16 +35,7 @@ export function ReaderBar({ chrome, find, extras }: { chrome: Chrome; find?: Fin
   const closePanel = () => setPanelOpen(false);
   const section = extras?.contents?.entries[extras.contents.current]?.label;
 
-  // Reading scrollHeight inside a scroll handler forces a layout every frame (virtualized text mutates the DOM as it scrolls), so track it on resize.
-  const maxScroll = useRef(0);
-  useEffect(() => {
-    const measure = () => { maxScroll.current = document.documentElement.scrollHeight - innerHeight; };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(document.body);
-    window.addEventListener('resize', measure);
-    return () => { observer.disconnect(); window.removeEventListener('resize', measure); };
-  }, []);
+  const maxScroll = useMaxScroll();
 
   useEffect(() => {
     let last = window.scrollY;
@@ -61,7 +53,7 @@ export function ReaderBar({ chrome, find, extras }: { chrome: Chrome; find?: Fin
       if (Date.now() - wokeAt.current < 500) return;
       if (mode !== 'always') setVisible((v) => !v);
     };
-    const onClick = (e: MouseEvent) => { if (!(e.target as Element).closest('a, button, input, select, summary, header, aside, img, .lightbox, .panel-scrim')) onTap(); };
+    const onClick = (e: MouseEvent) => { if (!(e.target as Element).closest('a, button, input, select, summary, header, aside, img, .scrub, .lightbox, .panel-scrim')) onTap(); };
     const onFrameTap = () => onTap();
     window.addEventListener('scroll', onScroll, { passive: true });
     document.addEventListener('click', onClick);
@@ -96,6 +88,7 @@ export function ReaderBar({ chrome, find, extras }: { chrome: Chrome; find?: Fin
       {!finding && <button className={`icon-btn${panelOpen ? ' on' : ''}`} onClick={() => setPanelOpen(true)} aria-label="Reader options"><Icon name="view_sidebar" /></button>}
       <div className={`progress${idle ? ' hidden' : ''}`}><div ref={progress} /></div>
     </header>
+    <ScrubBar side={panel.settings.panelSide} hidden={!visible || idle} chapters={chapters} />
     <ReaderPanel {...extras} panel={panel} shown={panelOpen && !idle} onClose={closePanel} />
     </>
   );

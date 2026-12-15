@@ -4,6 +4,7 @@ import { wrap } from './FindBar';
 import { Icon } from './Icon';
 import { Choice } from './ui';
 import { type Chrome, ReaderBar } from './ReaderBar';
+import { scrubbing } from './ScrubBar';
 import { HtmlFrame, findAnchor, fracInFrame, scrollToFrac, scrollToInFrame, stickyOffset } from './HtmlFrame';
 import { countMatches, focusMark, markAll } from './find';
 import type { Jump, Position } from './position';
@@ -106,6 +107,7 @@ export function PagedReader({ pages, fontSize, mode, setMode, initial, onPositio
   // Track the reading position. Scroll mode: which page is at the top of the viewport, and how far into it.
   useEffect(() => {
     const onScroll = () => {
+      if (scrubbing()) return;
       const f = frame.current;
       const d = f?.contentDocument;
       if (!f || !d) return;
@@ -158,6 +160,15 @@ export function PagedReader({ pages, fontSize, mode, setMode, initial, onPositio
   const entries = groups.flatMap((g) => [...(g.group ? [{ label: g.group, heading: true }] : []), ...g.items.map((i) => ({ label: pages[i]!.title, indent: !!g.group }))]);
   const pageOfEntry = groups.flatMap((g) => [...(g.group ? [-1] : []), ...g.items]);
 
+  // Ticks only where one scrollbar spans every page; in pages mode it scrubs within the page.
+  const chapters = useMemo(() => (mode === 'scroll' ? {
+    labels: pages.map((p) => p.title),
+    offsets: () => {
+      const top = window.scrollY + frame.current!.getBoundingClientRect().top - stickyOffset();
+      return Array.from(frame.current!.contentDocument?.querySelectorAll<HTMLElement>('section.gs-page') ?? [], (sec) => top + sec.offsetTop);
+    },
+  } : undefined), [mode, pages]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const pager = page !== null && (
     <div className="pager">
       <button className="tonal" disabled={page === 0} onClick={() => go(page - 1)}><Icon name="chevron_left" />prev</button>
@@ -172,6 +183,7 @@ export function PagedReader({ pages, fontSize, mode, setMode, initial, onPositio
       <ReaderBar
         chrome={chrome}
         find={{ total, index: hit, onQuery, onStep: (d) => showHit(wrap(hit + d, total)) }}
+        chapters={chapters}
         extras={{
           contents: {
             entries,

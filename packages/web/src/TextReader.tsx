@@ -2,6 +2,7 @@ import { type Match, type ViewDoc, findMatches, lastAtOrBefore } from '@guide-sh
 import { type ReactNode, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { wrap } from './FindBar';
 import { type Chrome, ReaderBar } from './ReaderBar';
+import { scrubbing } from './ScrubBar';
 import { stickyOffset } from './HtmlFrame';
 import type { Jump, Position } from './position';
 import { DEFAULT_FONT } from './settings';
@@ -155,12 +156,18 @@ export function TextReader({ doc, fontSize, initial, reflow: initialReflow, onRe
   const tocAt = useMemo(() => doc.toc.flatMap((e, k) => (e.line === null ? [] : [{ k, item: itemOfLine(e.line) }])), [doc, reflow]); // eslint-disable-line react-hooks/exhaustive-deps
   const tocItems = useMemo(() => tocAt.map((t) => t.item), [tocAt]);
 
+  const chapters = useMemo(() => ({
+    labels: tocAt.map((t) => doc.toc[t.k]!.title),
+    offsets: () => { const top = window.scrollY - bar(); return tocAt.map((t) => top + (itemTop(t.item) ?? 0)); },
+  }), [doc, tocAt, reflow, width, fontSize]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Which source line and which of the author's sections is at the top of the screen. Layout reads are a handful of rects, never one per line or entry.
   useEffect(() => {
     let raf = 0;
     const onScroll = () => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
+        if (scrubbing()) return;
         const i = topItem();
         if (i === null) return;
         if (topLine.current !== null) { topLine.current = reflow ? doc.blocks[i]!.line : i; onPosition({ line: topLine.current }); }
@@ -233,6 +240,7 @@ export function TextReader({ doc, fontSize, initial, reflow: initialReflow, onRe
       <ReaderBar
         chrome={chrome}
         find={{ total: matches.length, index: cur, onQuery, onStep: step }}
+        chapters={chapters}
         extras={{
           rewrap: { on: reflow, toggle: () => { setReflow(!reflow); onReflow(!reflow); setCur(0); } },
           contents: { entries: doc.toc.map((e) => ({ label: e.title, indent: e.level === 2, disabled: e.line === null })), current: section, onPick: (k) => { const line = doc.toc[k]!.line; if (line !== null) scrollToItem(itemOfLine(line)); } },

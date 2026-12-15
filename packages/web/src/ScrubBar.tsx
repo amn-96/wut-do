@@ -1,0 +1,142 @@
+import { lastAtOrBefore } from '@guide-shelf/core';
+import { type CSSProperties, useEffect, useRef } from 'react';
+import type { Settings } from './settings';
+
+/** Chapter starts for the scrub bar's ticks. `offsets` returns window scrollY values (read from layout, so they track images loading in). */
+export interface Chapters { labels: string[]; offsets: () => number[] }
+
+const THUMB_PX = 48;
+const MAGNET_PX = 4; // a chapter start pulls the thumb in from this far; no hard snap, so fine positioning in a long chapter still works
+const BUBBLE_PX = 52;
+
+/** Largest scrollY, kept current by a ResizeObserver: reading scrollHeight inside a scroll handler would force a layout every frame. */
+export function useMaxScroll(onMeasure?: () => void) {
+  const max = useRef(0);
+  const notify = useRef(onMeasure);
+  notify.current = onMeasure;
+  useEffect(() => {
+    const measure = () => { max.current = document.documentElement.scrollHeight - innerHeight; notify.current?.(); };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(document.body);
+    window.addEventListener('resize', measure);
+    return () => { observer.disconnect(); window.removeEventListener('resize', measure); };
+  }, []);
+  return max;
+}
+
+const SCRUBBING = 'data-scrubbing';
+/** True while a scrub drag is in progress: position tracking reads layout, so readers skip it until release (ScrubBar then sends one scroll event). */
+export const scrubbing = () => document.documentElement.hasAttribute(SCRUBBING);
+
+/**
+ * A scroll thumb the finger can actually grab (the WebView's own is a thin overlay), with a tick per chapter when the reader has a
+ * contents list. Holding it shows a bubble with the chapter and percent. Everything per frame is a direct transform or text write
+ * from a ref, never React state, so a drag costs the scroll itself and nothing else.
+ */
+export function ScrubBar({ side, hidden, chapters }: { side: Settings['panelSide']; hidden: boolean; chapters?: Chapters }) {
+  const root = useRef<HTMLDivElement>(null);
+  const rail = useRef<HTMLDivElement>(null);
+  const thumb = useRef<HTMLDivElement>(null);
+  const ticks = useRef<HTMLDivElement>(null);
+  const bubble = useRef<HTMLDivElement>(null);
+  const head = useRef<HTMLElement>(null);
+  const sub = useRef<HTMLElement>(null);
+  const fracs = useRef<number[]>([]); // chapter starts as fractions of the scroll range
+  const span = useRef(0); // thumb travel in px
+  const drag = useRef<{ top: number; grab: number } | null>(null);
+  const pointerY = useRef(0);
+  const frame = useRef(0);
+  const shown = useRef({ head: '', sub: '' });
+  const latest = useRef(chapters);
+  latest.current = chapters;
+  const maxScroll = useMaxScroll(() => place());
+
+  const frac = () => (maxScroll.current > 0 ? Math.min(1, window.scrollY / maxScroll.current) : 0);
+
+  const paint = (f: number) => {
+    thumb.current!.style.transform = `translateY(${f * span.current}px)`;
+    if (!drag.current) return;
+    const k = lastAtOrBefore(fracs.current, f);
+    const labels = latest.current?.labels;
+    const pct = `${Math.round(f * 100)}%`;
+    const text = labels ? { head: k < 0 ? 'Start' : `${k + 1} · ${labels[k]}`, sub: `Chapter ${k + 1} of ${labels.length} · ${pct}` } : { head: pct, sub: '' };
+    if (text.head !== shown.current.head) head.current!.textContent = shown.current.head = text.head;
+    if (text.sub !== shown.current.sub) sub.current!.textContent = shown.current.sub = text.sub;
+    bubble.current!.style.transform = `translateY(${Math.min(span.current + THUMB_PX - BUBBLE_PX, Math.max(0, f * span.current + (THUMB_PX - BUBBLE_PX) / 2))}px)`;
+  };
+
+  const place = () => {
+    span.current = rail.current!.clientHeight - THUMB_PX;
+    const offsets = latest.current?.offsets() ?? [];
+    if (offsets.length === (latest.current?.labels.length ?? 0)) {
+      fracs.current = offsets.map((px) => (maxScroll.current > 0 ? Math.min(1, px / maxScroll.current) : 0));
+      fracs.current.forEach((f, i) => { (ticks.current!.children[i] as HTMLElement).style.transform = `translateY(${f * span.current}px)`; });
+    }
+    if (!drag.current) paint(frac());
+  };
+  useEffect(place, [chapters?.labels]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const onScroll = () => {
+      if (drag.current) return;
+      cancelAnimationFrame(frame.current);
+      frame.current = requestAnimationFrame(() => paint(frac()));
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame.current); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const move = () => {
+    const { top, grab } = drag.current!;
+    let f = Math.min(1, Math.max(0, (pointerY.current - top - grab) / span.current));
+    const at = lastAtOrBefore(fracs.current, f);
+    for (const k of [at, at + 1]) {
+      const start = fracs.current[k];
+      if (start !== undefined && Math.abs(start - f) * span.current < MAGNET_PX) f = start;
+    }
+    window.scrollTo({ top: f * maxScroll.current, behavior: 'instant' });
+    paint(f);
+  };
+  const schedule = (y: number) => {
+    pointerY.current = y;
+    cancelAnimationFrame(frame.current);
+    frame.current = requestAnimationFrame(move);
+  };
+  const end = () => {
+    cancelAnimationFrame(frame.current);
+    drag.current = null;
+    delete root.current!.dataset.held;
+    document.documentElement.removeAttribute(SCRUBBING);
+    window.dispatchEvent(new Event('scroll'));
+  };
+
+  return (
+    <div
+      ref={root}
+      className={`scrub ${side === 'right' ? 'left' : 'right'}${hidden ? ' hidden' : ''}`}
+      style={{ '--scrub-thumb': `${THUMB_PX}px` } as CSSProperties}
+      aria-hidden="true"
+      onPointerDown={(e) => {
+        const box = rail.current!.getBoundingClientRect();
+        span.current = box.height - THUMB_PX;
+        const rel = e.clientY - box.top;
+        const thumbTop = frac() * span.current;
+        drag.current = { top: box.top, grab: rel >= thumbTop && rel <= thumbTop + THUMB_PX ? rel - thumbTop : THUMB_PX / 2 };
+        root.current!.dataset.held = '';
+        document.documentElement.setAttribute(SCRUBBING, '');
+        e.currentTarget.setPointerCapture(e.pointerId);
+        schedule(e.clientY);
+      }}
+      onPointerMove={(e) => { if (drag.current) schedule(e.clientY); }}
+      onPointerUp={end}
+      onPointerCancel={end}
+    >
+      <div ref={rail} className="rail">
+        <div ref={ticks}>{chapters?.labels.map((label, i) => <i key={i} className="tick" />)}</div>
+        <div ref={thumb} className="thumb" />
+      </div>
+      <div ref={bubble} className="bubble"><b ref={head} /><small ref={sub} /></div>
+    </div>
+  );
+}

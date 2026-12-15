@@ -6,6 +6,7 @@ import { ImageReader } from './ImageReader';
 import { PagedReader } from './PagedReader';
 import { type Chrome, ReaderBar } from './ReaderBar';
 import type { PanelProps } from './ReaderPanel';
+import { scrubbing } from './ScrubBar';
 import { setScreenBrightness } from './brightness';
 import { TextReader } from './TextReader';
 import { focusMark, markAll } from './find';
@@ -85,7 +86,7 @@ function HtmlReader({ html, fontSize, initial, onPosition, chrome, jump }: { htm
   };
   useEffect(() => { if (jump) scrollToFrac(frame.current, jump.pos.frac ?? 0); }, [jump]);
   useEffect(() => {
-    const on = () => { if (restored.current) onPosition({ page: 0, frac: fracInFrame(frame.current) }); };
+    const on = () => { if (restored.current && !scrubbing()) onPosition({ page: 0, frac: fracInFrame(frame.current) }); };
     window.addEventListener('scroll', on, { passive: true });
     return () => window.removeEventListener('scroll', on);
   }, [onPosition]);
