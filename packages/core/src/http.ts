@@ -29,3 +29,29 @@ export class ProxyHttpClient implements HttpClient {
     return { status: res.status, type: res.headers.get('content-type') ?? '', bytes: new Uint8Array(await res.arrayBuffer()) };
   }
 }
+
+/** Tries `primary`; on a throw or a blocked/failed answer (403, 5xx) retries on `fallback` if there is one. `log` gets one line per request. */
+export class FallbackHttpClient implements HttpClient {
+  constructor(
+    private primary: Required<HttpClient>,
+    private fallback?: Required<HttpClient>,
+    private log: (line: string) => void = () => {},
+  ) {}
+  get(url: string, opts?: { headers?: Record<string, string> }) { return this.run(url, (client) => client.get(url, opts)); }
+  getBytes(url: string) { return this.run(url, (client) => client.getBytes(url)); }
+
+  private async run<T extends { status: number }>(url: string, call: (client: Required<HttpClient>) => Promise<T>): Promise<T> {
+    const host = new URL(url).hostname;
+    const began = Date.now();
+    let failure: string;
+    try {
+      const response = await call(this.primary);
+      if (response.status !== 403 && response.status < 500) { this.log(`device ${host} ${response.status} ${Date.now() - began}ms`); return response; }
+      failure = `status ${response.status}`;
+    } catch (e) { failure = (e as Error).message; }
+    if (!this.fallback) throw new Error(`device fetch failed (${failure}) and no server is set: ${url}`);
+    const response = await call(this.fallback);
+    this.log(`server ${host} ${response.status} ${Date.now() - began}ms (device: ${failure})`);
+    return response;
+  }
+}
