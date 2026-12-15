@@ -12,6 +12,7 @@ Update this file when an item is done or the order changes.
   and warning.
 - Download speed (#7, `docs/findings/2026-12-download-speed.md`): hub images fetched in-page, 4 per host (ALttP 74-82 s to 19-20 s); hub rate-limit defaults raised; ZD page delay 0.5 s. Needs a hub redeploy (by hand) and a Duo check of the WebView path.
 - Zelda Dungeon (#2): picking a game in Add Game queues its walkthrough (`GuideRef.primary`) with no further tap; the other pages stay listed.
+- External links (#22): a link that leaves the guide asks "Open <host/path>?" (Sheet), then opens with `@capacitor/browser` (Chrome Custom Tab on Android, `window.open` on the web). The frame no longer has `<base target="_blank">` or popup sandbox flags. Needs a Custom Tabs browser (Chrome) on the device.
 - Background downloads (#6): `ContentService.enqueue(ref)` queues guides, one at a time, in memory only (lost if the WebView is killed);
   Add Game stays put, the home FAB shows progress, and a saved-but-never-opened guide (`lastReadAt` unset) is badged New on its tile and in
   the game menu. Guides saved before this change and never opened show New too.

@@ -174,5 +174,5 @@ returns 404 on `/`, which marks the target unhealthy (503).
 
 ## Platform choice
 Capacitor over React Native: the heavy parts are HTML rendering (a WebView either way), text layout and I/O-bound scraping, so RN would not help, while Capacitor lets the web prototype be the app with native
-plugins for HTTP, filesystem, brightness and (planned) Keystore and controller input. A Flutter port is under consideration after the UI discipline phase (ROADMAP phase 6); HTML guides and Cloudflare
+plugins for HTTP, filesystem, browser (external links), brightness and (planned) Keystore and controller input. A Flutter port is under consideration after the UI discipline phase (ROADMAP phase 6); HTML guides and Cloudflare
 fetching need a WebView in any framework.

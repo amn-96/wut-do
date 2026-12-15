@@ -1,5 +1,7 @@
+import { Browser } from '@capacitor/browser';
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { Lightbox } from './Lightbox';
+import { Sheet } from './Sheet';
 import { TAP_EVENT } from './ReaderBar';
 
 const TOKENS = ['--reader-bg', '--reader-fg', '--reader-dim', '--reader-code-bg', '--reader-hit', '--reader-hit-cur', '--reader-on-hit-cur', '--reader-link', '--hairline', '--surface-sel'];
@@ -99,7 +101,7 @@ function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
 
 /**
  * Untrusted site HTML in a sandboxed iframe: scripts never run (no allow-scripts). allow-same-origin lets this component size the
- * frame to its content (so the page scrolls as one) and intercept link clicks. External links open in a new tab.
+ * frame to its content (so the page scrolls as one) and intercept link clicks. External links ask first, then open in the system browser (a Custom Tab on Android).
  */
 export function HtmlFrame({ html, css: providerCss, fontSize, onLink, onReady, frameRef }: {
   html: string;
@@ -121,7 +123,8 @@ export function HtmlFrame({ html, css: providerCss, fontSize, onLink, onReady, f
   // Font size is applied in place (below), so changing it does not reload the frame and lose find marks or position.
   const font = useRef(fontSize);
   const [zoomed, setZoomed] = useState<{ src: string; alt: string }>();
-  const srcDoc = useMemo(() => `<!doctype html><meta charset="utf-8"><base target="_blank"><style>${css(font.current)}</style>${providerCss ? `<style>${providerCss}</style>` : ''}${deferImages(html)}`, [html, providerCss]);
+  const [external, setExternal] = useState<URL>();
+  const srcDoc = useMemo(() => `<!doctype html><meta charset="utf-8"><style>${css(font.current)}</style>${providerCss ? `<style>${providerCss}</style>` : ''}${deferImages(html)}`, [html, providerCss]);
 
   useEffect(() => {
     const frame = ref.current;
@@ -165,7 +168,10 @@ export function HtmlFrame({ html, css: providerCss, fontSize, onLink, onReady, f
         const href = a?.getAttribute('href');
         if (!href) { window.dispatchEvent(new Event(TAP_EVENT)); return; }
         if (href.startsWith('#')) { e.preventDefault(); scrollToInFrame(frame, findAnchor(d, href.slice(1))); return; }
-        if (onLinkRef.current?.(href)) e.preventDefault();
+        e.preventDefault();
+        if (onLinkRef.current?.(href)) return;
+        const url = new URL((a as HTMLAnchorElement).href);
+        if (/^https?:$/.test(url.protocol)) setExternal(url);
       });
     };
     frame.addEventListener('load', wire);
@@ -178,10 +184,19 @@ export function HtmlFrame({ html, css: providerCss, fontSize, onLink, onReady, f
       <iframe
         ref={ref}
         className="html-guide"
-        sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+        sandbox="allow-same-origin"
         srcDoc={srcDoc}
         title="guide"
       />
+      {external && (
+        <Sheet title="Open link?" onClose={() => setExternal(undefined)}>
+          <p><strong>{external.host}</strong>{external.pathname}{external.search}</p>
+          <div className="menu-actions">
+            <button className="tonal" onClick={() => setExternal(undefined)}>Cancel</button>
+            <button className="tonal on" onClick={() => { Browser.open({ url: external.href }); setExternal(undefined); }}>Open</button>
+          </div>
+        </Sheet>
+      )}
       {zoomed && <Lightbox {...zoomed} onClose={() => setZoomed(undefined)} />}
     </>
   );
