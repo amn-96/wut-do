@@ -13,6 +13,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(ScreenBrightnessPlugin.class);
         registerPlugin(WebViewFetchPlugin.class);
+        registerPlugin(DynamicColorPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

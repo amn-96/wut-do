@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { useEffect, useState } from 'react';
 import type { PageMode } from './PagedReader';
+import type { PaletteId } from './palette';
 
 export interface Settings {
   serverUrl: string;
@@ -14,7 +15,9 @@ export interface Settings {
   /** Multi-page guides: one page at a time from a contents list, or all pages as one scroll. */
   pageMode: PageMode;
   theme: 'dark' | 'light' | 'system';
-  seed: keyof typeof SEED_HUES;
+  palette: PaletteId;
+  /** Drops blur, translucency and shadows. */
+  lowPerf: boolean;
   readerTheme: 'paper' | 'grey' | 'oled';
   readerBar: 'auto' | 'always' | 'hide';
   reduceMotion: boolean;
@@ -26,9 +29,6 @@ export interface Settings {
   chromeHideSec: number;
   dimSec: number;
 }
-
-/** Hue of each preset color seed; amber is the stylesheet default. */
-export const SEED_HUES = { amber: null, 'blue-grey': 205, green: 140, rose: 340, violet: 270 } as const;
 
 export const FONT_MIN = 10, FONT_MAX = 28;
 
@@ -44,8 +44,9 @@ const DEFAULTS: Settings = {
   ra: { username: '', apiKey: '' },
   fontSize: DEFAULT_FONT,
   pageMode: 'contents',
-  theme: 'dark',
-  seed: 'amber',
+  theme: 'system',
+  palette: 'dynamic',
+  lowPerf: false,
   readerTheme: 'grey',
   readerBar: 'auto',
   reduceMotion: false,

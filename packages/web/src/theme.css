@@ -1,58 +1,16 @@
+/* M3 color roles. theme.ts overwrites them at startup from the chosen palette (palette.ts); these are Material You's fallback seed in dark, for the first paint. */
 :root {
   color-scheme: dark;
-  --md-primary: #E9B85A;
-  --md-on-primary: #3F2E00;
-  --md-primary-container: #5A4300;
-  --md-on-primary-container: #FFDEA0;
-  --md-secondary: #B8C8B0;
-  --md-secondary-container: #3B4A37;
-  --md-on-secondary-container: #D4E5CB;
-  --md-tertiary: #9CCBD8;
-  --md-tertiary-container: #1F4D5A;
-  --md-error: #FFB4A8;
-  --md-error-container: #5F1A12;
-
-  --md-surface: #131210;
-  --md-surface-container-lowest: #0E0D0B;
-  --md-surface-container-low: #1A1815;
-  --md-surface-container: #1F1D19;
-  --md-surface-container-high: #2A2722;
-  --md-surface-container-highest: #34312B;
-  --md-on-surface: #E8E2D6;
-  --md-on-surface-variant: #BDB6A6;
-  --md-outline: #8A8374;
-  --md-outline-variant: #4A463D;
-  --md-scrim: rgba(0, 0, 0, .5);
+  --md-primary: #52d7f0; --md-on-primary: #00363f; --md-primary-container: #004e5a; --md-on-primary-container: #a5eeff;
+  --md-secondary: #b2cbd1; --md-secondary-container: #334a50; --md-on-secondary-container: #cde7ee;
+  --md-tertiary: #bdc5eb; --md-tertiary-container: #3d4565; --md-on-tertiary-container: #dce1ff;
+  --md-surface: #111415; --md-surface-container-lowest: #0b0f10; --md-surface-container-low: #191c1d; --md-surface-container: #1d2021;
+  --md-surface-container-high: #272a2b; --md-surface-container-highest: #323536;
+  --md-on-surface: #e1e3e4; --md-on-surface-variant: #bfc8cb; --md-outline: #899295; --md-outline-variant: #3f484b;
+  --md-error: #FFB4AB; --md-error-container: #93000A;
+  --md-scrim: #000;
 }
-
-:root[data-theme="light"] {
-  color-scheme: light;
-  --md-primary: #7A5900; --md-on-primary: #FFFFFF;
-  --md-primary-container: #FFDEA0; --md-on-primary-container: #261900;
-  --md-secondary: #53624F; --md-secondary-container: #D6E8CE; --md-on-secondary-container: #111F0E;
-  --md-tertiary: #1F6678; --md-tertiary-container: #BCEBFA;
-  --md-error: #B3261E; --md-error-container: #F9DEDC;
-  --md-surface: #FBF6EC;
-  --md-surface-container-lowest: #FFFFFF; --md-surface-container-low: #F5EFE3;
-  --md-surface-container: #EFE8DA; --md-surface-container-high: #E8E0D0; --md-surface-container-highest: #E0D8C7;
-  --md-on-surface: #1D1B16; --md-on-surface-variant: #4C473B;
-  --md-outline: #7D7667; --md-outline-variant: #CFC7B5;
-  --md-scrim: rgba(0, 0, 0, .32);
-}
-
-/* Preset seeds: one hue (--seed-h, set from settings) regenerates the primary/secondary/tertiary roles. Amber is the default and sets none. */
-:root[data-seed] {
-  --md-primary: hsl(var(--seed-h) 70% 72%); --md-on-primary: hsl(var(--seed-h) 80% 12%);
-  --md-primary-container: hsl(var(--seed-h) 45% 26%); --md-on-primary-container: hsl(var(--seed-h) 100% 90%);
-  --md-secondary: hsl(var(--seed-h) 18% 78%); --md-secondary-container: hsl(var(--seed-h) 14% 25%); --md-on-secondary-container: hsl(var(--seed-h) 30% 88%);
-  --md-tertiary: hsl(calc(var(--seed-h) + 150) 45% 74%); --md-tertiary-container: hsl(calc(var(--seed-h) + 150) 45% 24%);
-}
-:root[data-seed][data-theme="light"] {
-  --md-primary: hsl(var(--seed-h) 75% 28%); --md-on-primary: #FFFFFF;
-  --md-primary-container: hsl(var(--seed-h) 100% 88%); --md-on-primary-container: hsl(var(--seed-h) 100% 8%);
-  --md-secondary: hsl(var(--seed-h) 15% 33%); --md-secondary-container: hsl(var(--seed-h) 30% 86%); --md-on-secondary-container: hsl(var(--seed-h) 40% 10%);
-  --md-tertiary: hsl(calc(var(--seed-h) + 150) 55% 28%); --md-tertiary-container: hsl(calc(var(--seed-h) + 150) 70% 88%);
-}
+:root[data-theme="light"] { color-scheme: light; --md-error: #BA1A1A; --md-error-container: #FFDAD6; }
 
 :root {
   --bg: var(--md-surface);
@@ -69,17 +27,16 @@
   --focus-ring: 3px solid var(--md-tertiary);
   --ok: var(--md-secondary); --warn: #E0A33A; --crit: var(--md-error);
 
-  --radius-xs: 6px; --radius-sm: 10px; --radius-md: 14px; --radius-lg: 20px; --radius-full: 999px;
-  --shadow-1: 0 1px 2px rgba(0,0,0,.4), 0 6px 18px -10px rgba(0,0,0,.6);
-  --shadow-2: 0 2px 8px rgba(0,0,0,.5), 0 20px 40px -18px rgba(0,0,0,.75);
-  --glass: color-mix(in srgb, var(--md-surface-container-high) 82%, transparent);
-  --glass-blur: blur(16px) saturate(1.2);
+  --radius-xs: 6px; --radius-sm: 10px; --radius-md: 14px; --radius-lg: 20px; --radius-xl: 28px; --radius-full: 999px;
+  --shadow: 0 1px 3px rgb(0 0 0 / .3), 0 8px 20px -6px rgb(0 0 0 / .4);
+  --glass-a: 86%; /* lower fails 4.5:1 text contrast over pure white or black content */
+  --glass-blur: blur(22px) saturate(1.5);
+  --edge: color-mix(in srgb, var(--md-outline-variant) 70%, transparent);
   --target: 48px;
 
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px;
-  --panel-w: 280px;
-  --tile-grey: #4b4e53;
-  --bar-h: 44px;
+  --panel-w: 312px;
+  --bar-h: 48px;
 
   --font-ui: system-ui, "Roboto Flex", Roboto, sans-serif;
   --font-mono: ui-monospace, "Roboto Mono", "Droid Sans Mono", Menlo, Consolas, monospace;
@@ -89,8 +46,8 @@
   --ease-emph-accel: cubic-bezier(.3, 0, .8, .15);
 
   /* Reader backgrounds are fixed colors, independent of the app theme. Grey is the default; see :root[data-reader] below. */
-  --reader-bg: #2D2F33;
-  --reader-fg: #E3E3E3;
+  --reader-bg: #2d2f33;
+  --reader-fg: #e6e6e6;
   --reader-dim: #A5A8AD;
   --reader-code-bg: #383B40;
   --reader-hit: rgba(255, 200, 60, .3);
@@ -100,5 +57,6 @@
   --reader-measure: 80ch;
   --reader-lh-mono: 1.35; --reader-lh-prose: 1.55;
 }
-:root[data-reader="paper"] { --reader-bg: #F7F3EA; --reader-fg: #1D1B16; --reader-dim: #5C574B; --reader-code-bg: #ECE6D6; --reader-hit: rgba(255, 190, 0, .45); --reader-hit-cur: #1A5E8C; --reader-on-hit-cur: #fff; --reader-link: #1A5E8C; }
+:root[data-reader="paper"] { --reader-bg: #f2f2ee; --reader-fg: #1b1b1a; --reader-dim: #5a5a56; --reader-code-bg: #e6e6e0; --reader-hit: rgba(255, 190, 0, .45); --reader-hit-cur: #1A5E8C; --reader-on-hit-cur: #fff; --reader-link: #1A5E8C; }
 :root[data-reader="oled"] { --reader-bg: #000; --reader-fg: #DCDCDC; --reader-dim: #9A9A9A; --reader-code-bg: #141414; }
+:root[data-perf="low"] { --glass-a: 100%; --glass-blur: none; --shadow: none; }

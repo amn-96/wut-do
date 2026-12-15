@@ -2,6 +2,7 @@ import { type GuidePage, findPage, joinPages, pageAnchor } from '@guide-shelf/co
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { wrap } from './FindBar';
 import { Icon } from './Icon';
+import { Choice } from './ui';
 import { type Chrome, ReaderBar } from './ReaderBar';
 import { HtmlFrame, findAnchor, fracInFrame, scrollToFrac, scrollToInFrame, stickyOffset } from './HtmlFrame';
 import { countMatches, focusMark, markAll } from './find';
@@ -177,11 +178,7 @@ export function PagedReader({ pages, fontSize, mode, setMode, initial, onPositio
             current: pageOfEntry.indexOf(mode === 'scroll' ? current : page ?? -2),
             onPick: (k) => go(pageOfEntry[k]!),
             extra: (
-              <div className="seg" role="group" aria-label="Page mode">
-                {(['contents', 'scroll'] as const).map((m) => (
-                  <button key={m} className={mode === m ? 'on' : ''} aria-pressed={mode === m} onClick={() => switchMode(m)}>{mode === m && <Icon name="check" />}{m === 'contents' ? 'Pages' : 'Scroll'}</button>
-                ))}
-              </div>
+              <Choice label="Page mode" cols={2} value={mode} onChange={switchMode} options={[{ id: 'contents', label: 'Pages' }, { id: 'scroll', label: 'Scroll' }]} />
             ),
           },
         }}

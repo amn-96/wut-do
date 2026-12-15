@@ -1,7 +1,7 @@
 import { type ContentService, type FetchGuideOptions, type Game, type GuideRef, type ProviderId, guideKey } from '@guide-shelf/core';
 import { useEffect, useState } from 'react';
 import { Icon } from './Icon';
-import { Empty, Notice, Segmented, useGuard } from './ui';
+import { Choice, Empty, Notice, useGuard } from './ui';
 
 interface Props { service: ContentService; onOpen: (ref: GuideRef, opts?: FetchGuideOptions) => Promise<void> }
 
@@ -45,7 +45,7 @@ export function Search({ service, onOpen }: Props) {
   return (
     <main className={`screen search${guides ? ' has-guides' : ''}`}>
       <form className="search-bar" onSubmit={(e) => { e.preventDefault(); (document.activeElement as HTMLElement).blur(); search(); }}>
-        <Segmented label="Source" value={pid} options={sources.map((s) => ({ id: s.id, label: s.name }))} onChange={setPid} />
+        <Choice label="Source" value={pid} cols={sources.length} options={sources.map((s) => ({ id: s.id, label: s.name }))} onChange={setPid} />
         <div className="field">
           <Icon name="search" />
           <input autoFocus type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search games" aria-label="Search games" />

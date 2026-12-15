@@ -4,7 +4,7 @@ import { Icon } from './Icon';
 import { type ContentsEntry, ContentsList } from './Sheet';
 import type { Position } from './position';
 import { FONT_MAX, FONT_MIN, type Settings } from './settings';
-import { Segmented } from './ui';
+import { Choice, Field, READER_BGS, Toggle } from './ui';
 
 /** What the reader owns: settings it can change and the bookmarks of the open guide. */
 export interface PanelProps {
@@ -23,7 +23,7 @@ export interface PanelExtras {
   rewrap?: { on: boolean; toggle: () => void };
 }
 
-const TABS = [{ id: 'display', label: 'Display', icon: 'tune' }, { id: 'contents', label: 'Contents', icon: 'list' }, { id: 'bookmarks', label: 'Bookmarks', icon: 'bookmark' }] as const;
+const TABS = [{ id: 'display', label: 'Display' }, { id: 'contents', label: 'Contents' }, { id: 'bookmarks', label: 'Bookmarks' }] as const;
 
 /**
  * Side options panel: display options, contents, bookmarks. Mounted on the left or right edge and overlays the text
@@ -37,49 +37,37 @@ export function ReaderPanel({ panel, contents, rewrap, shown, onClose, onUse }: 
   const font = (size: number) => set({ fontSize: Math.min(FONT_MAX, Math.max(FONT_MIN, size)) });
 
   return (
-    <aside className={`panel ${settings.panelSide}${shown ? ' shown' : ''}`} inert={!shown} aria-label="Reader options" onPointerDownCapture={onUse} onInputCapture={onUse}>
-      <header>
-        <div className="tabs" role="tablist">
-          {tabs.map((t) => (
-            <button key={t.id} role="tab" aria-label={t.label} aria-selected={t.id === active} className={t.id === active ? 'on' : ''} onClick={() => setTab(t.id)}>
-              <Icon name={t.icon} /><span>{t.id === 'bookmarks' && bookmarks.length > 0 ? `${t.label} ${bookmarks.length}` : t.label}</span>
-            </button>
-          ))}
-        </div>
-        <button className="icon-btn" aria-label="Close panel" onClick={onClose}><Icon name="close" /></button>
+    <>
+    <div className={`panel-scrim${shown ? ' shown' : ''}`} onClick={onClose} />
+    <aside className={`panel glass ${settings.panelSide}${shown ? ' shown' : ''}`} inert={!shown} aria-label="Reader options" onPointerDownCapture={onUse} onInputCapture={onUse}>
+      <header className="tabs" role="tablist">
+        {tabs.map((t) => (
+          <button key={t.id} role="tab" aria-selected={t.id === active} className={t.id === active ? 'on' : ''} onClick={() => setTab(t.id)}>
+            {t.id === 'bookmarks' && bookmarks.length > 0 ? `${t.label} ${bookmarks.length}` : t.label}
+          </button>
+        ))}
       </header>
       <div className="panel-body">
         {active === 'display' && (
           <>
+            <Field label="Background"><Choice label="Background" value={settings.readerTheme} onChange={(readerTheme) => set({ readerTheme })} options={[...READER_BGS]} /></Field>
             {kind !== 'image' && (
-              <div className="opt">
-                <label>Text size <small>{settings.fontSize}px</small></label>
-                <div className="size-row">
-                  <button className="icon-btn" onClick={() => font(settings.fontSize - 1)} disabled={settings.fontSize <= FONT_MIN} aria-label="Smaller text"><Icon name="text_decrease" /></button>
-                  <input type="range" min={FONT_MIN} max={FONT_MAX} value={settings.fontSize} onChange={(e) => font(Number(e.target.value))} aria-label="Text size" />
-                  <button className="icon-btn" onClick={() => font(settings.fontSize + 1)} disabled={settings.fontSize >= FONT_MAX} aria-label="Larger text"><Icon name="text_increase" /></button>
+              <Field label="Text size">
+                <div className="stepper">
+                  <button className="step" onClick={() => font(settings.fontSize - 1)} disabled={settings.fontSize <= FONT_MIN} aria-label="Smaller text">A</button>
+                  <span className="value">{settings.fontSize}<small>px</small></span>
+                  <button className="step big" onClick={() => font(settings.fontSize + 1)} disabled={settings.fontSize >= FONT_MAX} aria-label="Larger text">A</button>
                 </div>
-              </div>
+              </Field>
             )}
-            {rewrap && (
-              <div className="opt row-opt">
-                <label title="Join hard-wrapped lines into paragraphs. Can misjudge tables; off shows the guide exactly as written.">Rewrap text</label>
-                <input type="checkbox" role="switch" className="switch" checked={rewrap.on} onChange={rewrap.toggle} aria-label="Rewrap text" />
-              </div>
-            )}
-            <div className="opt">
-              <label>Background</label>
-              <Segmented label="Background" value={settings.readerTheme} onChange={(readerTheme) => set({ readerTheme })} options={[{ id: 'paper', label: 'Paper' }, { id: 'grey', label: 'Grey' }, { id: 'oled', label: 'OLED Black' }]} />
-            </div>
-            <div className="opt">
-              <label>Brightness <small>{settings.brightness === null ? 'system' : `${Math.round(settings.brightness * 100)}%`}</small></label>
-              <div className="size-row">
+            <Field label="Brightness">
+              <div className="slider-row">
                 <Icon name="brightness_low" />
                 <input type="range" min={0.02} max={1} step={0.01} value={settings.brightness ?? 1} onChange={(e) => set({ brightness: Number(e.target.value) })} aria-label="Brightness" />
-                <Icon name="brightness_high" />
-                <button className={`text${settings.brightness === null ? ' on' : ''}`} aria-pressed={settings.brightness === null} onClick={() => set({ brightness: null })}>System</button>
+                <button className={`chip-btn${settings.brightness === null ? ' on' : ''}`} aria-pressed={settings.brightness === null} onClick={() => set({ brightness: null })}>{settings.brightness === null ? 'System' : `${Math.round(settings.brightness * 100)}%`}</button>
               </div>
-            </div>
+            </Field>
+            {rewrap && <Toggle label="Rewrap text" checked={rewrap.on} onChange={rewrap.toggle} />}
           </>
         )}
         {active === 'contents' && contents && (
@@ -103,5 +91,6 @@ export function ReaderPanel({ panel, contents, rewrap, shown, onClose, onUse }: 
         )}
       </div>
     </aside>
+    </>
   );
 }

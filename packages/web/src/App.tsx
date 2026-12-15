@@ -54,8 +54,8 @@ export function App() {
       {open && <Reader service={service} doc={open.doc} saved={open.saved} title={open.ref.title} guideKey={guideKey(open.ref)} settings={settings} setSettings={setSettings} onBack={closeGuide} />}
       <div className="shell" hidden={!!open}>
         <Home service={service} active={view === 'home'} onOpenGuide={openGuide} onAdd={() => go('add')} onSettings={() => go('settings')} />
-        {view === 'add' && <><TopBar title="Add game" onBack={() => go('home')} /><Search service={service} onOpen={openGuide} /></>}
-        {view === 'settings' && <><TopBar title="Settings" onBack={() => go('home')} /><SettingsPane service={service} settings={settings} setSettings={setSettings} /></>}
+        {view === 'add' && <><TopBar title="Add Game" onBack={() => go('home')} /><Search service={service} onOpen={openGuide} /></>}
+        {view === 'settings' && <SettingsPane service={service} settings={settings} setSettings={setSettings} onBack={() => go('home')} />}
       </div>
       <IdleDim seconds={settings.dimSec} />
     </>

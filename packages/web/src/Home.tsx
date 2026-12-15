@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { GameMenu, fmt } from './GameMenu';
 import { Icon } from './Icon';
 import { type Position, useLocalUrls } from './position';
-import { Empty, Notice, Switch } from './ui';
+import { Empty, Notice } from './ui';
 
 const WARN_AT = 0.8; // of the browser's storage quota
 
@@ -26,14 +26,15 @@ function useStorage(deps: unknown) {
 }
 
 function GameTile({ game, artUrl, onOpen, onMenu }: { game: LibraryGame; artUrl?: string; onOpen: () => void; onMenu: () => void }) {
+  const n = game.guides.length;
   return (
     <div className={`tile${artUrl ? '' : ' blank'}${game.finished ? ' finished' : ''}`} onContextMenu={(e) => { e.preventDefault(); onMenu(); }}>
       <button className="tile-main" onClick={onOpen} aria-label={`Open ${game.title}`}>
-        {artUrl && <img src={artUrl} alt="" draggable={false} />}
-        <span className="name">{game.title}</span>
+        <span className="art">{artUrl ? <img src={artUrl} alt="" draggable={false} /> : <span className="name">{game.title}</span>}</span>
+        <span className="meta"><b>{game.title}</b><small>{game.finished ? 'Finished' : `${n} guide${n === 1 ? '' : 's'}`}</small></span>
       </button>
       {game.pinned && <span className="badge-pin" title="Pinned"><Icon name="push_pin" /></span>}
-      {game.finished && <span className="badge-done" title="Finished"><Icon name="check_circle" /></span>}
+      {game.finished && <span className="badge-done" title="Finished"><Icon name="check" /></span>}
       <button className="more" onClick={onMenu} aria-label={`${game.title} menu`}><Icon name="more_vert" /></button>
     </div>
   );
@@ -54,6 +55,7 @@ export function Home({ service, active, onOpenGuide, onAdd, onSettings }: {
   const [all, setAll] = useState<LibraryGame[] | null>(null);
   const [filter, setFilter] = useState('');
   const [hideFinished, setHideFinished] = useState(false);
+  const [filtering, setFiltering] = useState(false);
   const [menuKey, setMenuKey] = useState<string | null>(null);
   const [err, setErr] = useState('');
   const reload = useCallback(() => { service.libraryGames().then(setAll); }, [service]);
@@ -86,37 +88,43 @@ export function Home({ service, active, onOpenGuide, onAdd, onSettings }: {
   const menuGame = all?.find((g) => g.key === menuKey);
 
   return (
-    <main className="screen home" hidden={!active}>
-      <header className="home-bar drift">
-        <h1>Guide Shelf</h1>
-        {all && all.length > 0 && (
+    <main className="home" hidden={!active}>
+      <header className="app-bar glass drift">
+        {filtering ? (
+          <div className="field">
+            <Icon name="search" />
+            <input autoFocus type="search" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter games" aria-label="Filter games" />
+            <button className="icon-btn" onClick={() => { setFilter(''); setFiltering(false); }} aria-label="Close filter"><Icon name="close" /></button>
+          </div>
+        ) : (
           <>
-            <div className="field">
-              <Icon name="search" />
-              <input type="search" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter games" aria-label="Filter games" />
-            </div>
-            <label className="switch-label"><Switch checked={hideFinished} onChange={setHideFinished} label="Hide finished" />Hide finished</label>
+            <Icon name="menu_book" />
+            <h1>Game Guide Duo</h1>
+            {all && all.length > 0 && <span className="sub">{guides.length} guide{guides.length === 1 ? '' : 's'}</span>}
+            <span className="spacer" />
+            {all && all.length > 0 && <button className="icon-btn" onClick={() => setFiltering(true)} aria-label="Filter games"><Icon name="search" /></button>}
+            {all && all.length > 0 && <button className={`icon-btn${hideFinished ? ' on' : ''}`} aria-pressed={hideFinished} onClick={() => setHideFinished(!hideFinished)} aria-label="Hide finished"><Icon name="visibility_off" /></button>}
           </>
         )}
         <button className="icon-btn" onClick={onSettings} aria-label="Settings"><Icon name="settings" /></button>
       </header>
-      {all && all.length > 0 && (
-        <>
-          <p className="row-meta">
-            {guides.length} guide{guides.length === 1 ? '' : 's'}, {fmt(guides.reduce((n, g) => n + g.bytes, 0))}
-            {storage && storage.quota > 0 && <> · {fmt(storage.usage)} of {fmt(storage.quota)} ({Math.round(pct * 100)}%)</>}
-            {storage?.persisted === false && <> · not protected from automatic clearing</>}
-          </p>
-          {storage && storage.quota > 0 && <div className={`meter${pct >= WARN_AT ? ' warn' : ''}`}><div style={{ width: `${Math.max(1, pct * 100)}%` }} /></div>}
-          {pct >= WARN_AT && <div className="notice warn"><Icon name="warning" /><div><b>Storage is over {Math.round(WARN_AT * 100)}% full.</b> Nothing is deleted automatically; free space from a game's menu.</div></div>}
-        </>
-      )}
       <Notice err={err} />
-      {all?.length === 0 && <Empty icon="menu_book" title="No games yet">Tap Add Game to find a guide. It is saved here for offline reading.</Empty>}
+      {all?.length === 0 && <Empty icon="menu_book" title="No games yet">Tap Add Game to find a guide.</Empty>}
       {all && all.length > 0 && games.length === 0 && <Empty icon="filter_list_off" title="No saved games match" />}
       <div className="grid">
         {games.map((g) => <GameTile key={g.key} game={g} artUrl={artUrls.get(g.key)} onOpen={() => open(resumeGuide(g))} onMenu={() => setMenuKey(g.key)} />)}
       </div>
+      {all && all.length > 0 && (
+        <footer className="storage">
+          {pct >= WARN_AT && <div className="notice warn"><Icon name="warning" /><div><b>Storage is over {Math.round(WARN_AT * 100)}% full.</b> Free space from a game's menu.</div></div>}
+          <p className="row-meta">
+            {fmt(guides.reduce((n, g) => n + g.bytes, 0))} saved
+            {storage && storage.quota > 0 && <> · {fmt(storage.usage)} of {fmt(storage.quota)} used</>}
+            {storage?.persisted === false && <> · not protected from automatic clearing</>}
+          </p>
+          {storage && storage.quota > 0 && <div className={`meter${pct >= WARN_AT ? ' warn' : ''}`}><div style={{ width: `${Math.max(1, pct * 100)}%` }} /></div>}
+        </footer>
+      )}
       <button className="fab drift" onClick={onAdd}><Icon name="add" />Add Game</button>
       {menuGame && <GameMenu game={menuGame} service={service} onOpen={open} onChanged={reload} onClose={() => setMenuKey(null)} />}
     </main>

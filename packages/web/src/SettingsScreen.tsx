@@ -4,102 +4,113 @@ import { type ReactNode, useRef, useState } from 'react';
 import { exportBackup, importBackup } from './backupFile';
 import { fetchLog } from './deviceHttp';
 import { Icon } from './Icon';
-import { DEFAULT_FONT, FONT_MAX, FONT_MIN, SEED_HUES, type Settings, normalizeServerUrl } from './settings';
-import { Segmented, Switch } from './ui';
+import { PALETTES, type PaletteId, swatch } from './palette';
+import { Sheet } from './Sheet';
+import { FONT_MAX, FONT_MIN, type Settings, normalizeServerUrl } from './settings';
+import { useSystemAccent } from './theme';
+import { Choice, Field, READER_BGS, Toggle, TopBar } from './ui';
 
-const Row = ({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) => (
-  <div className="setting"><div><b>{title}</b>{hint && <small>{hint}</small>}</div>{children}</div>
-);
-
-const Section = ({ title, children }: { title: string; children: ReactNode }) => <section><h2>{title}</h2>{children}</section>;
-
-export function SettingsPane({ service, settings, setSettings }: { service: ContentService; settings: Settings; setSettings: (s: Settings) => void }) {
+const Card = ({ title, children }: { title: string; children: ReactNode }) => <section className="card"><h2>{title}</h2>{children}</section>;
+export function SettingsPane({ service, settings, setSettings, onBack }: { service: ContentService; settings: Settings; setSettings: (s: Settings) => void; onBack: () => void }) {
+  const [connection, setConnection] = useState(false);
   const [backupMsg, setBackupMsg] = useState('');
-  const [serverMsg, setServerMsg] = useState('');
-  const testServer = async () => {
-    setServerMsg('Testing...');
-    try {
-      const res = await fetch(`${normalizeServerUrl(settings.serverUrl)}/api/v1/health`, { headers: { authorization: `Bearer ${settings.serverApiKey}` } });
-      setServerMsg({ 200: 'Connected.', 401: 'Server reached, but the API key was rejected.', 429: 'Too many failed attempts from this network; wait 10 minutes.' }[res.status] ?? `Server answered ${res.status}.`);
-    } catch {
-      setServerMsg("Can't reach the server. Check the URL and network.");
-    }
-  };
   const picker = useRef<HTMLInputElement>(null);
-  const backup = async (fn: () => Promise<string>) => { try { setBackupMsg(await fn()); } catch (e) { setBackupMsg(`Failed: ${(e as Error).message}`); } };
+  const accent = useSystemAccent();
   const set = (patch: Partial<Settings>) => setSettings({ ...settings, ...patch });
-  const field = (label: string, value: string, on: (v: string) => void, { type = 'text', url = false, onBlur }: { type?: string; url?: boolean; onBlur?: () => void } = {}) => (
-    <label className="outlined">{label}<input type={type} value={value} onChange={(e) => on(e.target.value)} onBlur={onBlur} autoCapitalize="off" autoCorrect="off" spellCheck={false} inputMode={url ? 'url' : undefined} /></label>
-  );
+  const backup = async (fn: () => Promise<string>) => { try { setBackupMsg(await fn()); } catch (e) { setBackupMsg(`Failed: ${(e as Error).message}`); } };
+  const palettes = (group: string) => (Object.keys(PALETTES) as PaletteId[]).filter((id) => PALETTES[id].group === group).map((id) => ({ id, label: PALETTES[id].name, swatch: swatch(id, accent) }));
+  const fixedMode = 'fixed' in PALETTES[settings.palette];
   const seconds = (key: 'chromeHideSec' | 'dimSec', label: string, choices: Array<[number, string]>) => (
-    <Row title={label}><Segmented label={label} value={String(settings[key])} onChange={(v) => set({ [key]: Number(v) })} options={choices.map(([n, text]) => ({ id: String(n), label: text }))} /></Row>
+    <Field label={label}><Choice label={label} cols={choices.length} value={String(settings[key])} onChange={(v) => set({ [key]: Number(v) })} options={choices.map(([n, text]) => ({ id: String(n), label: text }))} /></Field>
   );
+
   return (
-    <main className="screen settings">
-      <Section title="Reading">
-        <Row title="Text size" hint={`${settings.fontSize}px (default ${DEFAULT_FONT})`}>
-          <input type="range" min={FONT_MIN} max={FONT_MAX} value={settings.fontSize} onChange={(e) => set({ fontSize: Number(e.target.value) })} aria-label="Text size" />
-        </Row>
-        <pre className="preview" style={{ fontSize: settings.fontSize }}>{'+--------+\n| Chrono |\n+--------+'}</pre>
-        <Row title="Reader theme"><Segmented label="Reader theme" value={settings.readerTheme} onChange={(readerTheme) => set({ readerTheme })} options={[{ id: 'paper', label: 'Paper' }, { id: 'grey', label: 'Grey' }, { id: 'oled', label: 'OLED Black' }]} /></Row>
-        <Row title="Reader bar"><Segmented label="Reader bar" value={settings.readerBar} onChange={(readerBar) => set({ readerBar })} options={[{ id: 'auto', label: 'Auto-hide' }, { id: 'always', label: 'Always' }, { id: 'hide', label: 'Hidden' }]} /></Row>
-        <Row title="Options panel side" hint="The reader's options panel sits next to the thumbs"><Segmented label="Options panel side" value={settings.panelSide} onChange={(panelSide) => set({ panelSide })} options={[{ id: 'left', label: 'Left' }, { id: 'right', label: 'Right' }]} /></Row>
-        <Row title="Multi-page guides"><Segmented label="Multi-page guides" value={settings.pageMode} onChange={(pageMode) => set({ pageMode })} options={[{ id: 'contents', label: 'Contents' }, { id: 'scroll', label: 'One scroll' }]} /></Row>
-        <Row title="Reduce motion"><Switch checked={settings.reduceMotion} onChange={(reduceMotion) => set({ reduceMotion })} label="Reduce motion" /></Row>
-      </Section>
-      <Section title="Screen protection (OLED)">
-        {seconds('chromeHideSec', 'Hide reader controls after', [[0, 'Never'], [5, '5 s'], [10, '10 s'], [30, '30 s']])}
-        {seconds('dimSec', 'Dim the screen after', [[0, 'Never'], [30, '30 s'], [60, '1 min'], [120, '2 min'], [300, '5 min']])}
-        <p className="note">Any touch or key restores the screen. Home buttons also drift a few pixels every minute.</p>
-      </Section>
-      <Section title="Theme">
-        <Row title="Mode"><Segmented label="Theme" value={settings.theme} onChange={(theme) => set({ theme })} options={[{ id: 'dark', label: 'Dark' }, { id: 'light', label: 'Light' }, { id: 'system', label: 'System' }]} /></Row>
-        <Row title="Color">
-          <div className="seeds" role="group" aria-label="Color">
-            <button className="chip" disabled title="Needs the Android 12+ wallpaper palette plugin"><Icon name="palette" />Dynamic (Android 12+)</button>
-            {(Object.keys(SEED_HUES) as Array<Settings['seed']>).map((seed) => (
-              <button key={seed} className={`chip seed${seed === settings.seed ? ' on' : ''}`} aria-pressed={seed === settings.seed} onClick={() => set({ seed })}>
-                <span className="dot" style={{ background: `hsl(${SEED_HUES[seed] ?? 40} 70% 60%)` }} />{seed}
-              </button>
-            ))}
+    <>
+      <TopBar title="Settings" onBack={onBack}>
+        <button className="icon-btn" onClick={() => setConnection(true)} aria-label="Connection"><Icon name="wifi" /></button>
+      </TopBar>
+      <main className="screen settings">
+        <Card title="Appearance">
+          <Field label="Theme">
+            <div className={fixedMode ? 'disabled' : ''}><Choice label="Theme" cols={3} value={fixedMode ? ('' as Settings['theme']) : settings.theme} onChange={(theme) => set({ theme })} options={[{ id: 'light', label: 'Light', icon: 'light_mode' }, { id: 'dark', label: 'Dark', icon: 'dark_mode' }, { id: 'system', label: 'System', icon: 'brightness_auto' }]} /></div>
+          </Field>
+          <div className="cols3">
+            <Field label="Color"><Choice label="Material You" value={settings.palette} onChange={(palette) => set({ palette })} options={palettes('dynamic')} /></Field>
+            <Field label="Pastel"><Choice label="Pastel" value={settings.palette} onChange={(palette) => set({ palette })} options={palettes('pastel')} /></Field>
+            <Field label="Monochrome"><Choice label="Monochrome" value={settings.palette} onChange={(palette) => set({ palette })} options={palettes('mono')} /></Field>
           </div>
-        </Row>
-      </Section>
-      <Section title="Library">
-        <Row title="Backup" hint="Games with their guides, images, bookmarks and position; never settings or keys. Import merges into what is here.">
-          <div className="seeds">
+          <Field label="Reader background"><Choice label="Reader background" cols={3} value={settings.readerTheme} onChange={(readerTheme) => set({ readerTheme })} options={[...READER_BGS]} /></Field>
+        </Card>
+        <Card title="Performance">
+          <Toggle label="Low Performance Mode" checked={settings.lowPerf} onChange={(lowPerf) => set({ lowPerf })} />
+          <Toggle label="Reduce motion" checked={settings.reduceMotion} onChange={(reduceMotion) => set({ reduceMotion })} />
+        </Card>
+        <Card title="Reading">
+          <Field label="Text size">
+            <div className="stepper">
+              <button className="step" onClick={() => set({ fontSize: Math.max(FONT_MIN, settings.fontSize - 1) })} aria-label="Smaller text">A</button>
+              <span className="value">{settings.fontSize}<small>px</small></span>
+              <button className="step big" onClick={() => set({ fontSize: Math.min(FONT_MAX, settings.fontSize + 1) })} aria-label="Larger text">A</button>
+            </div>
+          </Field>
+          <Field label="Reader bar"><Choice label="Reader bar" cols={3} value={settings.readerBar} onChange={(readerBar) => set({ readerBar })} options={[{ id: 'auto', label: 'Auto-hide' }, { id: 'always', label: 'Always' }, { id: 'hide', label: 'Hidden' }]} /></Field>
+          <div className="cols2">
+            <Field label="Options panel side"><Choice label="Options panel side" cols={2} value={settings.panelSide} onChange={(panelSide) => set({ panelSide })} options={[{ id: 'left', label: 'Left', icon: 'dock_to_right' }, { id: 'right', label: 'Right', icon: 'dock_to_left' }]} /></Field>
+            <Field label="Multi-page guides"><Choice label="Multi-page guides" cols={2} value={settings.pageMode} onChange={(pageMode) => set({ pageMode })} options={[{ id: 'contents', label: 'Pages' }, { id: 'scroll', label: 'Scroll' }]} /></Field>
+          </div>
+        </Card>
+        <Card title="Screen protection">
+          {seconds('chromeHideSec', 'Hide controls after', [[0, 'Never'], [5, '5 s'], [10, '10 s'], [30, '30 s']])}
+          {seconds('dimSec', 'Dim screen after', [[0, 'Never'], [30, '30 s'], [60, '1 min'], [120, '2 min'], [300, '5 min']])}
+        </Card>
+        <Card title="Library">
+          <div className="actions">
             <button className="tonal" onClick={() => backup(async () => { await exportBackup(service); return 'Exported.'; })}><Icon name="download" />Export</button>
             <button className="tonal" onClick={() => picker.current?.click()}><Icon name="upload" />Import</button>
+            <button className="text danger" onClick={() => { if (confirm('Delete all saved guides?')) service.clearLibrary(); }}><Icon name="delete" />Delete all</button>
           </div>
           <input ref={picker} type="file" accept=".json,application/json" hidden onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) backup(async () => `Imported ${await importBackup(service, file)} game(s).`); }} />
-        </Row>
-        {backupMsg && <p className="note" role="status">{backupMsg}</p>}
-        <Row title="Saved guides" hint="Removes every guide, image and bookmark saved on this device">
-          <button className="text danger" onClick={() => { if (confirm('Delete all saved guides?')) service.clearLibrary(); }}>Delete all</button>
-        </Row>
-      </Section>
-      <Section title="Sources and server">
+          {backupMsg && <p className="note" role="status">{backupMsg}</p>}
+        </Card>
+      </main>
+      {connection && <ConnectionSheet settings={settings} set={set} onClose={() => setConnection(false)} />}
+    </>
+  );
+}
+
+function ConnectionSheet({ settings, set, onClose }: { settings: Settings; set: (patch: Partial<Settings>) => void; onClose: () => void }) {
+  const [msg, setMsg] = useState('');
+  const [showKey, setShowKey] = useState(false);
+  const test = async () => {
+    setMsg('Testing...');
+    try {
+      const res = await fetch(`${normalizeServerUrl(settings.serverUrl)}/api/v1/health`, { headers: { authorization: `Bearer ${settings.serverApiKey}` } });
+      setMsg({ 200: 'Connected.', 401: 'Server reached, but the API key was rejected.', 429: 'Too many failed attempts from this network; wait 10 minutes.' }[res.status] ?? `Server answered ${res.status}.`);
+    } catch {
+      setMsg("Can't reach the server.");
+    }
+  };
+  return (
+    <Sheet title="Connection" onClose={onClose}>
+      <div className="connection">
+        <Field label="Server URL">
+          <input className="input" value={settings.serverUrl} onChange={(e) => set({ serverUrl: e.target.value })} onBlur={() => set({ serverUrl: normalizeServerUrl(settings.serverUrl) })} inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+        </Field>
+        <Field label="API key">
+          <div className="input with-btn">
+            <input type={showKey ? 'text' : 'password'} value={settings.serverApiKey} onChange={(e) => set({ serverApiKey: e.target.value.trim() })} autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+            <button className="icon-btn" onClick={() => setShowKey(!showKey)} aria-label={showKey ? 'Hide key' : 'Show key'}><Icon name={showKey ? 'visibility_off' : 'visibility'} /></button>
+          </div>
+        </Field>
         {Capacitor.isNativePlatform() && (
-          <Row title="Fetch mode" hint="On device reads the sites directly; the server is only a fallback, and only when a URL is set">
-            <Segmented label="Fetch mode" value={settings.fetchMode} onChange={(fetchMode) => set({ fetchMode })} options={[{ id: 'device', label: 'On device' }, { id: 'server', label: 'Server only' }]} />
-          </Row>
+          <Field label="Fetch mode"><Choice label="Fetch mode" cols={2} value={settings.fetchMode} onChange={(fetchMode) => set({ fetchMode })} options={[{ id: 'device', label: 'On device', icon: 'smartphone' }, { id: 'server', label: 'Server only', icon: 'dns' }]} /></Field>
         )}
-        {field('Server URL (optional)', settings.serverUrl, (serverUrl) => set({ serverUrl }), { url: true, onBlur: () => set({ serverUrl: normalizeServerUrl(settings.serverUrl) }) })}
-        {field('Server API key', settings.serverApiKey, (serverApiKey) => set({ serverApiKey: serverApiKey.trim() }), { type: 'password' })}
-        <Row title="Connection"><button className="tonal" disabled={!settings.serverUrl} onClick={testServer}><Icon name="wifi" />Test connection</button></Row>
-        {serverMsg && <p className="note" role="status">{serverMsg}</p>}
-      </Section>
-      <details className="section">
-        <summary><h2>Integrations (not wired up yet)</h2></summary>
-        {field('AI base URL', settings.ai.baseUrl, (baseUrl) => set({ ai: { ...settings.ai, baseUrl } }), { url: true })}
-        {field('AI API key (optional)', settings.ai.apiKey, (apiKey) => set({ ai: { ...settings.ai, apiKey } }), { type: 'password' })}
-        {field('AI model', settings.ai.model, (model) => set({ ai: { ...settings.ai, model } }))}
-        {field('RetroAchievements username', settings.ra.username, (username) => set({ ra: { ...settings.ra, username } }))}
-        {field('RetroAchievements Web API key', settings.ra.apiKey, (apiKey) => set({ ra: { ...settings.ra, apiKey } }), { type: 'password' })}
-        <p className="note">Stored in localStorage for now. The Android build should move keys to the Keystore (docs/ARCHITECTURE.md).</p>
-      </details>
-      {Capacitor.isNativePlatform() && <details className="section"><summary><h2>Fetch log</h2></summary><pre className="note">{fetchLog.join('\n') || 'Nothing fetched yet.'}</pre></details>}
-      <Section title="About"><p className="note">Guide Shelf. Guides are fetched on this device (or through the server above) and saved on this device.</p></Section>
-    </main>
+        <div className="actions">
+          <button className="filled" disabled={!settings.serverUrl} onClick={test}><Icon name="network_check" />Test connection</button>
+          {msg && <span className="note" role="status">{msg}</span>}
+        </div>
+        {Capacitor.isNativePlatform() && <details><summary>Fetch log</summary><pre className="note">{fetchLog.join('\n') || 'Nothing fetched yet.'}</pre></details>}
+      </div>
+    </Sheet>
   );
 }

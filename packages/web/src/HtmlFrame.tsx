@@ -161,7 +161,7 @@ export function HtmlFrame({ html, fontSize, onLink, onReady, frameRef }: {
         if (figure && !figure.closest('a[href]') && figure.naturalWidth >= MIN_ZOOMABLE_PX) { setZoomed({ src: figure.currentSrc || figure.src, alt: figure.alt }); return; }
         const a = target?.closest?.('a[href]');
         const href = a?.getAttribute('href');
-        if (!href) { window.dispatchEvent(new CustomEvent(TAP_EVENT, { detail: e.clientX / (d.defaultView?.innerWidth || 1) })); return; }
+        if (!href) { window.dispatchEvent(new Event(TAP_EVENT)); return; }
         if (href.startsWith('#')) { e.preventDefault(); scrollToInFrame(frame, findAnchor(d, href.slice(1))); return; }
         if (onLinkRef.current?.(href)) e.preventDefault();
       });

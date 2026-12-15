@@ -17,10 +17,17 @@ export const Empty = ({ icon, title, children }: { icon: string; title: string; 
   <div className="empty"><Icon name={icon} /><h2>{title}</h2><p>{children}</p></div>
 );
 
-export function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: Array<{ id: T; label: string }>; onChange: (v: T) => void; label: string }) {
+export interface Option<T> { id: T; label: string; icon?: string; swatch?: string }
+
+/** The one single-choice control: a list of radio rows, optionally laid out in `cols` columns. */
+export function Choice<T extends string>({ value, options, onChange, label, cols = 1 }: { value: T; options: Array<Option<T>>; onChange: (v: T) => void; label: string; cols?: number }) {
   return (
-    <div className="seg" role="group" aria-label={label}>
-      {options.map((o) => <button key={o.id} type="button" className={o.id === value ? 'on' : ''} aria-pressed={o.id === value} onClick={() => onChange(o.id)}>{o.id === value && <Icon name="check" />}{o.label}</button>)}
+    <div className="choice" role="radiogroup" aria-label={label} style={cols > 1 ? { gridTemplateColumns: `repeat(${cols}, 1fr)` } : undefined}>
+      {options.map((o) => (
+        <button key={o.id} type="button" role="radio" aria-checked={o.id === value} className={o.id === value ? 'on' : ''} onClick={() => onChange(o.id)}>
+          {o.swatch && <i className="swatch" style={{ background: o.swatch }} />}{o.icon && <Icon name={o.icon} />}{o.label}
+        </button>
+      ))}
     </div>
   );
 }
@@ -29,6 +36,13 @@ export const Switch = ({ checked, onChange, label }: { checked: boolean; onChang
   <input type="checkbox" role="switch" className="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-label={label} />
 );
 
-export const TopBar = ({ title, onBack }: { title: string; onBack: () => void }) => (
-  <header className="top-bar"><button className="icon-btn" onClick={onBack} aria-label="Back"><Icon name="arrow_back" /></button><h1>{title}</h1></header>
+export const TopBar = ({ title, onBack, children }: { title: string; onBack: () => void; children?: ReactNode }) => (
+  <header className="top-bar glass"><button className="icon-btn" onClick={onBack} aria-label="Back"><Icon name="arrow_back" /></button><h1>{title}</h1>{children}</header>
 );
+
+export const Field = ({ label, children }: { label: string; children: ReactNode }) => <div className="setting-field"><div className="label">{label}</div>{children}</div>;
+export const Toggle = ({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) => (
+  <label className="toggle-row">{label}<Switch checked={checked} onChange={onChange} label={label} /></label>
+);
+/** Reader backgrounds are fixed neutrals, independent of the app palette (theme.css `--reader-*`). */
+export const READER_BGS = [{ id: 'paper', label: 'Paper', swatch: '#f2f2ee' }, { id: 'grey', label: 'Grey', swatch: '#2d2f33' }, { id: 'oled', label: 'OLED', swatch: '#000' }] as const;

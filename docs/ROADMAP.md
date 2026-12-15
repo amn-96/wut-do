@@ -75,6 +75,10 @@ Hand-rolled CSS stays for now.
    - The reader top bar is out of step with the rest of the app. Tapping the text should toggle it, like a media player.
    - Reader scrollbar: when chapters are detected, holding the scrollbar drags between chapters.
    - Try alternate glyphs for the reader's side-panel button.
+   **Status (2026-12-14):** blend style built (`docs/DESIGN.md` 3, `docs/mockups/blend.html`): M3 roles from material-color-utilities,
+   Material You via `DynamicColorPlugin`, pastels and monochromes, glass bars/panel, Low Performance Mode, radio rows everywhere, fixed
+   home bar, settings reordered with Connection behind the wifi icon, tap toggles the reader bar, `view_sidebar`. Renamed Game Guide Duo
+   (working title; app id unchanged). Not done: chapter scrub on the scrollbar; home-bar hairline variant to compare on device.
 6. **Architecture decision (flagged)**: leaning toward a Flutter port for a native feel (M3, smooth lists, D-pad focus). Gate before any
    porting: (1) the Capacitor app works end to end on device, (2) strong functional tests in core (providers on real fixtures, text
    reader logic, data model, backup, fetch fallback) that act as the port's spec, (3) profiling numbers from phase 5. HTML guides and
