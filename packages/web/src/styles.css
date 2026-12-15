@@ -187,10 +187,6 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 .panel .tonal { margin-bottom: var(--space-2); }
 .size-row { display: flex; align-items: center; gap: var(--space-1); }
 .size-row input { flex: 1; min-width: 0; accent-color: var(--accent); }
-.reader.pin-left { padding-left: var(--panel-w); }
-.reader.pin-right { padding-right: var(--panel-w); }
-.reader.pin-left .reader-bar { left: var(--panel-w); }
-.reader.pin-right .reader-bar { right: var(--panel-w); }
 
 .txt-raw { padding: 4px 12px; font-family: var(--font-mono); font-variant-ligatures: none; white-space: pre; overflow-x: auto; line-height: var(--reader-lh-mono); }
 .chunk { content-visibility: auto; }

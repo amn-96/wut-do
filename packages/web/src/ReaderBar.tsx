@@ -16,13 +16,13 @@ export const TAP_EVENT = 'reader-tap';
 
 /**
  * The reader's chrome for text, paged and HTML guides: the header bar, the side options panel and the progress hairline. All of it
- * overlays the content (never pushes it, except a pinned panel, which reserves its side). The header slides away while scrolling down
- * and returns on scroll up or a center tap; the panel closes on scroll unless pinned. After `chromeHideSec` without input everything
- * unpinned hides, so no bright element stays lit on an OLED screen.
+ * overlays the content (never pushes it). The header slides away while scrolling down
+ * and returns on scroll up or a center tap; the panel closes on scroll. After `chromeHideSec` without input everything
+ * hides, so no bright element stays lit on an OLED screen.
  */
 export function ReaderBar({ chrome, find, extras }: { chrome: Chrome; find?: FindProps; extras?: PanelExtras }) {
   const { mode, onBack, panel } = chrome;
-  const { panelPinned: pinned, panelSide: side, chromeHideSec } = panel.settings;
+  const { chromeHideSec } = panel.settings;
   const [visible, setVisible] = useState(mode !== 'hide');
   const [finding, setFinding] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
@@ -70,9 +70,6 @@ export function ReaderBar({ chrome, find, extras }: { chrome: Chrome; find?: Fin
 
   useEffect(() => { if (idle) setPanelOpen(false); }, [idle]);
 
-  // A pinned panel takes room from the text; frames only re-measure on window resize.
-  useEffect(() => { requestAnimationFrame(() => window.dispatchEvent(new Event('resize'))); }, [pinned, side]);
-
   const latest = useRef({ finding, panelOpen, onBack, closeFind });
   latest.current = { finding, panelOpen, onBack, closeFind };
   useEffect(() => {
@@ -91,9 +88,9 @@ export function ReaderBar({ chrome, find, extras }: { chrome: Chrome; find?: Fin
       <button className="icon-btn" onClick={onBack} aria-label="Back to home"><Icon name="arrow_back" /></button>
       {finding && find ? <FindBar {...find} /> : <h1>{chrome.title}</h1>}
       {find && <button className="icon-btn" onClick={() => (finding ? closeFind() : setFinding(true))} aria-label={finding ? 'Close find' : 'Find in guide'}><Icon name={finding ? 'close' : 'search'} /></button>}
-      {!finding && !pinned && <button className="icon-btn" onClick={() => setPanelOpen(true)} aria-label="Reader options"><Icon name="tune" /></button>}
+      {!finding && <button className="icon-btn" onClick={() => setPanelOpen(true)} aria-label="Reader options"><Icon name="tune" /></button>}
     </header>
-    <ReaderPanel {...extras} panel={panel} shown={pinned || (panelOpen && !idle)} onClose={closePanel} onUse={() => { panelUsedAt.current = Date.now(); }} />
+    <ReaderPanel {...extras} panel={panel} shown={panelOpen && !idle} onClose={closePanel} onUse={() => { panelUsedAt.current = Date.now(); }} />
     <div className={`progress${idle ? ' hidden' : ''}`} ref={progress} />
     </>
   );

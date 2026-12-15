@@ -178,8 +178,17 @@ async function startSession() {
     return { readyMs: Math.round((await cdp.run('performance.now()')) - started) };
   });
   const backHome = async () => { await click('[aria-label="Back to home"]'); await sleep(800); };
-  const until = (condition) => cdp.run(`new Promise((resolve, reject) => { const t0 = performance.now(); const poll = () => (${condition} ? resolve() : performance.now() - t0 > 20000 ? reject(new Error('timed out: ' + ${JSON.stringify(condition)})) : setTimeout(poll, 20)); poll(); })`);
-  const openPanel = async () => { await tap('[aria-label="Reader options"]'); await until("document.querySelector('.panel.shown')"); await sleep(500); };
+  const until = (condition) => cdp.run(`new Promise((resolve, reject) => { const t0 = performance.now(); const poll = () => (${condition} ? resolve() : performance.now() - t0 > 90000 ? reject(new Error('timed out: ' + ${JSON.stringify(condition)})) : setTimeout(poll, 20)); poll(); })`);
+  const openPanel = async () => {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await tap('[aria-label="Reader options"]');
+      const opened = await cdp.run("new Promise((resolve) => { const t0 = performance.now(); const poll = () => (document.querySelector('.panel.shown') ? resolve(true) : performance.now() - t0 > 3000 ? resolve(false) : setTimeout(poll, 20)); poll(); })");
+      if (opened) return sleep(500);
+      sh(`input -d ${DISPLAY} tap ${Math.round(0.5 * 640 * dpr)} ${Math.round(0.5 * 480 * dpr)}`); // the bar was hidden: the center tap shows it
+      await sleep(600);
+    }
+    throw new Error('panel will not open');
+  };
   const closePanel = async () => { await tap('[aria-label="Close panel"]'); await until("!document.querySelector('.panel.shown')"); await sleep(500); };
   const panelCycle = async (times) => { for (let i = 0; i < times; i++) { await openPanel(); await closePanel(); } };
   /** Flip the rewrap switch and wait until the reader shows the requested mode. */
@@ -190,9 +199,6 @@ async function startSession() {
     await until(on ? "document.querySelector('article')" : "document.querySelector('.txt-raw')");
     await sleep(500);
     await closePanel();
-  };
-  const pinToggle = async (times) => {
-    for (let i = 0; i < times; i++) { await tap('[aria-label="Pin panel"]'); await until("document.querySelector('.panel.pinned')"); await sleep(600); await tap('[aria-label="Pin panel"]'); await until("!document.querySelector('.panel.pinned')"); await sleep(600); }
   };
   const scrollTo = (fraction) => cdp.run(`window.scrollTo(0, ${fraction} * (document.documentElement.scrollHeight - innerHeight))`);
 
@@ -205,12 +211,12 @@ async function startSession() {
     console.error(`  ${name}: ${scenarios[name].frames} frames, ${scenarios[name].janky}% janky, long tasks ${scenarios[name].longTasks}`);
   };
 
-  return { cdp, measure, record, tap, click, openGuide, backHome, swipes, panelCycle, setRewrap, scrollTo, settle, setMotion, openPanel, closePanel, pinToggle, until, scenarios };
+  return { cdp, measure, record, tap, click, openGuide, backHome, swipes, panelCycle, setRewrap, scrollTo, settle, setMotion, openPanel, closePanel, until, scenarios };
 }
 
-/** The scenarios, in an order that ends where it started: home, rewrap off, panel closed and unpinned. */
+/** The scenarios, in an order that ends where it started: home, rewrap off, panel closed. */
 async function profile(session) {
-  const { cdp, measure, record, tap, openGuide, backHome, swipes, panelCycle, setRewrap, scrollTo, settle, setMotion, openPanel, closePanel, pinToggle, until } = session;
+  const { cdp, measure, record, tap, openGuide, backHome, swipes, panelCycle, setRewrap, scrollTo, settle, setMotion, openPanel, closePanel, until } = session;
   const wait = sleep;
   const homeScrollable = await cdp.run('document.documentElement.scrollHeight - innerHeight');
   await record('home-scroll', () => measure(() => swipes(6)));
@@ -236,9 +242,6 @@ async function profile(session) {
     await record(`panel${motion ? '+motion' : ''}`, () => measure(() => panelCycle(5)));
   }
   await setMotion(false);
-  await openPanel();
-  await record('panel-pin-toggle', () => measure(() => pinToggle(2)));
-  await closePanel();
   await record('rewrap-toggle', () => measure(() => setRewrap(true)));
   await scrollTo(0.4);
   await record('scroll-rewrap', () => measure(() => swipes(10)));

@@ -18,9 +18,8 @@ export interface Settings {
   readerTheme: 'paper' | 'grey' | 'oled';
   readerBar: 'auto' | 'always' | 'hide';
   reduceMotion: boolean;
-  /** Which edge the reader options panel sits on, and whether it stays open while reading. */
+  /** Which edge the reader options panel sits on. */
   panelSide: 'left' | 'right';
-  panelPinned: boolean;
   /** Window brightness while reading, 0.02-1; null leaves the system brightness alone. */
   brightness: number | null;
   /** OLED burn-in protection: seconds without input until reader chrome hides / the screen dims. 0 = never. */
@@ -51,7 +50,6 @@ const DEFAULTS: Settings = {
   readerBar: 'auto',
   reduceMotion: false,
   panelSide: 'right',
-  panelPinned: false,
   brightness: null,
   chromeHideSec: 10,
   dimSec: 60,

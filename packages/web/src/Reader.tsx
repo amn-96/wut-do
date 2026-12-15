@@ -50,7 +50,7 @@ export function Reader({ doc, saved, title, guideKey, service, settings, setSett
   };
   const chrome: Chrome = { title, onBack, mode: settings.readerBar, panel };
   return (
-    <div className={`reader${settings.panelPinned ? ` pin-${settings.panelSide}` : ''}`}>
+    <div className="reader">
       {doc.kind === 'text' ? (
         <TextReader doc={doc} fontSize={settings.fontSize} initial={initial} reflow={saved?.reflow ?? false} onReflow={(on) => service.setReflow(guideKey, on)} onPosition={save} chrome={chrome} jump={jump} />
       ) : doc.kind === 'pages' ? (

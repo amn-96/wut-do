@@ -26,7 +26,7 @@ export interface PanelExtras {
 const TABS = [{ id: 'display', label: 'Display', icon: 'tune' }, { id: 'contents', label: 'Contents', icon: 'list' }, { id: 'bookmarks', label: 'Bookmarks', icon: 'bookmark' }] as const;
 
 /**
- * Side options panel: display options, contents, bookmarks. Mounted on the left or right edge, pinned open or shown on demand
+ * Side options panel: display options, contents, bookmarks. Mounted on the left or right edge and overlays the text
  * (ReaderBar decides when it is `shown`).
  */
 export function ReaderPanel({ panel, contents, rewrap, shown, onClose, onUse }: PanelExtras & { panel: PanelProps; shown: boolean; onClose: () => void; onUse: () => void }) {
@@ -35,10 +35,9 @@ export function ReaderPanel({ panel, contents, rewrap, shown, onClose, onUse }: 
   const tabs = TABS.filter((t) => (t.id === 'contents' ? !!contents?.entries.length : t.id === 'bookmarks' ? kind !== 'image' : true));
   const active = tabs.some((t) => t.id === tab) ? tab : 'display';
   const font = (size: number) => set({ fontSize: Math.min(FONT_MAX, Math.max(FONT_MIN, size)) });
-  const dismiss = () => { if (!settings.panelPinned) onClose(); };
 
   return (
-    <aside className={`panel ${settings.panelSide}${settings.panelPinned ? ' pinned drift' : ''}${shown ? ' shown' : ''}`} inert={!shown} aria-label="Reader options" onPointerDownCapture={onUse} onInputCapture={onUse}>
+    <aside className={`panel ${settings.panelSide}${shown ? ' shown' : ''}`} inert={!shown} aria-label="Reader options" onPointerDownCapture={onUse} onInputCapture={onUse}>
       <header>
         <div className="tabs" role="tablist">
           {tabs.map((t) => (
@@ -47,8 +46,7 @@ export function ReaderPanel({ panel, contents, rewrap, shown, onClose, onUse }: 
             </button>
           ))}
         </div>
-        <button className={`icon-btn${settings.panelPinned ? ' on' : ''}`} aria-pressed={settings.panelPinned} aria-label="Pin panel" title="Keep this panel open" onClick={() => set({ panelPinned: !settings.panelPinned })}><Icon name="push_pin" /></button>
-        {!settings.panelPinned && <button className="icon-btn" aria-label="Close panel" onClick={onClose}><Icon name="close" /></button>}
+        <button className="icon-btn" aria-label="Close panel" onClick={onClose}><Icon name="close" /></button>
       </header>
       <div className="panel-body">
         {active === 'display' && (
@@ -87,7 +85,7 @@ export function ReaderPanel({ panel, contents, rewrap, shown, onClose, onUse }: 
         {active === 'contents' && contents && (
           <>
             {contents.extra}
-            <ContentsList entries={contents.entries} current={contents.current} onPick={(i) => { contents.onPick(i); dismiss(); }} />
+            <ContentsList entries={contents.entries} current={contents.current} onPick={(i) => { contents.onPick(i); onClose(); }} />
           </>
         )}
         {active === 'bookmarks' && (
@@ -96,7 +94,7 @@ export function ReaderPanel({ panel, contents, rewrap, shown, onClose, onUse }: 
             {bookmarks.length === 0 ? <p className="note">No bookmarks yet.</p> : (
               <ul className="contents">{bookmarks.map((b) => (
                 <li key={b.id} className="bm">
-                  <button className="row" onClick={() => { panel.onJump(b.pos); dismiss(); }}>{b.label}</button>
+                  <button className="row" onClick={() => { panel.onJump(b.pos); onClose(); }}>{b.label}</button>
                   <button className="icon-btn" onClick={() => panel.onRemoveBookmark(b.id)} aria-label={`Remove bookmark ${b.label}`}><Icon name="delete" /></button>
                 </li>
               ))}</ul>
