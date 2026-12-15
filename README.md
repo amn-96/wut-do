@@ -20,7 +20,7 @@ npm run android           # build web, sync, assemble debug APK, adb install -r 
 
 The app still fetches through the server. Its page origin is `http://localhost`, so start the server with
 `HOST=0.0.0.0 CORS_ORIGIN=http://localhost` (add `CHROMIUM_PATH=...`), and set Settings > Server URL in the app to the server's LAN address
-(default `http://192.168.1.20:8787`). The Android Back button leaves the reader.
+(default `http://192.168.1.20:8787`). The Android Back button goes one level up (reader panel, reader, Add Game / Settings, home).
 
 Status: GameFAQs (TXT guides, maps, ranked search and top-3 guide picks) and Neoseeker (TXT and HTML guides, gallery maps, multi-page wiki
 walkthroughs) work end to end: search, guide list, reader (text as authored with the author's own contents list, optional rewrap; multi-page

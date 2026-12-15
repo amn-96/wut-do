@@ -15,8 +15,14 @@ Update this file when an item is done or the order changes.
 - Phase 1: per-game records (`GameRecord`: identity, art/meta/achievements slots, saved guides with position and bookmarks, last read,
   pinned/finished), one-time migration from the old IndexedDB/localStorage data, export/import per game and full app (JSON, no credentials;
   Capacitor Filesystem + Share on Android). See ARCHITECTURE.md "Data model".
-- UI per `docs/DESIGN.md`: M3 tokens (`theme.css`), nav rail, one shared reader bar (auto-hide), contents/bookmark/text-size sheets,
-  restyled search, library, settings; theme mode and preset color seeds. Android shell via Capacitor (immersive, installs with `npm run android`).
+- UI per `docs/DESIGN.md`: M3 tokens (`theme.css`), one shared reader bar (auto-hide), restyled search and settings; theme mode and preset
+  color seeds. Android shell via Capacitor (immersive, installs with `npm run android`).
+- Phase 2 (device-verified on the Duo): no rail. Home grid of game tiles with scraped box art (GameFAQs, Neoseeker; saved in the game record,
+  lazy backfill, grey name tile as fallback), Settings icon and "+ Add Game" FAB, tap = resume the last guide at its position. Game menu
+  (long-press or overflow): guides, bookmarks across guides, pin, finished, re-download, export, delete. Reader: header plus a side options
+  panel (left/right, pinnable, closes on scroll) with text size, rewrap, background, brightness, contents, bookmarks. Per-screen brightness
+  (native plugin, window attribute only). OLED protection: reader chrome idle-hides, home header/FAB and a pinned panel drift, idle dim with
+  a setting. Server URL field no longer capitalizes or autocorrects and lowercases the scheme.
 
 ## Device testing (2026-12-14, Retroid Pocket Duo, web UI in Chrome over LAN)
 Target is landscape retro handhelds (AYN Thor, Retroid Pocket Duo): the guide on one screen at 4:3 or 16:9, not portrait phones.
@@ -27,12 +33,8 @@ Target is landscape retro handhelds (AYN Thor, Retroid Pocket Duo): the guide on
 - Browser chrome takes ~30% of the 960px bottom screen; the Capacitor shell removes it.
 
 ## Next
-Spec: `docs/APP_GUIDING_PRINCIPLES.md` (product), `docs/DESIGN.md` (visual). Phases 0-1 done; phases 0-3 = viable standalone app on device.
+Spec: `docs/APP_GUIDING_PRINCIPLES.md` (product), `docs/DESIGN.md` (visual). Phases 0-2 done; phases 0-3 = viable standalone app on device.
 
-2. **Home + reader per principles**: no rail; game grid with art (scraped from the guide's site, grey name tile fallback); "+ Add Game"
-   pill opens search; tap game = resume; game menu (long-press / overflow / X) with bookmarks; reader side options panel (left/right,
-   pinnable, hides on scroll) with contents, bookmarks, text, backgrounds, per-screen brightness (native).
-   OLED burn-in protection: chrome auto-hides when idle (incl. the progress hairline), small periodic pixel shift, idle dim.
 3. **Device fetching**: hidden WebView for Cloudflare hosts, plain native HTTP otherwise, server as fallback. App works without the Mac.
 4. **Gamepad**: D-pad focus navigation app-wide, button glyphs, X/Y hotkeys, reader D-pad/L/R scroll.
 5. **Sources**: Neoseeker ranking, GameFAQs HTML guides, Zelda Dungeon (+ image lightbox: tap, pinch, double-tap, pan), source
@@ -41,6 +43,17 @@ Spec: `docs/APP_GUIDING_PRINCIPLES.md` (product), `docs/DESIGN.md` (visual). Pha
 7. **Polish**: dynamic color, motion, keep-screen-on, delete undo. YouTube walkthroughs.
 
 Deferred: right-stick scrolling of the bottom screen while a game runs on the top screen.
+
+## Phase 2 skips and follow-ups
+- Controller X hook: the game menu opens from `Home`'s `menuKey` state; phase 4 only has to set it for the focused tile.
+- Idle dim is a black veil over the web view, not a lowered window brightness; it works the same in a browser. Revisit if the veil
+  turns out not to save enough power on the Duo's panels.
+- A game whose art scrape fails (or whose site has none) is retried once per app session, not remembered. Neoseeker's game page only
+  offers a ~70px box image, so its tiles are soft.
+- The reader's "bookmark a section" picker and the image reader's fit/actual-size button were dropped with the bottom sheets (tapping an
+  image still toggles; the zoom lightbox is phase 5).
+- The near-full-storage warning no longer lists biggest / least-recent guides; delete from a game's menu (it shows the game's size).
+- Delete has no undo yet (phase 7).
 
 ## Smaller follow-ups
 - HTML guide bookmarks show "N% through"; label them from the nearest heading or author anchor.
