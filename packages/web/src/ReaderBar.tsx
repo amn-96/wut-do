@@ -60,7 +60,7 @@ export function ReaderBar({ chrome, find, extras }: { chrome: Chrome; find?: Fin
       if (Date.now() - wokeAt.current < 500) return;
       if (mode !== 'always' && x > 1 / 3 && x < 2 / 3) setVisible((v) => !v);
     };
-    const onClick = (e: MouseEvent) => { if (!(e.target as Element).closest('a, button, input, select, summary, header, aside, img')) onTap(e.clientX / innerWidth); };
+    const onClick = (e: MouseEvent) => { if (!(e.target as Element).closest('a, button, input, select, summary, header, aside, img, .lightbox')) onTap(e.clientX / innerWidth); };
     const onFrameTap = (e: Event) => onTap((e as CustomEvent<number>).detail);
     window.addEventListener('scroll', onScroll, { passive: true });
     document.addEventListener('click', onClick);
@@ -74,7 +74,7 @@ export function ReaderBar({ chrome, find, extras }: { chrome: Chrome; find?: Fin
   latest.current = { finding, panelOpen, onBack, closeFind };
   useEffect(() => {
     const back = AppPlugin.addListener('backButton', () => {
-      if (document.querySelector('.scrim')) return;
+      if (document.querySelector('.scrim, .lightbox')) return;
       if (latest.current.finding) latest.current.closeFind();
       else if (latest.current.panelOpen) closePanel();
       else latest.current.onBack();

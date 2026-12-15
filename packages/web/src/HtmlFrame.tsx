@@ -1,4 +1,5 @@
-import { type RefObject, useEffect, useMemo, useRef } from 'react';
+import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
+import { Lightbox } from './Lightbox';
 import { TAP_EVENT } from './ReaderBar';
 
 const TOKENS = ['--reader-bg', '--reader-fg', '--reader-dim', '--reader-code-bg', '--reader-hit', '--reader-hit-cur', '--reader-on-hit-cur', '--reader-link', '--hairline', '--surface-sel'];
@@ -22,6 +23,33 @@ const css = (fontSize: number) => `
   .gs-spoiler:not(.gs-shown) { background: var(--surface-sel); color: transparent !important; border-radius: 3px; cursor: pointer; }
   .gs-spoiler:not(.gs-shown) * { visibility: hidden; }
   mark.gs-hit { background: var(--reader-hit); color: inherit; } mark.gs-hit.gs-cur { background: var(--reader-hit-cur); color: var(--reader-on-hit-cur); }`;
+
+const SIZED_IMG = /<img\b(?=[^>]*\swidth=)(?=[^>]*\sheight=)[^>]*>/gi;
+/** Rootmargin of the lazy loader: images start loading this far before they scroll into view. */
+const LAZY_MARGIN = '1500px 0px';
+
+/**
+ * `loading="lazy"` is ignored in a document with scripts disabled, which the sandboxed frame is, so images that reserve their box
+ * (width and height) wait in `data-src` until `lazyLoad` sees them near the viewport, and decode off the main thread.
+ */
+const deferImages = (html: string) => html.replace(SIZED_IMG, (tag) => tag.replace(/\ssrc=/i, ' decoding="async" data-src='));
+
+/** Gives pending images their `src` as they approach the screen. The observer lives in the parent: the frame has no script. */
+function lazyLoad(d: Document): IntersectionObserver {
+  const io = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      const img = entry.target as HTMLImageElement;
+      img.src = img.dataset.src!;
+      img.removeAttribute('data-src');
+      io.unobserve(img);
+    }
+  }, { rootMargin: LAZY_MARGIN });
+  d.querySelectorAll('img[data-src]').forEach((img) => io.observe(img));
+  return io;
+}
+/** Smaller images are icons (hearts, bullets), not figures worth enlarging. */
+const MIN_ZOOMABLE_PX = 96;
 
 /** Find an in-document link target: `id`, or the legacy `<a name>` many guides use. */
 export const findAnchor = (d: Document, raw: string) => {
@@ -90,7 +118,8 @@ export function HtmlFrame({ html, fontSize, onLink, onReady, frameRef }: {
   onReadyRef.current = onReady;
   // Font size is applied in place (below), so changing it does not reload the frame and lose find marks or position.
   const font = useRef(fontSize);
-  const srcDoc = useMemo(() => `<!doctype html><meta charset="utf-8"><base target="_blank"><style>${css(font.current)}</style>${html}`, [html]);
+  const [zoomed, setZoomed] = useState<{ src: string; alt: string }>();
+  const srcDoc = useMemo(() => `<!doctype html><meta charset="utf-8"><base target="_blank"><style>${css(font.current)}</style>${deferImages(html)}`, [html]);
 
   useEffect(() => {
     const frame = ref.current;
@@ -106,11 +135,12 @@ export function HtmlFrame({ html, fontSize, onLink, onReady, frameRef }: {
   useEffect(() => {
     const frame = ref.current;
     if (!frame) return;
+    let lazy: IntersectionObserver | undefined;
     const fit = () => {
       const d = frame.contentDocument;
       if (!d?.documentElement) return;
       // Dead hotlinks (common in old guides) keep their width/height box; drop them instead of leaving gaps.
-      d.querySelectorAll('img').forEach((i) => { if (i.complete && !i.naturalWidth) i.style.display = 'none'; });
+      d.querySelectorAll<HTMLImageElement>('img:not([data-src])').forEach((i) => { if (i.complete && !i.naturalWidth) i.style.display = 'none'; });
       frame.style.height = `${d.documentElement.scrollHeight}px`;
     };
     const wire = () => {
@@ -118,13 +148,18 @@ export function HtmlFrame({ html, fontSize, onLink, onReady, frameRef }: {
       if (!d) return;
       if (d.body) d.body.style.fontSize = `${font.current}px`; // in case it changed while loading
       adaptColors(d);
+      lazy?.disconnect();
+      lazy = lazyLoad(d);
       fit();
       onReadyRef.current?.(d);
       d.addEventListener('load', fit, true); // late images
       d.addEventListener('click', (e) => {
         const spoiler = (e.target as Element | null)?.closest?.('.gs-spoiler:not(.gs-shown)');
         if (spoiler) { e.preventDefault(); spoiler.classList.add('gs-shown'); return; }
-        const a = (e.target as Element | null)?.closest?.('a[href]');
+        const target = e.target as Element | null;
+        const figure = target?.closest?.('img');
+        if (figure && !figure.closest('a[href]') && figure.naturalWidth >= MIN_ZOOMABLE_PX) { setZoomed({ src: figure.currentSrc || figure.src, alt: figure.alt }); return; }
+        const a = target?.closest?.('a[href]');
         const href = a?.getAttribute('href');
         if (!href) { window.dispatchEvent(new CustomEvent(TAP_EVENT, { detail: e.clientX / (d.defaultView?.innerWidth || 1) })); return; }
         if (href.startsWith('#')) { e.preventDefault(); scrollToInFrame(frame, findAnchor(d, href.slice(1))); return; }
@@ -133,17 +168,20 @@ export function HtmlFrame({ html, fontSize, onLink, onReady, frameRef }: {
     };
     frame.addEventListener('load', wire);
     window.addEventListener('resize', fit);
-    return () => { frame.removeEventListener('load', wire); window.removeEventListener('resize', fit); };
+    return () => { frame.removeEventListener('load', wire); window.removeEventListener('resize', fit); lazy?.disconnect(); };
   }, [ref, html]);
 
   return (
-    <iframe
-      ref={ref}
-      className="html-guide"
-      sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-      srcDoc={srcDoc}
-      title="guide"
-    />
+    <>
+      <iframe
+        ref={ref}
+        className="html-guide"
+        sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+        srcDoc={srcDoc}
+        title="guide"
+      />
+      {zoomed && <Lightbox {...zoomed} onClose={() => setZoomed(undefined)} />}
+    </>
   );
 }
 

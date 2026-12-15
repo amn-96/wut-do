@@ -107,7 +107,7 @@ const isChapter = (url: string, root: string) => { const p = new URL(url).pathna
 /**
  * The page body without site chrome (nav, sidebar, comments and ads sit outside `.page-content`). Inside it: scripts, embeds and
  * handlers go; the chapter list repeated above and below every chapter is dropped (the reader has its own contents) except the
- * current chapter's own step list; empty `<p>`s go (the site spaces with them); images become absolute https, lazy, and unwrapped
+ * current chapter's own step list; empty `<p>`s go (the site spaces with them); images become absolute https and unwrapped
  * from links to their full-size copy. `intro` keeps only what precedes the first heading or list.
  */
 function cleanPage(doc: Document, url: string, root: string, intro?: 'intro'): string {
@@ -129,9 +129,7 @@ function cleanPage(doc: Document, url: string, root: string, intro?: 'intro'): s
     const src = img.getAttribute('data-src') || img.getAttribute('src');
     if (!src) { img.remove(); continue; }
     img.setAttribute('src', absolute(src, url));
-    ['srcset', 'sizes', 'data-src', 'fetchpriority'].forEach((a) => img.removeAttribute(a));
-    img.setAttribute('loading', 'lazy');
-    img.setAttribute('decoding', 'async');
+    ['srcset', 'sizes', 'data-src', 'decoding', 'fetchpriority'].forEach((a) => img.removeAttribute(a));
     const link = img.parentElement;
     if (link?.tagName === 'A' && /\.(jpe?g|png|gif|webp)(\?|$)/i.test(link.getAttribute('href') ?? '')) link.replaceWith(img);
   }

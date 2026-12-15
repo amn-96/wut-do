@@ -96,11 +96,11 @@ describe.skipIf(!HAVE)('ZeldaDungeonProvider (real fixtures)', () => {
       expect(html).not.toContain('application/ld+json');
     });
 
-    it('makes images absolute https, lazy and async, unwrapped from links to the full-size copy', async () => {
+    it('makes images absolute https, unwrapped from links to the full-size copy', async () => {
       const html = await chapter(botw, 'botw-root.html', 'botw-plateau.html');
       const imgs = Array.from(html.matchAll(/<img\b[^>]*>/g), (m) => m[0]);
       expect(imgs.length).toBe(103);
-      expect(imgs.every((i) => /\ssrc="https:\/\/www\.zeldadungeon\.net\//.test(i) && i.includes('loading="lazy"') && i.includes('decoding="async"'))).toBe(true);
+      expect(imgs.every((i) => /\ssrc="https:\/\/www\.zeldadungeon\.net\//.test(i) && !/srcset|fetchpriority/.test(i))).toBe(true);
       expect(html).toContain(`${B}/Zelda16/Walkthrough/01/001.jpg`);
       expect(html).toContain(`${B}/GuidePics/Damage_4.gif`); // site writes these as http://
       expect(html).not.toMatch(/<a [^>]*href="[^"]+\.jpg"/);

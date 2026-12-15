@@ -197,6 +197,9 @@ article p { margin: 0 0 1em; overflow-wrap: anywhere; }
 article pre { margin: 0 0 1em; padding: var(--space-2); overflow-x: auto; white-space: pre; background: var(--reader-code-bg); border-radius: var(--radius-sm); font-family: var(--font-mono); font-variant-ligatures: none; line-height: var(--reader-lh-mono); }
 mark { background: var(--reader-hit); color: inherit; }
 mark.gs-cur { background: var(--reader-hit-cur); color: var(--reader-on-hit-cur); }
+.lightbox { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; overflow: hidden; background: rgba(0, 0, 0, .94); touch-action: none; user-select: none; -webkit-user-select: none; }
+.lightbox img { visibility: hidden; flex: none; max-width: none; will-change: transform; }
+.lightbox-close { position: absolute; top: calc(var(--space-2) + env(safe-area-inset-top)); right: calc(var(--space-2) + env(safe-area-inset-right)); background: rgba(0, 0, 0, .55); color: #fff; }
 .html-guide { display: block; width: 100%; height: 60vh; border: 0; background: var(--reader-bg); }
 .toc { padding: var(--space-2) var(--space-3); }
 .toc ol { margin: 0; padding-left: 2em; }
