@@ -120,14 +120,14 @@ export class ContentService {
     const progress = (done: number, total: number, phase?: 'pages' | 'images') => this.setDownloads({ current: { ref, done, total, phase } });
     this.setDownloads({ queued: this.downloadState.queued.filter((r) => guideKey(r) !== key) });
     progress(0, 0);
-    let failed = this.downloadState.failed;
+    let error: string | undefined;
     try {
       await this.getGuide(ref, { refresh: opts.refresh, onProgress: progress });
     } catch (e) {
-      failed = [...failed, { ref, error: String((e as Error).message ?? e) }];
+      error = String((e as Error).message ?? e);
     }
     this.downloadJobs.delete(key);
-    this.setDownloads({ current: undefined, failed });
+    this.setDownloads({ current: undefined, failed: error ? [...this.downloadState.failed, { ref, error }] : this.downloadState.failed });
   }
 
   /** Current queue state; the same object until something changes (fits `useSyncExternalStore`). */
