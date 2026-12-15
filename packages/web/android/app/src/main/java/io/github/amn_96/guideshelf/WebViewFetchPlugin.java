@@ -93,6 +93,7 @@ public class WebViewFetchPlugin extends Plugin {
             try {
                 ensureWebView();
                 navigate(url, null);
+                awaitClear();
                 JSObject out = new JSObject();
                 out.put("userAgent", js("navigator.userAgent"));
                 out.put("url", js("location.href"));

@@ -38,7 +38,9 @@ Spec: `docs/APP_GUIDING_PRINCIPLES.md` (product), `docs/DESIGN.md` (visual). Pha
 Order (decided 2026-12-14): working app with the planned sources first, then UI discipline, then the architecture decision.
 Hand-rolled CSS stays for now.
 
-3. **Device fetching**: hidden WebView for Cloudflare hosts, plain native HTTP otherwise, server as fallback. App works without the Mac.
+3. **Device fetching** (built, partly verified on the Duo): hidden WebView for Cloudflare hosts, `CapacitorHttp` otherwise, server fallback, Settings fetch mode and fetch log.
+   Cloudflare passes on device, but the system WebView aborts the app after several consecutive page loads (multi-page wiki walkthroughs); see ARCHITECTURE.md "Device findings".
+   Open: isolate the fetch WebView in its own process or find another provider, then re-run the Neoseeker HTML / wiki / gallery checks and the interactive-challenge overlay.
 3b. **Paired scraping hub**: turn `packages/server` into a self-hosted Docker app (Chromium included) the app pairs with by URL + API
    key. Hardening to make public exposure reasonable: long random revocable API keys on every endpoint, host allowlist kept, rate
    limits, CORS for the app origin, HTTPS via the user's reverse proxy, no secrets in logs. App: pairing in Settings, key in secure

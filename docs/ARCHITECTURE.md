@@ -34,13 +34,28 @@ clearance cookie, so page 2..N cost one plain navigation each. Further observati
 
 `HttpClient` therefore has two real implementations, same core code on top:
 1. **Server `BrowserFetcher`** (built): Playwright/Chromium on the server, behind `/api/v1/proxy`. Used by the web prototype.
-2. **Device WebView fetcher** (not built, **unverified**): a hidden Android WebView is Chrome, so it should pass the same challenge and shares its cookie jar.
-   Plan: Capacitor plugin that loads a URL in an off-screen WebView and returns the DOM. Native HTTP (OkHttp/CapacitorHttp) will probably fail like curl.
-   The audited app very likely does something similar (it advertises WebView browsing/saving); that is inference, not verified.
+2. **Device WebView fetcher** (built, `WebViewFetchPlugin.java` + `web/src/deviceHttp.ts`; **verified on the Retroid Pocket Duo 2026-12-14, with a crash problem**): one hidden WebView
+   (behind the app's own WebView, alpha 0, full size so it renders) with the shared `CookieManager` jar. It mirrors `browser.ts`: homepage warm-up, Referer chaining,
+   challenge-title polling, re-request after a challenge, 800 ms per-host gap. After 15 s of challenge the WebView is raised with a Cancel bar for the user (written, not yet
+   seen to work: the one interactive case in testing was unattended and timed out as 403). Images on Cloudflare hosts use `fetch()` inside the cleared page and return base64.
+   Other hosts (image CDNs) use `CapacitorHttp` with the normal UA. `FallbackHttpClient` (core) retries on the server on a throw, 403 or 5xx.
+
+Device findings (Duo, Android 16, system WebView 133.0.6943.137, residential IP):
+- Cloudflare passes: GameFAQs search, FAQ list, TXT guide and map image loaded in 0.6-2 s with no challenge shown; Neoseeker's homepage cleared its challenge by itself in 8.7 s
+  (no interaction); Neoseeker search, FAQ list and TXT guide then ran in 0.5-1 s per request. No fingerprint blocking was seen.
+- Fingerprint (echo server on the LAN): UA `Mozilla/5.0 (Linux; Android 16; <device> Build/...) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.6943.137 Mobile Safari/537.36`
+  (the `; wv` and `Version/4.0` tokens removed); no `X-Requested-With` header (allow-list set empty); no `sec-ch-ua` over plain http (not checked over https).
+- One mid-walkthrough request (a 9-page wiki walk) was challenged and not cleared in 15 s + 120 s unattended.
+- **Problem: the Duo's system WebView (an AOSP build, `com.android.webview`) aborts the whole app process** with `FATAL partition_alloc_support.cc: Detected dangling raw_ptr in
+  unretained` on `Chrome_IOThread` after a handful of consecutive page loads in the hidden WebView (4th to 10th page of a Neoseeker wiki walkthrough; reproduced 6 times, also with
+  the main WebView idle, no DevTools attached, images blocked, cache disabled, or about:blank between loads). A single page load is fine. This kills the app, so the server fallback
+  cannot help. Not fixed. Options to investigate: run the fetch WebView in a separate Android process (a crash then only drops the fetcher), a different WebView provider (Chrome/
+  Trichrome if installable on the device), or the server hub for long multi-page downloads.
 
 | Concern | Device WebView | Server Chromium |
 |---|---|---|
-| Passes Cloudflare | expected, unverified | yes (verified, with care) |
+| Passes Cloudflare | yes on the Duo (verified for short sessions) | yes (verified, with care) |
+| Stability | crashes the app after several consecutive page loads (see above) | stable |
 | Privacy | queries go straight to source | server sees queries; fine for a self-hosted, LAN-only box |
 | Ops | none | Chromium + RAM on host |
 | yt-dlp | impractical (Python) | works |

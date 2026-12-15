@@ -18,7 +18,7 @@ adb connect 192.168.1.30:5555
 npm run android           # build web, sync, assemble debug APK, adb install -r (ADB_SERIAL overrides the device)
 ```
 
-The app still fetches through the server. Its page origin is `http://localhost`, so start the server with
+The app fetches on the device by default (Settings > Fetch mode; a hidden WebView for the Cloudflare sites) and falls back to the server when a Server URL is set; "Server only" skips the device path. Its page origin is `http://localhost`, so start the server with
 `HOST=0.0.0.0 CORS_ORIGIN=http://localhost` (add `CHROMIUM_PATH=...`), and set Settings > Server URL in the app to the server's LAN address
 (default `http://192.168.1.20:8787`). The Android Back button goes one level up (reader panel, reader, Add Game / Settings, home).
 
