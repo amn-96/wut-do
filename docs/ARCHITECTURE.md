@@ -117,7 +117,16 @@ Same image, compose file and 8 s pacing, cold start, requests sent over the LAN 
   after the 120 s idle close Chromium is gone (only `node` remains) but the container still reports ~300-425 MB, about half of it file cache/tmpfs.
 - Sandbox on (no `--no-sandbox`), unauthenticated requests 401, loopback and off-list URLs 403.
 
+**Decision (2026-12-14): the hub runs on the home server, published through the user's Pangolin (VPS edge, WireGuard tunnel via
+Newt).** Inbound requests arrive through the VPS; the hub's outbound fetches leave from the home connection, which is what
+Cloudflare scores. Pangolin resource auth is off (the app cannot pass an SSO page), so the hub key is the only gate. Memory cap on the
+home server is 1536 MB (the 768 MB default leaves too little headroom for a cold Neoseeker challenge); raise `memswap_limit` with it.
+Pangolin target health checks must use `GET /healthz` over http; the hub returns 404 on `/`, which marks the target unhealthy (503).
+
 ## Platform choice
+
+Superseded in part: a Flutter port is under consideration after the UI discipline phase (see ROADMAP phase 6). The reasoning below still
+holds for WebViews: HTML guides and Cloudflare fetching need one in any framework.
 
 Capacitor over React Native. The app's heavy parts are HTML rendering (a WebView either way), text layout, and HTTP
 scraping (I/O-bound). RN would still use a WebView for guides and wouldn't help scraping, while Capacitor lets the web

@@ -48,8 +48,11 @@ Hand-rolled CSS stays for now.
    datacenter-IP results in `docs/ARCHITECTURE.md`): Bearer API keys on every endpoint (rotation list, constant-time compare), failed-auth throttle, per-key and per-IP rate
    limits, allowlist plus public-IP-only fetches (SSRF), AI/media allowlists, CORS list, no secrets in logs, lazy Chromium with the sandbox on, non-root/read-only/no caps.
    App: Settings > Server API key (sent by `ProxyHttpClient`; not in backups). Result: GameFAQs passes from the datacenter IP, **Neoseeker does not** (interactive Cloudflare
-   challenge never clears), so a VPS hub covers GameFAQs only until Neoseeker gets a residential egress or on-device fetching is primary. Still open: pairing UX (test
-   connection, QR/paste), Keystore storage for the key, yt-dlp and local AI on the hub.
+   challenge never clears), so a VPS hub covers GameFAQs only. Home-server test: everything passes, including 5 consecutive wiki pages.
+   **Deployment: home server behind Pangolin** at a public https URL, Pangolin auth off, hub key as the gate, 1536 MB cap.
+   Still open: move the home-server test override (LAN bind, port 8797, memory) into documented config; Neoseeker gallery images 403 on the
+   plain fetch of `faqs.neoseeker.com` (fetch through Chromium); end-to-end app-to-hub test over TLS; pairing UX (test connection,
+   QR/paste); Keystore storage for the key; yt-dlp and local AI on the hub.
 4. **Sources**: Neoseeker ranking, GameFAQs HTML guides, Zelda Dungeon (+ image lightbox: tap, pinch, double-tap, pan), source
    order/enable settings.
 5. **UI discipline (device feedback 2026-12-14, phase 2 build)**: (1) noticeable lag/jank opening drawers and scrolling; root-cause
