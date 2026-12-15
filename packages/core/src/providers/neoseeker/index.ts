@@ -1,6 +1,6 @@
 import { parseHtml, resolveUrl } from '../../html';
 import { type FetchGuideOptions, type Game, type GuideContent, type GuidePage, type GuideProvider, type GuideRef, type HttpClient, ProviderError } from '../../types';
-import { fetchDoc, fetchText } from '../shared';
+import { fetchDoc, fetchDocRetrying, fetchText, sleep } from '../shared';
 
 const BASE = 'https://www.neoseeker.com';
 
@@ -162,26 +162,13 @@ export class NeoseekerProvider implements GuideProvider {
     const pages: GuidePage[] = [];
     for (const [i, entry] of toc.entries()) {
       if (i > 0) await sleep(this.opts.pageDelayMs ?? 1500);
-      const doc = entry.url === rootUrl ? rootDoc : await this.fetchPage(entry.url);
+      const doc = entry.url === rootUrl ? rootDoc : await fetchDocRetrying(this.http, this.id, entry.url, this.opts.retryDelaysMs ?? [10_000, 30_000]);
       const body = doc.querySelector('#wiki-content .mw-parser-output');
       if (!body) throw new ProviderError(this.id, 'parse', `no wiki body at ${entry.url}`);
       pages.push({ ...entry, html: cleanMarkup(body, entry.url) });
       opts.onProgress?.(i + 1, toc.length);
     }
     return { kind: 'pages', pages };
-  }
-
-  /** Cloudflare starts challenging partway through a long walkthrough; back off and retry rather than lose the whole download. */
-  private async fetchPage(url: string): Promise<Document> {
-    const backoff = this.opts.retryDelaysMs ?? [10_000, 30_000];
-    for (let attempt = 0; ; attempt++) {
-      try {
-        return await fetchDoc(this.http, this.id, url);
-      } catch (e) {
-        if (!(e instanceof ProviderError && e.code === 'blocked') || attempt >= backoff.length) throw e;
-        await sleep(backoff[attempt]!);
-      }
-    }
   }
 }
 
@@ -194,8 +181,6 @@ function galleryImages(doc: Document): Map<string, string> {
   }
   return out;
 }
-
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Ordered, de-duplicated wiki pages from the walkthrough nav. Exposed for tests. */
 export function parseWikiToc(doc: Document, rootUrl: string): Array<Omit<GuidePage, 'html'>> {

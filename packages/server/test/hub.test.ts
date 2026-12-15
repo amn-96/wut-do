@@ -94,6 +94,14 @@ describe('proxy allowlist and SSRF', () => {
     expect([response.status, await response.text()]).toEqual([200, '<html>guide</html>']);
     expect(calls).toEqual(['https://gamefaqs.gamespot.com/x']);
   });
+  it('serves Zelda Dungeon pages and its same-host screenshots through the browser (images are plain http:// in the site HTML, so the client upgrades them)', async () => {
+    const { ask, calls } = hub();
+    for (const url of ['https://www.zeldadungeon.net/a-link-to-the-past-walkthrough/', 'https://www.zeldadungeon.net/Zelda03/Walkthrough/02/001.png']) {
+      expect((await ask(`/proxy?url=${encodeURIComponent(url)}${url.endsWith('.png') ? '&bytes=1' : ''}`, KEY_A)).status).toBe(200);
+    }
+    expect(calls).toEqual(['https://www.zeldadungeon.net/a-link-to-the-past-walkthrough/']);
+    expect((await ask(`/proxy?url=${encodeURIComponent('http://www.zeldadungeon.net/GuidePics/Damage_4.gif')}&bytes=1`, KEY_A)).status).toBe(403);
+  });
   it('blocks private, loopback, link-local and mapped addresses', () => {
     for (const [address, family] of [['10.1.2.3', 4], ['127.0.0.1', 4], ['169.254.169.254', 4], ['192.168.1.1', 4], ['172.16.0.9', 4], ['100.64.0.1', 4], ['::1', 6], ['fd00::1', 6], ['fe80::1', 6], ['::ffff:10.0.0.1', 6]] as const) expect(isBlockedAddress(address, family), address).toBe(true);
     for (const [address, family] of [['93.184.216.34', 4], ['2606:4700::1111', 6]] as const) expect(isBlockedAddress(address, family), address).toBe(false);

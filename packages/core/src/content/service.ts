@@ -1,6 +1,6 @@
 import type { FetchGuideOptions, Game, GuideContent, GuideProvider, GuideRef, HttpClient, ProviderId } from '../types';
 import { ProviderError } from '../types';
-import { type AssetLimits, DEFAULT_ASSET_LIMITS, fetchAssets, imageUrls } from './assets';
+import { type AssetLimits, DEFAULT_ASSET_LIMITS, fetchAssets, imageUrls, sizeImages } from './assets';
 import { type Backup, mergeGame } from './backup';
 import { type Bookmark, type GameRecord, type GameStore, type LibraryGame, MemoryGameStore, type ReadingPosition, type SavedGuide, gameKey, groupLibrary, newGame } from './game';
 import { type GuideStore, MemoryGuideStore } from './store';
@@ -92,6 +92,7 @@ export class ContentService {
     const http = this.http;
     if (urls.length && http?.getBytes) {
       content.assets = await fetchAssets({ getBytes: (u) => http.getBytes!(u) }, urls, this.limits, (d, t) => opts.onProgress?.(d, t, 'images'));
+      sizeImages(content);
     }
     await this.store.put(key, content);
     await this.update(gameKey(ref), (game) => {

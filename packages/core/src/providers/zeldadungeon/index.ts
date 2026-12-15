@@ -1,17 +1,151 @@
-import type { Game, GuideContent, GuideProvider, GuideRef, HttpClient } from '../../types';
-import { ProviderError } from '../../types';
+import { resolveUrl } from '../../html';
+import { type FetchGuideOptions, type Game, type GuideContent, type GuidePage, type GuideProvider, type GuideRef, type HttpClient, ProviderError } from '../../types';
+import { fetchDoc, fetchDocRetrying, sleep } from '../shared';
+import { ZD_CSS } from './style';
+
+const BASE = 'https://www.zeldadungeon.net';
 
 /**
- * STUB. Zelda Dungeon is a wiki, not a guide index: "search" is a game->wiki-root mapping and
- * "guides" are wiki pages. Best fit is opening it in the in-app WebView (with save-for-offline)
- * rather than scraping. The original app injects CSS fixes into the WebView for this site.
+ * Selectors verified against real pages (test/fixtures/zeldadungeon, captured 2026-12-14); fetching needs a real browser engine
+ * (Cloudflare, see docs/ARCHITECTURE.md). The site is WordPress and Zelda-only, so there is no search endpoint: games are the
+ * homepage's `#menu-games` entries (`/<game>-walkthrough/`), and `searchGames` filters them.
+ * - A game's page lists its chapters in the first `ul` of links one level below it (`/<game>-walkthrough/<chapter>/`); the chapters
+ *   are the walkthrough. Other one-level links on the page (BotW: shrines, side quests, korok seeds, DLC) are separate guides.
+ * - Page body is `.content.page-content`: `div.walkthrough` > screenshot grids (`.scrn > .outwrap > .inwrap > img`), `section#cN_M`
+ *   per step with a `.summary` card, text, and a chapter-nav `ul` before and after. Images are same-host and often `http://`.
  */
 export class ZeldaDungeonProvider implements GuideProvider {
   readonly id = 'zeldadungeon' as const;
   readonly name = 'Zelda Dungeon';
-  constructor(private http: HttpClient) {}
-  searchGames(_query: string): Promise<Game[]> { return this.todo(); }
-  listGuides(_game: Game): Promise<GuideRef[]> { return this.todo(); }
-  fetchGuide(_ref: GuideRef): Promise<GuideContent> { return this.todo(); }
-  private todo(): never { throw new ProviderError(this.id, 'parse', 'not implemented'); }
+  private menu?: Promise<Game[]>;
+  /** `pageDelayMs`: pause between chapter requests. `retryDelaysMs`: backoff for a blocked chapter. */
+  constructor(private http: HttpClient, private opts: { pageDelayMs?: number; retryDelaysMs?: number[] } = {}) {}
+
+  async searchGames(query: string): Promise<Game[]> {
+    const words = normalize(query).split(' ').filter(Boolean);
+    // Titles omit the series name, so "zelda" should still find everything.
+    return (await this.games()).filter((g) => { const hay = `the legend of zelda ${normalize(g.title)}`; return words.every((w) => hay.includes(w)); });
+  }
+
+  private games(): Promise<Game[]> {
+    this.menu ??= fetchDoc(this.http, this.id, `${BASE}/`).then(parseGames, (e) => { this.menu = undefined; throw e; });
+    return this.menu;
+  }
+
+  async listGuides(game: Game): Promise<GuideRef[]> {
+    const doc = await fetchDoc(this.http, this.id, game.url);
+    const root = rootPath(game.url);
+    const base = { provider: this.id, gameId: game.id, format: 'html' as const };
+    const guides: GuideRef[] = [{ ...base, id: game.id, title: `${game.title} Walkthrough`, section: 'Walkthrough', url: game.url }];
+    const chapters = new Set(chapterLinks(doc, root).map((c) => c.url));
+    for (const a of Array.from(doc.querySelectorAll('.page-content a[href]'))) {
+      const url = resolveUrl(a.getAttribute('href')!, BASE).split('#')[0]!;
+      const path = new URL(url).pathname;
+      if (!path.startsWith(root) || path === root || path.slice(root.length).split('/').filter(Boolean).length !== 1) continue;
+      if (chapters.has(url) || guides.some((g) => g.url === url)) continue;
+      guides.push({ ...base, id: path.replace(/^\/|\/$/g, ''), title: a.textContent?.trim() || url, section: 'More guides', url });
+    }
+    return guides;
+  }
+
+  async fetchArtUrl(ref: GuideRef): Promise<string | undefined> {
+    const doc = await fetchDoc(this.http, this.id, `${BASE}/${ref.gameId}/`);
+    return doc.querySelector('meta[property="og:image"]')?.getAttribute('content') ?? undefined;
+  }
+
+  async fetchGuide(ref: GuideRef, opts: FetchGuideOptions = {}): Promise<GuideContent> {
+    const rootDoc = await fetchDoc(this.http, this.id, ref.url);
+    const root = rootPath(ref.url);
+    const chapters = ref.id === ref.gameId ? chapterLinks(rootDoc, root) : [];
+    if (!chapters.length) return { kind: 'html', html: cleanPage(rootDoc, ref.url, root), baseUrl: ref.url };
+    const pages: GuidePage[] = [{ title: 'Introduction', url: ref.url, html: cleanPage(rootDoc, ref.url, root, 'intro') }];
+    for (const [i, chapter] of chapters.entries()) {
+      await sleep(this.opts.pageDelayMs ?? 1500);
+      const doc = await fetchDocRetrying(this.http, this.id, chapter.url, this.opts.retryDelaysMs ?? [10_000, 30_000]);
+      pages.push({ title: chapter.title, url: chapter.url, html: cleanPage(doc, chapter.url, root) });
+      opts.onProgress?.(i + 1, chapters.length);
+    }
+    return { kind: 'pages', pages };
+  }
+}
+
+const normalize = (s: string) => s.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const rootPath = (url: string) => new URL(url).pathname;
+
+/** Exposed for tests: the homepage's game menu (desktop and mobile copies de-duplicated, interactive maps left out). */
+export function parseGames(doc: Document): Game[] {
+  const out = new Map<string, Game>();
+  for (const a of Array.from(doc.querySelectorAll('#menu-games a[href]'))) {
+    const url = resolveUrl(a.getAttribute('href')!, BASE);
+    const id = new URL(url).pathname.replace(/^\/|\/$/g, '');
+    if (/walkthrough/.test(id) && !out.has(id)) out.set(id, { provider: 'zeldadungeon', id, title: a.textContent?.trim() ?? id, url });
+  }
+  return [...out.values()];
+}
+
+/** Chapter entries of a `ul` whose items link one level below the game (a chapter's own page has its current chapter unlinked), else none. */
+function chapterItems(ul: Element, root: string): Array<{ title: string; url: string }> {
+  const items = Array.from(ul.children).flatMap((li) => {
+    const a = Array.from(li.children).find((c) => c.tagName === 'A');
+    const url = a?.getAttribute('href') && resolveUrl(a.getAttribute('href')!, BASE);
+    return url && isChapter(url, root) ? [{ title: li.textContent?.replace(/\s+/g, ' ').trim() ?? url, url }] : [];
+  });
+  return items.length > 1 && ul.children.length - items.length <= 1 ? items : [];
+}
+
+/** The ordered chapters of a game page: the first list of chapter links. */
+export function chapterLinks(doc: Document, root: string): Array<{ title: string; url: string }> {
+  for (const ul of Array.from(doc.querySelectorAll('.page-content ul'))) {
+    const items = chapterItems(ul, root);
+    if (items.length) return items;
+  }
+  return [];
+}
+
+const isChapter = (url: string, root: string) => { const p = new URL(url).pathname; return p.startsWith(root) && p.length > root.length && p.slice(root.length).replace(/\/$/, '').indexOf('/') < 0; };
+
+/**
+ * The page body without site chrome (nav, sidebar, comments and ads sit outside `.page-content`). Inside it: scripts, embeds and
+ * handlers go; the chapter list repeated above and below every chapter is dropped (the reader has its own contents) except the
+ * current chapter's own step list; empty `<p>`s go (the site spaces with them); images become absolute https, lazy, and unwrapped
+ * from links to their full-size copy. `intro` keeps only what precedes the first heading or list.
+ */
+function cleanPage(doc: Document, url: string, root: string, intro?: 'intro'): string {
+  const body = doc.querySelector('.page-content');
+  if (!body) throw new ProviderError('zeldadungeon', 'parse', `no .page-content at ${url}`);
+  if (intro) {
+    const cut = Array.from(body.children).findIndex((n) => /^(H[1-6]|UL)$/.test(n.tagName));
+    if (cut >= 0) Array.from(body.children).slice(cut).forEach((n) => n.remove());
+  }
+  body.querySelectorAll('script, style, iframe, noscript, form, ins, [data-fuse], .adsbygoogle').forEach((n) => n.remove());
+  body.querySelectorAll('*').forEach((el) => { for (const attr of Array.from(el.attributes)) if (/^on/i.test(attr.name)) el.removeAttribute(attr.name); });
+  let navs = 0;
+  for (const ul of Array.from(body.querySelectorAll('ul'))) {
+    if (!chapterItems(ul, root).length) continue;
+    const steps = navs++ === 0 ? ul.querySelector('li > ul') : null;
+    if (steps) ul.replaceWith(steps); else ul.remove();
+  }
+  for (const img of Array.from(body.querySelectorAll('img'))) {
+    const src = img.getAttribute('data-src') || img.getAttribute('src');
+    if (!src) { img.remove(); continue; }
+    img.setAttribute('src', absolute(src, url));
+    ['srcset', 'sizes', 'data-src', 'fetchpriority'].forEach((a) => img.removeAttribute(a));
+    img.setAttribute('loading', 'lazy');
+    img.setAttribute('decoding', 'async');
+    const link = img.parentElement;
+    if (link?.tagName === 'A' && /\.(jpe?g|png|gif|webp)(\?|$)/i.test(link.getAttribute('href') ?? '')) link.replaceWith(img);
+  }
+  for (const a of Array.from(body.querySelectorAll('a[href]'))) {
+    const href = a.getAttribute('href')!;
+    if (!href.startsWith('#') && !/^(javascript|mailto):/i.test(href)) a.setAttribute('href', absolute(href, url));
+  }
+  body.querySelectorAll('p').forEach((p) => { if (!p.childNodes.length) p.remove(); });
+  return `<style>${ZD_CSS}</style>${body.innerHTML.replace(/<!--[\s\S]*?-->/g, '').trim()}`;
+}
+
+/** Absolute URL; the site's own `http://` links are upgraded (the hub only fetches https). */
+function absolute(href: string, base: string): string {
+  const url = new URL(href, base);
+  if (url.protocol === 'http:' && /(^|\.)zeldadungeon\.net$/.test(url.hostname)) url.protocol = 'https:';
+  return url.toString();
 }

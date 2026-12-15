@@ -12,3 +12,17 @@ export async function fetchText(http: HttpClient, provider: ProviderId, url: str
 export async function fetchDoc(http: HttpClient, provider: ProviderId, url: string): Promise<Document> {
   return parseHtml(await fetchText(http, provider, url));
 }
+
+export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Cloudflare starts challenging partway through a long multi-page guide; back off and retry a blocked page rather than lose the whole download. */
+export async function fetchDocRetrying(http: HttpClient, provider: ProviderId, url: string, backoffMs: number[]): Promise<Document> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fetchDoc(http, provider, url);
+    } catch (e) {
+      if (!(e instanceof ProviderError && e.code === 'blocked') || attempt >= backoffMs.length) throw e;
+      await sleep(backoffMs[attempt]!);
+    }
+  }
+}

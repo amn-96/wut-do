@@ -1,0 +1,155 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { ContentService, type HttpClient, ZeldaDungeonProvider, imageSize, imageUrls, localizeImages, toViewDoc } from '../src';
+
+const fx = (n: string) => readFileSync(new URL(`./fixtures/zeldadungeon/${n}`, import.meta.url), 'utf8');
+const pages: Record<string, string> = {};
+const stub = (): HttpClient => ({
+  async get(url) {
+    const text = pages[url];
+    if (text === undefined) throw new Error(`unexpected url ${url}`);
+    return { status: 200, text, url };
+  },
+});
+
+// Fixtures are real third-party pages and are gitignored: tests skip when absent.
+const HAVE = existsSync(new URL('./fixtures/zeldadungeon/home.html', import.meta.url));
+const B = 'https://www.zeldadungeon.net';
+const alttp = { provider: 'zeldadungeon' as const, id: 'a-link-to-the-past-walkthrough', title: 'A Link to the Past', url: `${B}/a-link-to-the-past-walkthrough/` };
+const botw = { provider: 'zeldadungeon' as const, id: 'breath-of-the-wild-walkthrough', title: 'Breath of the Wild', url: `${B}/breath-of-the-wild-walkthrough/` };
+const provider = () => new ZeldaDungeonProvider(stub(), { pageDelayMs: 0 });
+
+describe.skipIf(!HAVE)('ZeldaDungeonProvider (real fixtures)', () => {
+  it('finds games from the homepage menu: no duplicates, no interactive maps', async () => {
+    pages[`${B}/`] = fx('home.html');
+    const all = await provider().searchGames('zelda');
+    expect(all.length).toBe(19);
+    expect(new Set(all.map((g) => g.id)).size).toBe(all.length);
+    expect(all.some((g) => /map/i.test(g.title))).toBe(false);
+    expect(await provider().searchGames("Majora's Mask")).toEqual([{ provider: 'zeldadungeon', id: 'majoras-mask-walkthrough', title: 'Majora’s Mask', url: `${B}/majoras-mask-walkthrough/` }]);
+    expect((await provider().searchGames('link past')).map((g) => g.id)).toEqual(['a-link-to-the-past-walkthrough']);
+    expect(await provider().searchGames('chrono trigger')).toEqual([]);
+  });
+
+  it('lists the walkthrough, plus other one-level guides when the game page has them', async () => {
+    pages[alttp.url] = fx('alttp-root.html');
+    expect((await provider().listGuides(alttp)).map((g) => g.id)).toEqual(['a-link-to-the-past-walkthrough']); // the chapters are the walkthrough
+    pages[botw.url] = fx('botw-root.html');
+    const guides = await provider().listGuides(botw);
+    expect(guides[0]).toMatchObject({ id: botw.id, title: 'Breath of the Wild Walkthrough', format: 'html', url: botw.url });
+    expect(guides.slice(1).map((g) => g.id)).toEqual([
+      'breath-of-the-wild-walkthrough/shrine-locations', 'breath-of-the-wild-walkthrough/side-quest-catalogue', 'breath-of-the-wild-walkthrough/korok-seed-locations',
+      'breath-of-the-wild-walkthrough/downloadable-content', 'breath-of-the-wild-walkthrough/dragon-guide', 'breath-of-the-wild-walkthrough/star-fragment-guide',
+    ]);
+    expect(guides.every((g) => g.url.startsWith(B))).toBe(true);
+  });
+
+  it('art is the page share image', async () => {
+    pages[alttp.url] = fx('alttp-root.html');
+    expect(await provider().fetchArtUrl({ ...alttp, gameId: alttp.id } as never)).toBe(`${B}/Zelda03/A-Link-to-the-Past-Walkthrough.jpg`);
+  });
+
+  /** Serve the game page and answer every chapter URL with one real chapter page. */
+  const download = async (game: typeof alttp, rootFile: string, chapterFile: string) => {
+    pages[game.url] = fx(rootFile);
+    for (const m of fx(rootFile).matchAll(new RegExp(`href="(?:${B})?(/${game.id}/[^"/]+/)"`, 'g'))) pages[B + m[1]] = fx(chapterFile);
+    const progress: number[] = [];
+    const [ref] = await provider().listGuides(game);
+    const guide = await provider().fetchGuide(ref!, { onProgress: (d) => progress.push(d) });
+    if (guide.kind !== 'pages') throw new Error('expected pages');
+    return { pages: guide.pages, progress };
+  };
+
+  it('downloads an intro page plus every chapter in order, reporting progress', async () => {
+    const { pages: got, progress } = await download(alttp, 'alttp-root.html', 'alttp-eastern.html');
+    expect(got).toHaveLength(14);
+    expect(got.slice(0, 4).map((p) => p.title)).toEqual(['Introduction', 'Chapter 1 – Zelda’s Rescue', 'Chapter 2 – Eastern Palace', 'Chapter 3 – Desert Palace']);
+    expect(got[2]!.url).toBe(`${B}/a-link-to-the-past-walkthrough/eastern-palace/`);
+    expect(progress.at(-1)).toBe(13);
+    const intro = got[0]!.html;
+    expect(intro).toContain('Welcome to the Legend of Zelda A Link to the Past Walkthrough');
+    expect(intro).toContain(`${B}/Zelda03/A-Link-to-the-Past-Walkthrough.jpg`);
+    expect(intro).not.toContain('Chapter 1'); // the chapter list and previews are the contents, not the intro
+  });
+
+  it('a game page without a chapter list is one html guide', async () => {
+    pages[`${B}/x-walkthrough/`] = '<html><body><div class="content page-content"><p>Hi</p><img src="/a.png"></div></body></html>';
+    const game = { provider: 'zeldadungeon' as const, id: 'x-walkthrough', title: 'X', url: `${B}/x-walkthrough/` };
+    const [ref] = await provider().listGuides(game);
+    expect(await provider().fetchGuide(ref!)).toMatchObject({ kind: 'html', baseUrl: game.url, html: expect.stringContaining(`src="${B}/a.png"`) });
+  });
+
+  describe('chapter content', () => {
+    const chapter = async (game: typeof alttp, rootFile: string, chapterFile: string) => (await download(game, rootFile, chapterFile)).pages[1]!.html;
+
+    it('keeps text, summary cards, screenshot grids and captions; strips scripts, handlers, empty paragraphs, the chapter nav', async () => {
+      const html = await chapter(botw, 'botw-root.html', 'botw-plateau.html');
+      expect(html).toContain('<section id="c1_1">');
+      expect(html).toContain('class="summary wt-row card"');
+      expect(html).toContain('New in this section');
+      expect(html).toContain('class="scrn cols-2"');
+      expect(html).toContain('Optional: Korok Seeds');
+      expect(html).toContain('<style>');
+      expect(html).not.toMatch(/<script|<iframe|onclick|<!--|<p><\/p>/);
+      expect(html).not.toContain('Chapter 2 –'); // chapter list repeated on every page
+      expect(html).toContain('#c1_7'); // but this chapter's own step list stays
+      expect(html).not.toContain('application/ld+json');
+    });
+
+    it('makes images absolute https, lazy and async, unwrapped from links to the full-size copy', async () => {
+      const html = await chapter(botw, 'botw-root.html', 'botw-plateau.html');
+      const imgs = Array.from(html.matchAll(/<img\b[^>]*>/g), (m) => m[0]);
+      expect(imgs.length).toBe(103);
+      expect(imgs.every((i) => /\ssrc="https:\/\/www\.zeldadungeon\.net\//.test(i) && i.includes('loading="lazy"') && i.includes('decoding="async"'))).toBe(true);
+      expect(html).toContain(`${B}/Zelda16/Walkthrough/01/001.jpg`);
+      expect(html).toContain(`${B}/GuidePics/Damage_4.gif`); // site writes these as http://
+      expect(html).not.toMatch(/<a [^>]*href="[^"]+\.jpg"/);
+    });
+
+    it('every image the page shows is captured for offline saving', async () => {
+      const html = await chapter(botw, 'botw-root.html', 'botw-plateau.html');
+      const urls = imageUrls({ kind: 'pages', pages: [{ title: 'x', url: 'x', html }] });
+      expect(urls.length).toBe(81 + 1 + 1); // screenshots, the Thumb banner, the heart icon (one URL, 21 uses)
+      expect(urls.every((u) => u.startsWith('https://www.zeldadungeon.net/'))).toBe(true);
+    });
+
+    it('keeps links to other chapters absolute so the reader can keep them in the guide', async () => {
+      const html = await chapter(alttp, 'alttp-root.html', 'alttp-eastern.html');
+      expect(html).toContain('href="https://www.zeldadungeon.net/wiki/Lost_Woods_(A_Link_to_the_Past)"');
+      expect(html).toContain('Armos Knights');
+    });
+  });
+
+  describe('offline', () => {
+    const bytes = (n: string) => new Uint8Array(readFileSync(new URL(`./fixtures/zeldadungeon/${n}`, import.meta.url)));
+
+    it('reads image sizes from the file headers', () => {
+      expect(imageSize(bytes('img1.png'))).toEqual({ width: 256, height: 224 });
+      expect(imageSize(bytes('b1.jpg'))).toEqual({ width: 640, height: 363 });
+    });
+
+    it('saving a guide stores every image it shows, stamps real sizes, and the saved copy reads without the network', async () => {
+      pages[botw.url] = fx('botw-root.html');
+      for (const m of fx('botw-root.html').matchAll(/href="(?:https:\/\/www\.zeldadungeon\.net)?(\/breath-of-the-wild-walkthrough\/[^"/]+\/)"/g)) pages[B + m[1]] = fx('botw-plateau.html');
+      const fetched: string[] = [];
+      const http: HttpClient = {
+        get: stub().get,
+        async getBytes(url) { fetched.push(url); return { status: 200, type: url.endsWith('.gif') ? 'image/gif' : 'image/jpeg', bytes: bytes('b1.jpg') }; },
+      };
+      const svc = new ContentService([new ZeldaDungeonProvider(http, { pageDelayMs: 0 })], undefined, { http });
+      const [ref] = await svc.listGuides(botw);
+      const saved = await svc.getGuide(ref!);
+      if (saved.kind !== 'pages') throw new Error('expected pages');
+      const urls = imageUrls(saved);
+      expect(Object.keys(saved.assets ?? {}).sort()).toEqual([...urls].sort());
+      expect(fetched.length).toBe(urls.length); // each distinct image once, however many pages repeat it
+      expect(saved.pages[1]!.html).toMatch(/<img width="640" height="363"[^>]*Zelda16\/Walkthrough\/01\/001\.jpg/);
+
+      const doc = toViewDoc((await svc.getGuide(ref!))!);
+      if (doc.kind !== 'pages') throw new Error('expected pages');
+      const local = (u: string) => (doc.assets?.[u] ? `blob:${u.split('/').at(-1)}` : undefined);
+      const shown = localizeImages(doc.pages[1]!.html, local);
+      expect(Array.from(shown.matchAll(/<img\b[^>]*?\ssrc="([^"]+)"/g), (m) => m[1]!).every((s) => s.startsWith('blob:'))).toBe(true);
+    });
+  });
+});

@@ -53,3 +53,38 @@ export async function fetchAssets(
   await Promise.all(Array.from({ length: Math.min(limits.concurrency, urls.length) }, worker));
   return out;
 }
+
+/** Pixel size from an image header (PNG, GIF, JPEG, WebP); undefined for anything else. */
+export function imageSize(b: Uint8Array): { width: number; height: number } | undefined {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const tag = (at: number, s: string) => [...s].every((c, i) => b[at + i] === c.charCodeAt(0));
+  if (b.length > 24 && tag(1, 'PNG')) return { width: v.getUint32(16), height: v.getUint32(20) };
+  if (b.length > 10 && tag(0, 'GIF8')) return { width: v.getUint16(6, true), height: v.getUint16(8, true) };
+  if (b.length > 30 && tag(0, 'RIFF') && tag(8, 'WEBP')) {
+    if (tag(12, 'VP8X')) return { width: 1 + (b[24]! | (b[25]! << 8) | (b[26]! << 16)), height: 1 + (b[27]! | (b[28]! << 8) | (b[29]! << 16)) };
+    if (tag(12, 'VP8L')) return { width: 1 + (((b[22]! & 0x3f) << 8) | b[21]!), height: 1 + (((b[24]! & 0x0f) << 10) | (b[23]! << 2) | (b[22]! >> 6)) };
+    if (tag(12, 'VP8 ')) return { width: v.getUint16(26, true) & 0x3fff, height: v.getUint16(28, true) & 0x3fff };
+  }
+  if (b[0] === 0xff && b[1] === 0xd8) {
+    for (let i = 2; i + 9 < b.length; ) {
+      if (b[i] !== 0xff) { i++; continue; }
+      const marker = b[i + 1]!;
+      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) return { width: v.getUint16(i + 7), height: v.getUint16(i + 5) };
+      i += marker === 0xff ? 1 : marker === 0x01 || (marker >= 0xd0 && marker <= 0xd9) ? 2 : 2 + v.getUint16(i + 2);
+    }
+  }
+}
+
+/**
+ * Stamp `width`/`height` from the saved bytes onto each `<img>` of html guides, replacing whatever the site wrote (often stale), so
+ * a reader reserves the right box before the image decodes and nothing shifts while a long guide scrolls.
+ */
+export function sizeImages(c: GuideContent): void {
+  const assets = c.assets;
+  if (!assets || (c.kind !== 'html' && c.kind !== 'pages')) return;
+  const stamp = (html: string) => html.replace(/<img\b[^>]*?\ssrc="([^"]+)"[^>]*>/gi, (tag, src: string) => {
+    const size = assets[decodeAttr(src)] && imageSize(assets[decodeAttr(src)]!.bytes);
+    return size ? tag.replace(/\s(?:width|height)="[^"]*"/gi, '').replace(/^<img/i, `<img width="${size.width}" height="${size.height}"`) : tag;
+  });
+  if (c.kind === 'html') c.html = stamp(c.html); else for (const p of c.pages) p.html = stamp(p.html);
+}
