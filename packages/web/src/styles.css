@@ -182,6 +182,10 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 .find input { flex: 1; min-width: 0; height: 36px; padding: 0 var(--space-3); background: var(--md-surface-container-highest); border: 0; border-radius: var(--radius-full); color: inherit; font: inherit; }
 .find small { color: var(--text-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
+/* The reader scrolls the window, so an open overlay locks the page; scrims swallow drags and scrolling bodies keep theirs from chaining to it. */
+body:has(.scrim, .panel.shown, .lightbox) { overflow: hidden; }
+.scrim, .panel-scrim { overscroll-behavior: none; touch-action: none; }
+.sheet-body, .panel-body { overscroll-behavior: contain; }
 .scrim { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center; background: color-mix(in srgb, var(--md-scrim) 34%, transparent); }
 .sheet { width: min(100%, 640px); max-height: 85%; display: flex; flex-direction: column; background: var(--md-surface-container-low); color: var(--text); border-radius: var(--radius-xl) var(--radius-xl) 0 0; box-shadow: var(--shadow); contain: layout paint; animation: rise var(--dur-long) var(--ease-emph-decel); }
 .sheet header { display: flex; align-items: center; justify-content: space-between; padding: var(--space-1) var(--space-1) 0 var(--space-4); }

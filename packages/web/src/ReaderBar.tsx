@@ -17,7 +17,7 @@ export const TAP_EVENT = 'reader-tap';
 /**
  * The reader's chrome for text, paged and HTML guides: the header bar, the side options panel and the progress hairline. All of it
  * overlays the content (never pushes it). The header slides away while scrolling down
- * and returns on scroll up or a tap, like a media player; the panel closes on scroll. After `chromeHideSec` without input everything
+ * and returns on scroll up or a tap, like a media player; an open panel locks the page scroll. After `chromeHideSec` without input everything
  * hides, so no bright element stays lit on an OLED screen.
  */
 export function ReaderBar({ chrome, find, extras }: { chrome: Chrome; find?: FindProps; extras?: PanelExtras }) {
@@ -29,7 +29,6 @@ export function ReaderBar({ chrome, find, extras }: { chrome: Chrome; find?: Fin
   const progress = useRef<HTMLDivElement>(null);
   const percent = useRef<HTMLSpanElement>(null);
   const wokeAt = useRef(0);
-  const panelUsedAt = useRef(0);
   const idle = useIdle(chromeHideSec, () => { wokeAt.current = Date.now(); });
   const closeFind = () => { setFinding(false); find?.onQuery(''); };
   const closePanel = () => setPanelOpen(false);
@@ -54,8 +53,6 @@ export function ReaderBar({ chrome, find, extras }: { chrome: Chrome; find?: Fin
       const frac = max > 0 ? Math.min(1, y / max) : 0;
       progress.current?.style.setProperty('transform', `scaleX(${frac})`);
       if (percent.current) percent.current.textContent = `${Math.round(frac * 100)}%`;
-      // Changing text size re-scrolls the page; that must not close the panel being used.
-      if (Date.now() - panelUsedAt.current > 800) setPanelOpen(false);
       if (mode !== 'auto' || Math.abs(y - last) < 6) return;
       setVisible(finding || y < last || y < 44);
       last = y;
@@ -99,7 +96,7 @@ export function ReaderBar({ chrome, find, extras }: { chrome: Chrome; find?: Fin
       {!finding && <button className={`icon-btn${panelOpen ? ' on' : ''}`} onClick={() => setPanelOpen(true)} aria-label="Reader options"><Icon name="view_sidebar" /></button>}
       <div className={`progress${idle ? ' hidden' : ''}`}><div ref={progress} /></div>
     </header>
-    <ReaderPanel {...extras} panel={panel} shown={panelOpen && !idle} onClose={closePanel} onUse={() => { panelUsedAt.current = Date.now(); }} />
+    <ReaderPanel {...extras} panel={panel} shown={panelOpen && !idle} onClose={closePanel} />
     </>
   );
 }

@@ -29,7 +29,7 @@ const TABS = [{ id: 'display', label: 'Display' }, { id: 'contents', label: 'Con
  * Side options panel: display options, contents, bookmarks. Mounted on the left or right edge and overlays the text
  * (ReaderBar decides when it is `shown`).
  */
-export function ReaderPanel({ panel, contents, rewrap, shown, onClose, onUse }: PanelExtras & { panel: PanelProps; shown: boolean; onClose: () => void; onUse: () => void }) {
+export function ReaderPanel({ panel, contents, rewrap, shown, onClose }: PanelExtras & { panel: PanelProps; shown: boolean; onClose: () => void }) {
   const { kind, settings, set, bookmarks } = panel;
   const [tab, setTab] = useState<(typeof TABS)[number]['id']>('display');
   const tabs = TABS.filter((t) => (t.id === 'contents' ? !!contents?.entries.length : t.id === 'bookmarks' ? kind !== 'image' : true));
@@ -39,7 +39,7 @@ export function ReaderPanel({ panel, contents, rewrap, shown, onClose, onUse }: 
   return (
     <>
     <div className={`panel-scrim${shown ? ' shown' : ''}`} onClick={onClose} />
-    <aside className={`panel glass ${settings.panelSide}${shown ? ' shown' : ''}`} inert={!shown} aria-label="Reader options" onPointerDownCapture={onUse} onInputCapture={onUse}>
+    <aside className={`panel glass ${settings.panelSide}${shown ? ' shown' : ''}`} inert={!shown} aria-label="Reader options">
       <header className="tabs" role="tablist">
         {tabs.map((t) => (
           <button key={t.id} role="tab" aria-selected={t.id === active} className={t.id === active ? 'on' : ''} onClick={() => setTab(t.id)}>

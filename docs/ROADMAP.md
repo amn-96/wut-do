@@ -20,7 +20,7 @@ Update this file when an item is done or the order changes.
 - Phase 2 (device-verified on the Duo): no rail. Home grid of game tiles with scraped box art (GameFAQs, Neoseeker; saved in the game record,
   lazy backfill, grey name tile as fallback), Settings icon and "+ Add Game" FAB, tap = resume the last guide at its position. Game menu
   (long-press or overflow): guides, bookmarks across guides, pin, finished, re-download, export, delete. Reader: header plus a side options
-  panel (left/right, pinnable, closes on scroll) with text size, rewrap, background, brightness, contents, bookmarks. Per-screen brightness
+  panel (left/right, pinnable) with text size, rewrap, background, brightness, contents, bookmarks. Per-screen brightness
   (native plugin, window attribute only). OLED protection: reader chrome idle-hides, home header/FAB and a pinned panel drift, idle dim with
   a setting. Server URL field no longer capitalizes or autocorrects and lowercases the scheme.
 
@@ -79,6 +79,7 @@ Hand-rolled CSS stays for now.
    Material You via `DynamicColorPlugin`, pastels and monochromes, glass bars/panel, Low Performance Mode, radio rows everywhere, fixed
    home bar, settings reordered with Connection behind the wifi icon, tap toggles the reader bar, `view_sidebar`. Renamed Game Guide Duo
    (working title; app id unchanged). Not done: chapter scrub on the scrollbar; home-bar hairline variant to compare on device.
+   **Scroll lock (#8, 2026-12-15):** open sheets, the reader panel and the lightbox lock the page scroll (`body:has(...)` in `styles.css`); scrims swallow drags. Verified in desktop Chromium at 640x480 with touch emulation; not yet on the Duo.
 6. **Architecture decision (flagged)**: leaning toward a Flutter port for a native feel (M3, smooth lists, D-pad focus). Gate before any
    porting: (1) the Capacitor app works end to end on device, (2) strong functional tests in core (providers on real fixtures, text
    reader logic, data model, backup, fetch fallback) that act as the port's spec, (3) profiling numbers from phase 5. HTML guides and
