@@ -39,6 +39,10 @@ Order (decided 2026-12-14): working app with the planned sources first, then UI 
 Hand-rolled CSS stays for now.
 
 3. **Device fetching**: hidden WebView for Cloudflare hosts, plain native HTTP otherwise, server as fallback. App works without the Mac.
+3b. **Paired scraping hub**: turn `packages/server` into a self-hosted Docker app (Chromium included) the app pairs with by URL + API
+   key. Hardening to make public exposure reasonable: long random revocable API keys on every endpoint, host allowlist kept, rate
+   limits, CORS for the app origin, HTTPS via the user's reverse proxy, no secrets in logs. App: pairing in Settings, key in secure
+   storage, hub used as the fetch fallback (or primary if device fetching proves infeasible). Later home for yt-dlp and local AI.
 4. **Sources**: Neoseeker ranking, GameFAQs HTML guides, Zelda Dungeon (+ image lightbox: tap, pinch, double-tap, pan), source
    order/enable settings.
 5. **UI discipline (device feedback 2026-12-14, phase 2 build)**: (1) noticeable lag/jank opening drawers and scrolling; root-cause

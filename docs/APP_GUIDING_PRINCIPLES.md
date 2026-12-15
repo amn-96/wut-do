@@ -42,6 +42,14 @@ In the reader, options should include a screen brightness applying only to the s
 
 Support for Gamefaqs, Neoseeker, and ZeldaDungeon to start. Sources should be easily portable modules for which additional ones can be wired in simply with minimal boilerplate. 
 
+### Paired Scraping Hub
+
+An optional self-hosted companion server ("hub"), shipped as a Docker app. The app is given the hub's URL and an API key; when paired, it fetches through the hub exactly as the prototype does with the dev server (real Chromium for Cloudflare sites, per-host rate limiting, caching). The app must still work without a hub where on-device fetching allows; the hub is the reliable path and the fallback.
+
+- Hardened so it is reasonable to expose publicly: long random API keys (generated on the hub, entered or scanned into the app, revocable), every endpoint authenticated, fetches limited to the allowlisted guide/image hosts, rate limits, HTTPS expected (behind the user's reverse proxy).
+- Hosts the heavier optional features: yt-dlp for offline walkthrough videos, and the local AI integration (an OpenAI-compatible endpoint such as a local model), so the app never needs those on device.
+- Pairing is set up in Settings; credentials are stored securely on device and never included in backups.
+
 ### Content Backend
 
 Each saved guide should be kept in persistent storage. The specific format is a WIP but the final product should allow each game as its own "object" with fields for the content, bookmarks, artwork, metadata, retroachievements tracking etc. all attached to that game. The offline stored data does NOT need to be user-browsable on the filesystem. It DOES need to have backup and restore functionality per game and must thus be serializable and support import/export (a full app data state sans any login credentials should be possible to backup and restore).
