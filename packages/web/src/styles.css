@@ -191,7 +191,7 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 .txt-raw { padding: 4px 12px; font-family: var(--font-mono); font-variant-ligatures: none; white-space: pre; overflow-x: auto; line-height: var(--reader-lh-mono); }
 .chunk { content-visibility: auto; }
 .txt-raw.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
-article { max-width: var(--reader-measure); margin: 0 auto; padding: 4px 12px; font-family: var(--font-ui); line-height: var(--reader-lh-prose); text-wrap: pretty; }
+article { max-width: var(--reader-measure); margin: 0 auto; padding: 4px 12px; font-family: var(--font-ui); line-height: var(--reader-lh-prose); }
 article p { margin: 0 0 1em; overflow-wrap: anywhere; }
 article pre { margin: 0 0 1em; padding: var(--space-2); overflow-x: auto; white-space: pre; background: var(--reader-code-bg); border-radius: var(--radius-sm); font-family: var(--font-mono); font-variant-ligatures: none; line-height: var(--reader-lh-mono); }
 mark { background: var(--reader-hit); color: inherit; }
