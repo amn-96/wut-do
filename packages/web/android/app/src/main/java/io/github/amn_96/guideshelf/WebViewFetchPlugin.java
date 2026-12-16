@@ -198,7 +198,6 @@ public class WebViewFetchPlugin extends Plugin {
         String host = Uri.parse(url).getHost();
         ensureWebView(host);
         long begin = System.currentTimeMillis();
-        pace(host);
         if (!host.equals(Uri.parse(js("location.href")).getHost())) {
             navigate(lastOkUrl.containsKey(host) ? lastOkUrl.get(host) : "https://" + host + "/", null);
             awaitClear();
