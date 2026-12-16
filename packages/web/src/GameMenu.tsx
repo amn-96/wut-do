@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { type ContentService, type GuideRef, type LibraryGame, type SavedGuide, guideKey } from '@guide-shelf/core';
 import { exportBackup } from './backupFile';
 import { Icon } from './Icon';
@@ -28,6 +29,7 @@ export function GameMenu({ game, service, onOpen, onChanged, onClose }: {
   const working = downloads.queued.some(mine) || (!!downloads.current && mine(downloads.current.ref));
   const redownload = () => act(() => Promise.all(game.guides.map((g) => service.enqueue(g.ref, { refresh: true }))));
   const bookmarks = game.guides.flatMap((g) => g.bookmarks.map((b) => ({ guide: g, bookmark: b })));
+  const retryImages = (g: SavedGuide) => act(() => service.retryImages(g.key));
   const size = game.guides.reduce((n, g) => n + g.bytes, 0);
 
   return (
@@ -43,7 +45,8 @@ export function GameMenu({ game, service, onOpen, onChanged, onClose }: {
       <Notice err={err} />
       <h3>Guides <small>{fmt(size)}</small></h3>
       {game.guides.map((g) => (
-        <button key={g.key} className="row" onClick={() => onOpen(g)}>
+        <Fragment key={g.key}>
+        <button className="row" onClick={() => onOpen(g)}>
           <span className="row-main">
             <span className="row-title">{g.ref.title}</span>
             <span className="row-meta">{[g.ref.author, fmt(g.bytes), g.lastReadAt ? `read ${day(g.lastReadAt)}` : `saved ${day(g.savedAt)}`].filter(Boolean).join(' · ')}</span>
@@ -51,6 +54,8 @@ export function GameMenu({ game, service, onOpen, onChanged, onClose }: {
           {!g.lastReadAt && <span className="chip new">New</span>}
           {g.key === game.lastGuide && <span className="chip tint">Last read</span>}
         </button>
+        {!!g.failedImages?.length && <button className="row" onClick={() => retryImages(g)}><Icon name="refresh" /><span className="row-main"><span className="row-title">Retry {g.failedImages.length} missing images</span></span></button>}
+        </Fragment>
       ))}
       {bookmarks.length > 0 && <h3>Bookmarks</h3>}
       {bookmarks.map(({ guide, bookmark }) => (

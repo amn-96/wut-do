@@ -156,7 +156,8 @@ export function createBrowser(options: BrowserOptions) {
     let gate = imageGates.get(host);
     if (!gate) imageGates.set(host, gate = createGate(options.imageConcurrency));
     return gate(() => busy(async () => {
-      const page = await fetchPage(host);
+      const pending = fetchPage(host);
+      const page = await pending;
       const res = await page.evaluate(async (target) => {
         const response = await fetch(target, { credentials: 'include' });
         const body = new Uint8Array(await response.arrayBuffer());
@@ -164,7 +165,11 @@ export function createBrowser(options: BrowserOptions) {
         for (let i = 0; i < body.length; i += 0x8000) binary += String.fromCharCode(...body.subarray(i, i + 0x8000));
         return { status: response.status, type: response.headers.get('content-type') ?? '', base64: btoa(binary) };
       }, url);
-      if (res.type.startsWith('text/html')) return { status: res.status < 400 ? 403 : res.status, type: res.type, bytes: Buffer.alloc(0) };
+      if (res.type.startsWith('text/html')) {
+        // The page's warm-up was challenged (or its clearance lapsed): drop it so the next image fetch warms a fresh one.
+        if (fetchPages.get(host) === pending) { fetchPages.delete(host); warmed.delete(host); await page.close().catch(() => {}); }
+        return { status: res.status < 400 ? 403 : res.status, type: res.type, bytes: Buffer.alloc(0) };
+      }
       return { status: res.status, type: res.type, bytes: Buffer.from(res.base64, 'base64') };
     }));
   }

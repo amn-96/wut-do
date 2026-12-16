@@ -22,6 +22,8 @@ export interface SavedGuide {
   /** Text guides: rewrap instead of as authored. */
   reflow?: boolean;
   bookmarks: Bookmark[];
+  /** Image URLs the last download could not save; `ContentService.retryImages` refetches just these. */
+  failedImages?: string[];
 }
 
 export interface GameSource { provider: ProviderId; gameId: string }

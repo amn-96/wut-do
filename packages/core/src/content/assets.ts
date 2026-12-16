@@ -26,32 +26,36 @@ export const DEFAULT_ASSET_LIMITS: AssetLimits = { maxImageBytes: 8 * 1024 * 102
 
 /**
  * Download a guide's images. Best effort: an image that fails (old guides hotlink plenty of dead hosts), is not an image, or
- * would break a limit is left out, and the reader falls back to the remote URL.
+ * would break a limit is left out, and the reader falls back to the remote URL. `failed` lists the ones that failed or were not
+ * images (worth a retry), not the ones skipped for a limit. `usedBytes` counts toward `maxGuideBytes` (images already saved).
  */
 export async function fetchAssets(
   http: Required<Pick<HttpClient, 'getBytes'>>,
   urls: string[],
   limits: AssetLimits,
   onProgress?: (done: number, total: number) => void,
-): Promise<Record<string, SavedAsset>> {
-  const out: Record<string, SavedAsset> = {};
-  let used = 0, done = 0, next = 0;
+  usedBytes = 0,
+): Promise<{ assets: Record<string, SavedAsset>; failed: string[] }> {
+  const assets: Record<string, SavedAsset> = {};
+  const failed: string[] = [];
+  let used = usedBytes, done = 0, next = 0;
   const worker = async () => {
     while (next < urls.length) {
       const url = urls[next++]!;
       try {
         const r = await http.getBytes(url);
         const type = r.type.split(';')[0]!.trim().toLowerCase();
-        if (r.status < 400 && type.startsWith('image/') && r.bytes.length <= limits.maxImageBytes && used + r.bytes.length <= limits.maxGuideBytes) {
-          out[url] = { type, bytes: r.bytes };
+        if (r.status >= 400 || !type.startsWith('image/')) failed.push(url);
+        else if (r.bytes.length <= limits.maxImageBytes && used + r.bytes.length <= limits.maxGuideBytes) {
+          assets[url] = { type, bytes: r.bytes };
           used += r.bytes.length;
         }
-      } catch { /* left remote */ }
+      } catch { failed.push(url); }
       onProgress?.(++done, urls.length);
     }
   };
   await Promise.all(Array.from({ length: Math.min(limits.concurrency, urls.length) }, worker));
-  return out;
+  return { assets, failed };
 }
 
 /** Pixel size from an image header (PNG, GIF, JPEG, WebP); undefined for anything else. */

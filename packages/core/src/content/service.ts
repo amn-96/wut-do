@@ -174,18 +174,33 @@ export class ContentService {
     const content = await this.provider(ref.provider).fetchGuide(ref, { onProgress: opts.onProgress });
     const urls = imageUrls(content);
     const http = this.http;
+    let failedImages: string[] = [];
     if (urls.length && http?.getBytes) {
-      content.assets = await fetchAssets({ getBytes: (u) => http.getBytes!(u) }, urls, this.limits, (d, t) => opts.onProgress?.(d, t, 'images'));
+      ({ assets: content.assets, failed: failedImages } = await fetchAssets({ getBytes: (u) => http.getBytes!(u) }, urls, this.limits, (d, t) => opts.onProgress?.(d, t, 'images')));
       sizeImages(content);
     }
     opts.signal?.throwIfAborted();
     await this.store.put(key, content);
     await this.update(gameKey(ref), (game) => {
       const prev = game.guides.find((g) => g.key === key);
-      game.guides = [...game.guides.filter((g) => g !== prev), { bookmarks: [], ...prev, key, ref, savedAt: this.now(), bytes: byteLength(content) }];
+      game.guides = [...game.guides.filter((g) => g !== prev), { bookmarks: [], ...prev, key, ref, savedAt: this.now(), bytes: byteLength(content), failedImages }];
     }, ref);
     void this.ensureArt(gameKey(ref));
     return content;
+  }
+
+  /** Refetches only the images a saved guide failed to save, then updates its record. Resolves to how many are still missing. */
+  async retryImages(key: string, onProgress?: (done: number, total: number) => void): Promise<number> {
+    const content = (await this.store.get(key))!;
+    const http = this.http!;
+    const saved = Object.values(content.assets ?? {}).reduce((n, a) => n + a.bytes.length, 0);
+    const missing = (await this.savedGuide(key))!.failedImages ?? [];
+    const { assets, failed } = await fetchAssets({ getBytes: (u) => http.getBytes!(u) }, missing, this.limits, onProgress, saved);
+    content.assets = { ...content.assets, ...assets };
+    sizeImages(content);
+    await this.store.put(key, content);
+    await this.updateGuide(key, (g) => { g.bytes = byteLength(content); g.failedImages = failed; });
+    return failed.length;
   }
 
   /**

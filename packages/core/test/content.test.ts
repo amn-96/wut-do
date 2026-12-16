@@ -154,8 +154,24 @@ describe('saved images', () => {
 
     const capped = new ContentService([htmlGuide()], undefined, { http: http(), assetLimits: { maxImageBytes: 200 } });
     expect(Object.keys((await capped.getGuide(ref)).assets ?? {})).toEqual(['https://img/a.png']);
+    expect((await capped.library())[0]!.failedImages).toEqual([]);
     const budget = new ContentService([htmlGuide()], undefined, { http: http(), assetLimits: { maxGuideBytes: 150, concurrency: 1 } });
     expect(Object.keys((await budget.getGuide(ref)).assets ?? {})).toEqual(['https://img/a.png']);
+  });
+
+  it('records images that failed to save and retries only those', async () => {
+    const h = http(['https://img/a.png']);
+    const svc = new ContentService([htmlGuide()], undefined, { http: h });
+    await svc.getGuide(ref);
+    expect((await svc.library())[0]!.failedImages).toEqual(['https://img/a.png']);
+
+    h.seen.length = 0;
+    h.getBytes = async (url) => { h.seen.push(url); return { status: 200, type: 'image/png', bytes: bytes(50) }; };
+    expect(await svc.retryImages(guideKey(ref))).toBe(0);
+    expect(h.seen).toEqual(['https://img/a.png']);
+    const [saved] = await svc.library();
+    expect(saved).toMatchObject({ failedImages: [], bytes: html.length + 300 + 50 });
+    expect(Object.keys((await svc.getGuide(ref)).assets!)).toHaveLength(2);
   });
 
   it('reports image progress and saves text-only when the client has no getBytes', async () => {
