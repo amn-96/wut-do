@@ -177,6 +177,8 @@ export function HtmlFrame({ html, css: providerCss, fontSize, onLink, onReady, f
       fit();
       onReadyRef.current?.(d);
       d.addEventListener('load', fit, true); // late images
+      // Touches in the frame never reach the window, where the reader bar and idle timer listen for them.
+      d.addEventListener('touchstart', () => window.dispatchEvent(new Event('touchstart')), { passive: true });
       d.addEventListener('click', (e) => {
         const spoiler = (e.target as Element | null)?.closest?.('.gs-spoiler:not(.gs-shown)');
         if (spoiler) { e.preventDefault(); spoiler.classList.add('gs-shown'); return; }

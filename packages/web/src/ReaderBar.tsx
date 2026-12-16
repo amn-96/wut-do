@@ -36,6 +36,14 @@ export function ReaderBar({ chrome, find, extras, chapters }: { chrome: Chrome; 
   const section = extras?.contents?.entries[extras.contents.current]?.label;
 
   const maxScroll = useMaxScroll();
+  // Restoring the saved position scrolls too, so only scrolls that follow the reader's own input hide the bar.
+  const userActed = useRef(false);
+  useEffect(() => {
+    const on = () => { userActed.current = true; };
+    const inputs = ['touchstart', 'wheel', 'keydown'] as const;
+    inputs.forEach((e) => window.addEventListener(e, on, { passive: true }));
+    return () => inputs.forEach((e) => window.removeEventListener(e, on));
+  }, []);
 
   useEffect(() => {
     let last = window.scrollY;
@@ -46,6 +54,7 @@ export function ReaderBar({ chrome, find, extras, chapters }: { chrome: Chrome; 
       progress.current?.style.setProperty('transform', `scaleX(${frac})`);
       if (percent.current) percent.current.textContent = `${Math.round(frac * 100)}%`;
       if (mode !== 'auto' || Math.abs(y - last) < 6) return;
+      if (!userActed.current) { last = y; return; }
       setVisible(finding || y < last || y < 44);
       last = y;
     };

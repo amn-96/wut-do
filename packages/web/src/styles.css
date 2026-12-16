@@ -168,6 +168,8 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 .sheet .row .material-symbols-rounded { color: var(--text-dim); }
 
 /* Settings */
+.overlay { position: fixed; inset: 0; z-index: 25; overflow-y: auto; overscroll-behavior: contain; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.overlay .card { background: color-mix(in srgb, var(--md-surface-container-low) 70%, transparent); }
 .settings { display: flex; flex-direction: column; gap: var(--space-3); max-width: 760px; margin: 0 auto; padding-top: var(--space-2); }
 .card { display: flex; flex-direction: column; gap: var(--space-3); padding: 14px 16px 16px; background: var(--md-surface-container-low); border: 1px solid var(--edge); border-radius: var(--radius-lg); }
 .card h2 { font: 600 14px/20px var(--font-ui); color: var(--md-primary); }
@@ -195,7 +197,7 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 .find small { color: var(--text-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* The reader scrolls the window, so an open overlay locks the page; scrims swallow drags and scrolling bodies keep theirs from chaining to it. */
-body:has(.scrim, .panel.shown, .lightbox) { overflow: hidden; }
+body:has(.scrim, .panel.shown, .lightbox, .overlay) { overflow: hidden; }
 .scrim, .panel-scrim { overscroll-behavior: none; touch-action: none; }
 .sheet-body, .panel-body { overscroll-behavior: contain; }
 .scrim { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center; background: color-mix(in srgb, var(--md-scrim) 34%, transparent); }
@@ -283,3 +285,11 @@ input[type="search"]::-webkit-search-cancel-button { display: none; }
 .scrub .bubble::after { content: ''; position: absolute; top: 50%; width: 12px; height: 12px; margin-top: -6px; background: var(--md-primary); transform: rotate(45deg); border-radius: 2px; }
 .scrub.right .bubble::after { right: -6px; }
 .scrub.left .bubble::after { left: -6px; }
+
+/* Screen open/close (transition.ts) */
+:root { --nav-spring: linear(0, 0.022, 0.08, 0.159, 0.251, 0.348, 0.445, 0.536, 0.621, 0.697, 0.763, 0.821, 0.869, 0.908, 0.94, 0.965, 0.985, 0.999, 1.009, 1.016, 1.02, 1.022, 1.023, 1.022, 1.021, 1.019, 1.017, 1.015, 1.012, 1.01, 1.008, 1.007, 1.005, 1.004, 1.003, 1.002, 1.001, 1.001, 1, 1, 1); }
+::view-transition-old(root), ::view-transition-new(root) { mix-blend-mode: normal; animation: none; transform-origin: 0 0; }
+:root[data-nav="open"]::view-transition-new(root) { animation: grow 461ms var(--nav-spring) both; }
+:root[data-nav="close"]::view-transition-old(root) { z-index: 1; animation: shrink var(--dur-medium) var(--ease-standard) both; }
+@keyframes grow { from { opacity: .4; border-radius: 80px; transform: var(--nav-from, translate(6vw, 6vh) scale(.88)); } }
+@keyframes shrink { to { opacity: 0; border-radius: 80px; transform: var(--nav-from, translate(6vw, 6vh) scale(.88)); } }

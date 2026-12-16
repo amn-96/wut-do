@@ -1,0 +1,26 @@
+import { flushSync } from 'react-dom';
+
+/** Where the next animation grows from or shrinks to: the element's box, else the stylesheet's default (a soft pop). */
+function setOrigin(el: Element | null | undefined) {
+  const root = document.documentElement, box = el?.getBoundingClientRect();
+  if (box?.width) root.style.setProperty('--nav-from', `translate(${box.x}px, ${box.y}px) scale(${box.width / innerWidth}, ${box.height / innerHeight})`);
+  else root.style.removeProperty('--nav-from');
+}
+
+/**
+ * Applies a screen change as an open or close animation (styles.css), or at once when motion is turned down. `tile` finds the card
+ * the screen belongs to. Resolves once the change is applied, without waiting for the animation.
+ */
+export async function transition(nav: 'open' | 'close', update: () => void, tile?: () => Element | null) {
+  const root = document.documentElement;
+  if (!document.startViewTransition || root.dataset.motion === 'reduce' || root.dataset.perf === 'low' || matchMedia('(prefers-reduced-motion: reduce)').matches) return update();
+  root.dataset.nav = nav;
+  const running = document.startViewTransition(() => {
+    // The card is measured while home is on screen: before opening, after closing.
+    if (nav === 'open') setOrigin(tile?.());
+    flushSync(update);
+    if (nav === 'close') setOrigin(tile?.());
+  });
+  running.finished.finally(() => delete root.dataset.nav);
+  await running.updateCallbackDone;
+}

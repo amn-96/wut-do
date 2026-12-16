@@ -29,7 +29,7 @@ function useStorage(deps: unknown) {
 function GameTile({ game, artUrl, onOpen, onMenu }: { game: LibraryGame; artUrl?: string; onOpen: () => void; onMenu: () => void }) {
   const n = game.guides.length;
   return (
-    <div className={`tile${artUrl ? '' : ' blank'}${game.finished ? ' finished' : ''}`} onContextMenu={(e) => { e.preventDefault(); onMenu(); }}>
+    <div className={`tile${artUrl ? '' : ' blank'}${game.finished ? ' finished' : ''}`} onContextMenu={(e) => { e.preventDefault(); onMenu(); }} data-game={game.key}>
       <button className="tile-main" onClick={onOpen} aria-label={`Open ${game.title}`}>
         <span className="art">{game.guides.some((g) => !g.lastReadAt) && <span className="badge-new">New</span>}{artUrl ? <img src={artUrl} alt="" draggable={false} /> : <span className="name">{game.title}</span>}</span>
         <span className="meta"><b>{game.title}</b><small>{game.finished ? 'Finished' : `${n} guide${n === 1 ? '' : 's'}`}</small></span>
@@ -45,10 +45,12 @@ function GameTile({ game, artUrl, onOpen, onMenu }: { game: LibraryGame; artUrl?
  * Home: the offline games as a grid of art tiles (pinned first, then most recently read). Tap resumes the game's last guide;
  * long-press or the overflow button opens its menu. Games saved before art existed get theirs lazily, one at a time.
  */
-export function Home({ service, active, onOpenGuide, onAdd, onSettings }: {
+export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings }: {
   service: ContentService;
   /** False while another screen covers home; reloads the list each time it returns. */
   active: boolean;
+  /** Stays true under an overlay, which shows home blurred through it. */
+  shown: boolean;
   onOpenGuide: (ref: GuideRef) => Promise<void>;
   onAdd: () => void;
   onSettings: () => void;
@@ -92,7 +94,7 @@ export function Home({ service, active, onOpenGuide, onAdd, onSettings }: {
   const menuGame = all?.find((g) => g.key === menuKey);
 
   return (
-    <main className="home" hidden={!active}>
+    <main className="home" hidden={!shown} inert={!active}>
       <header className="app-bar glass">
         {filtering ? (
           <div className="field">
