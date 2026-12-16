@@ -31,7 +31,7 @@ export function ReaderBar({ chrome, find, extras, chapters, pager }: { chrome: C
   const [visible, setVisible] = useState(mode !== 'hide');
   const [finding, setFinding] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
-  const [drawerFrom, setDrawerFrom] = useState<HTMLElement | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const progress = useRef<HTMLDivElement>(null);
   const percent = useRef<HTMLSpanElement>(null);
   const wokeAt = useRef(0);
@@ -77,7 +77,7 @@ export function ReaderBar({ chrome, find, extras, chapters, pager }: { chrome: C
     return () => { window.removeEventListener('scroll', onScroll); document.removeEventListener('click', onClick); window.removeEventListener(TAP_EVENT, onFrameTap); };
   }, [mode, finding, paged]);
 
-  useEffect(() => { if (idle) { setPanelOpen(false); setDrawerFrom(null); } }, [idle]);
+  useEffect(() => { if (idle) { setPanelOpen(false); setDrawerOpen(false); } }, [idle]);
 
   const latest = useRef({ finding, panelOpen, onBack, closeFind });
   latest.current = { finding, panelOpen, onBack, closeFind };
@@ -108,12 +108,12 @@ export function ReaderBar({ chrome, find, extras, chapters, pager }: { chrome: C
     {pager && (
       <nav className={`pager-bar glass${visible && !idle ? '' : ' hidden'}`} inert={!visible || idle}>
         <button className="icon-btn" disabled={!pager.prev} onClick={pager.prev} aria-label="Previous page"><Icon name="chevron_left" /></button>
-        <button className="section" onClick={(e) => setDrawerFrom(e.currentTarget)}><span>{section}</span><Icon name="keyboard_arrow_up" /></button>
+        <button className="section" onClick={() => setDrawerOpen(true)}><span>{section}</span></button>
         <button className="icon-btn" disabled={!pager.next} onClick={pager.next} aria-label="Next page"><Icon name="chevron_right" /></button>
       </nav>
     )}
-    {drawerFrom && contents && (
-      <Sheet title="Contents" anchor={drawerFrom} onClose={() => setDrawerFrom(null)}>
+    {drawerOpen && contents && (
+      <Sheet title="Contents" docked onClose={() => setDrawerOpen(false)}>
         {(close) => <ContentsList entries={contents.entries} current={contents.current} onPick={(i) => { contents.onPick(i); close(); }} />}
       </Sheet>
     )}

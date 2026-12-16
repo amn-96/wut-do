@@ -1,6 +1,7 @@
 package io.github.amn_96.guideshelf;
 
 import android.os.Bundle;
+import android.view.View;
 import androidx.activity.EdgeToEdge;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -17,6 +18,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ScrollbarPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+        // Its stretch effect takes the app's fixed bars with it; stretch.ts redoes it on the content alone.
+        getBridge().getWebView().setOverScrollMode(View.OVER_SCROLL_NEVER);
     }
 
     @Override

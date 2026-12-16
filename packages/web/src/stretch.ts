@@ -5,7 +5,7 @@ const MAX_STRETCH = 0.08;
 
 /**
  * Android's stretch overscroll, redone on one element: the WebView's own stretches the whole screen, fixed bars included, so
- * styles.css turns it off where this is used.
+ * MainActivity turns it off.
  */
 export function useStretch(ref: RefObject<HTMLElement | null>, on: boolean) {
   useEffect(() => {
