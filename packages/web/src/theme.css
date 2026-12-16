@@ -7,10 +7,10 @@
   --md-surface: #111415; --md-surface-container-lowest: #0b0f10; --md-surface-container-low: #191c1d; --md-surface-container: #1d2021;
   --md-surface-container-high: #272a2b; --md-surface-container-highest: #323536;
   --md-on-surface: #e1e3e4; --md-on-surface-variant: #bfc8cb; --md-outline: #899295; --md-outline-variant: #3f484b;
-  --md-error: #FFB4AB; --md-error-container: #93000A;
+  --md-error: #FFB4AB; --md-error-container: #93000A; --danger-fill: #93000A; --on-danger-fill: #FFDAD6;
   --md-scrim: #000;
 }
-:root[data-theme="light"] { color-scheme: light; --md-error: #BA1A1A; --md-error-container: #FFDAD6; }
+:root[data-theme="light"] { color-scheme: light; --md-error: #BA1A1A; --md-error-container: #FFDAD6; --danger-fill: #BA1A1A; --on-danger-fill: #FFFFFF; }
 
 :root {
   --bg: var(--md-surface);

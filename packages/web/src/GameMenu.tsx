@@ -33,12 +33,12 @@ export function GameMenu({ game, service, onOpen, onChanged, onClose }: {
 
   return (
     <Sheet title={game.title} onClose={onClose}>
-      <div className="menu-actions">
-        <button className={`tonal${game.pinned ? ' on' : ''}`} aria-pressed={game.pinned} onClick={() => act(() => service.setPinned(game.key, !game.pinned))}><Icon name="push_pin" />{game.pinned ? 'Unpin' : 'Pin'}</button>
-        <button className={`tonal${game.finished ? ' on' : ''}`} aria-pressed={game.finished} onClick={() => act(() => service.setFinished(game.key, !game.finished))}><Icon name="check_circle" />{game.finished ? 'Finished' : 'Mark finished'}</button>
-        <button className="tonal" disabled={working} onClick={redownload}><Icon name="refresh" />Re-download</button>
-        <button className="tonal" onClick={() => act(() => exportBackup(service, [game.key], game.title))}><Icon name="download" />Export</button>
-        <button className="text danger" onClick={() => { if (confirm(`Delete ${game.title} and its ${game.guides.length} saved guide(s)?`)) act(() => service.removeGame(game.key), true); }}><Icon name="delete" />Delete</button>
+      <div className="menu-actions icons">
+        <button className={`tonal${game.pinned ? ' on' : ''}`} aria-pressed={game.pinned} aria-label="Pin" title="Pin" onClick={() => act(() => service.setPinned(game.key, !game.pinned))}><Icon name="push_pin" /></button>
+        <button className={`tonal${game.finished ? ' on' : ''}`} aria-pressed={game.finished} aria-label="Finished" title="Finished" onClick={() => act(() => service.setFinished(game.key, !game.finished))}><Icon name="check_circle" /></button>
+        <button className="tonal" disabled={working} aria-label="Re-download" title="Re-download" onClick={redownload}><Icon name="refresh" /></button>
+        <button className="tonal" aria-label="Export" title="Export" onClick={() => act(() => exportBackup(service, [game.key], game.title))}><Icon name="download" /></button>
+        <button className="filled danger" aria-label="Delete" title="Delete" onClick={() => { if (confirm(`Delete ${game.title} and its ${game.guides.length} saved guide(s)?`)) act(() => service.removeGame(game.key), true); }}><Icon name="delete" /></button>
       </div>
       {downloads.current && mine(downloads.current.ref) && <p className="note" role="status">Re-downloading {downloads.current.ref.title}: {progressLabel(downloads.current)}</p>}
       <Notice err={err} />
