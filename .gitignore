@@ -10,4 +10,7 @@ packages/core/test/fixtures/
 packages/web/src/icons.woff2
 /secrets/
 /data/
+packages/server/secrets/
 packages/server/data/
+packages/server/.env
+packages/server/hub.env
