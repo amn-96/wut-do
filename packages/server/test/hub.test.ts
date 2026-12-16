@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { RateLimiter } from '../src/auth.js';
 import { createApp } from '../src/app.js';
-import { createGate } from '../src/browser.js';
 import { loadConfig } from '../src/config.js';
 import { HttpError, assertAllowed, isBlockedAddress, safeGet } from '../src/guard.js';
 
@@ -224,24 +223,6 @@ describe('response cache', () => {
     expect(events('fetch.upstream')).toMatchObject([{ host: 'gamefaqs.gamespot.com', via: 'chromium', status: 200, bytes: 18 }]);
     expect(events('cache.write')).toMatchObject([{ host: 'gamefaqs.gamespot.com', bytes: 18, kind: 'page' }]);
     expect(lines.join('\n')).not.toMatch(/guide<|[0-9a-f]{64}/);
-  });
-});
-
-describe('image concurrency gate', () => {
-  it('never runs more than the limit at once, runs everything, and survives a failing call', async () => {
-    const gate = createGate(3);
-    let running = 0, peak = 0;
-    const job = (i: number) => gate(async () => {
-      peak = Math.max(peak, ++running);
-      await new Promise((r) => setTimeout(r, 5));
-      running--;
-      if (i === 4) throw new Error('boom');
-      return i;
-    });
-    const settled = await Promise.allSettled(Array.from({ length: 12 }, (_, i) => job(i)));
-    expect(peak).toBe(3);
-    expect(settled.filter((s) => s.status === 'fulfilled')).toHaveLength(11);
-    expect(await gate(async () => 'still works')).toBe('still works');
   });
 });
 

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { BROWSER_HOSTS } from '@guide-shelf/core';
 
 /** Minimum length of a key: 32 random bytes as base64url. */
 export const KEY_MIN_LENGTH = 43;
@@ -33,7 +34,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
       'gamefaqs.gamespot.com,www.neoseeker.com,faqs.neoseeker.com,i.neoseeker.com,cdn.staticneo.com,www.zeldadungeon.net,retroachievements.org,media.retroachievements.org,www.vgmaps.com',
     ),
     /** Hosts that need a real browser (Cloudflare). Everything else uses plain fetch. */
-    browserHosts: list(env.BROWSER_HOSTS, 'gamefaqs.gamespot.com,www.neoseeker.com,www.zeldadungeon.net'),
+    browserHosts: list(env.BROWSER_HOSTS, BROWSER_HOSTS.join(',')),
     /** Exact OpenAI-compatible base URLs /ai/chat may call (they may be on a private network, so the SSRF IP block does not apply). Empty = endpoint off. */
     aiBaseUrls: list(env.AI_ALLOW_BASE_URLS).map((url) => url.replace(/\/+$/, '')),
     mediaAllowHosts: list(env.MEDIA_ALLOW_HOSTS, 'www.youtube.com,m.youtube.com,youtube.com,youtu.be'),

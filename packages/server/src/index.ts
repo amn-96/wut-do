@@ -11,10 +11,10 @@ if (process.argv[2] === 'keygen') {
 }
 
 const config = loadConfig();
-const browser = createBrowser({ chromiumPath: config.chromiumPath, sandbox: config.chromiumSandbox, allowHosts: config.proxyAllowHosts,
+const browser = createBrowser({ chromiumPath: config.chromiumPath, sandbox: config.chromiumSandbox,
   // Read live, so PUT /settings takes effect without a restart.
   get idleMs() { return config.browserIdleMs; }, get imageConcurrency() { return config.browserImageConcurrency; } });
-const server = serve({ fetch: createApp(config, { browser, plain: safeGet }).fetch, port: config.port, hostname: config.host }, (address) =>
+const server = serve({ fetch: createApp(config, { browser: browser.fetcher, plain: safeGet }).fetch, port: config.port, hostname: config.host }, (address) =>
   console.log(`guide-shelf hub on http://${address.address}:${address.port} (${config.apiKeys.length} key(s), sandbox ${config.chromiumSandbox ? 'on' : 'off'})`));
 
 for (const signal of ['SIGTERM', 'SIGINT'] as const) process.on(signal, () => { server.close(); browser.close().finally(() => process.exit(0)); });

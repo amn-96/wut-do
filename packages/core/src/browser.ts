@@ -14,14 +14,11 @@ export interface BrowserDriver {
   navigate(host: string, url: string, referer?: string): Promise<number>;
   /** Runs `script` (an expression, possibly a promise) in the host's page and returns its JSON-serializable value. */
   evaluate<T>(host: string, script: string): Promise<T>;
-  /** Brings the host's view in front for the user; resolves true if the user cancelled, false once hidden. */
-  showPrompt(host: string): Promise<boolean>;
-  hidePrompt(host: string): Promise<void>;
+  /** Present only where a user can tick a challenge: `show` brings the host's view in front and resolves true if they cancel, false once hidden. */
+  prompt?: { show(host: string): Promise<boolean>; hide(host: string): Promise<void> };
 }
 
 export interface BrowserFetcherOptions {
-  /** Whether a human can be asked to tick a challenge that does not clear by itself. */
-  interactive: boolean;
   /** Parallel in-page fetches per host (images); pages are always one at a time. */
   imageConcurrency?: () => number;
   log?: (line: string) => void;
@@ -72,7 +69,7 @@ export class BrowserFetcher implements HttpClient {
   private lastOk = new Map<string, string>();
   private lastEnd = new Map<string, number>();
 
-  constructor(private driver: BrowserDriver, private options: BrowserFetcherOptions) {}
+  constructor(private driver: BrowserDriver, private options: BrowserFetcherOptions = {}) {}
 
   /** Forget warmed hosts after the driver dropped its views. */
   reset() { this.warmed.clear(); }
@@ -155,20 +152,21 @@ export class BrowserFetcher implements HttpClient {
   /** Waits for a challenge to clear, asking the user for help if it does not; true if there was a challenge. */
   private async awaitClear(host: string): Promise<boolean> {
     const began = Date.now();
+    const { prompt } = this.driver;
     let challenged = false, prompted = false, cancelled = false;
     while (!cancelled) {
       const title = await this.driver.evaluate<string | null>(host, TITLE_SCRIPT);
       const waited = Date.now() - began;
       if (title === null ? waited > PAGE_LOAD_MS : !CHALLENGE.test(title)) break;
       challenged ||= title !== null;
-      if (challenged && waited > AUTO_CLEAR_MS + (this.options.interactive ? USER_CLEAR_MS : 0)) break;
-      if (challenged && this.options.interactive && waited > AUTO_CLEAR_MS && !prompted) {
+      if (challenged && waited > AUTO_CLEAR_MS + (prompt ? USER_CLEAR_MS : 0)) break;
+      if (challenged && prompt && waited > AUTO_CLEAR_MS && !prompted) {
         prompted = true;
-        void this.driver.showPrompt(host).then((userCancelled) => { cancelled = userCancelled; });
+        void prompt.show(host).then((userCancelled) => { cancelled = userCancelled; });
       }
       await sleep(500);
     }
-    if (prompted) await this.driver.hidePrompt(host);
+    if (prompted) await prompt!.hide(host);
     if (challenged) this.options.log?.(`challenge ${host} ${Date.now() - began}ms${prompted ? ' with the user' : ''}`);
     return challenged;
   }

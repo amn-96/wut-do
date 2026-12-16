@@ -1,11 +1,10 @@
 import { join } from 'node:path';
 import type { ByteHttpClient } from '@guide-shelf/core';
-import type { Browser } from './browser.js';
 import { cacheKey, createCache, type CachedResponse } from './cache.js';
 import type { Config } from './config.js';
 import { HttpError, assertAllowed, safeGet } from './guard.js';
 
-export interface Fetchers { browser: Pick<Browser, 'get' | 'getBytes'>; plain: typeof safeGet }
+export interface Fetchers { browser: ByteHttpClient; plain: typeof safeGet }
 export type CacheOutcome = 'hit' | 'stale' | 'miss' | 'bypass' | 'refresh';
 export type Emit = (event: string, fields: Record<string, unknown>) => void;
 
@@ -28,7 +27,7 @@ export function createUpstream(config: Config, fetchers: Fetchers, emit: Emit) {
       response = { status: upstream.status, type: upstream.type, finalUrl: upstream.url, body: upstream.body };
     } else if (bytes) {
       const image = await withTimeout(fetchers.browser.getBytes(url.toString()), config.browserTimeoutMs);
-      response = { status: image.status, type: image.type || 'application/octet-stream', body: image.bytes };
+      response = { status: image.status, type: image.type || 'application/octet-stream', body: Buffer.from(image.bytes) };
     } else {
       const page = await withTimeout(fetchers.browser.get(url.toString()), config.browserTimeoutMs);
       response = { status: page.status, type: 'text/html; charset=utf-8', finalUrl: page.url, body: Buffer.from(page.text) };
