@@ -27,3 +27,4 @@ import { ZeldaDungeonProvider } from './providers/zeldadungeon';
 export function createProviders(http: HttpClient): GuideProvider[] {
   return [new GameFaqsProvider(http), new NeoseekerProvider(http), new ZeldaDungeonProvider(http)];
 }
+export * from './browser';
