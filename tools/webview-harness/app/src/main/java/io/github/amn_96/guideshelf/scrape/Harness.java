@@ -21,7 +21,8 @@ public class Harness extends Activity {
     int total, done;
     long t0;
     boolean eval, attach, js, ua, full, poll, bridge, flush, reqwith, referer, mainwv;
-    String last;
+    String last, variant;
+    boolean interrupt;
     String prefix;
     long gap;
     final java.util.ArrayDeque<String> queue = new java.util.ArrayDeque<>();
@@ -46,6 +47,8 @@ public class Harness extends Activity {
         reqwith = getIntent().getBooleanExtra("reqwith", false);
         referer = getIntent().getBooleanExtra("referer", false);
         mainwv = getIntent().getBooleanExtra("mainwv", false);
+        interrupt = getIntent().getBooleanExtra("interrupt", false);
+        variant = getIntent().getStringExtra("variant");
         prefix = getIntent().getStringExtra("prefix");
         gap = getIntent().getIntExtra("gap", 300);
         Log.e(TAG, "start mode=" + mode + " base=" + base + " n=" + total + " eval=" + eval + " attach=" + attach + " js=" + js + " webview=" + WebView.getCurrentWebViewPackage().versionName);
@@ -61,6 +64,7 @@ public class Harness extends Activity {
         view.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView v, String url) {
+                if (interrupt) return;
                 if (flush) android.webkit.CookieManager.getInstance().flush();
                 if (eval) v.evaluateJavascript(full ? "document.documentElement.outerHTML" : "document.documentElement.outerHTML.length", len -> finished(url, full ? String.valueOf(len.length()) : len));
                 else finished(url, "-");
@@ -105,8 +109,11 @@ public class Harness extends Activity {
         } else if (web == null) {
             web = make();
         }
+        if ("stop".equals(variant)) web.stopLoading();
+        if ("blank".equals(variant)) { web.loadUrl("about:blank"); try { Thread.sleep(0); } catch (Exception e) {} ui.postDelayed(() -> web.loadUrl(url), 400); last = url; if (interrupt) { done++; Log.e(TAG, "nav " + done); if (done >= total) { Log.e(TAG, "DONE all " + total); return; } ui.postDelayed(this::next, 50 + (long) (Math.random() * gap)); } return; }
         if (referer && last != null) web.loadUrl(url, java.util.Collections.singletonMap("Referer", last)); else web.loadUrl(url);
         last = url;
+        if (interrupt) { done++; Log.e(TAG, "nav " + done); if (done >= total) { Log.e(TAG, "DONE all " + total); return; } ui.postDelayed(this::next, 50 + (long) (Math.random() * gap)); }
         if (poll) pollLoop(web, System.currentTimeMillis());
     }
 

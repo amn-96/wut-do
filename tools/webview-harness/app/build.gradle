@@ -2,6 +2,6 @@ plugins { id 'com.android.application' }
 android {
     namespace = "io.github.amn_96.guideshelf.scrape"
     compileSdk = 37
-    defaultConfig { applicationId "io.github.amn_96.guideshelf.scrape"; minSdk 26; targetSdk 37; versionCode 1; versionName "1" }
+    defaultConfig { applicationId "io.github.amn_96.guideshelf.harness"; minSdk 26; targetSdk 37; versionCode 1; versionName "1" }
 }
 dependencies { implementation "androidx.webkit:webkit:1.17.1" }

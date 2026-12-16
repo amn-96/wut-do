@@ -34,6 +34,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.json.JSONTokener;
 
@@ -48,6 +49,7 @@ import org.json.JSONTokener;
 public class WebViewFetchPlugin extends Plugin {
 
     private static final Pattern CHALLENGE = Pattern.compile("Just a moment|Attention Required|Security check", Pattern.CASE_INSENSITIVE);
+    private static final Pattern TITLE = Pattern.compile("<title[^>]*>([^<]*)", Pattern.CASE_INSENSITIVE);
     private static final long AUTO_CLEAR_MS = 15_000, USER_CLEAR_MS = 120_000, PAGE_LOAD_MS = 45_000, HOST_GAP_MS = 800;
 
     private final ExecutorService queue = Executors.newSingleThreadExecutor();
@@ -112,6 +114,17 @@ public class WebViewFetchPlugin extends Plugin {
         boolean challenged = false;
         interactiveSeen = false;
         pace(host);
+        if (warmed.contains(host)) {
+            if (!host.equals(Uri.parse(js("location.href")).getHost())) {
+                navigate(lastOkUrl.get(host), null);
+                awaitClear();
+            }
+            JSObject quick = fetchInPage(url, begin);
+            if (quick != null) {
+                lastEnd.put(host, System.currentTimeMillis());
+                return quick;
+            }
+        }
         if (!warmed.contains(host)) {
             navigate("https://" + host + "/", null);
             challenged |= awaitClear();
@@ -147,6 +160,34 @@ public class WebViewFetchPlugin extends Plugin {
         return out;
     }
 
+    /**
+     * Same-origin fetch() from the cleared page: no top-level navigation, so no page subresources and no load to cancel (the WebView
+     * crash needs a navigation interrupted mid-flight). Null if Cloudflare challenged it, so the caller falls back to a full navigation.
+     */
+    private JSObject fetchInPage(String url, long begin) throws Exception {
+        pendingBytes = new CompletableFuture<>();
+        js("fetch(" + org.json.JSONObject.quote(url) + ",{credentials:'include'}).then(function(r){return r.arrayBuffer().then(function(b){"
+            + "var m=/charset=([^;]+)/i.exec(r.headers.get('content-type')||'');"
+            + "FetchBridge.done(r.status,r.url+(r.headers.get('cf-mitigated')?'#challenged':''),new TextDecoder(m?m[1].trim():'utf-8').decode(b))})})"
+            + ".catch(function(e){FetchBridge.done(0,'','')})");
+        String[] reply = pendingBytes.get(PAGE_LOAD_MS, TimeUnit.MILLISECONDS);
+        int code = Integer.parseInt(reply[0]);
+        if (code == 0 || reply[1].endsWith("#challenged") || isChallenge(titleOf(reply[2]))) return null;
+        JSObject out = new JSObject();
+        out.put("status", code);
+        out.put("url", reply[1]);
+        out.put("text", reply[2]);
+        out.put("ms", System.currentTimeMillis() - begin);
+        out.put("challenged", false);
+        out.put("interactive", false);
+        return out;
+    }
+
+    private static String titleOf(String html) {
+        Matcher match = TITLE.matcher(html);
+        return match.find() ? match.group(1) : "";
+    }
+
     /** Image on a Cloudflare host: fetch() from inside the cleared page so the request carries the browser's cookies and TLS identity. */
     private JSObject fetchBytes(String url) throws Exception {
         ensureWebView();
@@ -175,8 +216,8 @@ public class WebViewFetchPlugin extends Plugin {
     }
 
     @JavascriptInterface
-    public void done(int code, String type, String base64) {
-        pendingBytes.complete(new String[] {String.valueOf(code), type, base64});
+    public void done(int code, String type, String body) {
+        pendingBytes.complete(new String[] {String.valueOf(code), type, body});
     }
 
     private void pace(String host) throws InterruptedException {
