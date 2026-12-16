@@ -86,7 +86,6 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings }:
       setMenuKey(null);
       await onOpenGuide(guide.ref);
     } catch (e) { setErr(String((e as Error).message ?? e)); }
-    reload();
   };
 
   const games = (all ?? []).filter((g) => matchesGame(g.title, filter) && !(hideFinished && g.finished));

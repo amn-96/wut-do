@@ -7,6 +7,8 @@ function setOrigin(el: Element | null | undefined) {
   else root.style.removeProperty('--nav-from');
 }
 
+export const FRAME_READY = 'gs-frame-ready';
+
 export const motionOff = () => {
   const { motion, perf } = document.documentElement.dataset;
   return motion === 'reduce' || perf === 'low' || matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -20,11 +22,13 @@ export async function transition(nav: 'open' | 'close', update: () => void, tile
   const root = document.documentElement;
   if (!document.startViewTransition || motionOff()) return update();
   root.dataset.nav = nav;
-  const running = document.startViewTransition(() => {
+  const running = document.startViewTransition(async () => {
     // The card is measured while home is on screen: before opening, after closing.
     if (nav === 'open') setOrigin(tile?.());
     flushSync(update);
     if (nav === 'close') setOrigin(tile?.());
+    // The page stays on the old snapshot until this resolves, so a guide frame's parse, layout and first images land before the animation, not in it.
+    if (nav === 'open' && document.querySelector('iframe.html-guide')) await new Promise((resolve) => window.addEventListener(FRAME_READY, resolve, { once: true }));
   });
   running.finished.finally(() => delete root.dataset.nav);
   await running.updateCallbackDone;

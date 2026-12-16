@@ -4,6 +4,7 @@ import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { Lightbox } from './Lightbox';
 import { Sheet } from './Sheet';
 import { TAP_EVENT } from './ReaderBar';
+import { FRAME_READY } from './transition';
 
 const TOKENS = ['--reader-bg', '--reader-fg', '--reader-dim', '--reader-code-bg', '--reader-hit', '--reader-hit-cur', '--reader-on-hit-cur', '--reader-link', '--hairline', '--surface-sel'];
 
@@ -29,8 +30,8 @@ const css = (fontSize: number) => `
   mark.gs-hit { background: var(--reader-hit); color: inherit; } mark.gs-hit.gs-cur { background: var(--reader-hit-cur); color: var(--reader-on-hit-cur); }`;
 
 const SIZED_IMG = /<img\b(?=[^>]*\swidth=)(?=[^>]*\sheight=)[^>]*>/gi;
-/** Rootmargin of the lazy loader: images start loading this far before they scroll into view. */
-const LAZY_MARGIN = '1500px 0px';
+/** Images start loading this far (px) before they scroll into view. */
+const LAZY_MARGIN = 1500;
 
 /**
  * `loading="lazy"` is ignored in a document with scripts disabled, which the sandboxed frame is, so images that reserve their box
@@ -38,18 +39,28 @@ const LAZY_MARGIN = '1500px 0px';
  */
 const deferImages = (html: string) => html.replace(SIZED_IMG, (tag) => tag.replace(/\ssrc=/i, ' decoding="async" data-src='));
 
-/** Gives pending images their `src` as they approach the screen. The observer lives in the parent: the frame has no script. */
-function lazyLoad(d: Document, local: (url: string) => string | undefined): IntersectionObserver {
+/**
+ * Gives pending images their `src` as they approach the screen. The observer lives in the parent: the frame has no script.
+ * Its first pass only runs after the screen change, so images already in range load at once, while a change is still held back.
+ */
+function lazyLoad(frame: HTMLIFrameElement, d: Document, local: (url: string) => string | undefined): IntersectionObserver {
+  const load = (img: HTMLImageElement) => {
+    img.src = local(img.dataset.src!) ?? img.dataset.src!;
+    img.removeAttribute('data-src');
+  };
   const io = new IntersectionObserver((entries) => {
     for (const entry of entries) {
       if (!entry.isIntersecting) continue;
-      const img = entry.target as HTMLImageElement;
-      img.src = local(img.dataset.src!) ?? img.dataset.src!;
-      img.removeAttribute('data-src');
-      io.unobserve(img);
+      load(entry.target as HTMLImageElement);
+      io.unobserve(entry.target);
     }
-  }, { rootMargin: LAZY_MARGIN });
-  d.querySelectorAll('img[data-src]').forEach((img) => io.observe(img));
+  }, { rootMargin: `${LAZY_MARGIN}px 0px` });
+  const frameTop = frame.getBoundingClientRect().top;
+  d.querySelectorAll<HTMLImageElement>('img[data-src]').forEach((img) => {
+    const box = img.getBoundingClientRect();
+    if (frameTop + box.bottom > -LAZY_MARGIN && frameTop + box.top < innerHeight + LAZY_MARGIN) load(img);
+    else io.observe(img);
+  });
   return io;
 }
 /** Smaller images are icons (hearts, bullets), not figures worth enlarging. */
@@ -178,9 +189,10 @@ export function HtmlFrame({ html, local, css: providerCss, fontSize, onLink, onR
       if (d.body) d.body.style.fontSize = `${font.current}px`; // in case it changed while loading
       adaptColors(d);
       lazy?.disconnect();
-      lazy = lazyLoad(d, localRef.current);
       fit();
       onReadyRef.current?.(d);
+      lazy = lazyLoad(frame, d, localRef.current);
+      window.dispatchEvent(new Event(FRAME_READY));
       d.addEventListener('load', fit, true); // late images
       // Touches in the frame never reach the window, where the reader bar and idle timer listen for them.
       d.addEventListener('touchstart', () => window.dispatchEvent(new Event('touchstart')), { passive: true });
