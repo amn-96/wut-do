@@ -122,7 +122,7 @@ function ConnectionSheet({ settings, set, onClose }: { settings: Settings; set: 
           <Field label="Fetch mode"><Choice label="Fetch mode" cols={2} value={settings.fetchMode} onChange={(fetchMode) => set({ fetchMode })} options={[{ id: 'device', label: 'On device', icon: 'smartphone' }, { id: 'server', label: 'Server only', icon: 'dns' }]} /></Field>
         )}
         <div className="actions">
-          <button className="filled" disabled={!settings.serverUrl} onClick={test}><Icon name="network_check" />Test connection</button>
+          <button className="filled" disabled={!settings.serverUrl || (Capacitor.isNativePlatform() && settings.fetchMode === 'device')} onClick={test}><Icon name="network_check" />Test connection</button>
           {msg && <span className="note" role="status">{msg}</span>}
         </div>
         {Capacitor.isNativePlatform() && <details><summary>Fetch log</summary><pre className="note">{fetchLog.join('\n') || 'Nothing fetched yet.'}</pre></details>}
