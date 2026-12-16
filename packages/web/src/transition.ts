@@ -9,6 +9,9 @@ function setOrigin(el: Element | null | undefined) {
 
 export const FRAME_READY = 'gs-frame-ready';
 
+/** Resolves when the running screen animation ends (at once if none). */
+export let animationDone: Promise<unknown> = Promise.resolve();
+
 export const motionOff = () => {
   const { motion, perf } = document.documentElement.dataset;
   return motion === 'reduce' || perf === 'low' || matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -28,8 +31,9 @@ export async function transition(nav: 'open' | 'close', update: () => void, tile
     flushSync(update);
     if (nav === 'close') setOrigin(tile?.());
     // The page stays on the old snapshot until this resolves, so a guide frame's parse, layout and first images land before the animation, not in it.
-    if (nav === 'open' && document.querySelector('iframe.html-guide')) await new Promise((resolve) => window.addEventListener(FRAME_READY, resolve, { once: true }));
+    if (nav === 'open' && document.querySelector('iframe.html-guide[srcdoc]')) await new Promise((resolve) => window.addEventListener(FRAME_READY, resolve, { once: true }));
   });
+  animationDone = running.finished.catch(() => {});
   running.finished.finally(() => delete root.dataset.nav);
   await running.updateCallbackDone;
 }

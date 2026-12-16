@@ -4,7 +4,7 @@ import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { Lightbox } from './Lightbox';
 import { Sheet } from './Sheet';
 import { TAP_EVENT } from './ReaderBar';
-import { FRAME_READY } from './transition';
+import { FRAME_READY, animationDone } from './transition';
 
 const TOKENS = ['--reader-bg', '--reader-fg', '--reader-dim', '--reader-code-bg', '--reader-hit', '--reader-hit-cur', '--reader-on-hit-cur', '--reader-link', '--hairline', '--surface-sel'];
 
@@ -63,6 +63,8 @@ function lazyLoad(frame: HTMLIFrameElement, d: Document, local: (url: string) =>
   });
   return io;
 }
+/** A guide this big (scroll-mode multi-page guides) takes ~1 s of parsing, which would land in the open animation, so its content loads after it. */
+const LARGE_HTML_CHARS = 150_000;
 /** Smaller images are icons (hearts, bullets), not figures worth enlarging. */
 const MIN_ZOOMABLE_PX = 96;
 
@@ -145,6 +147,8 @@ export function HtmlFrame({ html, local, css: providerCss, fontSize, onLink, onR
   onReadyRef.current = onReady;
   // Font size is applied in place (below), so changing it does not reload the frame and lose find marks or position.
   const font = useRef(fontSize);
+  const [mounted, setMounted] = useState(html.length < LARGE_HTML_CHARS);
+  useEffect(() => { if (!mounted) animationDone.then(() => setMounted(true)); }, [mounted]);
   const [zoomed, setZoomed] = useState<{ src: string; alt: string }>();
   const [external, setExternal] = useState<URL>();
   const srcDoc = useMemo(() => `<!doctype html><meta charset="utf-8"><style id="gs-tokens">${tokenCss()}</style><style>${css(font.current)}</style>${providerCss ? `<style>${providerCss}</style>` : ''}${localizeImages(deferImages(html), local)}`, [html, local, providerCss]);
@@ -185,7 +189,7 @@ export function HtmlFrame({ html, local, css: providerCss, fontSize, onLink, onR
     };
     const wire = () => {
       const d = frame.contentDocument;
-      if (!d) return;
+      if (!d || !frame.srcdoc) return;
       if (d.body) d.body.style.fontSize = `${font.current}px`; // in case it changed while loading
       adaptColors(d);
       lazy?.disconnect();
@@ -219,13 +223,7 @@ export function HtmlFrame({ html, local, css: providerCss, fontSize, onLink, onR
 
   return (
     <>
-      <iframe
-        ref={ref}
-        className="html-guide"
-        sandbox="allow-same-origin"
-        srcDoc={srcDoc}
-        title="guide"
-      />
+      <iframe ref={ref} className="html-guide" sandbox="allow-same-origin" srcDoc={mounted ? srcDoc : undefined} title="guide" />
       {external && (
         <Sheet popup title="Open link?" onClose={() => setExternal(undefined)}>
           <p><strong>{external.host}</strong>{external.pathname}{external.search}</p>
