@@ -306,6 +306,17 @@ public class WebViewFetchPlugin extends Plugin {
                     status = 200;
                 }
 
+                /**
+                 * Only the site and Cloudflare's challenge host load. Ad frames refresh themselves, cancelling loads in flight, which trips
+                 * the WebView 133 dangling-pointer abort during a long download even when this code never navigates.
+                 */
+                @Override
+                public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                    String requested = request.getUrl().getHost();
+                    if (host.equals(requested) || "challenges.cloudflare.com".equals(requested)) return null;
+                    return new WebResourceResponse("text/plain", "utf-8", 204, "Blocked", null, null);
+                }
+
                 @Override
                 public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                     if (request.isForMainFrame()) loadError = error.getDescription() + " (" + error.getErrorCode() + ")";
