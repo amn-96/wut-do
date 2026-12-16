@@ -1,4 +1,4 @@
-import type { FetchGuideOptions, Game, GuideContent, GuideProvider, GuideRef, HttpClient, ProviderId } from '../types';
+import type { FetchGuideOptions, Game, GuideContent, GuideProvider, GuideRef, HttpClient, ProviderId, SavedAsset } from '../types';
 import { ProviderError } from '../types';
 import { type AssetLimits, DEFAULT_ASSET_LIMITS, fetchAssets, imageUrls, sizeImages } from './assets';
 import { type Backup, mergeGame } from './backup';
@@ -237,6 +237,8 @@ export class ContentService {
     await this.update(key, (g) => { g.art = { url, image: { type, bytes: res.bytes } }; });
     return true;
   }
+
+  saveArtThumb(key: string, thumb: SavedAsset): Promise<void> { return this.update(key, (g) => { if (g.art) g.art.thumb = thumb; }); }
 
   // ---- offline guide list and per-game state ----
   /** Every saved guide, newest download first. */

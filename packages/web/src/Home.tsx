@@ -4,6 +4,7 @@ import { Downloads } from './Downloads';
 import { GameMenu } from './GameMenu';
 import { Icon } from './Icon';
 import { type Position, useLocalUrls } from './position';
+import { makeThumb } from './thumb';
 import { useStretch } from './stretch';
 import { Empty, Notice, ProgressMeter, fmt, progressLabel, useDownloads } from './ui';
 
@@ -71,12 +72,15 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings }:
     if (!active || !all) return;
     let changed = false;
     (async () => {
-      for (const g of all) if (!g.art?.image && (await service.ensureArt(g.key))) changed = true;
+      for (const g of all) {
+        if (!g.art?.image) changed = (await service.ensureArt(g.key)) || changed;
+        else if (!g.art.thumb) { await service.saveArtThumb(g.key, await makeThumb(g.art.image)); changed = true; }
+      }
       if (changed) reload();
     })();
   }, [active, all, service, reload]);
   const storage = useStorage(all);
-  const arts = useMemo(() => Object.fromEntries((all ?? []).flatMap((g) => (g.art?.image ? [[g.key, g.art.image]] : []))), [all]);
+  const arts = useMemo(() => Object.fromEntries((all ?? []).flatMap((g) => (g.art?.image ? [[g.key, g.art.thumb ?? g.art.image]] : []))), [all]);
   const artUrls = useLocalUrls(arts);
 
   const open = async (guide: SavedGuide, pos?: Position) => {
