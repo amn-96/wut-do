@@ -1,4 +1,4 @@
-import { type GuidePage, findPage, joinPages, localizeImages, pageAnchor } from '@guide-shelf/core';
+import { type GuidePage, findPage, joinPages, pageAnchor } from '@guide-shelf/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { wrap } from './FindBar';
 import { type Chrome, ReaderBar } from './ReaderBar';
@@ -33,8 +33,8 @@ export function PagedReader({ pages, local, css, fontSize, mode, setMode, initia
   const frame = useRef<HTMLIFrameElement>(null);
   const pending = useRef<{ page: number; hash?: string; hit?: number; frac?: number } | null>(start);
   const restored = useRef(!start); // don't save positions until the saved one has been applied
-  const joined = useMemo(() => (mode === 'scroll' ? localizeImages(joinPages(pages), local) : ''), [mode, pages, local]);
-  const pageHtml = useMemo(() => (mode === 'contents' && page !== null ? localizeImages(pages[page]!.html, local) : ''), [mode, page, pages, local]);
+  const joined = useMemo(() => (mode === 'scroll' ? joinPages(pages) : ''), [mode, pages]);
+  const pageHtml = useMemo(() => (mode === 'contents' && page !== null ? pages[page]!.html : ''), [mode, page, pages]);
 
   // Find. Scroll mode: marks in the joined document. Pages mode: match counts per page, so a step can cross pages.
   const [query, setQuery] = useState('');
@@ -190,7 +190,7 @@ export function PagedReader({ pages, local, css, fontSize, mode, setMode, initia
           pageMode: { value: mode, set: switchMode },
         }}
       />
-      {mode === 'scroll' && <HtmlFrame html={joined} css={css} fontSize={fontSize} onLink={onLink} frameRef={frame} />}
+      {mode === 'scroll' && <HtmlFrame html={joined} local={local} css={css} fontSize={fontSize} onLink={onLink} frameRef={frame} />}
       {mode === 'contents' && page === null && (
         <div className="toc">
           <p><small>{pages.length} pages</small></p>
@@ -207,7 +207,7 @@ export function PagedReader({ pages, local, css, fontSize, mode, setMode, initia
       {mode === 'contents' && page !== null && (
         <>
           <h2 className="page-title">{pages[page]!.title}</h2>
-          <HtmlFrame html={pageHtml} css={css} fontSize={fontSize} onLink={onLink} frameRef={frame} />
+          <HtmlFrame html={pageHtml} local={local} css={css} fontSize={fontSize} onLink={onLink} frameRef={frame} />
         </>
       )}
     </div>

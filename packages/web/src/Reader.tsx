@@ -1,4 +1,4 @@
-import { type Bookmark, type ContentService, type SavedGuide, type ViewDoc, localizeImages } from '@guide-shelf/core';
+import { type Bookmark, type ContentService, type SavedGuide, type ViewDoc } from '@guide-shelf/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { wrap } from './FindBar';
 import { HtmlFrame, fracInFrame, scrollToFrac, scrollToInFrame } from './HtmlFrame';
@@ -42,8 +42,7 @@ export function Reader({ doc, saved, title, guideKey, service, settings, setSett
   const addBookmark = async (pos: Position) => { await service.addBookmark(guideKey, { label: labelFor(doc, pos), pos }); setBookmarks(await service.bookmarks(guideKey)); };
   const removeBookmark = async (id: string) => { await service.removeBookmark(guideKey, id); setBookmarks(await service.bookmarks(guideKey)); };
   const local = useLocalUrls(doc.assets);
-  const html = useMemo(() => (doc.kind === 'html' ? localizeImages(doc.html, local) : ''), [doc, local]);
-  const panel: PanelProps = {
+    const panel: PanelProps = {
     kind: doc.kind, settings, set: (patch) => setSettings({ ...settings, ...patch }), bookmarks,
     onAddBookmark: () => addBookmark(here.current), onRemoveBookmark: removeBookmark, onJump: (pos) => setJump({ pos, n: Date.now() }),
   };
@@ -57,14 +56,14 @@ export function Reader({ doc, saved, title, guideKey, service, settings, setSett
       ) : doc.kind === 'image' ? (
         <ImageReader images={doc.images} local={local} chrome={chrome} />
       ) : (
-        <HtmlReader html={html} css={doc.css} fontSize={settings.fontSize} initial={initial} onPosition={save} chrome={chrome} jump={jump} />
+        <HtmlReader html={doc.html} local={local} css={doc.css} fontSize={settings.fontSize} initial={initial} onPosition={save} chrome={chrome} jump={jump} />
       )}
     </div>
   );
 }
 
 /** Single-page site HTML with in-guide find. Navigation is the author's own TOC links inside the page. */
-function HtmlReader({ html, css, fontSize, initial, onPosition, chrome, jump }: { html: string; css?: string; fontSize: number; initial?: Position; onPosition: (p: Position) => void; chrome: Chrome; jump?: Jump }) {
+function HtmlReader({ html, local, css, fontSize, initial, onPosition, chrome, jump }: { html: string; local: (url: string) => string | undefined; css?: string; fontSize: number; initial?: Position; onPosition: (p: Position) => void; chrome: Chrome; jump?: Jump }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const marks = useRef<HTMLElement[]>([]);
   const restored = useRef(false);
@@ -91,7 +90,7 @@ function HtmlReader({ html, css, fontSize, initial, onPosition, chrome, jump }: 
   return (
     <>
       <ReaderBar chrome={chrome} find={{ total, index: cur, onQuery, onStep: (d) => show(wrap(cur + d, total)) }} />
-      <HtmlFrame html={html} css={css} fontSize={fontSize} frameRef={frame} onReady={onReady} />
+      <HtmlFrame html={html} local={local} css={css} fontSize={fontSize} frameRef={frame} onReady={onReady} />
     </>
   );
 }

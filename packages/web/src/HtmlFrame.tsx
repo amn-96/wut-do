@@ -1,3 +1,4 @@
+import { localizeImages } from '@guide-shelf/core';
 import { Browser } from '@capacitor/browser';
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { Lightbox } from './Lightbox';
@@ -38,12 +39,12 @@ const LAZY_MARGIN = '1500px 0px';
 const deferImages = (html: string) => html.replace(SIZED_IMG, (tag) => tag.replace(/\ssrc=/i, ' decoding="async" data-src='));
 
 /** Gives pending images their `src` as they approach the screen. The observer lives in the parent: the frame has no script. */
-function lazyLoad(d: Document): IntersectionObserver {
+function lazyLoad(d: Document, local: (url: string) => string | undefined): IntersectionObserver {
   const io = new IntersectionObserver((entries) => {
     for (const entry of entries) {
       if (!entry.isIntersecting) continue;
       const img = entry.target as HTMLImageElement;
-      img.src = img.dataset.src!;
+      img.src = local(img.dataset.src!) ?? img.dataset.src!;
       img.removeAttribute('data-src');
       io.unobserve(img);
     }
@@ -110,8 +111,10 @@ function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
  * Untrusted site HTML in a sandboxed iframe: scripts never run (no allow-scripts). allow-same-origin lets this component size the
  * frame to its content (so the page scrolls as one) and intercept link clicks. External links ask first, then open in the system browser (a Custom Tab on Android).
  */
-export function HtmlFrame({ html, css: providerCss, fontSize, onLink, onReady, frameRef }: {
+export function HtmlFrame({ html, local, css: providerCss, fontSize, onLink, onReady, frameRef }: {
   html: string;
+  /** Saved copy of an image by its original URL. Looked up as an image nears the screen, since making a blob URL costs ~2 ms. */
+  local: (url: string) => string | undefined;
   /** The guide provider's stylesheet (`ViewDoc.css`). */
   css?: string;
   fontSize: number;
@@ -125,13 +128,15 @@ export function HtmlFrame({ html, css: providerCss, fontSize, onLink, onReady, f
   const ref = frameRef ?? own;
   const onLinkRef = useRef(onLink);
   onLinkRef.current = onLink;
+  const localRef = useRef(local);
+  localRef.current = local;
   const onReadyRef = useRef(onReady);
   onReadyRef.current = onReady;
   // Font size is applied in place (below), so changing it does not reload the frame and lose find marks or position.
   const font = useRef(fontSize);
   const [zoomed, setZoomed] = useState<{ src: string; alt: string }>();
   const [external, setExternal] = useState<URL>();
-  const srcDoc = useMemo(() => `<!doctype html><meta charset="utf-8"><style id="gs-tokens">${tokenCss()}</style><style>${css(font.current)}</style>${providerCss ? `<style>${providerCss}</style>` : ''}${deferImages(html)}`, [html, providerCss]);
+  const srcDoc = useMemo(() => `<!doctype html><meta charset="utf-8"><style id="gs-tokens">${tokenCss()}</style><style>${css(font.current)}</style>${providerCss ? `<style>${providerCss}</style>` : ''}${localizeImages(deferImages(html), local)}`, [html, local, providerCss]);
 
   useEffect(() => {
     const frame = ref.current;
@@ -173,7 +178,7 @@ export function HtmlFrame({ html, css: providerCss, fontSize, onLink, onReady, f
       if (d.body) d.body.style.fontSize = `${font.current}px`; // in case it changed while loading
       adaptColors(d);
       lazy?.disconnect();
-      lazy = lazyLoad(d);
+      lazy = lazyLoad(d, localRef.current);
       fit();
       onReadyRef.current?.(d);
       d.addEventListener('load', fit, true); // late images
