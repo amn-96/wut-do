@@ -122,7 +122,7 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings }:
       {all?.length === 0 && <Empty icon="menu_book" title="No games yet">Tap Add Game to find a guide.</Empty>}
       {all && all.length > 0 && games.length === 0 && <Empty icon="filter_list_off" title="No saved games match" />}
       <div className="grid">
-        {games.map((g) => <GameTile key={g.key} game={g} artUrl={artUrls.get(g.key)} onOpen={() => open(resumeGuide(g))} onMenu={() => setMenuKey(g.key)} />)}
+        {games.map((g) => <GameTile key={g.key} game={g} artUrl={artUrls(g.key)} onOpen={() => open(resumeGuide(g))} onMenu={() => setMenuKey(g.key)} />)}
       </div>
       {all && all.length > 0 && (
         <footer className="storage">

@@ -1,4 +1,4 @@
-import { type Bookmark, type ContentService, type GuidePage, type SavedGuide, type ViewDoc, localizeImages } from '@guide-shelf/core';
+import { type Bookmark, type ContentService, type SavedGuide, type ViewDoc, localizeImages } from '@guide-shelf/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { wrap } from './FindBar';
 import { HtmlFrame, fracInFrame, scrollToFrac, scrollToInFrame } from './HtmlFrame';
@@ -41,10 +41,8 @@ export function Reader({ doc, saved, title, guideKey, service, settings, setSett
   useEffect(() => { service.markRead(guideKey); service.bookmarks(guideKey).then(setBookmarks); }, [service, guideKey]);
   const addBookmark = async (pos: Position) => { await service.addBookmark(guideKey, { label: labelFor(doc, pos), pos }); setBookmarks(await service.bookmarks(guideKey)); };
   const removeBookmark = async (id: string) => { await service.removeBookmark(guideKey, id); setBookmarks(await service.bookmarks(guideKey)); };
-  const urls = useLocalUrls(doc.assets);
-  const local = (u: string) => urls.get(u);
-  const html = useMemo(() => (doc.kind === 'html' ? localizeImages(doc.html, local) : ''), [doc, urls]); // eslint-disable-line react-hooks/exhaustive-deps
-  const pages = useMemo<GuidePage[]>(() => (doc.kind === 'pages' ? doc.pages.map((p) => ({ ...p, html: localizeImages(p.html, local) })) : []), [doc, urls]); // eslint-disable-line react-hooks/exhaustive-deps
+  const local = useLocalUrls(doc.assets);
+  const html = useMemo(() => (doc.kind === 'html' ? localizeImages(doc.html, local) : ''), [doc, local]);
   const panel: PanelProps = {
     kind: doc.kind, settings, set: (patch) => setSettings({ ...settings, ...patch }), bookmarks,
     onAddBookmark: () => addBookmark(here.current), onRemoveBookmark: removeBookmark, onJump: (pos) => setJump({ pos, n: Date.now() }),
@@ -55,9 +53,9 @@ export function Reader({ doc, saved, title, guideKey, service, settings, setSett
       {doc.kind === 'text' ? (
         <TextReader doc={doc} fontSize={settings.fontSize} initial={initial} reflow={saved?.reflow ?? false} onReflow={(on) => service.setReflow(guideKey, on)} onPosition={save} chrome={chrome} jump={jump} />
       ) : doc.kind === 'pages' ? (
-        <PagedReader pages={pages} css={doc.css} fontSize={settings.fontSize} mode={settings.pageMode} setMode={(pageMode) => setSettings({ ...settings, pageMode })} initial={initial} onPosition={save} chrome={chrome} jump={jump} />
+        <PagedReader pages={doc.pages} local={local} css={doc.css} fontSize={settings.fontSize} mode={settings.pageMode} setMode={(pageMode) => setSettings({ ...settings, pageMode })} initial={initial} onPosition={save} chrome={chrome} jump={jump} />
       ) : doc.kind === 'image' ? (
-        <ImageReader images={doc.images} urls={urls} chrome={chrome} />
+        <ImageReader images={doc.images} local={local} chrome={chrome} />
       ) : (
         <HtmlReader html={html} css={doc.css} fontSize={settings.fontSize} initial={initial} onPosition={save} chrome={chrome} jump={jump} />
       )}

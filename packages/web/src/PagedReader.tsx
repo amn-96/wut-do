@@ -1,4 +1,4 @@
-import { type GuidePage, findPage, joinPages, pageAnchor } from '@guide-shelf/core';
+import { type GuidePage, findPage, joinPages, localizeImages, pageAnchor } from '@guide-shelf/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { wrap } from './FindBar';
 import { Choice } from './ui';
@@ -14,8 +14,10 @@ export type PageMode = 'contents' | 'scroll';
  * Multi-page guide. "contents": table of contents, then one page at a time with prev/next. "scroll": every page joined into one
  * continuous document with a jump-to menu that follows the reading position. Links between pages stay inside the guide.
  */
-export function PagedReader({ pages, css, fontSize, mode, setMode, initial, onPosition, chrome, jump }: {
+export function PagedReader({ pages, local, css, fontSize, mode, setMode, initial, onPosition, chrome, jump }: {
   pages: GuidePage[];
+  /** Local URL for a saved image; applied only to the page on screen (see `useLocalUrls`). */
+  local: (url: string) => string | undefined;
   css?: string;
   fontSize: number;
   mode: PageMode;
@@ -32,7 +34,8 @@ export function PagedReader({ pages, css, fontSize, mode, setMode, initial, onPo
   const frame = useRef<HTMLIFrameElement>(null);
   const pending = useRef<{ page: number; hash?: string; hit?: number; frac?: number } | null>(start);
   const restored = useRef(!start); // don't save positions until the saved one has been applied
-  const joined = useMemo(() => (mode === 'scroll' ? joinPages(pages) : ''), [mode, pages]);
+  const joined = useMemo(() => (mode === 'scroll' ? localizeImages(joinPages(pages), local) : ''), [mode, pages, local]);
+  const pageHtml = useMemo(() => (mode === 'contents' && page !== null ? localizeImages(pages[page]!.html, local) : ''), [mode, page, pages, local]);
 
   // Find. Scroll mode: marks in the joined document. Pages mode: match counts per page, so a step can cross pages.
   const [query, setQuery] = useState('');
@@ -207,7 +210,7 @@ export function PagedReader({ pages, css, fontSize, mode, setMode, initial, onPo
       {mode === 'contents' && page !== null && (
         <>
           <h2 className="page-title">{pages[page]!.title}</h2>
-          <HtmlFrame html={pages[page]!.html} css={css} fontSize={fontSize} onLink={onLink} frameRef={frame} />
+          <HtmlFrame html={pageHtml} css={css} fontSize={fontSize} onLink={onLink} frameRef={frame} />
         </>
       )}
     </div>
