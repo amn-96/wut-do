@@ -19,6 +19,9 @@ const SCALE_GAIN = 2.5;
 export function useStretch(ref: RefObject<HTMLElement | null>, on: boolean) {
   useEffect(() => {
     if (!on) return;
+    // Without its own layer every transform change repaints and re-rasters the whole grid: about 16 ms per frame on the Duo.
+    const grid = ref.current!;
+    grid.style.willChange = 'transform';
     let distance = 0; // EdgeEffect.mDistance: 0..1 of the viewport height
     let velocity = 0; // px/s
     let edge: 'top' | 'bottom' = 'top';
@@ -104,6 +107,6 @@ export function useStretch(ref: RefObject<HTMLElement | null>, on: boolean) {
     const listeners = { touchstart: start, touchmove: move, touchend: end, touchcancel: end, scroll } as const;
     const entries = Object.entries(listeners) as Array<[string, EventListener]>;
     entries.forEach(([type, fn]) => window.addEventListener(type, fn, { passive: true }));
-    return () => { stop(); entries.forEach(([type, fn]) => window.removeEventListener(type, fn)); };
+    return () => { stop(); grid.style.willChange = ''; entries.forEach(([type, fn]) => window.removeEventListener(type, fn)); };
   }, [ref, on]);
 }
