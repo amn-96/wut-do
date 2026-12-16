@@ -1,4 +1,4 @@
-# Build from the repo root: docker build -f packages/server/Dockerfile -t guide-shelf-hub .
+# docker build -t guide-shelf-hub .   (or docker compose build; see compose.yaml)
 FROM node:24-alpine AS build
 WORKDIR /app
 # The other workspaces' manifests keep the lockfile consistent. The admin page (web) is built here; the hub runs its TypeScript

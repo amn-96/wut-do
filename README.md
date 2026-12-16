@@ -31,18 +31,18 @@ The target sites sit behind Cloudflare and need a real browser engine, so the se
 
 ## Hub (self-hosted scraping server)
 
-`packages/server` ships as a Docker image (Debian slim, Node 24, system Chromium, non-root, read-only root filesystem) that the app pairs with by URL and API key. Every
+`packages/server` ships as a Docker image (`Dockerfile` and `compose.yaml` at the repo root) (Debian slim, Node 24, system Chromium, non-root, read-only root filesystem) that the app pairs with by URL and API key. Every
 endpoint needs `Authorization: Bearer <key>`; fetches are limited to the guide/image hosts; rate limits and failed-auth throttling are built in. Details and env: `docs/BACKEND_API.md`.
 
 ```sh
-cd packages/server
-mkdir -p secrets && (umask 177; docker run --rm guide-shelf-hub keygen > secrets/api_keys.txt)   # build the image first: docker compose build
-sudo chown 1000:1000 secrets/api_keys.txt       # the container user is uid 1000; skip if you are uid 1000
-cp hub.env.example hub.env                      # TRUSTED_PROXY=1 behind a reverse proxy, CORS_ORIGINS, AI_ALLOW_BASE_URLS
-docker compose up -d --build                    # listens on 127.0.0.1:8787 only
+docker compose build                            # from the repo root
+mkdir -p data secrets && (umask 177; docker run --rm guide-shelf-hub keygen > secrets/api_keys.txt)
+sudo chown 1000:1000 secrets/api_keys.txt       # owned by the container user (PUID, default 1000); skip if you are uid 1000
+cp .env.example .env                            # TRUSTED_PROXY=1 behind a reverse proxy, CORS_ORIGINS, host port, PUID/PGID
+docker compose up -d                            # listens on 127.0.0.1:8787 only
 ```
 
-Raw upstream pages and images are cached on the `hub_data` volume (`/data`; `DATA_DIR`), shared by all devices, with no size cap: `GET`/`DELETE /api/v1/cache` to inspect or purge.
+Raw upstream pages and images are cached in `./data` (mounted at `/data`; `DATA_DIR`), shared by all devices, with no size cap: `GET`/`DELETE /api/v1/cache` to inspect or purge.
 
 To add a device without copying the admin key, create a pairing code (valid 10 minutes, single use) and enter it in the app under Settings > Connection > Pairing code:
 
@@ -56,11 +56,14 @@ Put it behind your TLS reverse proxy (Caddy, nginx, Traefik, Pangolin...) pointi
 https URL and Server API key to a line from `api_keys.txt`. Rotate a key by adding a second line, switching the app, deleting the old line and `docker compose restart hub`.
 The proxy must pass `X-Forwarded-For` and `TRUSTED_PROXY` must equal the number of proxies in front, or all clients share one rate limit. The container runs with all capabilities
 dropped except `SYS_CHROOT`, `no-new-privileges`, a 768 MB memory cap, and the Chromium sandbox on (via `seccomp-chromium.json`, Playwright's profile: Docker's default plus user-namespace syscalls).
-If your host forbids unprivileged user namespaces, set `CHROMIUM_SANDBOX=0` in `hub.env` and drop the `seccomp=` and `cap_add` lines. yt-dlp is not in the image.
+If your host forbids unprivileged user namespaces, set `CHROMIUM_SANDBOX=0` in `.env` and drop the `seccomp=` and `cap_add` lines. yt-dlp is not in the image.
 Cloudflare is harsher on datacenter IPs: from a VPS, GameFAQs works and Neoseeker stays on its challenge page (403); from a home (residential) IP both work; see `docs/ARCHITECTURE.md`.
 
 Open the hub's own URL in a browser for its admin page: enter an admin key once, then search games, pre-cache guides into the hub's cache, and see cache size (with purge), request metrics, paired devices (list, revoke, generate a pairing code) and the runtime settings.
 The page does not show guides. Develop it with `npm run dev:hub -w @guide-shelf/web` against `npm run dev:server` (the server serves the built copy from `packages/web/dist-hub`, `npm run build:hub -w @guide-shelf/web`).
 
-Home server behind Pangolin: publish the port on a LAN address Newt can reach (in `packages/server/.env`: `HUB_BIND=192.168.1.10`, `HUB_PORT=8797`, `HUB_MEM=1536m`; not `0.0.0.0`) and set `TRUSTED_PROXY=1`. Create the Pangolin
+The home-server deployment is `.forgejo/workflows/cicd.yml`: on push to `main`, after typecheck, tests and a test image build, the repo is rsynced to
+`/srv/wutdo-hub` (keeping `.env`, `secrets/` and `data/` there, with `PUID=1000`, `PGID=1002` for the deploy group) and rebuilt with compose.
+
+Home server behind Pangolin: publish the port on a LAN address Newt can reach (in `.env`: `HUB_BIND=192.168.1.10`, `HUB_PORT=8797`, `HUB_MEM=1536m`; not `0.0.0.0`) and set `TRUSTED_PROXY=1`. Create the Pangolin
 resource with its own authentication turned off: the app cannot pass an SSO page, so the hub key is the only gate (use a long key from `keygen`). Home egress is what lets Neoseeker pass Cloudflare.

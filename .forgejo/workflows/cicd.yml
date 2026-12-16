@@ -1,0 +1,58 @@
+name: CI and hub deploy to home server
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: selfhost-runner
+    env:
+      npm_config_cache: /data/cache/npm
+    steps:
+      - uses: actions/checkout@v6
+      - uses: https://github.com/actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  docker-build-test:
+    runs-on: selfhost-runner
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker build -t guide-shelf-hub:test .
+
+  deploy-to-host:
+    needs: [test, docker-build-test]
+    runs-on: selfhost-runner
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Deploy files via SSH
+        uses: https://github.com/easingthemes/ssh-deploy@main
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_PRIVATE_KEY }}
+          ARGS: "-rlgoDzvc -i --delete"
+          SOURCE: "./"
+          REMOTE_HOST: ${{ secrets.MAIN_HOST }}
+          REMOTE_USER: ${{ secrets.DEPLOY_USER }}
+          TARGET: ${{ secrets.MAIN_SERVE_PATH }}/guide-shelf-hub-app
+          EXCLUDE: "/node_modules/,/.git/,/.forgejo/,/.DS_Store,/.env,/secrets/,/data/"
+
+      - name: Build and restart container
+        uses: https://github.com/appleboy/ssh-action@master
+        with:
+          host: ${{ secrets.MAIN_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_PRIVATE_KEY }}
+          script: |
+            cd ${{ secrets.MAIN_SERVE_PATH }}/guide-shelf-hub-app
+            mkdir -p data
+            docker compose build --pull
+            docker compose up -d
+            docker image prune -f

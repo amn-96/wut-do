@@ -1,19 +1,21 @@
-# Run from this directory:  docker compose up -d --build
-# Host settings go in ./.env (compose interpolation): HUB_BIND (default 127.0.0.1), HUB_PORT (8787), HUB_MEM (768m).
-# Needs ./secrets/api_keys.txt (one key per line; `docker run --rm guide-shelf-hub keygen`), owned by uid 1000, mode 600.
+# From the repo root: docker compose up -d --build
+# Settings: ./.env (copy .env.example), used both for interpolation below and as the container's env.
+# Keys: ./secrets/api_keys.txt (one per line; `docker run --rm guide-shelf-hub keygen`), mode 600, owned by PUID.
+# Cache and paired devices: ./data, created before the first start and writable by PUID:PGID.
 name: guide-shelf-hub
 services:
   hub:
-    build: { context: ../.., dockerfile: packages/server/Dockerfile }
+    build: .
     image: guide-shelf-hub
     restart: unless-stopped
-    env_file: [{ path: ./hub.env, required: false }]
+    user: "${PUID:-1000}:${PGID:-1000}"
+    env_file: [{ path: ./.env, required: false }]
     environment:
       API_KEYS_FILE: /run/secrets/hub_api_keys
     secrets: [hub_api_keys]
     ports: ["${HUB_BIND:-127.0.0.1}:${HUB_PORT:-8787}:8787"]
     read_only: true
-    volumes: ["hub_data:/data"]
+    volumes: ["./data:/data"]
     tmpfs: ["/tmp:size=256m,mode=1777"]
     cap_drop: [ALL]
     # Chromium's sandbox chroots inside its own user namespace; Docker's seccomp rules only allow chroot with this capability.
@@ -21,14 +23,11 @@ services:
     security_opt:
       - no-new-privileges:true
       # Docker's default profile plus the user-namespace syscalls Chromium's sandbox needs.
-      - seccomp=./seccomp-chromium.json
+      - seccomp=./packages/server/seccomp-chromium.json
     mem_limit: ${HUB_MEM:-768m}
     memswap_limit: ${HUB_MEM:-768m}
     cpus: 1.5
     pids_limit: 256
-
-volumes:
-  hub_data:
 
 secrets:
   hub_api_keys:

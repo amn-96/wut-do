@@ -56,8 +56,8 @@ Hand-rolled CSS stays for now.
    App: Settings > Server API key (sent by `ProxyHttpClient`; not in backups). Result: GameFAQs passes from the datacenter IP, **Neoseeker does not** (interactive Cloudflare
    challenge never clears), so a VPS hub covers GameFAQs only. Home-server test: everything passes, including 5 consecutive wiki pages.
    **Deployment: home server behind Pangolin** at a public https URL, Pangolin auth off, hub key as the gate, 1536 MB cap.
-   Deployed permanently at `/srv/wutdo-hub` on the home server (compose project `guide-shelf-hub`, host settings in `packages/server/.env`).
-   Still open: CI deploy (Forgejo, like other `/serve` apps); Neoseeker gallery images 403 on the
+   Deployed at `/srv/wutdo-hub` on the home server by Forgejo CI on push to `main` (compose project `guide-shelf-hub`; `.env`, `secrets/`, `data/` live there).
+   Still open: Neoseeker gallery images 403 on the
    plain fetch of `faqs.neoseeker.com` (fetch through Chromium); end-to-end app-to-hub test over TLS; pairing UX (test connection,
    QR/paste); Keystore storage for the key; yt-dlp and local AI on the hub.
 4. **Sources**: Neoseeker ranking, GameFAQs HTML guides, source order/enable settings.
