@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ContentService, type HttpClient, MemoryGuideStore, ZeldaDungeonProvider, guideKey, imageSize, imageUrls, localizeImages, toViewDoc } from '../src';
 
+const have = (n: string) => existsSync(new URL(`./fixtures/zeldadungeon/${n}`, import.meta.url));
 const fx = (n: string) => readFileSync(new URL(`./fixtures/zeldadungeon/${n}`, import.meta.url), 'utf8');
 const pages: Record<string, string> = {};
 const stub = (): HttpClient => ({
@@ -164,13 +165,15 @@ describe.skipIf(!HAVE)('ZeldaDungeonProvider (real fixtures)', () => {
       return guide.html;
     };
 
-    it.each(['alttp-eastern', 'botw-plateau', 'oot-forest-temple', 'botw-shrines', 'botw-shrine-guide'])('%s carries no site colours', async (name) => {
-      const html = await single(`${B}/${name}/`, fx(`${name}.html`));
-      expect(html).toContain('walkthrough');
-      expect(html).not.toMatch(SITE_COLOUR);
-    });
+    for (const name of ['alttp-eastern', 'botw-plateau', 'oot-forest-temple', 'botw-shrines', 'botw-shrine-guide']) {
+      it.skipIf(!have(`${name}.html`))(`${name} carries no site colours`, async () => {
+        const html = await single(`${B}/${name}/`, fx(`${name}.html`));
+        expect(html).toContain('walkthrough');
+        expect(html).not.toMatch(SITE_COLOUR);
+      });
+    }
 
-    it('the stylesheet comes with the view; a guide saved with its old baked style shows only the current one', async () => {
+    it.skipIf(!have('botw-shrines.html'))('the stylesheet comes with the view; a guide saved with its old baked style shows only the current one', async () => {
       const svc = new ContentService([provider()]);
       const ref = { provider: 'zeldadungeon' as const, gameId: 'x', id: 'x', title: 'x', format: 'html' as const, url: `${B}/x-walkthrough/` };
       pages[ref.url] = fx('botw-shrines.html');

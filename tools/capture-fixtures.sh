@@ -1,15 +1,23 @@
 #!/bin/bash
 # Capture real pages through the running dev server (headless Chromium) into packages/core/test/fixtures (gitignored).
 # Be gentle: Cloudflare re-challenges quickly when hit repeatedly (8s between requests).
+# Needs KEY (a hub API key). Files that already exist and are non-empty are skipped unless FORCE=1.
 set -euo pipefail
+: "${KEY:?set KEY to a hub API key}"
 cd "$(dirname "$0")/.."
-F=packages/core/test/fixtures; mkdir -p $F/gamefaqs $F/neoseeker $F/zeldadungeon
+F=packages/core/test/fixtures; mkdir -p $F/gamefaqs $F/neoseeker $F/zeldadungeon $F/corpus/src
 S=${SERVER:-http://127.0.0.1:8787}
-cap() { enc=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1],safe=''))" "$1"); curl -s -o "$2" -w "$1 -> %{http_code}\n" "$S/api/v1/proxy?url=$enc"; sleep 8; }
+cap() {
+  if [ -s "$2" ] && [ "${FORCE:-}" != 1 ]; then return; fi
+  enc=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1],safe=''))" "$1")
+  curl -sf -H "Authorization: Bearer $KEY" -o "$2" -w "$1 -> %{http_code}\n" "$S/api/v1/proxy?url=$enc" || echo "$1 -> FAILED"
+  sleep 8
+}
 cap "https://gamefaqs.gamespot.com/search?game=chrono+trigger" $F/gamefaqs/search.html
 cap "https://gamefaqs.gamespot.com/search_advanced?game=chrono+trigger" $F/gamefaqs/search-products.html
 cap "https://gamefaqs.gamespot.com/snes/563538-chrono-trigger/faqs" $F/gamefaqs/faqs.html
 cap "https://gamefaqs.gamespot.com/snes/563538-chrono-trigger/faqs/55027" $F/gamefaqs/guide.html
+cap "https://gamefaqs.gamespot.com/ps/197341-final-fantasy-vii/faqs/72649" $F/gamefaqs/guide-html.html
 cap "https://gamefaqs.gamespot.com/snes/563538-chrono-trigger/map/7704-1000-ad-guardia-forest-map" $F/gamefaqs/map.html
 cap "https://www.neoseeker.com/api_proxy/itemtitles/?keywords=chrono+trigger&type_filter%5B0%5D=Game&callback=display_products" $F/neoseeker/search.json.html
 cap "https://www.neoseeker.com/chrono-trigger/faqs/" $F/neoseeker/faqs.html
@@ -30,4 +38,11 @@ cap "https://www.zeldadungeon.net/ocarina-of-time-walkthrough/" $F/zeldadungeon/
 cap "https://www.zeldadungeon.net/ocarina-of-time-walkthrough/forest-temple/" $F/zeldadungeon/oot-forest-temple.html
 cap "https://www.zeldadungeon.net/breath-of-the-wild-walkthrough/shrine-locations/" $F/zeldadungeon/botw-shrines.html
 cap "https://www.zeldadungeon.net/breath-of-the-wild-walkthrough/shrine-locations/dagah-keek-shrine-guide/" $F/zeldadungeon/botw-shrine-guide.html
+# TXT corpus sources (tools/build-corpus.ts turns them into fixtures/corpus/*.txt); the three corpus guides already captured above are read from there.
+C=$F/corpus/src
+cap "https://gamefaqs.gamespot.com/snes/563538-chrono-trigger/faqs/17035" $C/gf-ct-17035.html
+cap "https://www.neoseeker.com/castlevania-dawn-of-sorrow/faqs/1542480-castlevania-dos-julius.html" $C/neo-dos-julius.html
+for g in 28658-walkthrough 31680-e 39901-f 41089-g 41679-story 54125-debug 78288-l38 186724-h 267901-chrysler-a 1599619-text; do
+  cap "https://www.neoseeker.com/parasite-eve/faqs/$g.html" $C/pe-$g.html
+done
 # images (bytes=1): img1.png, b1.jpg, heart.gif are one screenshot of each kind; save with ?bytes=1 by hand if needed.
