@@ -7,7 +7,7 @@ Open work lives in `docs/ROADMAP.md`, endpoint details in `docs/BACKEND_API.md`,
 ```
 packages/core    TypeScript, zero platform deps. Providers, content layer, TXT reflow/TOC, AI client, RA client.
                  Talks to the network only through the HttpClient interface.
-packages/server  The hub: Hono server, Chromium-backed proxy, AI passthrough, yt-dlp (not in the image). Stateless, no DB, API-key auth.
+packages/server  The hub: Hono server, Chromium-backed proxy, AI passthrough, yt-dlp (not in the image). Disk cache of raw upstream responses (no DB, never parses), API-key auth.
 packages/web     React + Vite UI. Consumes core directly. Wrapped by Capacitor for Android (WebViewFetchPlugin, brightness plugin).
 ```
 

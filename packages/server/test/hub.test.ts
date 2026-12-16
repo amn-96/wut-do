@@ -1,3 +1,6 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { RateLimiter } from '../src/auth.js';
 import { createApp } from '../src/app.js';
@@ -9,7 +12,7 @@ const KEY_A = 'A'.repeat(43);
 const KEY_B = 'B'.repeat(43);
 
 function hub(env: Record<string, string> = {}) {
-  const config = loadConfig({ API_KEYS: `${KEY_A},${KEY_B}`, TRUSTED_PROXY: '1', AI_ALLOW_BASE_URLS: 'http://ollama.lan:11434/v1', ...env });
+  const config = loadConfig({ API_KEYS: `${KEY_A},${KEY_B}`, DATA_DIR: mkdtempSync(join(tmpdir(), 'hub-')), TRUSTED_PROXY: '1', AI_ALLOW_BASE_URLS: 'http://ollama.lan:11434/v1', ...env });
   const calls: string[] = [];
   const lines: string[] = [];
   const browser = { get: async (url: string) => { calls.push(url); return { status: 200, text: '<html>guide</html>', url }; }, getBytes: async () => ({ status: 200, type: 'image/png', bytes: Buffer.from([1, 2]) }) };
@@ -135,6 +138,79 @@ describe('ai and media', () => {
     const { ask } = hub({ MAX_BODY_BYTES: '100' });
     const response = await ask('/ai/chat', KEY_A, { method: 'POST', body: 'x'.repeat(500), headers: { 'content-length': '500' } });
     expect(response.status).toBe(413);
+  });
+});
+
+describe('response cache', () => {
+  const PAGE = `/proxy?url=${encodeURIComponent('https://gamefaqs.gamespot.com/x')}`;
+  const IMAGE = `/proxy?url=${encodeURIComponent('https://faqs.neoseeker.com/a.png')}&bytes=1`;
+  const BROWSER_IMAGE = `/proxy?url=${encodeURIComponent('https://www.zeldadungeon.net/a.png')}&bytes=1`;
+
+  function cachingHub(env: Record<string, string> = {}) {
+    const upstream = { page: 0, browserImage: 0, plain: 0, plainAnswer: { status: 200, type: 'image/png', body: Buffer.from([3]), url: 'https://final/' }, imageAnswer: { status: 200, type: 'image/png', bytes: Buffer.from([1, 2]) } };
+    const config = loadConfig({ API_KEYS: KEY_A, TRUSTED_PROXY: '1', DATA_DIR: mkdtempSync(join(tmpdir(), 'hub-')), ...env });
+    const lines: string[] = [];
+    const browser = {
+      get: async (url: string) => { upstream.page++; await new Promise((r) => setTimeout(r, 5)); return { status: 200, text: '<html>guide</html>', url: `${url}#final` }; },
+      getBytes: async () => { upstream.browserImage++; return upstream.imageAnswer; },
+    };
+    const plain = async () => { upstream.plain++; return upstream.plainAnswer; };
+    const app = createApp(config, { browser, plain }, (line) => lines.push(line));
+    const ask = (path: string) => app.request(`/api/v1${path}`, { headers: { authorization: `Bearer ${KEY_A}`, 'x-forwarded-for': '9.9.9.9' } });
+    const events = (event: string) => lines.map((line) => JSON.parse(line)).filter((line) => line.event === event);
+    return { app, ask, upstream, events, lines };
+  }
+  const snapshot = async (response: Response) => [response.status, response.headers.get('content-type'), response.headers.get('x-final-url'), Buffer.from(await response.arrayBuffer()).toString('hex')];
+
+  it('serves a repeat request from disk, identical to the first, without going upstream', async () => {
+    const { ask, upstream, events } = cachingHub();
+    for (const path of [PAGE, IMAGE, BROWSER_IMAGE]) {
+      const first = await snapshot(await ask(path));
+      expect(await snapshot(await ask(path))).toEqual(first);
+    }
+    expect(upstream).toMatchObject({ page: 1, plain: 1, browserImage: 1 });
+    expect(events('request').map((line) => line.cache)).toEqual(['miss', 'hit', 'miss', 'hit', 'miss', 'hit']);
+  });
+  it('does not cache errors or an HTML (challenge) answer to an image request', async () => {
+    const { ask, upstream, events } = cachingHub();
+    upstream.plainAnswer = { status: 200, type: 'text/html', body: Buffer.from('<html>Just a moment</html>'), url: 'u' };
+    upstream.imageAnswer = { status: 403, type: 'text/html', bytes: Buffer.from('no') };
+    for (const path of [IMAGE, IMAGE, BROWSER_IMAGE, BROWSER_IMAGE]) await ask(path);
+    expect(upstream).toMatchObject({ plain: 2, browserImage: 2 });
+    expect(events('cache.write')).toEqual([]);
+    expect(events('request').map((line) => line.cache)).toEqual(['bypass', 'bypass', 'bypass', 'bypass']);
+  });
+  it('refetches and overwrites an expired entry', async () => {
+    const { ask, upstream, events } = cachingHub({ CACHE_PAGE_TTL_HOURS: '0' });
+    await ask(PAGE);
+    await ask(PAGE);
+    expect(upstream.page).toBe(2);
+    expect(events('request').map((line) => line.cache)).toEqual(['miss', 'stale']);
+  });
+  it('makes one upstream fetch for concurrent identical requests', async () => {
+    const { ask, upstream } = cachingHub();
+    const answers = await Promise.all([ask(PAGE), ask(PAGE), ask(PAGE)]);
+    expect(upstream.page).toBe(1);
+    expect(await Promise.all(answers.map(snapshot))).toSatisfy((all: unknown[]) => new Set(all.map((one) => JSON.stringify(one))).size === 1);
+  });
+  it('reports stats and purges everything', async () => {
+    const { app, ask } = cachingHub();
+    expect(await (await ask('/cache')).json()).toEqual({ entries: 0, bytes: 0 });
+    await ask(PAGE);
+    await ask(IMAGE);
+    expect(await (await ask('/cache')).json()).toEqual({ entries: 2, bytes: '<html>guide</html>'.length + 1 });
+    const purge = (key?: string) => app.request('/api/v1/cache', { method: 'DELETE', headers: { 'x-forwarded-for': '9.9.9.9', ...(key ? { authorization: `Bearer ${key}` } : {}) } });
+    expect((await purge()).status).toBe(401);
+    expect(await (await purge(KEY_A)).json()).toEqual({ entries: 0, bytes: 0 });
+    await ask(PAGE);
+    expect(await (await ask('/cache')).json()).toMatchObject({ entries: 1 });
+  });
+  it('logs fetch and write events without bodies or full keys', async () => {
+    const { ask, events, lines } = cachingHub();
+    await ask(PAGE);
+    expect(events('fetch.upstream')).toMatchObject([{ host: 'gamefaqs.gamespot.com', via: 'chromium', status: 200, bytes: 18 }]);
+    expect(events('cache.write')).toMatchObject([{ host: 'gamefaqs.gamespot.com', bytes: 18, kind: 'page' }]);
+    expect(lines.join('\n')).not.toMatch(/guide<|[0-9a-f]{64}/);
   });
 });
 

@@ -1,6 +1,6 @@
 # Server API (v1)
 
-Base: `https://<hub>/api/v1` (dev: `http://127.0.0.1:8787/api/v1`). Stateless. Every endpoint needs `Authorization: Bearer <key>`;
+Base: `https://<hub>/api/v1` (dev: `http://127.0.0.1:8787/api/v1`). Every endpoint needs `Authorization: Bearer <key>`;
 the only open path is `GET /healthz` (outside `/api/v1`), which answers `200 ok` and nothing else. It exists for the container
 healthcheck and uptime monitors; it reveals no version, config or dependency state.
 
@@ -14,8 +14,10 @@ healthcheck and uptime monitors; it reveals no version, config or dependency sta
   `Retry-After`. An IP with more than `AUTH_FAILURES_PER_10_MIN` (10) failed keys gets `429` for everything until it refills.
 - Client IP is the socket address, or with `TRUSTED_PROXY=<n>` the n-th entry from the right of `X-Forwarded-For`. Set it to the number of
   reverse proxies in front, otherwise all clients share the proxy's address and one bucket.
-- Logs are one JSON line per request (time, ip, key label = first 8 hex chars of the key hash, method, path, target host, status, ms). Headers
-  and bodies are never logged, so keys and AI `apiKey`s cannot appear.
+- Logs are JSON lines with `t` and `event`. Headers, bodies and cache keys are never logged, so keys and AI `apiKey`s cannot appear.
+  - `request` (every request): ip, key label (first 8 hex chars of the key hash), method, path, target host, `cache` (`/proxy` only: `hit`, `miss`, `stale`, or `bypass` = fetched but not cacheable), status, ms.
+  - `fetch.upstream`: host, `via` (`chromium`|`plain`), status, ms, bytes. One per real upstream fetch.
+  - `cache.write`: host, bytes, `kind` (`page`|`image`).
 
 ## Env
 | Var | Default | |
@@ -28,6 +30,8 @@ healthcheck and uptime monitors; it reveals no version, config or dependency sta
 | `AI_ALLOW_BASE_URLS` | empty (endpoint off) | exact base URLs `/ai/chat` may call |
 | `MEDIA_ALLOW_HOSTS` | YouTube hosts | `/media/resolve` |
 | `CHROMIUM_PATH`, `CHROMIUM_SANDBOX` (`0` = `--no-sandbox`), `BROWSER_IDLE_MS` (120000), `BROWSER_IMAGE_CONCURRENCY` (4) | | Chromium starts on demand and closes when idle; image fetches in flight per Cloudflare host |
+| `DATA_DIR` | `./data` (image: `/data`, a volume) | the cache lives in `<DATA_DIR>/cache` |
+| `CACHE_PAGE_TTL_HOURS`, `CACHE_IMAGE_TTL_HOURS` | 168, 2160 | how long a cached page / image (`bytes=1`) is served before it is refetched |
 | `MAX_BODY_BYTES` (2 MiB), `MAX_RESPONSE_BYTES` (25 MiB), `FETCH_TIMEOUT_MS` (30000), `BROWSER_TIMEOUT_MS` (90000), `AI_TIMEOUT_MS` (120000) | | limits |
 | `RATE_PER_MIN`, `RATE_BURST`, `AUTH_FAILURES_PER_10_MIN` | 3000, 1000, 10 | |
 
@@ -41,7 +45,11 @@ HTML answer to it (a challenge) comes back as `403`. Image hosts (`faqs.neoseeke
 - Plain fetches connect only to public addresses (loopback, private, link-local, CGNAT and mapped ranges are refused at connect time, so DNS rebinding does
   not help), follow at most 3 redirects and re-check the allowlist on each, and stop at `FETCH_TIMEOUT_MS` / `MAX_RESPONSE_BYTES`. Chromium may only navigate to allowlisted hosts and
   does not load page images, media or fonts.
+- Cache: raw successful answers (2xx; never errors, timeouts, or an HTML answer to `bytes=1`) are stored on disk keyed by SHA-256 of the URL and the `bytes` flag, shared by every key and device. The hub never parses them. A fresh entry is served with no upstream call; an expired one is refetched and overwritten. Concurrent identical misses share one upstream fetch. There is no eviction or size cap; purge with `DELETE /cache`.
 - Otherwise upstream status and body are returned verbatim; headers: `content-type`, `x-final-url` (after redirects). `504` on timeout, `502` on other upstream failure.
+
+## GET /cache, DELETE /cache
+`GET` returns `{"entries":n,"bytes":n}` (body bytes on disk). `DELETE` removes every entry and returns the same shape (zeros).
 
 ## POST /media/resolve
 Request `{"url":"https://www.youtube.com/watch?v=..."}` (https, host in `MEDIA_ALLOW_HOSTS`, else `403`). Runs `yt-dlp -J --no-playlist`. The published image does not include yt-dlp, so this answers `501` there.

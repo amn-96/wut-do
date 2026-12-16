@@ -17,11 +17,13 @@ RUN npm run build -w @guide-shelf/server \
 FROM node:24-trixie-slim
 RUN apt-get update && apt-get install -y --no-install-recommends chromium fonts-liberation \
  && rm -rf /var/lib/apt/lists/* /usr/share/doc /usr/share/man
-ENV NODE_ENV=production CHROMIUM_PATH=/usr/bin/chromium HOME=/tmp HOST=0.0.0.0
+ENV NODE_ENV=production CHROMIUM_PATH=/usr/bin/chromium HOME=/tmp HOST=0.0.0.0 DATA_DIR=/data
 WORKDIR /app
 COPY --from=build /app/node_modules node_modules
 COPY --from=build /app/packages/server/dist dist
 COPY packages/server/package.json package.json
+RUN mkdir /data && chown node /data
+VOLUME /data
 USER node
 EXPOSE 8787
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \

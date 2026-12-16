@@ -42,6 +42,8 @@ cp hub.env.example hub.env                      # TRUSTED_PROXY=1 behind a rever
 docker compose up -d --build                    # listens on 127.0.0.1:8787 only
 ```
 
+Raw upstream pages and images are cached on the `hub_data` volume (`/data`; `DATA_DIR`), shared by all devices, with no size cap: `GET`/`DELETE /api/v1/cache` to inspect or purge.
+
 Put it behind your TLS reverse proxy (Caddy, nginx, Traefik, Pangolin...) pointing at `127.0.0.1:8787`, then in the app set Settings > Server URL to the public
 https URL and Server API key to a line from `api_keys.txt`. Rotate a key by adding a second line, switching the app, deleting the old line and `docker compose restart hub`.
 The proxy must pass `X-Forwarded-For` and `TRUSTED_PROXY` must equal the number of proxies in front, or all clients share one rate limit. The container runs with all capabilities

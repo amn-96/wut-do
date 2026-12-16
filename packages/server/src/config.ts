@@ -41,6 +41,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     browserIdleMs: int(env.BROWSER_IDLE_MS, 120_000),
     /** Image fetches in flight at once per Cloudflare host (page loads stay one at a time). */
     browserImageConcurrency: int(env.BROWSER_IMAGE_CONCURRENCY, 4),
+    /** Disk cache of raw upstream responses lives in `<dataDir>/cache`. */
+    dataDir: env.DATA_DIR ?? './data',
+    cachePageTtlHours: int(env.CACHE_PAGE_TTL_HOURS, 168),
+    cacheImageTtlHours: int(env.CACHE_IMAGE_TTL_HOURS, 2160),
     ytDlpBin: env.YTDLP_BIN ?? 'yt-dlp',
     maxBodyBytes: int(env.MAX_BODY_BYTES, 2 * 1024 * 1024),
     maxResponseBytes: int(env.MAX_RESPONSE_BYTES, 25 * 1024 * 1024),
