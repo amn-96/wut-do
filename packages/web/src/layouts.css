@@ -1,0 +1,89 @@
+/* Layout previews (Settings > Appearance > Layout). One gets folded into styles.css; the others get deleted. */
+
+/* All three: reader chrome without outlines, and handheld-sized targets in the bars and the options panel. */
+:root:is([data-layout="flush"], [data-layout="material"], [data-layout="floating"]) {
+  --bar-h: 56px;
+  & .reader-bar, & .pager-bar, & .panel { border: 0; }
+  & .reader-bar .icon-btn, & .pager-bar .icon-btn { width: 48px; height: 48px; }
+  & .choice button { min-height: 48px; gap: 14px; padding: 0 16px; }
+  & .toggle-row { min-height: 52px; }
+  & .slider-row { height: 48px; }
+  & .stepper .step { width: 64px; height: 48px; border-radius: 24px; }
+  & .panel-body { gap: var(--space-4); padding: var(--space-4); }
+  & .panel .contents .row { min-height: 52px; padding: 0 var(--space-4); }
+  & .panel .tabs { height: 56px; }
+  & .panel .tabs button { font-size: 14px; }
+}
+
+/* Flush: the bars take the page's own color, so the chrome reads as part of the text. Settings are titled sections, no cards. */
+:root[data-layout="flush"] {
+  & .reader-bar, & .pager-bar { background: color-mix(in srgb, var(--reader-bg) var(--glass-a), transparent); color: var(--reader-fg); }
+  & .reader-bar .icon-btn, & .pager-bar .icon-btn { color: var(--reader-fg); }
+  & .reader-bar .title small, & .reader-bar .percent { color: var(--reader-dim); }
+  & .pager-bar .section { background: none; color: var(--reader-fg); }
+  & .find input { background: color-mix(in srgb, var(--reader-fg) 10%, transparent); }
+  & .panel.left, & .panel.right { border-radius: 0; }
+
+  & .settings { gap: var(--space-5); }
+  & .card, & .overlay .card { padding: 0; background: none; border: 0; border-radius: 0; }
+  & .card h2 { padding-bottom: var(--space-2); border-bottom: 1px solid var(--hairline); }
+}
+
+/* Material: M3 components as specified. Tonal top app bar, bottom app bar with the next page as its FAB, list-style settings
+   split by dividers, and a navigation drawer with icon tabs and pill indicators. */
+:root[data-layout="material"] {
+  & .reader-bar h1 { font: 500 16px/22px var(--font-ui); }
+  & .pager-bar { height: calc(72px + env(safe-area-inset-bottom)); padding: 0 var(--space-3) env(safe-area-inset-bottom) var(--space-4); }
+  & .pager-bar .section { order: -1; margin: 0 auto 0 0; padding: 0; background: none; font: 500 15px/20px var(--font-ui); }
+  & .pager-bar .icon-btn:last-child { width: 56px; height: 56px; border-radius: 16px; background: var(--md-primary-container); color: var(--md-on-primary-container); box-shadow: var(--shadow); }
+  & .paged:has(.pager-bar) { padding-bottom: 72px; }
+  & .paged:has(.pager-bar) .scrub { bottom: 80px; }
+
+  & .settings { gap: 0; }
+  & .card, & .overlay .card { padding: var(--space-4) 0; background: none; border: 0; border-radius: 0; }
+  & .card + .card { border-top: 1px solid var(--hairline); }
+  & .card h2 { font: 500 14px/20px var(--font-ui); }
+  & .choice { gap: 2px; background: none; border: 0; border-radius: 0; }
+  & .choice:not([style]) button + button { border-top: 0; }
+  & .choice button { border-radius: var(--radius-full); }
+
+  & .panel { width: 340px; }
+  & .panel.left { border-radius: 0 16px 16px 0; }
+  & .panel.right { border-radius: 16px 0 0 16px; }
+  & .panel .tabs { height: 64px; padding: 0 var(--space-2); }
+  & .panel .tabs button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 13px; }
+  & .panel .tabs .material-symbols-rounded { display: inline-block; }
+  & .panel-body { padding: var(--space-3); }
+  & .panel .contents .row { min-height: 56px; border-radius: var(--radius-full); }
+  & .panel .contents .row.current { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+}
+
+/* Floating: chrome as pills and cards inset from the screen edge, the content visible around them. Panel tabs sit at its bottom
+   for thumbs; settings put each section's title in a left column. */
+:root[data-layout="floating"] {
+  --float: 8px;
+  & .reader { padding-top: calc(var(--bar-h) + 2 * var(--float)); }
+  & .reader-bar { inset: var(--float) var(--float) auto; padding: 0 var(--space-1); border-radius: var(--radius-full); box-shadow: var(--shadow); }
+  & .reader-bar.hidden { transform: translateY(calc(-100% - 2 * var(--float))); }
+  & .pager-bar { inset: auto 0 calc(var(--float) + env(safe-area-inset-bottom)); width: fit-content; max-width: calc(100% - 2 * var(--float)); height: var(--bar-h); margin: 0 auto; padding: 0 var(--space-1); border-radius: var(--radius-full); box-shadow: var(--shadow); }
+  & .pager-bar.hidden { transform: translateY(calc(100% + 2 * var(--float))); }
+  & .pager-bar .section { background: none; }
+  & .paged:has(.pager-bar) { padding-bottom: calc(var(--bar-h) + 2 * var(--float)); }
+  & .scrub { top: calc(var(--bar-h) + 3 * var(--float)); }
+  & .paged:has(.pager-bar) .scrub { bottom: calc(var(--bar-h) + 3 * var(--float)); }
+
+  & .panel { top: var(--float); bottom: var(--float); flex-direction: column-reverse; }
+  & .panel.left { left: var(--float); border-radius: var(--radius-xl); transform: translateX(calc(-100% - 2 * var(--float))); }
+  & .panel.right { right: var(--float); border-radius: var(--radius-xl); transform: translateX(calc(100% + 2 * var(--float))); }
+  & .panel.shown { transform: none; }
+  & .panel .tabs { gap: 4px; margin: var(--space-2); padding: 4px; border-radius: var(--radius-full); background: var(--md-surface-container-highest); }
+  & .panel .tabs button { border-radius: var(--radius-full); }
+  & .panel .tabs button.on { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+  & .panel .tabs button.on::after { display: none; }
+
+  & .settings { gap: 0; max-width: 900px; }
+  & .card, & .overlay .card { display: grid; grid-template-columns: 9.5rem 1fr; gap: var(--space-4); padding: var(--space-4) 0; background: none; border: 0; border-radius: 0; }
+  & .card + .card { border-top: 1px solid var(--hairline); }
+  & .card h2 { position: sticky; top: 56px; align-self: start; padding-top: var(--space-2); color: var(--md-on-surface); font: 600 15px/20px var(--font-ui); }
+  & .card-body { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+}

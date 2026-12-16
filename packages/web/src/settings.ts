@@ -16,6 +16,8 @@ export interface Settings {
   pageMode: PageMode;
   theme: 'dark' | 'light' | 'system';
   palette: PaletteId;
+  /** Layout preview while one is chosen; the losers get deleted. 'current' is the shipped layout. */
+  layout: 'current' | 'flush' | 'material' | 'floating';
   /** Drops blur, translucency and shadows. */
   lowPerf: boolean;
   readerTheme: 'paper' | 'grey' | 'oled';
@@ -46,6 +48,7 @@ const DEFAULTS: Settings = {
   pageMode: 'contents',
   theme: 'system',
   palette: 'dynamic',
+  layout: 'current',
   lowPerf: false,
   readerTheme: 'grey',
   readerBar: 'auto',

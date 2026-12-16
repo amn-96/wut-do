@@ -10,7 +10,7 @@ import { FONT_MAX, FONT_MIN, type Settings, normalizeServerUrl } from './setting
 import { useSystemAccent } from './theme';
 import { Choice, Field, READER_BGS, Toggle, TopBar } from './ui';
 
-const Card = ({ title, children }: { title: string; children: ReactNode }) => <section className="card"><h2>{title}</h2>{children}</section>;
+const Card = ({ title, children }: { title: string; children: ReactNode }) => <section className="card"><h2>{title}</h2><div className="card-body">{children}</div></section>;
 export function SettingsPane({ service, settings, setSettings, onBack }: { service: ContentService; settings: Settings; setSettings: (s: Settings) => void; onBack: () => void }) {
   const [connection, setConnection] = useState(false);
   const [backupMsg, setBackupMsg] = useState('');
@@ -39,6 +39,7 @@ export function SettingsPane({ service, settings, setSettings, onBack }: { servi
             <Field label="Pastel"><Choice label="Pastel" value={settings.palette} onChange={(palette) => set({ palette })} options={palettes('pastel')} /></Field>
             <Field label="Monochrome"><Choice label="Monochrome" value={settings.palette} onChange={(palette) => set({ palette })} options={palettes('mono')} /></Field>
           </div>
+          <Field label="Layout (preview)"><Choice label="Layout" cols={4} value={settings.layout} onChange={(layout) => set({ layout })} options={[{ id: 'current', label: 'Current' }, { id: 'flush', label: 'Flush' }, { id: 'material', label: 'Material' }, { id: 'floating', label: 'Floating' }]} /></Field>
           <Field label="Reader background"><Choice label="Reader background" cols={3} value={settings.readerTheme} onChange={(readerTheme) => set({ readerTheme })} options={[...READER_BGS]} /></Field>
         </Card>
         <Card title="Performance">

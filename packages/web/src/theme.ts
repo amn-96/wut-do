@@ -3,7 +3,7 @@ import { isDark, roleVars, systemAccent } from './palette';
 import type { Settings } from './settings';
 
 /** Mirrors the theme-related settings onto <html>: generated M3 role variables, and attributes that theme.css keys on. */
-export function useApplyTheme({ theme, palette, readerTheme, reduceMotion, lowPerf }: Settings) {
+export function useApplyTheme({ theme, palette, readerTheme, reduceMotion, lowPerf, layout }: Settings) {
   const root = document.documentElement;
   const accent = useSystemAccent();
   const [systemDark, setSystemDark] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches);
@@ -21,6 +21,7 @@ export function useApplyTheme({ theme, palette, readerTheme, reduceMotion, lowPe
   useEffect(() => { root.dataset.reader = readerTheme; }, [root, readerTheme]);
   useEffect(() => { root.dataset.motion = reduceMotion ? 'reduce' : ''; }, [root, reduceMotion]);
   useEffect(() => { root.dataset.perf = lowPerf ? 'low' : ''; }, [root, lowPerf]);
+  useEffect(() => { root.dataset.layout = layout; }, [root, layout]);
 }
 
 /** The wallpaper accent, re-read when the app returns to the front (the wallpaper may have changed meanwhile). */

@@ -23,7 +23,7 @@ export interface PanelExtras {
   rewrap?: { on: boolean; toggle: () => void };
 }
 
-const TABS = [{ id: 'display', label: 'Display' }, { id: 'contents', label: 'Contents' }, { id: 'bookmarks', label: 'Bookmarks' }] as const;
+const TABS = [{ id: 'display', label: 'Display', icon: 'tune' }, { id: 'contents', label: 'Contents', icon: 'toc' }, { id: 'bookmarks', label: 'Bookmarks', icon: 'bookmarks' }] as const;
 
 /**
  * Side options panel: display options, contents, bookmarks. Mounted on the left or right edge and overlays the text
@@ -43,7 +43,7 @@ export function ReaderPanel({ panel, contents, rewrap, shown, onClose }: PanelEx
       <header className="tabs" role="tablist">
         {tabs.map((t) => (
           <button key={t.id} role="tab" aria-selected={t.id === active} className={t.id === active ? 'on' : ''} onClick={() => setTab(t.id)}>
-            {t.id === 'bookmarks' && bookmarks.length > 0 ? `${t.label} ${bookmarks.length}` : t.label}
+            <Icon name={t.icon} /><span>{t.id === 'bookmarks' && bookmarks.length > 0 ? `${t.label} ${bookmarks.length}` : t.label}</span>
           </button>
         ))}
       </header>

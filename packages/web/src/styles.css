@@ -177,6 +177,8 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 .cols2, .cols3 { display: grid; gap: var(--space-3); align-items: start; }
 .cols2 { grid-template-columns: 1fr 1fr; }
 .cols3 { grid-template-columns: repeat(3, 1fr); }
+.card-body { display: contents; }
+.panel .tabs .material-symbols-rounded { display: none; }
 .connection { display: flex; flex-direction: column; gap: var(--space-3); padding-bottom: var(--space-2); }
 .connection summary { min-height: 40px; display: flex; align-items: center; color: var(--md-on-surface-variant); }
 .preview { margin: var(--space-2) 0; padding: var(--space-2); font-family: var(--font-mono); line-height: var(--reader-lh-mono); background: var(--reader-bg); color: var(--reader-fg); border-radius: var(--radius-sm); }
