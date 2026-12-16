@@ -9,6 +9,8 @@ export interface Settings {
   serverApiKey: string;
   /** App only: fetch on the device (server as fallback when a URL is set), or only through the server. */
   fetchMode: 'device' | 'server';
+  /** Skips the caveats popup when switching to on-device fetching. */
+  hideDeviceWarning: boolean;
   ai: { baseUrl: string; apiKey: string; model: string };
   ra: { username: string; apiKey: string };
   fontSize: number;
@@ -40,6 +42,7 @@ const DEFAULTS: Settings = {
   serverUrl: Capacitor.isNativePlatform() ? 'http://192.168.1.20:8787' : `http://${location.hostname}:8787`,
   serverApiKey: '',
   fetchMode: 'device',
+  hideDeviceWarning: false,
   ai: { baseUrl: 'http://localhost:11434/v1', apiKey: '', model: 'llama3' },
   ra: { username: '', apiKey: '' },
   fontSize: DEFAULT_FONT,

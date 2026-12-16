@@ -8,26 +8,6 @@ import { makeThumb } from './thumb';
 import { useStretch } from './stretch';
 import { Empty, Notice, ProgressMeter, fmt, progressLabel, useDownloads } from './ui';
 
-const WARN_AT = 0.8; // of the browser's storage quota
-
-interface StorageInfo { usage: number; quota: number; persisted: boolean | null }
-
-/** What the browser allows this origin and whether saved guides are protected from automatic clearing. Asks for protection once. */
-function useStorage(deps: unknown) {
-  const [s, setS] = useState<StorageInfo | null>(null);
-  useEffect(() => {
-    const api = navigator.storage;
-    if (!api?.estimate) return;
-    (async () => {
-      const { usage = 0, quota = 0 } = await api.estimate();
-      let persisted: boolean | null = (await api.persisted?.()) ?? null;
-      if (persisted === false && api.persist) persisted = await api.persist();
-      setS({ usage, quota, persisted });
-    })().catch(() => {});
-  }, [deps]);
-  return s;
-}
-
 function GameTile({ game, artUrl, onOpen, onMenu }: { game: LibraryGame; artUrl?: string; onOpen: () => void; onMenu: () => void }) {
   const n = game.guides.length;
   return (
@@ -79,7 +59,6 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings }:
       if (changed) reload();
     })();
   }, [active, all, service, reload]);
-  const storage = useStorage(all);
   const arts = useMemo(() => Object.fromEntries((all ?? []).flatMap((g) => (g.art?.image ? [[g.key, g.art.thumb ?? g.art.image]] : []))), [all]);
   const artUrls = useLocalUrls(arts);
 
@@ -94,7 +73,6 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings }:
 
   const games = (all ?? []).filter((g) => matchesGame(g.title, filter) && !(hideFinished && g.finished));
   const guides = (all ?? []).flatMap((g) => g.guides);
-  const pct = storage && storage.quota > 0 ? storage.usage / storage.quota : 0;
   const menuGame = all?.find((g) => g.key === menuKey);
   const content = useRef<HTMLDivElement>(null);
   useStretch(content, active && !menuGame && !showDownloads);
@@ -127,17 +105,6 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings }:
       <div className="grid">
         {games.map((g) => <GameTile key={g.key} game={g} artUrl={artUrls(g.key)} onOpen={() => open(resumeGuide(g))} onMenu={() => setMenuKey(g.key)} />)}
       </div>
-      {all && all.length > 0 && (
-        <footer className="storage">
-          {pct >= WARN_AT && <div className="notice warn"><Icon name="warning" /><div><b>Storage is over {Math.round(WARN_AT * 100)}% full.</b> Free space from a game's menu.</div></div>}
-          <p className="row-meta">
-            {fmt(guides.reduce((n, g) => n + g.bytes, 0))} saved
-            {storage && storage.quota > 0 && <> · {fmt(storage.usage)} of {fmt(storage.quota)} used</>}
-            {storage?.persisted === false && <> · not protected from automatic clearing</>}
-          </p>
-          {storage && storage.quota > 0 && <div className={`meter${pct >= WARN_AT ? ' warn' : ''}`}><div style={{ width: `${Math.max(1, pct * 100)}%` }} /></div>}
-        </footer>
-      )}
       </div>
       {downloading ? (
         <button className="fab busy drift" onClick={() => setShowDownloads(true)} role="status">

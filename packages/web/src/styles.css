@@ -166,12 +166,15 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 .fab .meter { position: absolute; left: 18px; right: 22px; bottom: 7px; height: 3px; margin: 0; }
 .spinner { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 3px solid currentColor; border-right-color: transparent; animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.storage { margin-top: var(--space-5); }
 .fab { position: fixed; z-index: 10; right: calc(var(--space-4) + env(safe-area-inset-right)); bottom: calc(var(--space-4) + env(safe-area-inset-bottom)); display: inline-flex; align-items: center; gap: 10px; height: 56px; padding: 0 22px 0 18px; border-radius: 18px; background: var(--md-primary-container); color: var(--md-on-primary-container); box-shadow: var(--shadow); border: 1px solid color-mix(in srgb, var(--md-on-primary-container) 12%, transparent); font: 600 17px/22px var(--font-ui); }
 .fab:active { background-image: linear-gradient(var(--state-press), var(--state-press)); }
 .menu-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-2); }
 .menu-actions.icons > * { padding: 0 18px; }
 .menu-actions.icons > .danger { margin-left: auto; }
+.menu-actions .check { margin-right: auto; display: flex; align-items: center; gap: var(--space-2); color: var(--text-dim); }
+.check input { width: 20px; height: 20px; accent-color: var(--accent); }
+.device-warning { display: flex; gap: var(--space-3); margin: 0 0 var(--space-4); }
+.device-warning .material-symbols-rounded { color: var(--warn); }
 .filled.danger { background: var(--danger-fill); color: var(--on-danger-fill); }
 .tonal.on { background: var(--md-primary-container); color: var(--md-on-primary-container); }
 .sheet h3 small { font-weight: 400; }
