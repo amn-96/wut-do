@@ -1,5 +1,6 @@
 import { lastAtOrBefore } from '@guide-shelf/core';
 import { type CSSProperties, useEffect, useRef } from 'react';
+import { setNativeScrollbar } from './scrollbar';
 import type { Settings } from './settings';
 
 /** Chapter starts for the scrub bar's ticks. `offsets` returns window scrollY values (read from layout, so they track images loading in). */
@@ -30,7 +31,7 @@ const SCRUBBING = 'data-scrubbing';
 export const scrubbing = () => document.documentElement.hasAttribute(SCRUBBING);
 
 /**
- * A scroll thumb the finger can actually grab (the WebView's own is a thin overlay), with a tick per chapter when the reader has a
+ * A scroll thumb the finger can actually grab, on the options panel's side, in place of the WebView's own thin overlay, with a tick per chapter when the reader has a
  * contents list. Holding it shows a bubble with the chapter and percent. Everything per frame is a direct transform or text write
  * from a ref, never React state, so a drag costs the scroll itself and nothing else.
  */
@@ -51,6 +52,11 @@ export function ScrubBar({ side, hidden, chapters }: { side: Settings['panelSide
   const latest = useRef(chapters);
   latest.current = chapters;
   const maxScroll = useMaxScroll(() => place());
+
+  useEffect(() => {
+    setNativeScrollbar(false);
+    return () => setNativeScrollbar(true);
+  }, []);
 
   const frac = () => (maxScroll.current > 0 ? Math.min(1, window.scrollY / maxScroll.current) : 0);
 
@@ -114,7 +120,7 @@ export function ScrubBar({ side, hidden, chapters }: { side: Settings['panelSide
   return (
     <div
       ref={root}
-      className={`scrub ${side === 'right' ? 'left' : 'right'}${hidden ? ' hidden' : ''}`}
+      className={`scrub ${side}${hidden ? ' hidden' : ''}`}
       style={{ '--scrub-thumb': `${THUMB_PX}px` } as CSSProperties}
       aria-hidden="true"
       onPointerDown={(e) => {

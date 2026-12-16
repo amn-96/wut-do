@@ -111,9 +111,10 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 .screen { min-width: 0; padding: var(--space-3) var(--space-4) var(--space-5); }
 .top-bar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 2px; height: 48px; padding: 0 var(--space-2) 0 4px; }
 .top-bar h1 { flex: 1; margin: 0 0 0 4px; font: 600 17px/24px var(--font-ui); }
-.drift { translate: var(--shift-x, 0) var(--shift-y, 0); transition: translate 4s linear; }
-:root[data-motion="reduce"] .drift { transition: none; }
-@media (prefers-reduced-motion: reduce) { .drift { transition: none; } }
+/* The app bar itself stays put (a shifted bar shows the page behind it), so its contents drift instead. */
+.drift, .app-bar > * { translate: var(--shift-x, 0) var(--shift-y, 0); transition: translate 4s linear; }
+:root[data-motion="reduce"] .drift, :root[data-motion="reduce"] .app-bar > * { transition: none; }
+@media (prefers-reduced-motion: reduce) { .drift, .app-bar > * { transition: none; } }
 .dim { position: fixed; inset: 0; z-index: 100; background: #000; opacity: 0; pointer-events: none; transition: opacity 1.5s linear; }
 .dim.on { opacity: .7; }
 /* Search */
@@ -121,6 +122,9 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 .search h2 { margin: var(--space-2) 0 0; font: 500 22px/28px var(--font-ui); }
 .search details summary { min-height: var(--target); display: flex; align-items: center; font: 500 14px/20px var(--font-ui); color: var(--text-dim); cursor: pointer; }
 .panes { margin-top: var(--space-3); }
+.game-row { display: flex; align-items: center; gap: var(--space-2); }
+.game-row .row { flex: 1; min-width: 0; }
+.game-row .tonal { flex: none; margin-bottom: 6px; }
 .only-narrow { margin-left: calc(var(--space-4) * -1); }
 @media (max-width: 839px) { .has-guides .games-pane { display: none; } }
 @media (min-width: 840px) { .panes { display: grid; grid-template-columns: 2fr 3fr; gap: var(--space-4); align-items: start; } .only-narrow { display: none; } .search h2 { margin-top: 0; } }
@@ -183,7 +187,7 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 .reader-bar h1 { margin: 0; font: 600 14.5px/18px var(--font-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .reader-bar .title small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 16px; color: var(--md-on-surface-variant); }
 .reader-bar .percent { padding: 0 6px; font: 500 12.5px/1 var(--font-ui); color: var(--md-on-surface-variant); font-variant-numeric: tabular-nums; }
-.progress { position: absolute; inset: auto 0 -4px 0; height: 3px; background: var(--md-surface-container-highest); pointer-events: none; transition: opacity var(--dur-long) var(--ease-standard); }
+.progress { position: fixed; inset: 0 0 auto 0; z-index: 21; height: 3px; background: var(--md-surface-container-highest); pointer-events: none; transition: opacity var(--dur-long) var(--ease-standard); }
 .progress div { height: 100%; background: var(--md-primary); transform: scaleX(0); transform-origin: left; }
 .progress.hidden { opacity: 0; }
 .find { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-1); }
@@ -196,6 +200,11 @@ body:has(.scrim, .panel.shown, .lightbox) { overflow: hidden; }
 .sheet-body, .panel-body { overscroll-behavior: contain; }
 .scrim { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center; background: color-mix(in srgb, var(--md-scrim) 34%, transparent); }
 .sheet { width: min(100%, 640px); max-height: 85%; display: flex; flex-direction: column; background: var(--md-surface-container-low); color: var(--text); border-radius: var(--radius-xl) var(--radius-xl) 0 0; box-shadow: var(--shadow); contain: layout paint; animation: rise var(--dur-long) var(--ease-emph-decel); }
+.sheet .grab { flex: none; width: 32px; height: 4px; margin: 8px auto 0; border-radius: var(--radius-full); background: var(--md-outline); }
+.scrim.center { align-items: center; padding: var(--space-4); }
+.sheet.popup { width: min(100%, 440px); border-radius: var(--radius-xl); animation: none; }
+.sheet.popup .sheet-body { overflow-wrap: anywhere; }
+.sheet { transition: translate var(--dur-medium) var(--ease-standard); }
 .sheet header { display: flex; align-items: center; justify-content: space-between; padding: var(--space-1) var(--space-1) 0 var(--space-4); }
 .sheet header h2 { font: 600 17px/24px var(--font-ui); }
 .sheet-body { overflow-y: auto; padding: var(--space-2) var(--space-4) var(--space-4); }

@@ -14,6 +14,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ScreenBrightnessPlugin.class);
         registerPlugin(WebViewFetchPlugin.class);
         registerPlugin(DynamicColorPlugin.class);
+        registerPlugin(ScrollbarPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

@@ -1,5 +1,6 @@
 import { type ContentService, type GuideRef, type LibraryGame, type SavedGuide, matchesGame, resumeGuide } from '@guide-shelf/core';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Downloads } from './Downloads';
 import { GameMenu, fmt } from './GameMenu';
 import { Icon } from './Icon';
 import { type Position, useLocalUrls } from './position';
@@ -58,6 +59,7 @@ export function Home({ service, active, onOpenGuide, onAdd, onSettings }: {
   const [filtering, setFiltering] = useState(false);
   const [menuKey, setMenuKey] = useState<string | null>(null);
   const [err, setErr] = useState('');
+  const [showDownloads, setShowDownloads] = useState(false);
   const reload = useCallback(() => { service.libraryGames().then(setAll); }, [service]);
   const downloads = useDownloads(service);
   const downloading = downloads.current;
@@ -91,7 +93,7 @@ export function Home({ service, active, onOpenGuide, onAdd, onSettings }: {
 
   return (
     <main className="home" hidden={!active}>
-      <header className="app-bar glass drift">
+      <header className="app-bar glass">
         {filtering ? (
           <div className="field">
             <Icon name="search" />
@@ -128,13 +130,16 @@ export function Home({ service, active, onOpenGuide, onAdd, onSettings }: {
         </footer>
       )}
       {downloading ? (
-        <button className="fab busy drift" onClick={onAdd} role="status">
+        <button className="fab busy drift" onClick={() => setShowDownloads(true)} role="status">
           <span className="spinner" />
           <span className="fab-text"><b>{downloading.ref.title}</b><small>{progressLabel(downloading)}{downloads.queued.length > 0 && ` · +${downloads.queued.length} queued`}</small></span>
         </button>
       ) : (
-        <button className="fab drift" onClick={onAdd}><Icon name="add" />{downloads.failed.length ? `${downloads.failed.length} failed · ` : ''}Add Game</button>
+        <button className="fab drift" onClick={downloads.failed.length ? () => setShowDownloads(true) : onAdd}>
+          <Icon name={downloads.failed.length ? 'error' : 'add'} />{downloads.failed.length ? `${downloads.failed.length} failed` : 'Add Game'}
+        </button>
       )}
+      {showDownloads && <Downloads service={service} onAdd={() => { setShowDownloads(false); onAdd(); }} onClose={() => setShowDownloads(false)} />}
       {menuGame && <GameMenu game={menuGame} service={service} onOpen={open} onChanged={reload} onClose={() => setMenuKey(null)} />}
     </main>
   );

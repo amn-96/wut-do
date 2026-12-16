@@ -17,7 +17,7 @@ export interface DownloadState {
   current?: { ref: GuideRef; done: number; total: number; phase?: 'pages' | 'images' };
   queued: GuideRef[];
   /** Downloads that failed since last retried; `enqueue` the ref again to retry. */
-  failed: Array<{ ref: GuideRef; error: string }>;
+  failed: Array<{ ref: GuideRef; error: string; refresh?: boolean }>;
 }
 
 export interface ContentServiceOptions {
@@ -48,7 +48,7 @@ export class ContentService {
   private artJobs = new Map<string, Promise<boolean>>();
   private artTail: Promise<unknown> = Promise.resolve();
   private downloadTail: Promise<unknown> = Promise.resolve();
-  private downloadJobs = new Map<string, Promise<void>>();
+  private downloadJobs = new Map<string, { done: Promise<void>; abort: AbortController }>();
   private downloadState: DownloadState = { queued: [], failed: [] };
   private listeners = new Set<() => void>();
 
@@ -109,26 +109,48 @@ export class ContentService {
     const key = guideKey(ref);
     let job = this.downloadJobs.get(key);
     if (!job) {
+      const abort = new AbortController();
       this.setDownloads({ queued: [...this.downloadState.queued, ref], failed: this.downloadState.failed.filter((f) => guideKey(f.ref) !== key) });
-      job = this.downloadTail.then(() => this.runDownload(ref, key, opts));
-      this.downloadTail = job;
+      const done = this.downloadTail.then(() => this.runDownload(ref, key, opts, abort.signal));
+      this.downloadTail = done;
+      job = { done, abort };
       this.downloadJobs.set(key, job);
     }
-    return job;
+    return job.done;
   }
 
-  private async runDownload(ref: GuideRef, key: string, opts: { refresh?: boolean }): Promise<void> {
-    const progress = (done: number, total: number, phase?: 'pages' | 'images') => this.setDownloads({ current: { ref, done, total, phase } });
+  /** Drops a queued download, or stops the running one at its next page or image. Nothing partial is saved. */
+  cancelDownload(ref: GuideRef): void {
+    const key = guideKey(ref);
+    const job = this.downloadJobs.get(key);
+    if (!job) return;
+    job.abort.abort();
+    this.downloadJobs.delete(key);
+    const { current, queued } = this.downloadState;
+    this.setDownloads({ queued: queued.filter((r) => guideKey(r) !== key), current: current && guideKey(current.ref) === key ? undefined : current });
+  }
+
+  dismissFailed(ref: GuideRef): void {
+    this.setDownloads({ failed: this.downloadState.failed.filter((f) => guideKey(f.ref) !== guideKey(ref)) });
+  }
+
+  private async runDownload(ref: GuideRef, key: string, opts: { refresh?: boolean }, signal: AbortSignal): Promise<void> {
+    if (signal.aborted) return;
+    const progress = (done: number, total: number, phase?: 'pages' | 'images') => {
+      signal.throwIfAborted();
+      this.setDownloads({ current: { ref, done, total, phase } });
+    };
     this.setDownloads({ queued: this.downloadState.queued.filter((r) => guideKey(r) !== key) });
     progress(0, 0);
     let error: string | undefined;
     try {
-      await this.getGuide(ref, { refresh: opts.refresh, onProgress: progress });
+      await this.getGuide(ref, { refresh: opts.refresh, onProgress: progress, signal });
     } catch (e) {
       error = String((e as Error).message ?? e);
     }
+    if (signal.aborted) return;
     this.downloadJobs.delete(key);
-    this.setDownloads({ current: undefined, failed: error ? [...this.downloadState.failed, { ref, error }] : this.downloadState.failed });
+    this.setDownloads({ current: undefined, failed: error ? [...this.downloadState.failed, { ref, error, refresh: opts.refresh }] : this.downloadState.failed });
   }
 
   /** Current queue state; the same object until something changes (fits `useSyncExternalStore`). */
@@ -156,6 +178,7 @@ export class ContentService {
       content.assets = await fetchAssets({ getBytes: (u) => http.getBytes!(u) }, urls, this.limits, (d, t) => opts.onProgress?.(d, t, 'images'));
       sizeImages(content);
     }
+    opts.signal?.throwIfAborted();
     await this.store.put(key, content);
     await this.update(gameKey(ref), (game) => {
       const prev = game.guides.find((g) => g.key === key);

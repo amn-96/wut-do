@@ -103,6 +103,8 @@ export type GuideContent = (
 export interface FetchGuideOptions {
   /** Multi-page guides report each page as it arrives; saving images reports per image. */
   onProgress?: (done: number, total: number, phase?: 'pages' | 'images') => void;
+  /** Aborting it stops the download before anything is saved. */
+  signal?: AbortSignal;
 }
 
 export interface GuideProvider {

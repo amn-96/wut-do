@@ -12,8 +12,9 @@ const readTokens = () => {
   return TOKENS.map((t) => `${t}: ${style.getPropertyValue(t).trim()};`).join(' ');
 };
 
+const tokenCss = () => `:root { ${readTokens()} }`;
+
 const css = (fontSize: number) => `
-  :root { ${readTokens()} }
   body { margin: 0; padding: 4px 2px; font: ${fontSize}px/var(--reader-lh-prose, 1.55) system-ui, sans-serif; background: var(--reader-bg); color: var(--reader-fg); overflow: hidden; }
   a { color: var(--reader-link); } img { max-width: 100%; height: auto; }
   table { border-collapse: collapse; display: block; max-width: 100%; overflow-x: auto; margin: 0 0 1em; }
@@ -64,9 +65,15 @@ export const findAnchor = (d: Document, raw: string) => {
  * of inline colors that would lack contrast, keeping their hue, so authors' color coding survives.
  */
 function adaptColors(d: Document) {
+  const colored = d.querySelectorAll<HTMLElement>('[style*="color"], font[color], [bgcolor]');
+  // Starts from the authored style each time, so a theme switch does not flip an already flipped color.
+  colored.forEach((el) => {
+    if (el.dataset.gsStyle === undefined) el.dataset.gsStyle = el.getAttribute('style') ?? '';
+    else el.setAttribute('style', el.dataset.gsStyle);
+  });
   const bg = toRgb(getComputedStyle(document.documentElement).getPropertyValue('--reader-bg').trim());
   if (bg && rgbToHsl(...bg)[2] > 0.5) return; // light reader: the authors' colors already fit
-  d.querySelectorAll<HTMLElement>('[style*="color"], font[color], [bgcolor]').forEach((el) => {
+  colored.forEach((el) => {
     const fg = el.style.color || el.getAttribute('color');
     if (fg) el.style.color = flip(fg, (l) => (l < 0.6 ? Math.max(1 - l, 0.65) : l));
     const bg = el.style.backgroundColor || el.getAttribute('bgcolor');
@@ -124,7 +131,7 @@ export function HtmlFrame({ html, css: providerCss, fontSize, onLink, onReady, f
   const font = useRef(fontSize);
   const [zoomed, setZoomed] = useState<{ src: string; alt: string }>();
   const [external, setExternal] = useState<URL>();
-  const srcDoc = useMemo(() => `<!doctype html><meta charset="utf-8"><style>${css(font.current)}</style>${providerCss ? `<style>${providerCss}</style>` : ''}${deferImages(html)}`, [html, providerCss]);
+  const srcDoc = useMemo(() => `<!doctype html><meta charset="utf-8"><style id="gs-tokens">${tokenCss()}</style><style>${css(font.current)}</style>${providerCss ? `<style>${providerCss}</style>` : ''}${deferImages(html)}`, [html, providerCss]);
 
   useEffect(() => {
     const frame = ref.current;
@@ -136,6 +143,18 @@ export function HtmlFrame({ html, css: providerCss, fontSize, onLink, onReady, f
     frame.style.height = `${d.documentElement.scrollHeight}px`;
     if (frac > 0) scrollToFrac(frame, frac);
   }, [fontSize, ref]);
+
+  useEffect(() => {
+    const theme = new MutationObserver(() => {
+      const d = ref.current?.contentDocument;
+      const tokens = d?.getElementById('gs-tokens');
+      if (!d || !tokens || tokens.textContent === tokenCss()) return;
+      tokens.textContent = tokenCss();
+      adaptColors(d);
+    });
+    theme.observe(document.documentElement, { attributes: true });
+    return () => theme.disconnect();
+  }, [ref]);
 
   useEffect(() => {
     const frame = ref.current;
@@ -189,7 +208,7 @@ export function HtmlFrame({ html, css: providerCss, fontSize, onLink, onReady, f
         title="guide"
       />
       {external && (
-        <Sheet title="Open link?" onClose={() => setExternal(undefined)}>
+        <Sheet popup title="Open link?" onClose={() => setExternal(undefined)}>
           <p><strong>{external.host}</strong>{external.pathname}{external.search}</p>
           <div className="menu-actions">
             <button className="tonal" onClick={() => setExternal(undefined)}>Cancel</button>

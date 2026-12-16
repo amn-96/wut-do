@@ -16,15 +16,29 @@ export function Search({ service, onOpen }: Props) {
   const [guides, setGuides] = useState<GuideRef[] | null>(null);
   const [top, setTop] = useState<GuideRef[]>([]);
   const [saved, setSaved] = useState(new Set<string>());
+  /** Picked games that have a single walkthrough, by game id: they download from the results list without opening their guides. */
+  const [primaries, setPrimaries] = useState<Record<string, GuideRef>>({});
   const [busy, setBusy] = useState(false);
   const downloads = useDownloads(service);
   const { err, guard, retry } = useGuard();
   const run = (fn: () => Promise<void>) => { setBusy(true); return guard(fn).finally(() => setBusy(false)); };
   useEffect(() => { service.libraryGames().then((all) => setSaved(new Set(all.flatMap((g) => g.guides.map((x) => x.key))))); }, [service, downloads.current?.ref.id, downloads.queued.length]);
 
-  const search = () => run(async () => { setGuides(null); setGame(null); setGames(await service.searchGames(pid, q)); });
-  const pick = (g: Game) => run(async () => { setGame(g); const all = await service.listGuides(g); const primary = all.find((x) => x.primary); if (primary && !saved.has(guideKey(primary))) void service.enqueue(primary); setTop(await service.topGuides(g)); setGuides(all); });
+  const search = () => run(async () => { setGuides(null); setGame(null); setPrimaries({}); setGames(await service.searchGames(pid, q)); });
+  const showGuides = async (g: Game) => { setGame(g); const all = await service.listGuides(g); setTop(await service.topGuides(g)); setGuides(all); };
   const tap = (g: GuideRef) => (saved.has(guideKey(g)) ? run(() => onOpen(g)) : void service.enqueue(g));
+  const pick = (g: Game) => {
+    const known = primaries[g.id];
+    if (known) return tap(known);
+    return run(async () => {
+      const primary = (await service.listGuides(g)).find((x) => x.primary);
+      if (!primary) return showGuides(g);
+      setGame(null);
+      setGuides(null);
+      setPrimaries((all) => ({ ...all, [g.id]: primary }));
+      if (!saved.has(guideKey(primary))) void service.enqueue(primary);
+    });
+  };
   const status = (g: GuideRef) => {
     const key = guideKey(g);
     if (downloads.current && guideKey(downloads.current.ref) === key) return progressLabel(downloads.current);
@@ -63,12 +77,21 @@ export function Search({ service, onOpen }: Props) {
       <div className="panes">
         {games.length > 0 && (
           <section className="games-pane" aria-label="Games">
-            {games.map((g) => (
-              <button key={g.id} className="row" aria-current={game?.id === g.id ? 'true' : undefined} disabled={busy} onClick={() => pick(g)}>
-                <span className="row-main"><span className="row-title">{g.title}</span></span>
-                {g.platform && <span className="chip">{g.platform}</span>}
-              </button>
-            ))}
+            {games.map((g) => {
+              const primary = primaries[g.id];
+              return (
+                <div key={g.id} className="game-row">
+                  <button className="row" aria-current={game?.id === g.id ? 'true' : undefined} disabled={busy} onClick={() => pick(g)}>
+                    <span className="row-main">
+                      <span className="row-title">{g.title}</span>
+                      {primary && <span className="row-meta">{saved.has(guideKey(primary)) ? 'Saved · tap to open' : status(primary)}</span>}
+                    </span>
+                    {g.platform && <span className="chip">{g.platform}</span>}
+                  </button>
+                  {primary && <button className="tonal" disabled={busy} onClick={() => run(() => showGuides(g))}>More guides</button>}
+                </div>
+              );
+            })}
           </section>
         )}
         {guides && (

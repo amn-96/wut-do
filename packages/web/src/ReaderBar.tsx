@@ -16,7 +16,7 @@ export interface Chrome { title: string; onBack: () => void; mode: Settings['rea
 export const TAP_EVENT = 'reader-tap';
 
 /**
- * The reader's chrome for text, paged and HTML guides: the header bar, the side options panel and the progress hairline. All of it
+ * The reader's chrome for text, paged and HTML guides: the header bar, the side options panel and the progress hairline, which stays at the top of the screen. All of it
  * overlays the content (never pushes it). The header slides away while scrolling down
  * and returns on scroll up or a tap, like a media player; an open panel locks the page scroll. After `chromeHideSec` without input everything
  * hides, so no bright element stays lit on an OLED screen.
@@ -86,8 +86,8 @@ export function ReaderBar({ chrome, find, extras, chapters }: { chrome: Chrome; 
       {find && <button className="icon-btn" onClick={() => (finding ? closeFind() : setFinding(true))} aria-label={finding ? 'Close find' : 'Find in guide'}><Icon name={finding ? 'close' : 'search'} /></button>}
       {!finding && panel.kind !== 'image' && <button className="icon-btn" onClick={panel.onAddBookmark} aria-label="Bookmark here"><Icon name="bookmark_add" /></button>}
       {!finding && <button className={`icon-btn${panelOpen ? ' on' : ''}`} onClick={() => setPanelOpen(true)} aria-label="Reader options"><Icon name="view_sidebar" /></button>}
-      <div className={`progress${idle ? ' hidden' : ''}`}><div ref={progress} /></div>
     </header>
+    <div className={`progress${idle ? ' hidden' : ''}`}><div ref={progress} /></div>
     <ScrubBar side={panel.settings.panelSide} hidden={!visible || idle} chapters={chapters} />
     <ReaderPanel {...extras} panel={panel} shown={panelOpen && !idle} onClose={closePanel} />
     </>

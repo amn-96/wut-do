@@ -209,5 +209,27 @@ describe('download queue', () => {
     await svc.enqueue(ref('1', 'g', 'G'), { refresh: true });
     expect(fetches).toBe(2);
   });
-});
 
+  it('cancelling stops the running download at its next progress report and drops queued ones, saving neither', async () => {
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    const fetched: string[] = [];
+    const svc = queueService(async (g, opts) => {
+      fetched.push(g.id);
+      if (g.id === '1') { await held; opts?.onProgress?.(1, 2); }
+      return { kind: 'txt', text: g.id };
+    });
+    const running = svc.enqueue(ref('1', 'g', 'G'));
+    const waiting = svc.enqueue(ref('2', 'g', 'G'));
+    const next = svc.enqueue(ref('3', 'g', 'G'));
+    await new Promise((r) => setTimeout(r));
+    svc.cancelDownload(ref('1', 'g', 'G'));
+    svc.cancelDownload(ref('2', 'g', 'G'));
+    expect(svc.downloads().current).toBeUndefined();
+    release();
+    await Promise.all([running, waiting, next]);
+    expect(fetched).toEqual(['1', '3']);
+    expect((await svc.library()).map((g) => g.key)).toEqual(['neoseeker:3']);
+    expect(svc.downloads()).toMatchObject({ current: undefined, queued: [], failed: [] });
+  });
+});
