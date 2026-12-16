@@ -11,7 +11,7 @@ android {
     namespace = "io.github.amn_96.guideshelf"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "io.github.amn_96.guideshelf"
+        applicationId "io.github.amn_96.guideshelf" + (project.findProperty('idSuffix') ?: '')
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode 1
         versionName "1.0"
