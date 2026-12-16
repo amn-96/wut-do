@@ -1,9 +1,10 @@
 import { type ContentService, type GuideRef, type LibraryGame, type SavedGuide, matchesGame, resumeGuide } from '@guide-shelf/core';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Downloads } from './Downloads';
 import { GameMenu, fmt } from './GameMenu';
 import { Icon } from './Icon';
 import { type Position, useLocalUrls } from './position';
+import { useStretch } from './stretch';
 import { Empty, Notice, progressLabel, useDownloads } from './ui';
 
 const WARN_AT = 0.8; // of the browser's storage quota
@@ -92,6 +93,8 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings }:
   const guides = (all ?? []).flatMap((g) => g.guides);
   const pct = storage && storage.quota > 0 ? storage.usage / storage.quota : 0;
   const menuGame = all?.find((g) => g.key === menuKey);
+  const content = useRef<HTMLDivElement>(null);
+  useStretch(content, active && !menuGame && !showDownloads);
 
   return (
     <main className="home" hidden={!shown} inert={!active}>
@@ -114,6 +117,7 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings }:
         )}
         <button className="icon-btn" onClick={onSettings} aria-label="Settings"><Icon name="settings" /></button>
       </header>
+      <div ref={content}>
       <Notice err={err} />
       {all?.length === 0 && <Empty icon="menu_book" title="No games yet">Tap Add Game to find a guide.</Empty>}
       {all && all.length > 0 && games.length === 0 && <Empty icon="filter_list_off" title="No saved games match" />}
@@ -131,6 +135,7 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings }:
           {storage && storage.quota > 0 && <div className={`meter${pct >= WARN_AT ? ' warn' : ''}`}><div style={{ width: `${Math.max(1, pct * 100)}%` }} /></div>}
         </footer>
       )}
+      </div>
       {downloading ? (
         <button className="fab busy drift" onClick={() => setShowDownloads(true)} role="status">
           <span className="spinner" />

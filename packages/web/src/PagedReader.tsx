@@ -1,7 +1,6 @@
 import { type GuidePage, findPage, joinPages, pageAnchor } from '@guide-shelf/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { wrap } from './FindBar';
-import { Icon } from './Icon';
 import { Choice } from './ui';
 import { type Chrome, ReaderBar } from './ReaderBar';
 import { scrubbing } from './ScrubBar';
@@ -170,21 +169,16 @@ export function PagedReader({ pages, css, fontSize, mode, setMode, initial, onPo
     },
   } : undefined), [mode, pages]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const pager = page !== null && (
-    <div className="pager">
-      <button className="tonal" disabled={page === 0} onClick={() => go(page - 1)}><Icon name="chevron_left" />prev</button>
-      <button className="tonal" onClick={() => { setPage(null); window.scrollTo({ top: 0 }); }}>contents</button>
-      <span>{page + 1} / {pages.length}</span>
-      <button className="tonal" disabled={page === pages.length - 1} onClick={() => go(page + 1)}>next<Icon name="chevron_right" /></button>
-    </div>
-  );
-
   return (
     <div className="paged">
       <ReaderBar
         chrome={chrome}
         find={{ total, index: hit, onQuery, onStep: (d) => showHit(wrap(hit + d, total)) }}
         chapters={chapters}
+        pager={mode === 'contents' && page !== null ? {
+          prev: page > 0 ? () => go(page - 1) : undefined,
+          next: page < pages.length - 1 ? () => go(page + 1) : undefined,
+        } : undefined}
         extras={{
           contents: {
             entries,
@@ -212,10 +206,8 @@ export function PagedReader({ pages, css, fontSize, mode, setMode, initial, onPo
       )}
       {mode === 'contents' && page !== null && (
         <>
-          {pager}
           <h2 className="page-title">{pages[page]!.title}</h2>
           <HtmlFrame html={pages[page]!.html} css={css} fontSize={fontSize} onLink={onLink} frameRef={frame} />
-          {pager}
         </>
       )}
     </div>

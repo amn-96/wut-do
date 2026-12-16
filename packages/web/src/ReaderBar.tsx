@@ -4,10 +4,14 @@ import { useIdle } from './burnin';
 import { FindBar } from './FindBar';
 import { Icon } from './Icon';
 import { type PanelExtras, type PanelProps, ReaderPanel } from './ReaderPanel';
+import { ContentsList, Sheet } from './Sheet';
 import { type Chapters, ScrubBar, useMaxScroll } from './ScrubBar';
 import type { Settings } from './settings';
 
 export interface FindProps { total: number; index: number; onQuery: (q: string) => void; onStep: (delta: 1 | -1) => void }
+
+/** Bottom bar for guides read one page at a time: prev and next (absent at either end) around the current section's name. */
+export interface Pager { prev?: () => void; next?: () => void }
 
 /** What every reader shares: the title, how to leave, bar behavior, and what the options panel needs. */
 export interface Chrome { title: string; onBack: () => void; mode: Settings['readerBar']; panel: PanelProps }
@@ -21,19 +25,22 @@ export const TAP_EVENT = 'reader-tap';
  * and returns on scroll up or a tap, like a media player; an open panel locks the page scroll. After `chromeHideSec` without input everything
  * hides, so no bright element stays lit on an OLED screen.
  */
-export function ReaderBar({ chrome, find, extras, chapters }: { chrome: Chrome; find?: FindProps; extras?: PanelExtras; chapters?: Chapters }) {
+export function ReaderBar({ chrome, find, extras, chapters, pager }: { chrome: Chrome; find?: FindProps; extras?: PanelExtras; chapters?: Chapters; pager?: Pager }) {
   const { mode, onBack, panel } = chrome;
   const { chromeHideSec } = panel.settings;
   const [visible, setVisible] = useState(mode !== 'hide');
   const [finding, setFinding] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
+  const [drawerFrom, setDrawerFrom] = useState<HTMLElement | null>(null);
   const progress = useRef<HTMLDivElement>(null);
   const percent = useRef<HTMLSpanElement>(null);
   const wokeAt = useRef(0);
   const idle = useIdle(chromeHideSec, () => { wokeAt.current = Date.now(); });
   const closeFind = () => { setFinding(false); find?.onQuery(''); };
   const closePanel = () => setPanelOpen(false);
-  const section = extras?.contents?.entries[extras.contents.current]?.label;
+  const contents = extras?.contents;
+  const section = contents?.entries[contents.current]?.label;
+  const paged = !!pager;
 
   const maxScroll = useMaxScroll();
   // Restoring the saved position scrolls too, so only scrolls that follow the reader's own input hide the bar.
@@ -55,22 +62,22 @@ export function ReaderBar({ chrome, find, extras, chapters }: { chrome: Chrome; 
       if (percent.current) percent.current.textContent = `${Math.round(frac * 100)}%`;
       if (mode !== 'auto' || Math.abs(y - last) < 6) return;
       if (!userActed.current) { last = y; return; }
-      setVisible(finding || y < last || y < 44);
+      setVisible(finding || y < last || y < 44 || (paged && y >= max - 44)); // next is wanted at the end of a page
       last = y;
     };
     const onTap = () => {
       if (Date.now() - wokeAt.current < 500) return;
       if (mode !== 'always') setVisible((v) => !v);
     };
-    const onClick = (e: MouseEvent) => { if (!(e.target as Element).closest('a, button, input, select, summary, header, aside, img, .scrub, .lightbox, .panel-scrim')) onTap(); };
+    const onClick = (e: MouseEvent) => { if (!(e.target as Element).closest('a, button, input, select, summary, header, aside, nav, img, .scrim, .scrub, .lightbox, .panel-scrim')) onTap(); };
     const onFrameTap = () => onTap();
     window.addEventListener('scroll', onScroll, { passive: true });
     document.addEventListener('click', onClick);
     window.addEventListener(TAP_EVENT, onFrameTap);
     return () => { window.removeEventListener('scroll', onScroll); document.removeEventListener('click', onClick); window.removeEventListener(TAP_EVENT, onFrameTap); };
-  }, [mode, finding]);
+  }, [mode, finding, paged]);
 
-  useEffect(() => { if (idle) setPanelOpen(false); }, [idle]);
+  useEffect(() => { if (idle) { setPanelOpen(false); setDrawerFrom(null); } }, [idle]);
 
   const latest = useRef({ finding, panelOpen, onBack, closeFind });
   latest.current = { finding, panelOpen, onBack, closeFind };
@@ -98,6 +105,18 @@ export function ReaderBar({ chrome, find, extras, chapters }: { chrome: Chrome; 
     </header>
     <div className={`progress${idle ? ' hidden' : ''}`}><div ref={progress} /></div>
     <ScrubBar side={panel.settings.panelSide} hidden={!visible || idle} chapters={chapters} />
+    {pager && (
+      <nav className={`pager-bar glass${visible && !idle ? '' : ' hidden'}`} inert={!visible || idle}>
+        <button className="icon-btn" disabled={!pager.prev} onClick={pager.prev} aria-label="Previous page"><Icon name="chevron_left" /></button>
+        <button className="section" onClick={(e) => setDrawerFrom(e.currentTarget)}><span>{section}</span><Icon name="keyboard_arrow_up" /></button>
+        <button className="icon-btn" disabled={!pager.next} onClick={pager.next} aria-label="Next page"><Icon name="chevron_right" /></button>
+      </nav>
+    )}
+    {drawerFrom && contents && (
+      <Sheet title="Contents" anchor={drawerFrom} onClose={() => setDrawerFrom(null)}>
+        {(close) => <ContentsList entries={contents.entries} current={contents.current} onPick={(i) => { contents.onPick(i); close(); }} />}
+      </Sheet>
+    )}
     <ReaderPanel {...extras} panel={panel} shown={panelOpen && !idle} onClose={closePanel} />
     </>
   );

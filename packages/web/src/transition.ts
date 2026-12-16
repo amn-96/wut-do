@@ -7,13 +7,18 @@ function setOrigin(el: Element | null | undefined) {
   else root.style.removeProperty('--nav-from');
 }
 
+export const motionOff = () => {
+  const { motion, perf } = document.documentElement.dataset;
+  return motion === 'reduce' || perf === 'low' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+};
+
 /**
  * Applies a screen change as an open or close animation (styles.css), or at once when motion is turned down. `tile` finds the card
  * the screen belongs to. Resolves once the change is applied, without waiting for the animation.
  */
 export async function transition(nav: 'open' | 'close', update: () => void, tile?: () => Element | null) {
   const root = document.documentElement;
-  if (!document.startViewTransition || root.dataset.motion === 'reduce' || root.dataset.perf === 'low' || matchMedia('(prefers-reduced-motion: reduce)').matches) return update();
+  if (!document.startViewTransition || motionOff()) return update();
   root.dataset.nav = nav;
   const running = document.startViewTransition(() => {
     // The card is measured while home is on screen: before opening, after closing.
