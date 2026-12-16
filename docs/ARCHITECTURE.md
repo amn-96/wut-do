@@ -146,10 +146,13 @@ GameFAQs, Neoseeker and Zelda Dungeon sit behind a Cloudflare managed challenge.
 | Ops | none | Chromium + 768-1536 MB on host |
 | yt-dlp | impractical | works (if installed) |
 
-**Known device problem.** The Duo's system WebView (AOSP `com.android.webview` 133) aborts the whole app process (`FATAL partition_alloc_support.cc: Detected dangling raw_ptr in unretained` on
-`Chrome_IOThread`) after 4 to 10 consecutive page loads in the hidden WebView, e.g. a Neoseeker wiki walkthrough; reproduced 6 times regardless of idle main WebView, no DevTools, blocked images, disabled
-cache or about:blank between loads. A single load is fine. It kills the app, so the server fallback cannot help. Workaround: Settings > Fetch mode "Server only". Planned fix (ROADMAP item 3): run the fetch
-WebView in a separate Android process, or use another WebView provider.
+**Device WebView crash (diagnosed, mitigated).** The Duo's system WebView (AOSP `com.android.webview` 133) aborts the whole app process (`FATAL partition_alloc_support.cc: Detected dangling raw_ptr in unretained` on
+`Chrome_IOThread`, SIGTRAP; a dangling-pointer check that is fatal in this build) when a top-level navigation is cancelled or replaced while requests are in flight. `tools/webview-harness` reproduces it with no
+Cloudflare involved: interrupting loadUrl on a local page with images/XHR crashes within 3-45 s (a few dozen to ~250 navigations), also with `stopLoading()`, `about:blank` in between, or a fresh WebView each time; waiting for
+`onPageFinished` first never crashed in ~1,500 loads, including pages that leave requests in flight. On real sites, navigating away from a loaded ad-heavy page crashed about every other mixed-host run. So the fetcher keeps one
+WebView per host and, once a host is warmed, reads further pages with a same-origin `fetch()` from the cleared page (no navigation; 0.2-0.5 s per page instead of 0.5-1 s, GameFAQs/Neoseeker/Zelda Dungeon alike). A challenge
+or a cold start still navigates. Native HTTP with the WebView's `cf_clearance` cookie and UA was tried and gets 403 on GameFAQs and Zelda Dungeon (TLS fingerprint bound), so it is not an option. Details:
+`docs/findings/2026-12-cloudflare.md`. "Server only" remains a fallback, not a requirement.
 
 YouTube offline download uses yt-dlp on the hub, or on device via `youtubedl-android` (~30-60 MB APK) if standalone matters. Streaming can use the embedded player with no yt-dlp.
 

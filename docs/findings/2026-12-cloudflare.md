@@ -58,3 +58,16 @@ Same image, compose file and 8 s pacing, cold start, over the LAN to the key-pro
 - Crash: the AOSP WebView (`com.android.webview`) aborts the whole app process with `FATAL partition_alloc_support.cc: Detected dangling raw_ptr in unretained` on `Chrome_IOThread`
   after 4 to 10 consecutive page loads in the hidden WebView (Neoseeker wiki walkthrough; reproduced 6 times, also with the main WebView idle, no DevTools, images blocked, cache
   disabled, or about:blank between loads). A single page load is fine.
+
+## WebView crash investigation (2026-12-16)
+- Abort: `[FATAL:partition_alloc_support.cc(770)] Detected dangling raw_ptr in unretained with id=0x...` on `Chrome_IOThread` (SIGTRAP), no usable stack (release build, task trace is one repeated address). A `base::Unretained` callback
+  outlived its object in the network layer; the AOSP build makes the check fatal. Not caused by the app's JS bridge, DevTools, or the main WebView.
+- Trigger (harness `tools/webview-harness`, local server, so no Cloudflare traffic): a main-frame load cancelled or replaced mid-flight. Interrupting `loadUrl` every 50-700 ms with images/XHR on the page: crash in 11 of 13 runs
+  within 3-45 s; `stopLoading()` first 3 of 3, `about:blank` first 3 of 3, destroy and recreate the WebView 1 of 3 at the 200 ms rate. Waiting for `onPageFinished` between loads: 0 crashes in ~1,500 loads (pages that leave a
+  slow XHR/image in flight at load included), and 30 consecutive Neoseeker wiki pages with every app-side option (bridge, polling, flush, Referer, outerHTML) without a crash.
+- In the app: warm-up and re-navigation replace a loaded, ad-heavy page. Host switches (Neoseeker, GameFAQs, Zelda Dungeon alternating) crashed 2 of 3 runs within 4 requests; the first-ever cold challenge run crashed too.
+- Fix: one WebView per host, `fetch()` inside it once warmed (same cookies, same TLS identity as navigation; falls back to navigation if Cloudflare answers with a challenge). Four 30-request runs alternating the three hosts: 0 crashes,
+  Neoseeker 30 pages 0.2-0.5 s each (was 0.5-1 s), including one mid-run challenge that fell back and cleared in 10 s.
+- Rejected: native HTTP (CapacitorHttp) with `cf_clearance` + WebView UA: Neoseeker 200, GameFAQs and Zelda Dungeon 403 "Just a moment".
+- Not fixed: a challenge-driven navigation inside the page (Cloudflare's own reload) is outside the app's control; a separate `android:process` for the fetcher would contain that, at the cost of the interactive challenge overlay.
+- Seen: after many loads in one process the WebView sometimes returns `chrome-error://chromewebdata/` (`ERR_NAME_NOT_RESOLVED`) while `ping` works; the plugin reports it as status 200. Restarting the process clears it.
