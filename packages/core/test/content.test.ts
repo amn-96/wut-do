@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ContentService, MemoryGameStore, type Game, type GuideProvider, type GuideRef, type HttpClient, guideKey, imageUrls, localizeImages, toViewDoc } from '../src';
+import { ContentService, MemoryGameStore, type Game, type GuideProvider, type GuideRef, type HttpClient, guideKey, imageUrls, joinPages, localizeImages, nextToFill, toViewDoc } from '../src';
 
 const game: Game = { provider: 'neoseeker', id: 'g', title: 'Game', url: 'https://x/g/' };
 const ref: GuideRef = { provider: 'neoseeker', id: '1', gameId: 'g', title: 'Walkthrough', format: 'txt', url: 'https://x/g/faqs/1-a.html' };
@@ -194,5 +194,27 @@ describe('toViewDoc', () => {
     const d = toViewDoc({ kind: 'txt', text: 'one\n\ntwo' });
     expect(d.kind === 'text' && d.blocks.length).toBe(2);
     expect(toViewDoc({ kind: 'html', html: '<p>x</p>', baseUrl: 'https://x/' }).kind).toBe('html');
+  });
+});
+
+describe('progressive scroll-mode pages', () => {
+  const pages = [0, 1, 2, 3].map((n) => ({ title: `P${n}`, url: `u${n}`, html: '<p>x</p>'.repeat(100 * (n + 1)) }));
+
+  it('joinPages keeps live pages whole and turns the rest into sized placeholders in order', () => {
+    const html = joinPages(pages, new Set([1, 2]));
+    const sections = html.split('\n');
+    expect(sections.map((s) => /gs-pending/.test(s))).toEqual([true, false, false, true]);
+    expect(sections[1]).toContain('<h1 class="gs-page-title">P1</h1>');
+    const heights = [0, 3].map((i) => Number(/height:(\d+)px/.exec(sections[i]!)![1]));
+    expect(heights[1]).toBeGreaterThan(heights[0]! * 3);
+    expect(joinPages(pages)).not.toContain('gs-pending');
+  });
+
+  it('nextToFill picks the nearest unfilled page, forward on ties, and -1 when done', () => {
+    expect(nextToFill([true, true, false, false, false], 1)).toBe(2);
+    expect(nextToFill([false, true, true, true, false], 2)).toBe(4);
+    expect(nextToFill([false, false, true, false, false], 2)).toBe(3);
+    expect(nextToFill([true, false, true], 2)).toBe(1);
+    expect(nextToFill([true, true], 0)).toBe(-1);
   });
 });

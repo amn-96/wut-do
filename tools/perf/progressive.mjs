@@ -13,6 +13,7 @@ const flag = (name, fallback) => (argv.includes(`--${name}`) ? argv[argv.indexOf
 const [dist, label] = argv;
 const cpu = Number(flag('cpu', '4'));
 const [width, height] = flag('size', '640x480').split('x').map(Number);
+const withTrace = argv.includes('--trace');
 const scenarios = flag('scenarios', 'large,medium,text,contents').split(',');
 const guides = JSON.parse(readFileSync(process.env.GUIDES ?? '/tmp/gs/guides.json', 'utf8'));
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
@@ -79,26 +80,39 @@ for (const name of scenarios) {
   const cdp = await ctx.newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpu });
   await page.evaluate(() => { __m.long.length = 0; });
+  if (withTrace) await browser.startTracing(page, { categories: ['devtools.timeline'] });
   const t0 = await page.evaluate(() => { const t = performance.now(); document.querySelector('.tile-main').click(); return t; });
   await page.waitForFunction(() => document.querySelector('iframe.html-guide, .text-reader, .reader pre, .reader'), null, { timeout: 30000 });
   await sleep(300);
   const frameStats = await page.evaluate(() => ({ ready: __m.ready, frameReady: __m.frameReady }));
-  // Scroll jank while the background fill is still running: wheel for 2 s, sampling frame gaps.
-  await page.evaluate(() => { __m.frames = []; let last = performance.now(); const tick = (now) => { __m.frames.push(now - last); last = now; if (!__m.stop) requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
-  await page.mouse.move(width / 2, height / 2);
-  const until = Date.now() + 2000;
-  while (Date.now() < until) { await page.mouse.wheel(0, 120); await sleep(16); }
-  await page.evaluate(() => { __m.stop = true; });
-  const report = await page.evaluate(([t]) => {
-    const long = __m.long.map((l) => ({ at: l.at - t, ms: l.ms }));
-    const gaps = __m.frames.slice(1).sort((a, b) => a - b);
-    return { long, gaps: { n: gaps.length, p50: gaps[Math.floor(gaps.length * 0.5)], p95: gaps[Math.floor(gaps.length * 0.95)], max: gaps.at(-1), over33: gaps.filter((g) => g > 33).length } };
-  }, [t0]);
+  const scrollBurst = async () => {
+    await page.evaluate(() => { __m.frames = []; __m.stop = false; let last = performance.now(); const tick = (now) => { __m.frames.push(now - last); last = now; if (!__m.stop) requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
+    await page.mouse.move(width / 2, height / 2);
+    const until = Date.now() + 2000;
+    while (Date.now() < until) { await page.mouse.wheel(0, 120); await sleep(16); }
+    return page.evaluate(() => { __m.stop = true; const gaps = __m.frames.slice(1).sort((a, b) => a - b); return { n: gaps.length, p50: gaps[Math.floor(gaps.length * 0.5)], p95: gaps[Math.floor(gaps.length * 0.95)], max: gaps.at(-1), over33: gaps.filter((g) => g > 33).length }; });
+  };
+  // Scroll jank while the background fill is still running, then again once it has settled.
+  const gaps = await scrollBurst();
+  const longs = await page.evaluate(([t]) => __m.long.map((l) => ({ at: l.at - t, ms: l.ms })), [t0]);
+  const pendingAfterBurst = await page.evaluate(() => document.querySelector('iframe.html-guide')?.contentDocument?.querySelectorAll('.gs-pending').length);
+  const report = { long: longs, gaps };
+  await sleep(4000);
+  const settled = await scrollBurst();
+  if (withTrace) {
+    const events = JSON.parse((await browser.stopTracing()).toString()).traceEvents;
+    const main = events.find((e) => e.name === 'thread_name' && e.args.name === 'CrRendererMain')?.tid;
+    const t = events.find((e) => e.name === 'EventDispatch' && e.tid === main)?.ts ?? 0;
+    console.log(name, 'big events', JSON.stringify(events.filter((e) => e.tid === main && e.ph === 'X' && e.dur > (Number(process.env.BIG) || 15000)).map((e) => [e.name, Math.round((e.ts - t) / 1000), Math.round(e.dur / 1000)])));
+    const sums = {};
+    for (const e of events) if (e.tid === main && e.ph === 'X' && e.dur > 2000) sums[e.name] = [(sums[e.name]?.[0] ?? 0) + e.dur / 1000, (sums[e.name]?.[1] ?? 0) + 1];
+    console.log(name, 'trace ms,count (events >2ms)', JSON.stringify(Object.fromEntries(Object.entries(sums).sort((a, b) => b[1][0] - a[1][0]).slice(0, 12).map(([k, v]) => [k, [Math.round(v[0]), v[1]]]))));
+  }
   const filled = await page.evaluate(() => { const d = document.querySelector('iframe.html-guide')?.contentDocument; return d ? { sections: d.querySelectorAll('section.gs-page').length, pending: d.querySelectorAll('.gs-pending').length, height: d.documentElement.scrollHeight } : null; });
   out[name] = {
     tapToAnimationMs: Math.round(frameStats.ready - t0), tapToFrameReadyMs: frameStats.frameReady ? Math.round(frameStats.frameReady - t0) : null,
     longestTaskMs: Math.round(Math.max(0, ...report.long.map((l) => l.ms))), longTasks: report.long.length, longTasksOver100: report.long.filter((l) => l.ms > 100).length,
-    scroll: report.gaps, filled,
+    scroll: report.gaps, pendingAfterBurst, settled, filled, longTaskList: report.long.map((l) => [Math.round(l.at), Math.round(l.ms)]),
   };
   console.log(name, JSON.stringify(out[name]));
   await ctx.close();

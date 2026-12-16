@@ -41,9 +41,32 @@ export function localizeImages(html: string, local: (url: string) => string | un
 
 export const pageAnchor = (i: number) => `gs-page-${i}`;
 
-/** All pages as one document for continuous scrolling. Each page is a `<section id=pageAnchor(i)>` headed by its title. */
-export function joinPages(pages: GuidePage[]): string {
-  return pages.map((p, i) => `<section id="${pageAnchor(i)}" class="gs-page"><h1 class="gs-page-title">${escapeHtml(p.title)}</h1>${p.html}</section>`).join('\n');
+/** What a section holds: the page's title heading, then its HTML. */
+export const pageBody = (p: GuidePage) => `<h1 class="gs-page-title">${escapeHtml(p.title)}</h1>${p.html}`;
+
+/** Rendered height per character of page HTML, until a reader measures its own. */
+const PX_PER_CHAR = 0.4;
+
+/**
+ * All pages as one document for continuous scrolling. Each page is a `<section id=pageAnchor(i)>` headed by its title. Pages not in
+ * `live` are empty `gs-pending` placeholders with an estimated height, for a reader to fill in later; omit `live` to include every page.
+ */
+export function joinPages(pages: GuidePage[], live?: ReadonlySet<number>): string {
+  return pages.map((p, i) => {
+    const body = pageBody(p);
+    return !live || live.has(i)
+      ? `<section id="${pageAnchor(i)}" class="gs-page">${body}</section>`
+      : `<section id="${pageAnchor(i)}" class="gs-page gs-pending" style="height:${Math.round(body.length * PX_PER_CHAR)}px"></section>`;
+  }).join('\n');
+}
+
+/** The unfilled page nearest `at` (the next one on a tie, since readers move forward), or -1 when all are filled. */
+export function nextToFill(filled: readonly boolean[], at: number): number {
+  for (let d = 0; d < filled.length; d++) {
+    if (filled[at + d] === false) return at + d;
+    if (filled[at - d] === false) return at - d;
+  }
+  return -1;
 }
 
 /** Index of the page a link points at (ignoring #fragment), or -1. Lets a reader keep in-guide links inside the guide. */

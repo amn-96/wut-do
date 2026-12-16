@@ -1,8 +1,9 @@
-import { type GuidePage, findPage, joinPages, pageAnchor } from '@guide-shelf/core';
+import { type GuidePage, findPage, joinPages, pageAnchor, pageBody } from '@guide-shelf/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { wrap } from './FindBar';
 import { type Chrome, ReaderBar } from './ReaderBar';
 import { scrubbing } from './ScrubBar';
+import { type Filler, sectionAt } from './fill';
 import { HtmlFrame, findAnchor, fracInFrame, scrollToFrac, scrollToInFrame, stickyOffset } from './HtmlFrame';
 import { countMatches, focusMark, markAll } from './find';
 import type { Jump, Position } from './position';
@@ -33,7 +34,10 @@ export function PagedReader({ pages, local, css, fontSize, mode, setMode, initia
   const frame = useRef<HTMLIFrameElement>(null);
   const pending = useRef<{ page: number; hash?: string; hit?: number; frac?: number } | null>(start);
   const restored = useRef(!start); // don't save positions until the saved one has been applied
-  const joined = useMemo(() => (mode === 'scroll' ? joinPages(pages) : ''), [mode, pages]);
+  const fill = useRef<Filler>(null);
+  // Only the page being opened and the one after it are in the first document; the rest fill in once it is on screen.
+  const joined = useMemo(() => { const at = pending.current?.page ?? 0; return mode === 'scroll' ? joinPages(pages, new Set([at, at + 1])) : ''; }, [mode, pages]);
+  const bodies = useMemo(() => pages.map(pageBody), [pages]);
   const pageHtml = useMemo(() => (mode === 'contents' && page !== null ? pages[page]!.html : ''), [mode, page, pages]);
 
   // Find. Scroll mode: marks in the joined document. Pages mode: match counts per page, so a step can cross pages.
@@ -54,7 +58,7 @@ export function PagedReader({ pages, local, css, fontSize, mode, setMode, initia
   };
   const onQuery = (q: string) => { setQuery(q); setHit(0); };
   useEffect(() => {
-    if (mode === 'scroll') { setScrollTotal(remark()); if (marks.current.length) showHit(0); return; }
+    if (mode === 'scroll') { fill.current?.finish().then(() => { setScrollTotal(remark()); if (marks.current.length) showHit(0); }); return; }
     if (page !== null) remark();
     if (total) showHit(0);
   }, [query]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -65,7 +69,7 @@ export function PagedReader({ pages, local, css, fontSize, mode, setMode, initia
   };
 
   const go = (i: number, hash?: string) => {
-    if (mode === 'scroll') return scrollToInFrame(frame.current, sectionEl(i, hash));
+    if (mode === 'scroll') { fill.current?.ensure(i); return scrollToInFrame(frame.current, sectionEl(i, hash)); }
     pending.current = { page: i, hash };
     setPage(i);
     if (!hash) window.scrollTo({ top: 0 });
@@ -75,7 +79,7 @@ export function PagedReader({ pages, local, css, fontSize, mode, setMode, initia
   useEffect(() => {
     if (!jump) return;
     const p = jump.pos.page ?? 0, frac = jump.pos.frac ?? 0;
-    if (mode === 'scroll') { scrollToFrac(frame.current, frac, sectionEl(p) as HTMLElement | null); return; }
+    if (mode === 'scroll') { fill.current?.ensure(p); scrollToFrac(frame.current, frac, sectionEl(p) as HTMLElement | null); return; }
     if (!frac) { go(p); return; }
     if (page === p) { scrollToFrac(frame.current, frac); return; }
     pending.current = { page: p, frac };
@@ -114,10 +118,8 @@ export function PagedReader({ pages, local, css, fontSize, mode, setMode, initia
       const d = f?.contentDocument;
       if (!f || !d) return;
       if (mode === 'contents') { if (page !== null && restored.current) onPosition({ page, frac: fracInFrame(f) }); return; }
-      const y = stickyOffset() - f.getBoundingClientRect().top;
       const secs = Array.from(d.querySelectorAll<HTMLElement>('section.gs-page'));
-      let at = 0;
-      secs.forEach((s, i) => { if (s.offsetTop <= y) at = i; });
+      const at = sectionAt(secs, stickyOffset() - f.getBoundingClientRect().top);
       setCurrent(at);
       if (restored.current) onPosition({ page: at, frac: fracInFrame(f, secs[at]) });
     };
@@ -132,22 +134,16 @@ export function PagedReader({ pages, local, css, fontSize, mode, setMode, initia
     else pending.current = { page: from };
   };
 
-  // Scroll mode: once the joined document loads, restore the page we came from.
-  useEffect(() => {
-    const f = frame.current;
-    if (!f || mode !== 'scroll') return;
-    const done = () => {
-      const p = pending.current;
-      pending.current = null;
-      if (query) setScrollTotal(remark());
-      const sec = p && (sectionEl(p.page) as HTMLElement | null);
-      if (p?.frac) scrollToFrac(f, p.frac, sec);
-      else if (p && p.page > 0) scrollToInFrame(f, sec);
-      restored.current = true;
-    };
-    f.addEventListener('load', done);
-    return () => f.removeEventListener('load', done);
-  }, [mode, joined, query]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Scroll mode: once the first sections are on screen, restore the page we came from.
+  const onScrollReady = () => {
+    const p = pending.current;
+    pending.current = null;
+    if (query) fill.current?.finish().then(() => setScrollTotal(remark()));
+    const sec = p && (sectionEl(p.page) as HTMLElement | null);
+    if (p?.frac) scrollToFrac(frame.current, p.frac, sec);
+    else if (p && p.page > 0) scrollToInFrame(frame.current, sec);
+    restored.current = true;
+  };
 
   const groups = useMemo(() => {
     const out: Array<{ group?: string; items: number[] }> = [];
@@ -190,7 +186,7 @@ export function PagedReader({ pages, local, css, fontSize, mode, setMode, initia
           pageMode: { value: mode, set: switchMode },
         }}
       />
-      {mode === 'scroll' && <HtmlFrame html={joined} local={local} css={css} fontSize={fontSize} onLink={onLink} frameRef={frame} />}
+      {mode === 'scroll' && <HtmlFrame html={joined} bodies={bodies} local={local} css={css} fontSize={fontSize} onLink={onLink} onReady={onScrollReady} frameRef={frame} fillRef={fill} />}
       {mode === 'contents' && page === null && (
         <div className="toc">
           <p><small>{pages.length} pages</small></p>

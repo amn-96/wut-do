@@ -4,7 +4,8 @@ import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { Lightbox } from './Lightbox';
 import { Sheet } from './Sheet';
 import { TAP_EVENT } from './ReaderBar';
-import { FRAME_READY, animationDone } from './transition';
+import { type Filler, createFiller, sectionAt } from './fill';
+import { FRAME_READY } from './transition';
 
 const TOKENS = ['--reader-bg', '--reader-fg', '--reader-dim', '--reader-code-bg', '--reader-hit', '--reader-hit-cur', '--reader-on-hit-cur', '--reader-link', '--hairline', '--surface-sel'];
 
@@ -27,6 +28,7 @@ const css = (fontSize: number) => `
   .thumb, .thumbinner { max-width: 100%; } .alert { border-left: 3px solid var(--reader-dim); padding: 4px 10px; margin: 0 0 1em; }
   .gs-spoiler:not(.gs-shown) { background: var(--surface-sel); color: transparent !important; border-radius: 3px; cursor: pointer; }
   .gs-spoiler:not(.gs-shown) * { visibility: hidden; }
+  .gs-pending { overflow: hidden; }
   mark.gs-hit { background: var(--reader-hit); color: inherit; } mark.gs-hit.gs-cur { background: var(--reader-hit-cur); color: var(--reader-on-hit-cur); }`;
 
 const SIZED_IMG = /<img\b(?=[^>]*\swidth=)(?=[^>]*\sheight=)[^>]*>/gi;
@@ -42,8 +44,9 @@ const deferImages = (html: string) => html.replace(SIZED_IMG, (tag) => tag.repla
 /**
  * Gives pending images their `src` as they approach the screen. The observer lives in the parent: the frame has no script.
  * Its first pass only runs after the screen change, so images already in range load at once, while a change is still held back.
+ * `observe` adds images of a section filled in later.
  */
-function lazyLoad(frame: HTMLIFrameElement, d: Document, local: (url: string) => string | undefined): IntersectionObserver {
+function lazyLoad(frame: HTMLIFrameElement, d: Document, local: (url: string) => string | undefined) {
   const load = (img: HTMLImageElement) => {
     img.src = local(img.dataset.src!) ?? img.dataset.src!;
     img.removeAttribute('data-src');
@@ -61,10 +64,11 @@ function lazyLoad(frame: HTMLIFrameElement, d: Document, local: (url: string) =>
     if (frameTop + box.bottom > -LAZY_MARGIN && frameTop + box.top < innerHeight + LAZY_MARGIN) load(img);
     else io.observe(img);
   });
-  return io;
+  return {
+    observe: (root: ParentNode) => root.querySelectorAll('img[data-src]').forEach((img) => io.observe(img)),
+    disconnect: () => io.disconnect(),
+  };
 }
-/** A guide this big (scroll-mode multi-page guides) takes ~1 s of parsing, which would land in the open animation, so its content loads after it. */
-const LARGE_HTML_CHARS = 150_000;
 /** Smaller images are icons (hearts, bullets), not figures worth enlarging. */
 const MIN_ZOOMABLE_PX = 96;
 
@@ -78,8 +82,8 @@ export const findAnchor = (d: Document, raw: string) => {
  * Guide HTML is authored for white pages (black/maroon/navy text, pale cell backgrounds). For the dark reader, flip the lightness
  * of inline colors that would lack contrast, keeping their hue, so authors' color coding survives.
  */
-function adaptColors(d: Document) {
-  const colored = d.querySelectorAll<HTMLElement>('[style*="color"], font[color], [bgcolor]');
+function adaptColors(root: ParentNode) {
+  const colored = root.querySelectorAll<HTMLElement>('[style*="color"], font[color], [bgcolor]');
   // Starts from the authored style each time, so a theme switch does not flip an already flipped color.
   colored.forEach((el) => {
     if (el.dataset.gsStyle === undefined) el.dataset.gsStyle = el.getAttribute('style') ?? '';
@@ -124,8 +128,10 @@ function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
  * Untrusted site HTML in a sandboxed iframe: scripts never run (no allow-scripts). allow-same-origin lets this component size the
  * frame to its content (so the page scrolls as one) and intercept link clicks. External links ask first, then open in the system browser (a Custom Tab on Android).
  */
-export function HtmlFrame({ html, local, css: providerCss, fontSize, onLink, onReady, frameRef }: {
+export function HtmlFrame({ html, bodies, local, css: providerCss, fontSize, onLink, onReady, frameRef, fillRef }: {
   html: string;
+  /** Scroll mode: the HTML of each page section by index. Sections of `html` that are empty `gs-pending` placeholders are filled from these after the frame is ready. */
+  bodies?: string[];
   /** Saved copy of an image by its original URL. Looked up as an image nears the screen, since making a blob URL costs ~2 ms. */
   local: (url: string) => string | undefined;
   /** The guide provider's stylesheet (`ViewDoc.css`). */
@@ -136,6 +142,7 @@ export function HtmlFrame({ html, local, css: providerCss, fontSize, onLink, onR
   /** Called with the frame's document once it has loaded and been adapted. */
   onReady?: (doc: Document) => void;
   frameRef?: RefObject<HTMLIFrameElement | null>;
+  fillRef?: RefObject<Filler | null>;
 }) {
   const own = useRef<HTMLIFrameElement>(null);
   const ref = frameRef ?? own;
@@ -145,10 +152,10 @@ export function HtmlFrame({ html, local, css: providerCss, fontSize, onLink, onR
   localRef.current = local;
   const onReadyRef = useRef(onReady);
   onReadyRef.current = onReady;
+  const bodiesRef = useRef(bodies);
+  bodiesRef.current = bodies;
   // Font size is applied in place (below), so changing it does not reload the frame and lose find marks or position.
   const font = useRef(fontSize);
-  const [mounted, setMounted] = useState(html.length < LARGE_HTML_CHARS);
-  useEffect(() => { if (!mounted) animationDone.then(() => setMounted(true)); }, [mounted]);
   const [zoomed, setZoomed] = useState<{ src: string; alt: string }>();
   const [external, setExternal] = useState<URL>();
   const srcDoc = useMemo(() => `<!doctype html><meta charset="utf-8"><style id="gs-tokens">${tokenCss()}</style><style>${css(font.current)}</style>${providerCss ? `<style>${providerCss}</style>` : ''}${localizeImages(deferImages(html), local)}`, [html, local, providerCss]);
@@ -158,11 +165,14 @@ export function HtmlFrame({ html, local, css: providerCss, fontSize, onLink, onR
     const d = frame?.contentDocument;
     if (font.current === fontSize || !frame || !d?.body) { font.current = fontSize; return; }
     font.current = fontSize;
-    const frac = (window.scrollY + stickyOffset() - frameTop(frame)) / (frame.offsetHeight || 1);
+    const sections = Array.from(d.querySelectorAll<HTMLElement>('section.gs-page'));
+    const section = sections.length ? sections[sectionAt(sections, stickyOffset() - frame.getBoundingClientRect().top)] : undefined;
+    const frac = fracInFrame(frame, section);
     d.body.style.fontSize = `${fontSize}px`;
+    fillRef?.current?.calibrate();
     frame.style.height = `${d.documentElement.scrollHeight}px`;
-    if (frac > 0) scrollToFrac(frame, frac);
-  }, [fontSize, ref]);
+    if (frac > 0) scrollToFrac(frame, frac, section);
+  }, [fontSize, ref, fillRef]);
 
   useEffect(() => {
     const theme = new MutationObserver(() => {
@@ -179,7 +189,8 @@ export function HtmlFrame({ html, local, css: providerCss, fontSize, onLink, onR
   useEffect(() => {
     const frame = ref.current;
     if (!frame) return;
-    let lazy: IntersectionObserver | undefined;
+    let lazy: ReturnType<typeof lazyLoad> | undefined;
+    let filler: Filler | undefined;
     const fit = () => {
       const d = frame.contentDocument;
       if (!d?.documentElement) return;
@@ -193,6 +204,19 @@ export function HtmlFrame({ html, local, css: providerCss, fontSize, onLink, onR
       if (d.body) d.body.style.fontSize = `${font.current}px`; // in case it changed while loading
       adaptColors(d);
       lazy?.disconnect();
+      filler?.stop();
+      filler = bodiesRef.current && createFiller(d, bodiesRef.current, {
+        prepare: (pageHtml) => localizeImages(deferImages(pageHtml), localRef.current),
+        readingY: () => stickyOffset() - frame.getBoundingClientRect().top,
+        filled: (section, shift) => {
+          adaptColors(section);
+          lazy?.observe(section);
+          fit();
+          if (shift) window.scrollBy(0, shift);
+        },
+      });
+      if (fillRef) fillRef.current = filler ?? null;
+      filler?.calibrate();
       fit();
       onReadyRef.current?.(d);
       lazy = lazyLoad(frame, d, localRef.current);
@@ -209,7 +233,12 @@ export function HtmlFrame({ html, local, css: providerCss, fontSize, onLink, onR
         const a = target?.closest?.('a[href]');
         const href = a?.getAttribute('href');
         if (!href) { window.dispatchEvent(new Event(TAP_EVENT)); return; }
-        if (href.startsWith('#')) { e.preventDefault(); scrollToInFrame(frame, findAnchor(d, href.slice(1))); return; }
+        if (href.startsWith('#')) {
+          e.preventDefault();
+          filler?.ensureAnchor(decodeURIComponent(href.slice(1)));
+          scrollToInFrame(frame, findAnchor(d, href.slice(1)));
+          return;
+        }
         e.preventDefault();
         if (onLinkRef.current?.(href)) return;
         const url = new URL((a as HTMLAnchorElement).href);
@@ -218,12 +247,12 @@ export function HtmlFrame({ html, local, css: providerCss, fontSize, onLink, onR
     };
     frame.addEventListener('load', wire);
     window.addEventListener('resize', fit);
-    return () => { frame.removeEventListener('load', wire); window.removeEventListener('resize', fit); lazy?.disconnect(); };
+    return () => { frame.removeEventListener('load', wire); window.removeEventListener('resize', fit); lazy?.disconnect(); filler?.stop(); };
   }, [ref, html]);
 
   return (
     <>
-      <iframe ref={ref} className="html-guide" sandbox="allow-same-origin" srcDoc={mounted ? srcDoc : undefined} title="guide" />
+      <iframe ref={ref} className="html-guide" sandbox="allow-same-origin" srcDoc={srcDoc} title="guide" />
       {external && (
         <Sheet popup title="Open link?" onClose={() => setExternal(undefined)}>
           <p><strong>{external.host}</strong>{external.pathname}{external.search}</p>

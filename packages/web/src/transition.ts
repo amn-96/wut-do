@@ -8,6 +8,7 @@ function setOrigin(el: Element | null | undefined) {
 }
 
 export const FRAME_READY = 'gs-frame-ready';
+const FRAME_WAIT_MS = 150;
 
 /** Resolves when the running screen animation ends (at once if none). */
 export let animationDone: Promise<unknown> = Promise.resolve();
@@ -30,8 +31,8 @@ export async function transition(nav: 'open' | 'close', update: () => void, tile
     if (nav === 'open') setOrigin(tile?.());
     flushSync(update);
     if (nav === 'close') setOrigin(tile?.());
-    // The page stays on the old snapshot until this resolves, so a guide frame's parse, layout and first images land before the animation, not in it.
-    if (nav === 'open' && document.querySelector('iframe.html-guide[srcdoc]')) await new Promise((resolve) => window.addEventListener(FRAME_READY, resolve, { once: true }));
+    // The page stays on the old snapshot until the frame's first content is ready, so its parse, layout and first images land before the animation, not in it. A slow frame is not waited for past the cap.
+    if (nav === 'open' && document.querySelector('iframe.html-guide[srcdoc]')) await Promise.race([new Promise((resolve) => window.addEventListener(FRAME_READY, resolve, { once: true })), new Promise((resolve) => setTimeout(resolve, FRAME_WAIT_MS))]);
   });
   animationDone = running.finished.catch(() => {});
   running.finished.finally(() => delete root.dataset.nav);
