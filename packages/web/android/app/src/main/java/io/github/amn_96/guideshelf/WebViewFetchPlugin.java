@@ -107,14 +107,6 @@ public class WebViewFetchPlugin extends Plugin {
         });
     }
 
-    @PluginMethod
-    public void cookies(PluginCall call) {
-        JSObject out = new JSObject();
-        out.put("cookie", CookieManager.getInstance().getCookie(call.getString("url")));
-        out.put("userAgent", android.webkit.WebSettings.getDefaultUserAgent(getActivity()).replace("; wv", "").replace(" Version/4.0", ""));
-        call.resolve(out);
-    }
-
     private JSObject fetchPage(String url) throws Exception {
         ensureWebView();
         String host = Uri.parse(url).getHost();
@@ -148,7 +140,7 @@ public class WebViewFetchPlugin extends Plugin {
         if (isChallenge(js("document.title"))) {
             return page(403, begin, true, interactiveSeen);
         }
-        if (cleared) {
+        if (cleared && !js("location.href").equals(url)) {
             navigate(url, referer);
             awaitClear();
         }
