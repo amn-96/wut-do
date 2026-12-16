@@ -8,6 +8,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -61,6 +62,7 @@ public class WebViewFetchPlugin extends Plugin {
     private volatile CompletableFuture<String[]> pendingBytes;
     private volatile boolean started, cancelled;
     private volatile int status = 200;
+    private volatile String loadError;
     private final Map<String, WebView> webs = new HashMap<>();
     private final Map<String, FrameLayout> overlays = new HashMap<>();
     private FrameLayout overlay;
@@ -128,6 +130,7 @@ public class WebViewFetchPlugin extends Plugin {
         if (!warmed.contains(host)) {
             navigate("https://" + host + "/", null);
             challenged |= awaitClear();
+            checkLoad(host);
             if (!isChallenge(js("document.title"))) {
                 warmed.add(host);
                 lastOkUrl.put(host, js("location.href"));
@@ -137,12 +140,14 @@ public class WebViewFetchPlugin extends Plugin {
         navigate(url, referer);
         boolean cleared = awaitClear();
         challenged |= cleared;
+        checkLoad(url);
         if (isChallenge(js("document.title"))) {
             return page(403, begin, true, interactiveSeen);
         }
         if (cleared && !js("location.href").equals(url)) {
             navigate(url, referer);
             awaitClear();
+            checkLoad(url);
         }
         lastOkUrl.put(host, js("location.href"));
         lastEnd.put(host, System.currentTimeMillis());
@@ -255,9 +260,15 @@ public class WebViewFetchPlugin extends Plugin {
     private void navigate(String url, String referer) {
         started = false;
         status = 200;
+        loadError = null;
         Map<String, String> headers = new HashMap<>();
         if (referer != null) headers.put("Referer", referer);
         getActivity().runOnUiThread(() -> web.loadUrl(url, headers));
+    }
+
+    /** A failed main-frame load shows Chromium's error page, which would otherwise read as a 200 with its HTML. */
+    private void checkLoad(String url) throws java.io.IOException {
+        if (loadError != null) throw new java.io.IOException(loadError + ": " + url);
     }
 
     /** Runs a script in the page and returns its JSON-decoded string value; call from a worker thread. */
@@ -294,6 +305,11 @@ public class WebViewFetchPlugin extends Plugin {
                 public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
                     started = true;
                     status = 200;
+                }
+
+                @Override
+                public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                    if (request.isForMainFrame()) loadError = error.getDescription() + " (" + error.getErrorCode() + ")";
                 }
 
                 @Override
