@@ -20,6 +20,11 @@ async function walkthrough(id: string, rootFile: string, chapterFile: string): P
 }
 
 const large = await walkthrough('ocarina-of-time-walkthrough', 'oot-root.html', 'alttp-eastern.html');
+const lastPage = large.kind === 'pages' ? large.pages.at(-1)! : undefined;
+if (large.kind === 'pages' && lastPage) {
+  large.pages[9]!.html += `<p><a id="test-link-page" href="${lastPage.url}">to the last page</a> <a id="test-link-anchor" href="#test-anchor">to the anchor</a></p>`;
+  lastPage.html += '<p id="test-anchor">unique anchor target</p><p><span id="test-colored" style="color:#000080">navy text</span></p>';
+}
 const medium = await walkthrough('a-link-to-the-past-walkthrough', 'alttp-root.html', 'totk-fire-temple.html').then((c) => (c.kind === 'pages' ? { ...c, pages: c.pages.slice(0, 6) } : c));
 const text: GuideContent = { kind: 'txt', text: fx('corpus', 'gf-ct-17035.txt') } as GuideContent;
 const stats = (c: GuideContent) => c.kind === 'pages' ? { pages: c.pages.length, bytes: c.pages.reduce((n, p) => n + p.html.length, 0), imgs: c.pages.reduce((n, p) => n + (p.html.match(/<img\b/g)?.length ?? 0), 0) } : {};

@@ -39,22 +39,25 @@ export function createFiller(d: Document, bodies: string[], hooks: { prepare: (h
   let stopped = false;
   let finished: Promise<void> | undefined;
 
+  /** Where section `i` ends: where the next one starts. Its own box would miss the title margin that collapses out of a filled section. */
+  const end = (i: number) => sections[i + 1]?.offsetTop ?? d.documentElement.scrollHeight;
+
   const calibrate = () => {
     const live = sections.flatMap((s, i) => (done[i] ? [i] : []));
     const chars = live.reduce((n, i) => n + bodies[i]!.length, 0);
-    const px = live.reduce((n, i) => n + sections[i]!.offsetHeight, 0);
+    const px = live.reduce((n, i) => n + end(i) - sections[i]!.offsetTop, 0);
     if (!chars) return;
     sections.forEach((s, i) => { if (!done[i]) s.style.height = `${Math.round(bodies[i]!.length * px / chars)}px`; });
   };
 
   const complete = (i: number) => {
     const section = sections[i]!;
-    const estimate = section.offsetHeight;
+    const [top, endBefore] = [section.offsetTop, end(i)];
     section.classList.remove('gs-pending');
     section.style.height = '';
     done[i] = true;
-    const reached = Math.min(1, Math.max(0, (hooks.readingY() - section.offsetTop) / estimate));
-    hooks.filled(section, (section.offsetHeight - estimate) * reached);
+    const reached = Math.min(1, Math.max(0, (hooks.readingY() - top) / (endBefore - top)));
+    hooks.filled(section, (end(i) - endBefore) * reached);
   };
 
   const step = (i: number, budgetMs: number) => {
@@ -81,10 +84,11 @@ export function createFiller(d: Document, bodies: string[], hooks: { prepare: (h
 
   const run = async () => {
     await animationDone;
-    for (let i = nextToFill(done, sectionAt(sections, hooks.readingY())); i >= 0 && !stopped; i = nextToFill(done, sectionAt(sections, hooks.readingY()))) {
+    for (let at = sectionAt(sections, hooks.readingY()), i = nextToFill(done, at); i >= 0 && !stopped; at = sectionAt(sections, hooks.readingY()), i = nextToFill(done, at)) {
       // Idle time only, so a scroll in progress keeps its frames; the timeout keeps the fill moving when the thread is never idle.
       const idle = await new Promise<IdleDeadline>((resolve) => requestIdleCallback(resolve, { timeout: IDLE_TIMEOUT_MS }));
-      step(i, hurry ? HURRY_SLICE_MS : Math.min(SLICE_MS, Math.max(MIN_SLICE_MS, idle.timeRemaining() - 2)));
+      // A placeholder at the reading line is blank on screen, so it is filled at once.
+      step(i, hurry ? HURRY_SLICE_MS : i === at ? Infinity : Math.min(SLICE_MS, Math.max(MIN_SLICE_MS, idle.timeRemaining() - 2)));
     }
   };
   const all = run();
