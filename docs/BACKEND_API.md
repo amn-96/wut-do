@@ -47,11 +47,11 @@ healthcheck and uptime monitors; it reveals no version, config or dependency sta
 
 ## GET /proxy?url=<https url>[&bytes=1]
 Allowlisted GET. `bytes=1` returns the raw response body (images): for Chromium hosts that is the network response, not the rendered DOM, and an
-HTML answer to it (a challenge) comes back as `403`. Image hosts (`faqs.neoseeker.com`, `i.neoseeker.com`, `cdn.staticneo.com`) are plain fetch. Hosts in `BROWSER_HOSTS` (GameFAQs, Neoseeker, Zelda Dungeon; Cloudflare) are fetched with headless Chromium (returns rendered DOM as `text/html`, can take 3-15s on first hit per host, page loads serialized per host); `bytes=1` on those hosts is fetched from a kept-open warmed page, up to `BROWSER_IMAGE_CONCURRENCY` at once per host; other allowlisted hosts use plain fetch.
+HTML answer to it (a challenge) comes back as `403`. Image hosts (`faqs.neoseeker.com`, `i.neoseeker.com`, `cdn.staticneo.com`) are plain fetch. Hosts in `BROWSER_HOSTS` (GameFAQs, Neoseeker, Zelda Dungeon; Cloudflare) are fetched with headless Chromium (returns rendered DOM as `text/html`, can take 3-15s on first hit per host, pages one at a time per host with an 800 ms gap, later pages read by same-origin `fetch()` from the warmed page); `bytes=1` on those hosts is fetched from that page too, up to `BROWSER_IMAGE_CONCURRENCY` at once per host. Fetch rules are shared with the app (`core/src/browser.ts`). Other allowlisted hosts use plain fetch.
 - `400` missing/invalid url. `403 {"error":"host not allowed: <host>"}` unless the URL is plain https (default port, no credentials) on a `PROXY_ALLOW_HOSTS` host.
 - Plain fetches connect only to public addresses (loopback, private, link-local, CGNAT and mapped ranges are refused at connect time, so DNS rebinding does
-  not help), follow at most 3 redirects and re-check the allowlist on each, and stop at `FETCH_TIMEOUT_MS` / `MAX_RESPONSE_BYTES`. Chromium may only navigate to allowlisted hosts and
-  does not load page images, media or fonts.
+  not help), follow at most 3 redirects and re-check the allowlist on each, and stop at `FETCH_TIMEOUT_MS` / `MAX_RESPONSE_BYTES`. Chromium pages only load their own host (plus `challenges.cloudflare.com`; ads and embeds are blocked) and
+  do not load page images, media or fonts.
 - Cache: raw successful answers (2xx; never errors, timeouts, or an HTML answer to `bytes=1`) are stored on disk keyed by SHA-256 of the URL and the `bytes` flag, shared by every key and device. The hub never parses them. A fresh entry is served with no upstream call; an expired one is refetched and overwritten. Concurrent identical misses share one upstream fetch. There is no eviction or size cap; purge with `DELETE /cache`.
 - Otherwise upstream status and body are returned verbatim; headers: `content-type`, `x-final-url` (after redirects). `504` on timeout, `502` on other upstream failure.
 

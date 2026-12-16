@@ -125,23 +125,28 @@ GameFAQs, Neoseeker and Zelda Dungeon sit behind a Cloudflare managed challenge.
 - A `cf_clearance` cookie copied from a passing browser into `curl` (same UA) still 403s: it is bound to the browser's TLS fingerprint. So the downloader must be a real browser engine.
   A browser session keeps its clearance, so pages 2..N cost one plain navigation each.
 - Rate: ~30 requests in a few minutes re-triggered challenges everywhere. Serialize per host, add delays, cache aggressively.
-- Behaviours `server/src/browser.ts` and the device fetcher both implement: warm each host once via its homepage (cold deep links get challenged or served degraded pages, e.g. GameFAQs GET search returns the
+- Behaviours of the shared `BrowserFetcher` (below): warm each host once via its homepage (cold deep links get challenged or served degraded pages, e.g. GameFAQs GET search returns the
   empty "popular games" page); send the previous same-site page as `Referer`; re-request after a challenge (the redirect can drop the query string); treat titles "Just a moment", "Attention Required" and
   "Security check" (Neoseeker) as challenges.
 - IP reputation matters per site. From a datacenter IP (RackNerd VPS) GameFAQs passes but Neoseeker gets an interactive Turnstile challenge that never clears (not a fetcher bug: UA and resource loading made
   no difference). From a residential IP both pass; the first Neoseeker request of a cold Chromium waits ~20 s, then 1-2 s per page. Re-test after any change of provider or IP.
   Not tried, by design: challenge-solving services or anything beyond a normal browser.
 
-`HttpClient` has two real implementations with the same core code on top, combined by `FallbackHttpClient` (core/src/http.ts: primary first; on a throw, 403 or 5xx, retry on the hub if a Server URL is set):
-1. **Device WebView fetcher** (`WebViewFetchPlugin.java` + `web/src/deviceHttp.ts`): one hidden full-size WebView (alpha 0, so it renders) sharing the `CookieManager` jar. Mirrors `browser.ts`: warm-up, Referer
-   chaining, challenge-title polling, re-request, 800 ms per-host gap. After 15 s of challenge the WebView is raised with a Cancel bar for the user (120 s limit; written but not yet seen to work, the one
-   interactive case in testing was unattended and timed out as 403). Images on Cloudflare hosts use `fetch()` inside the cleared page and return base64; other hosts (image CDNs) use `CapacitorHttp`.
-2. **Hub `BrowserFetcher`** (`ProxyHttpClient` -> `/api/v1/proxy`): Playwright/Chromium on the server. Page loads are one new page at a time per host. Images (`bytes=1`) run as same-origin `fetch()` inside one kept-open warmed page per host (Chromium's own network stack and cookies, kept-alive connection), up to `BROWSER_IMAGE_CONCURRENCY` (4) at once; a page per image cost ~65 ms each, now about 8-11 ms effective. Numbers: `docs/findings/2026-12-download-speed.md`.
+`HttpClient` has two real implementations with the same core code on top, combined by `FallbackHttpClient` (core/src/http.ts: primary first; on a throw, 403 or 5xx, retry on the hub if a Server URL is set).
+Both Cloudflare paths run the same rules: `BrowserFetcher` in `core/src/browser.ts` owns the host list (`BROWSER_HOSTS`), homepage warm-up, Referer chaining, challenge-title polling and re-request, the
+user prompt, same-origin in-page `fetch()` for pages and images once a host is warmed (a challenged answer falls back to a navigation), main-frame load errors as failures, and a per-host lane: pages run
+alone with an 800 ms gap, images skip the gap and run up to `imageConcurrency` at once, and nothing navigates while another load on that host is in flight. Platforms only implement `BrowserDriver`:
+`open(host)` a view bound to one host (every request to another host except `challenges.cloudflare.com` is blocked), `navigate`, `evaluate`, and optionally `prompt` show/hide.
+1. **Device** (`WebViewFetchPlugin.java` + `web/src/deviceHttp.ts`): one hidden full-size WebView per host (alpha 0, so it renders) sharing the `CookieManager` jar; the overlay with a Cancel bar is
+   the `prompt` (raised after 15 s of challenge, 120 s limit). Images one at a time per host. Non-Cloudflare hosts (image CDNs) use `CapacitorHttp`.
+2. **Hub** (`ProxyHttpClient` -> `/api/v1/proxy`, `server/src/browser.ts`): Playwright/Chromium, one kept-open page per host, which also skips page images, media and fonts. No `prompt`, so a challenge
+   that does not clear itself in 15 s is a 403. Images up to `BROWSER_IMAGE_CONCURRENCY` (4) at once; a page per image cost ~65 ms each, in-page about 8-11 ms effective. Numbers:
+   `docs/findings/2026-12-download-speed.md`. Chromium closing (idle or disconnect) calls `BrowserFetcher.reset()` so hosts are warmed again.
 
 | | Device WebView | Hub Chromium |
 |---|---|---|
 | Passes Cloudflare | yes on the Duo (short sessions; no fingerprint blocking seen) | yes from a residential IP |
-| Stability | crashes the app after several consecutive page loads (below) | stable |
+| Stability | WebView 133 crash mitigated (below); full guide downloads clean on the Duo | stable |
 | Privacy | queries go straight to the source | hub sees queries (self-hosted) |
 | Ops | none | Chromium + 768-1536 MB on host |
 | yt-dlp | impractical | works (if installed) |
@@ -150,8 +155,8 @@ GameFAQs, Neoseeker and Zelda Dungeon sit behind a Cloudflare managed challenge.
 `Chrome_IOThread`, SIGTRAP; a dangling-pointer check that is fatal in this build) when a top-level navigation is cancelled or replaced while requests are in flight. `tools/webview-harness` reproduces it with no
 Cloudflare involved: interrupting loadUrl on a local page with images/XHR crashes within 3-45 s (tens to ~250 navigations) in most runs, also with `stopLoading()`, `about:blank` in between, or a fresh WebView each time; waiting for
 `onPageFinished` first never crashed in ~1,700 loads, including pages that leave requests in flight. On real sites, navigating away from a loaded ad-heavy page crashed about every other mixed-host run. So the fetcher keeps one
-WebView per host and, once a host is warmed, reads further pages with a same-origin `fetch()` from the cleared page (no navigation; 0.2-0.5 s per page instead of 0.5-1 s, GameFAQs/Neoseeker/Zelda Dungeon alike). A challenge
-or a cold start still navigates. Native HTTP with the WebView's `cf_clearance` cookie and UA was tried and gets 403 on GameFAQs and Zelda Dungeon (TLS fingerprint bound), so it is not an option. Details:
+view per host and, once a host is warmed, reads further pages with a same-origin `fetch()` from the cleared page (no navigation; 0.2-0.5 s per page instead of 0.5-1 s, GameFAQs/Neoseeker/Zelda Dungeon alike). A challenge
+or a cold start still navigates. Ad frames refreshing themselves also cancel loads, so each view only loads its own host. Native HTTP with the WebView's `cf_clearance` cookie and UA was tried and gets 403 on GameFAQs and Zelda Dungeon (TLS fingerprint bound), so it is not an option. Details:
 `docs/findings/2026-12-cloudflare.md`. "Server only" remains a fallback, not a requirement.
 
 YouTube offline download uses yt-dlp on the hub, or on device via `youtubedl-android` (~30-60 MB APK) if standalone matters. Streaming can use the embedded player with no yt-dlp.
