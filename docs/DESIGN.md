@@ -106,7 +106,7 @@ No navigation rail. Structure follows `docs/APP_GUIDING_PRINCIPLES.md`: the home
 - **Game menu** (`GameMenu.tsx`): bottom sheet titled with the game: Pin, Mark finished, Re-download, Export, Delete (confirm) as a row of buttons; its guides (tap opens at the saved position, "Last read" chip); its bookmarks across all guides (tap opens the guide at that spot).
 - **Add Game**: full screen under a top bar with Back; the search flow of 7.1. Tapping a saved guide opens it. Tapping an unsaved guide queues it and stays on the screen (the row shows queued / progress / failed, tap to retry); downloads run one at a time and add the game to home (art fetched in the background) without opening the reader. While the queue is busy the home FAB shows the guide, progress and "+N queued" and still goes to Add Game. A saved guide never opened is badged New (tile, menu row).
 - **Settings**: full screen with a glass top bar, Back, and a Connection (wifi) button at the right (7.4).
-- **Reader**: full-bleed. Top header hides on scroll down, returns on scroll up or any tap on the text. Side options panel (left or right per setting, overlays the text, locks page scroll while open): Display (text size, rewrap, background Paper / Grey / OLED Black, brightness), Contents, Bookmarks (add at the current line, list, remove). Details in 7.2.
+- **Reader**: full-bleed. Top header hides on scroll down, returns on scroll up or any tap on the text. Side options panel (right edge, by its button; overlays the text, locks page scroll while open): Display (brightness, background, text size, rewrap, page mode), Bookmarks (add at the current line, list, remove). Contents open from the floating bottom bar. Details in 7.2.
 - **Achievements**: per game, placeholder until the integration ships (no screen yet).
 - Back = Android back / controller B, always one level up.
 - Safe areas: pad with `env(safe-area-inset-*)`; handheld bezels are usually inset-free, but keep it.
@@ -183,7 +183,7 @@ Goal: ~95% of window height is reading area when the bar is hidden; >= 88% when 
 - On a controller (phase 4): L/R page up/down, D-pad up/down line-scroll, Y = find, X = options panel, Select = bookmark, Start = bar.
 - Position is saved as a source line (existing `Position {line}`), survives rewrap, text size and bar toggles.
 
-**Options panel** (`ReaderPanel.tsx`): 312dp wide, full height, glass on `surface-container-low` with `--radius-xl` on its inner corners, over a 34% scrim, on the left or right edge (setting "Options panel side", default right). Opened from the bar; slides in over the text and never changes the reading width. The page behind it cannot scroll (any open sheet, panel or lightbox locks it). Closes on idle, on Back, on Close, on a scrim tap and after picking a contents or bookmark entry. Three text tabs with an underline indicator: Display, Contents, Bookmarks.
+**Options panel** (`ReaderPanel.tsx`): 312dp wide, a card inset `--float` from the right edge (always right: on the left its button and the back button would trade places), glass on `surface-container-low`, `--radius-xl`, over a 34% scrim. The setting "Scrollbar side" moves only the scrub bar. Opened from the bar; slides in over the text and never changes the reading width. The page behind it cannot scroll (any open sheet, panel or lightbox locks it). Closes on idle, on Back, on Close, on a scrim tap and after picking a contents or bookmark entry. Icon tabs with an underline indicator: Display, Bookmarks.
 - Display: Background (radio rows with swatches), Text size (stepper), Brightness (slider + System), Rewrap (switch).
 - Contents: the author's sections (text) or pages (multi-page, with the Pages / Scroll switch on top); current entry highlighted with `--accent-tint`; tap jumps.
 - Bookmarks: "Bookmark here" at the current line, then the list (tap jumps, trash removes). Image guides have no bookmarks and no text size.
@@ -215,7 +215,7 @@ Full screen under a glass top bar (Back, title; Connection icon `wifi` at the ri
 section title in `primary`), in this order:
 1. Appearance: Theme (Light / Dark / System), Color (Material You, pastels, monochrome; radio rows with swatches), Reader background.
 2. Performance: Low Performance Mode, Reduce motion.
-3. Reading: Reader bar, Options panel side, Multi-page guides, text size.
+3. Reader: background, text size, Scrollbar side, Multi-page guides.
 4. Screen protection: hide controls after, dim after.
 5. Library: export / import, delete all.
 6. Integrations (placeholders until wired): RetroAchievements, RomM, AI.

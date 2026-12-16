@@ -233,8 +233,7 @@ body:has(.scrim, .panel.shown, .lightbox, .overlay) { overflow: hidden; }
 .panel-scrim { position: fixed; inset: 0; z-index: 29; background: color-mix(in srgb, var(--md-scrim) 34%, transparent); opacity: 0; pointer-events: none; transition: opacity var(--dur-long) var(--ease-standard); }
 .panel-scrim.shown { opacity: 1; pointer-events: auto; }
 .panel { position: fixed; top: var(--float); bottom: var(--float); z-index: 30; width: var(--panel-w); max-width: 92vw; display: flex; flex-direction: column; background: color-mix(in srgb, var(--md-surface-container-low) var(--glass-a), transparent); color: var(--md-on-surface); box-shadow: var(--shadow); contain: layout paint; transition: transform var(--dur-long) var(--ease-emph-decel), visibility 0s linear var(--dur-long); visibility: hidden; }
-.panel.left { left: var(--float); border-radius: var(--radius-xl); transform: translateX(calc(-100% - 2 * var(--float))); }
-.panel.right { right: var(--float); border-radius: var(--radius-xl); transform: translateX(calc(100% + 2 * var(--float))); }
+.panel { right: var(--float); border-radius: var(--radius-xl); transform: translateX(calc(100% + 2 * var(--float))); }
 .panel.shown { transform: none; visibility: visible; transition-delay: 0s; }
 .panel .tabs { flex: none; display: flex; height: 64px; padding: 0 var(--space-2); border-bottom: 1px solid var(--edge); }
 .panel .tabs button { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font: 500 15px/1 var(--font-ui); color: var(--md-on-surface-variant); white-space: nowrap; }

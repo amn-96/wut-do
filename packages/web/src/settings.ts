@@ -21,8 +21,8 @@ export interface Settings {
   readerTheme: 'paper' | 'grey' | 'oled';
   readerBar: 'auto' | 'always' | 'hide';
   reduceMotion: boolean;
-  /** Which edge the reader options panel sits on. */
-  panelSide: 'left' | 'right';
+  /** Which edge the reader's scrollbar sits on. */
+  scrollbarSide: 'left' | 'right';
   /** Window brightness while reading, 0.02-1; null leaves the system brightness alone. */
   brightness: number | null;
   /** OLED burn-in protection: seconds without input until reader chrome hides / the screen dims. 0 = never. */
@@ -50,7 +50,7 @@ const DEFAULTS: Settings = {
   readerTheme: 'grey',
   readerBar: 'auto',
   reduceMotion: false,
-  panelSide: 'right',
+  scrollbarSide: 'right',
   brightness: null,
   chromeHideSec: 10,
   dimSec: 60,
@@ -67,7 +67,7 @@ export function useSettings() {
   const [s, setS] = useState<Settings>(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}');
-      return { ...DEFAULTS, ...saved, serverUrl: normalizeServerUrl(saved.serverUrl ?? DEFAULTS.serverUrl), readerTheme: RENAMED_READER_THEMES[saved.readerTheme] ?? saved.readerTheme ?? DEFAULTS.readerTheme };
+      return { ...DEFAULTS, ...saved, scrollbarSide: saved.scrollbarSide ?? saved.panelSide ?? DEFAULTS.scrollbarSide, serverUrl: normalizeServerUrl(saved.serverUrl ?? DEFAULTS.serverUrl), readerTheme: RENAMED_READER_THEMES[saved.readerTheme] ?? saved.readerTheme ?? DEFAULTS.readerTheme };
     } catch { return DEFAULTS; }
   });
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private mode */ } }, [s]);

@@ -35,7 +35,7 @@ export const scrubbing = () => document.documentElement.hasAttribute(SCRUBBING);
  * contents list. Holding it shows a bubble with the chapter and percent. Everything per frame is a direct transform or text write
  * from a ref, never React state, so a drag costs the scroll itself and nothing else.
  */
-export function ScrubBar({ side, hidden, chapters }: { side: Settings['panelSide']; hidden: boolean; chapters?: Chapters }) {
+export function ScrubBar({ side, hidden, chapters }: { side: Settings['scrollbarSide']; hidden: boolean; chapters?: Chapters }) {
   const root = useRef<HTMLDivElement>(null);
   const rail = useRef<HTMLDivElement>(null);
   const thumb = useRef<HTMLDivElement>(null);

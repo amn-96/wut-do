@@ -50,7 +50,7 @@ export function SettingsPane({ service, settings, setSettings, onBack }: { servi
               <button className="step big" onClick={() => set({ fontSize: Math.min(FONT_MAX, settings.fontSize + 1) })} aria-label="Larger text">A</button>
             </div>
           </Field>
-          <Field label="Options panel side"><Choice label="Options panel side" cols={2} value={settings.panelSide} onChange={(panelSide) => set({ panelSide })} options={[{ id: 'left', label: 'Left', icon: 'dock_to_right' }, { id: 'right', label: 'Right', icon: 'dock_to_left' }]} /></Field>
+          <Field label="Scrollbar side"><Choice label="Scrollbar side" cols={2} value={settings.scrollbarSide} onChange={(scrollbarSide) => set({ scrollbarSide })} options={[{ id: 'left', label: 'Left' }, { id: 'right', label: 'Right' }]} /></Field>
           <Field label="Multi-page guides"><Choice label="Multi-page guides" cols={2} value={settings.pageMode} onChange={(pageMode) => set({ pageMode })} options={[{ id: 'contents', label: 'Pages' }, { id: 'scroll', label: 'Scroll' }]} /></Field>
         </Card>
         <Card title="Screen protection">

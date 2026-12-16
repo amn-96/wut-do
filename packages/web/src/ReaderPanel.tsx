@@ -28,7 +28,7 @@ export interface PanelExtras {
 const TABS = [{ id: 'display', label: 'Display', icon: 'tune' }, { id: 'bookmarks', label: 'Bookmarks', icon: 'bookmarks' }] as const;
 
 /**
- * Side options panel: display options and bookmarks. Mounted on the left or right edge and overlays the text
+ * Side options panel: display options and bookmarks. Mounted on the right edge, by its button, and overlays the text
  * (ReaderBar decides when it is `shown`).
  */
 export function ReaderPanel({ panel, rewrap, pageMode, shown, onClose }: PanelExtras & { panel: PanelProps; shown: boolean; onClose: () => void }) {
@@ -41,7 +41,7 @@ export function ReaderPanel({ panel, rewrap, pageMode, shown, onClose }: PanelEx
   return (
     <>
     <div className={`panel-scrim${shown ? ' shown' : ''}`} onClick={onClose} />
-    <aside className={`panel glass ${settings.panelSide}${shown ? ' shown' : ''}`} inert={!shown} aria-label="Reader options">
+    <aside className={`panel glass${shown ? ' shown' : ''}`} inert={!shown} aria-label="Reader options">
       <header className="tabs" role="tablist">
         {tabs.map((t) => (
           <button key={t.id} role="tab" aria-selected={t.id === active} className={t.id === active ? 'on' : ''} onClick={() => setTab(t.id)}>
