@@ -121,6 +121,7 @@ export function PagedReader({ pages, local, css, fontSize, mode, setMode, initia
       const secs = Array.from(d.querySelectorAll<HTMLElement>('section.gs-page'));
       const at = sectionAt(secs, stickyOffset() - f.getBoundingClientRect().top);
       setCurrent(at);
+      fill.current?.ensure(at);
       if (restored.current) onPosition({ page: at, frac: fracInFrame(f, secs[at]) });
     };
     window.addEventListener('scroll', onScroll, { passive: true });

@@ -141,10 +141,13 @@ if (check) scenarios.splice(0, scenarios.length, 'large');
 
   await fresh();
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight * 0.8));
-  const t = Date.now();
-  await release();
-  await page.waitForFunction(() => { const l = __p.line(); return l.sec && !__p.frame().contentDocument.getElementById(l.sec).classList.contains('gs-pending') && l.text; }, null, { timeout: 20000 });
-  out['scrub into placeholders'] = { msUntilViewportFilled: Date.now() - t, pendingLeft: await page.evaluate(() => __p.pending()) };
+  const ms = await page.evaluate(() => new Promise((resolve) => {
+    window.__holdFill = false;
+    const t0 = performance.now();
+    const poll = () => { const id = __p.line().sec; if (id && !__p.frame().contentDocument.getElementById(id).classList.contains('gs-pending')) resolve(Math.round(performance.now() - t0)); else setTimeout(poll, 2); };
+    poll();
+  }));
+  out['scrub into placeholders'] = { msUntilViewportFilled: ms, pendingLeft: await page.evaluate(() => __p.pending()) };
   await filled();
 
   await fresh();
@@ -209,10 +212,22 @@ for (const name of scenarios) {
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpu });
   await page.evaluate(() => { __m.long.length = 0; });
   if (withTrace) await browser.startTracing(page, { categories: ['devtools.timeline'] });
+  await page.evaluate(() => {
+    __m.shown = [];
+    const tick = () => {
+      const d = document.querySelector('iframe.html-guide')?.contentDocument;
+      const content = d ? (d.body?.innerText.length ?? 0) > 200 : (document.querySelector('.reader')?.innerText.length ?? 0) > 200;
+      __m.shown.push([Math.round(performance.now()), Math.round(scrollY), content]);
+      if (!__m.stop) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
   const t0 = await page.evaluate(() => { const t = performance.now(); document.querySelector('.tile-main').click(); return t; });
   if (check) { console.log(JSON.stringify(await runChecks(page, () => page.evaluate(`(${SEED})(${JSON.stringify({ game: game(sc.key, sc.title, sc.body, sc.position, sc.bookmarks), body: sc.body, bodyKey })})`)), null, 1)); await ctx.close(); continue; }
   await page.waitForFunction(() => document.querySelector('iframe.html-guide, .text-reader, .reader pre, .reader'), null, { timeout: 30000 });
   await sleep(300);
+  const shown = await page.evaluate(() => { __m.stop = true; const first = __m.shown.findIndex((f) => f[2]); return { framesWithContentAtTop: __m.shown.filter((f) => f[2] && f[1] < 100).length, firstContentScrollY: first < 0 ? null : __m.shown[first][1], finalScrollY: __m.shown.at(-1)[1] }; });
+  await page.evaluate(() => { __m.stop = false; });
   const frameStats = await page.evaluate(() => ({ ready: __m.ready, frameReady: __m.frameReady }));
   const scrollBurst = async () => {
     await page.evaluate(() => { __m.frames = []; __m.stop = false; let last = performance.now(); const tick = (now) => { __m.frames.push(now - last); last = now; if (!__m.stop) requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
@@ -241,7 +256,7 @@ for (const name of scenarios) {
   out[name] = {
     tapToAnimationMs: Math.round(frameStats.ready - t0), tapToFrameReadyMs: frameStats.frameReady ? Math.round(frameStats.frameReady - t0) : null,
     longestTaskMs: Math.round(Math.max(0, ...report.long.map((l) => l.ms))), longTasks: report.long.length, longTasksOver100: report.long.filter((l) => l.ms > 100).length,
-    scroll: report.gaps, pendingAfterBurst, settled, filled, longTaskList: report.long.map((l) => [Math.round(l.at), Math.round(l.ms)]),
+    shown, scroll: report.gaps, pendingAfterBurst, settled, filled, longTaskList: report.long.map((l) => [Math.round(l.at), Math.round(l.ms)]),
   };
   console.log(name, JSON.stringify(out[name]));
   await ctx.close();
