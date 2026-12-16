@@ -148,8 +148,8 @@ GameFAQs, Neoseeker and Zelda Dungeon sit behind a Cloudflare managed challenge.
 
 **Device WebView crash (diagnosed, mitigated).** The Duo's system WebView (AOSP `com.android.webview` 133) aborts the whole app process (`FATAL partition_alloc_support.cc: Detected dangling raw_ptr in unretained` on
 `Chrome_IOThread`, SIGTRAP; a dangling-pointer check that is fatal in this build) when a top-level navigation is cancelled or replaced while requests are in flight. `tools/webview-harness` reproduces it with no
-Cloudflare involved: interrupting loadUrl on a local page with images/XHR crashes within 3-45 s (a few dozen to ~250 navigations), also with `stopLoading()`, `about:blank` in between, or a fresh WebView each time; waiting for
-`onPageFinished` first never crashed in ~1,500 loads, including pages that leave requests in flight. On real sites, navigating away from a loaded ad-heavy page crashed about every other mixed-host run. So the fetcher keeps one
+Cloudflare involved: interrupting loadUrl on a local page with images/XHR crashes within 3-45 s (tens to ~250 navigations) in most runs, also with `stopLoading()`, `about:blank` in between, or a fresh WebView each time; waiting for
+`onPageFinished` first never crashed in ~1,700 loads, including pages that leave requests in flight. On real sites, navigating away from a loaded ad-heavy page crashed about every other mixed-host run. So the fetcher keeps one
 WebView per host and, once a host is warmed, reads further pages with a same-origin `fetch()` from the cleared page (no navigation; 0.2-0.5 s per page instead of 0.5-1 s, GameFAQs/Neoseeker/Zelda Dungeon alike). A challenge
 or a cold start still navigates. Native HTTP with the WebView's `cf_clearance` cookie and UA was tried and gets 403 on GameFAQs and Zelda Dungeon (TLS fingerprint bound), so it is not an option. Details:
 `docs/findings/2026-12-cloudflare.md`. "Server only" remains a fallback, not a requirement.

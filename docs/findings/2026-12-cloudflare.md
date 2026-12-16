@@ -62,9 +62,10 @@ Same image, compose file and 8 s pacing, cold start, over the LAN to the key-pro
 ## WebView crash investigation (2026-12-16)
 - Abort: `[FATAL:partition_alloc_support.cc(770)] Detected dangling raw_ptr in unretained with id=0x...` on `Chrome_IOThread` (SIGTRAP), no usable stack (release build, task trace is one repeated address). A `base::Unretained` callback
   outlived its object in the network layer; the AOSP build makes the check fatal. Not caused by the app's JS bridge, DevTools, or the main WebView.
-- Trigger (harness `tools/webview-harness`, local server, so no Cloudflare traffic): a main-frame load cancelled or replaced mid-flight. Interrupting `loadUrl` every 50-700 ms with images/XHR on the page: crash in 11 of 13 runs
-  within 3-45 s; `stopLoading()` first 3 of 3, `about:blank` first 3 of 3, destroy and recreate the WebView 1 of 3 at the 200 ms rate. Waiting for `onPageFinished` between loads: 0 crashes in ~1,500 loads (pages that leave a
-  slow XHR/image in flight at load included), and 30 consecutive Neoseeker wiki pages with every app-side option (bridge, polling, flush, Referer, outerHTML) without a crash.
+- Trigger (harness `tools/webview-harness`, local server, so no Cloudflare traffic): a main-frame load cancelled or replaced mid-flight. Interrupting `loadUrl` with images/XHR on the page, crashes took 3-45 s: every 200 ms
+  single WebView 3 of 3 runs, fresh WebView per load 2 of 3; every ~500 ms `stopLoading()` first 3 of 3, `about:blank` first 3 of 3, plain 0 of 3 (survived 40 s each; so it is probabilistic and rate dependent). Waiting for
+  `onPageFinished` between loads: 0 crashes in ~1,700 loads (pages that leave a slow XHR/image in flight at load included), and 30 consecutive Neoseeker wiki pages with every app-side option (bridge, polling, flush, Referer,
+  outerHTML) without a crash.
 - In the app: warm-up and re-navigation replace a loaded, ad-heavy page. Host switches (Neoseeker, GameFAQs, Zelda Dungeon alternating) crashed 2 of 3 runs within 4 requests; the first-ever cold challenge run crashed too.
 - Fix: one WebView per host, `fetch()` inside it once warmed (same cookies, same TLS identity as navigation; falls back to navigation if Cloudflare answers with a challenge). Four 30-request runs alternating the three hosts: 0 crashes,
   Neoseeker 30 pages 0.2-0.5 s each (was 0.5-1 s), including one mid-run challenge that fell back and cleared in 10 s.
