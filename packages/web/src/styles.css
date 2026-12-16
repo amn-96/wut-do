@@ -36,7 +36,7 @@ h3 { font: 500 14px/20px var(--font-ui); color: var(--text-dim); margin: var(--s
 .chip.seed.on { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
 .chip .dot { width: 14px; height: 14px; border-radius: 50%; }
 
-.glass { background: color-mix(in srgb, var(--md-surface-container) var(--glass-a), transparent); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); }
+.glass { background: color-mix(in srgb, var(--md-surface-container) var(--glass-a), transparent); backdrop-filter: var(--glass-blur); }
 
 /* The one single-choice control: radio rows */
 .choice { display: grid; background: var(--md-surface-container-high); border: 1px solid var(--edge); border-radius: var(--radius-md); overflow: hidden; }
