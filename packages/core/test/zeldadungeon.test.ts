@@ -75,6 +75,24 @@ describe.skipIf(!HAVE)('ZeldaDungeonProvider (real fixtures)', () => {
     expect(intro).not.toContain('Chapter 1'); // the chapter list and previews are the contents, not the intro
   });
 
+  it.skipIf(!have('botw-shrines.html') || !have('botw-shrine-guide.html'))('a sub-guide index (shrine list) is a multi-page guide: its own text, then every page below it across all its lists', async () => {
+    pages[botw.url] = fx('botw-root.html');
+    const ref = (await provider().listGuides(botw)).find((g) => g.id.endsWith('/shrine-locations'))!;
+    const shrines = fx('botw-shrines.html');
+    pages[ref.url] = shrines;
+    const links = [...new Set(Array.from(shrines.matchAll(/<li><a href="(https:\/\/www\.zeldadungeon\.net\/breath-of-the-wild-walkthrough\/shrine-locations\/[^"/]+\/)"/g), (m) => m[1]!))];
+    for (const url of links) pages[url] = fx('botw-shrine-guide.html');
+    const guide = await provider().fetchGuide(ref);
+    if (guide.kind !== 'pages') throw new Error('expected pages');
+    expect(guide.pages).toHaveLength(links.length + 1);
+    expect(links.length).toBeGreaterThan(100); // more than the first region's list
+    expect(guide.pages.slice(0, 3).map((p) => p.title)).toEqual(['Introduction', 'Ja Baij Shrine', 'Keh Namut Shrine']);
+    expect(guide.pages[0]!.html).toContain('Below is a listing of all 120 shrines');
+    expect(guide.pages[0]!.html).not.toContain('Ja Baij Shrine'); // the list is the contents
+    expect(guide.pages[1]!.html).toContain('Location of Shrine');
+    expect(guide.pages.some((p) => p.url.includes('/wiki/'))).toBe(false); // links that leave the guide stay links
+  });
+
   it('a game page without a chapter list is one html guide', async () => {
     pages[`${B}/x-walkthrough/`] = '<html><body><div class="content page-content"><p>Hi</p><img src="/a.png"></div></body></html>';
     const game = { provider: 'zeldadungeon' as const, id: 'x-walkthrough', title: 'X', url: `${B}/x-walkthrough/` };

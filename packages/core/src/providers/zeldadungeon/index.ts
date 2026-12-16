@@ -68,7 +68,7 @@ export class ZeldaDungeonProvider implements GuideProvider {
   async fetchGuide(ref: GuideRef, opts: FetchGuideOptions = {}): Promise<GuideContent> {
     const rootDoc = await fetchDoc(this.http, this.id, ref.url);
     const root = rootPath(ref.url);
-    const chapters = ref.id === ref.gameId ? chapterLinks(rootDoc, root) : [];
+    const chapters = ref.id === ref.gameId ? chapterLinks(rootDoc, root) : subGuidePages(rootDoc, root);
     if (!chapters.length) return { kind: 'html', html: cleanPage(rootDoc, ref.url, root), baseUrl: ref.url };
     const pages: GuidePage[] = [{ title: 'Introduction', url: ref.url, html: cleanPage(rootDoc, ref.url, root, 'intro') }];
     for (const [i, chapter] of chapters.entries()) {
@@ -119,6 +119,17 @@ export function chapterLinks(doc: Document, root: string): Array<{ title: string
 
 /** Newer games (Tears of the Kingdom, Echoes of Wisdom) keep their chapters on the MediaWiki at `/wiki/Walkthrough:<name>`. */
 const isWikiWalkthrough = (url: string) => { const u = new URL(url); return !u.hash && /^\/wiki\/Walkthrough:/.test(decodeURIComponent(u.pathname)); };
+/** The pages one level below a sub-guide index (BotW shrine list: grouped under region headings in several lists), in page order; the index's own links to its pages are all there is to go by. */
+function subGuidePages(doc: Document, root: string): Array<{ title: string; url: string }> {
+  const pages = new Map<string, string>();
+  for (const a of Array.from(doc.querySelectorAll('.page-content a[href]'))) {
+    const url = resolveUrl(a.getAttribute('href')!, BASE).split('#')[0]!;
+    const title = a.textContent?.trim();
+    if (title && isChapter(url, root) && !pages.has(url)) pages.set(url, title);
+  }
+  return pages.size > 1 ? Array.from(pages, ([url, title]) => ({ title, url })) : [];
+}
+
 const isChapter = (url: string, root: string) => { const p = new URL(url).pathname; return p.startsWith(root) && p.length > root.length && p.slice(root.length).replace(/\/$/, '').indexOf('/') < 0; };
 
 /**
