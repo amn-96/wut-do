@@ -60,7 +60,7 @@ describe('auth', () => {
     expect(JSON.parse(lines[0]!)).toMatchObject({ path: '/api/v1/health', status: 200 });
   });
   it('limits per client IP taken from X-Forwarded-For (behind one trusted proxy)', async () => {
-    const { ask } = hub({ TRUSTED_PROXY: '1', RATE_BURST: '1' });
+    const { ask } = hub({ TRUSTED_PROXY: '1', RATE_BURST: '1', RATE_PER_MIN: '1' });
     expect((await ask('/health', KEY_A, {}, '1.1.1.1')).status).toBe(200);
     expect((await ask('/health', KEY_A, {}, '1.1.1.1')).status).toBe(429);
     expect((await ask('/health', KEY_B, {}, '2.2.2.2')).status).toBe(200);
@@ -76,7 +76,7 @@ describe('rate limiting', () => {
     expect(limiter.take('k')).toBe(true);
   });
   it('limits per key across different IPs', async () => {
-    const { ask } = hub({ RATE_BURST: '2' });
+    const { ask } = hub({ RATE_BURST: '2', RATE_PER_MIN: '1' });
     const statuses = [];
     for (const ip of ['1.1.1.1', '2.2.2.2', '3.3.3.3']) statuses.push((await ask('/health', KEY_A, {}, ip)).status);
     expect(statuses).toEqual([200, 200, 429]);
