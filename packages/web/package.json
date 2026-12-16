@@ -8,6 +8,8 @@
     "dev": "vite --host 0.0.0.0",
     "prebuild": "npm run icons",
     "build": "tsc --noEmit && vite build",
+    "dev:hub": "vite --config vite.hub.config.ts",
+    "build:hub": "npm run icons && tsc --noEmit && vite build --config vite.hub.config.ts",
     "android:apk": "npm run build && cap sync android && cd android && ./gradlew assembleDebug",
     "android": "npm run android:apk && adb -s ${ADB_SERIAL:-192.168.1.30:5555} install -r android/app/build/outputs/apk/debug/app-debug.apk"
   },

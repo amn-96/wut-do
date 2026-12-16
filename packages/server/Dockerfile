@@ -1,16 +1,18 @@
 # Build from the repo root: docker build -f packages/server/Dockerfile -t guide-shelf-hub .
 FROM node:24-alpine AS build
 WORKDIR /app
-# The other workspaces' manifests keep the lockfile consistent; only the server's dependencies are installed.
+# The other workspaces' manifests keep the lockfile consistent. The admin page (web) is built here; the hub runs its TypeScript
+# source (and core's) through tsx, so only production dependencies are installed for the final image.
 COPY package.json package-lock.json tsconfig.base.json ./
-COPY packages/core/package.json packages/core/
-COPY packages/web/package.json packages/web/
+COPY packages/core/package.json packages/core/tsconfig.json packages/core/
+COPY packages/web/package.json packages/web/tsconfig.json packages/web/vite.hub.config.ts packages/web/hub.html packages/web/
 COPY packages/server/package.json packages/server/
-RUN npm ci -w @guide-shelf/server --ignore-scripts
-COPY packages/server/tsconfig.json packages/server/tsconfig.build.json packages/server/
-COPY packages/server/src packages/server/src
-RUN npm run build -w @guide-shelf/server \
- && npm prune --omit=dev -w @guide-shelf/server
+RUN npm ci -w @guide-shelf/web --ignore-scripts
+COPY packages/core/src packages/core/src
+COPY packages/web/scripts packages/web/scripts
+COPY packages/web/src packages/web/src
+RUN npm run build:hub -w @guide-shelf/web
+RUN rm -rf node_modules && npm ci --omit=dev -w @guide-shelf/server --ignore-scripts
 
 # Debian, not Alpine: Alpine's musl issues syscalls (pwritev2) that Chromium's own seccomp sandbox policy kills, so the renderer
 # crashes with the sandbox on and Alpine would force --no-sandbox.
@@ -20,12 +22,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends chromium fonts-
 ENV NODE_ENV=production CHROMIUM_PATH=/usr/bin/chromium HOME=/tmp HOST=0.0.0.0 DATA_DIR=/data
 WORKDIR /app
 COPY --from=build /app/node_modules node_modules
-COPY --from=build /app/packages/server/dist dist
-COPY packages/server/package.json package.json
+COPY packages/core/package.json packages/core/
+COPY packages/core/src packages/core/src
+COPY packages/server/package.json packages/server/
+COPY packages/server/src packages/server/src
+COPY --from=build /app/packages/web/dist-hub packages/web/dist-hub
 RUN mkdir /data && chown node /data
 VOLUME /data
 USER node
 EXPOSE 8787
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||8787)+'/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
-ENTRYPOINT ["node", "dist/index.js"]
+ENTRYPOINT ["node", "--import", "tsx", "packages/server/src/index.ts"]

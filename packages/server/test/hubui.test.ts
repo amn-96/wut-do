@@ -1,0 +1,100 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { createApp } from '../src/app.js';
+import { loadConfig } from '../src/config.js';
+
+const ADMIN = 'A'.repeat(43);
+const ZD = 'https://www.zeldadungeon.net';
+const PAGES: Record<string, string> = {
+  [`${ZD}/`]: '<ul id="menu-games"><li><a href="/zelda-test-walkthrough/">Test Quest</a></li></ul>',
+  [`${ZD}/zelda-test-walkthrough/`]: `<div class="page-content"><p>Intro</p><ul><li><a href="${ZD}/zelda-test-walkthrough/one/">One</a></li><li><a href="${ZD}/zelda-test-walkthrough/two/">Two</a></li></ul></div>`,
+  [`${ZD}/zelda-test-walkthrough/one/`]: `<div class="page-content"><p>One</p><img src="${ZD}/a.png"></div>`,
+  [`${ZD}/zelda-test-walkthrough/two/`]: `<div class="page-content"><p>Two</p><img src="${ZD}/b.png"><img src="${ZD}/gone.png"></div>`,
+};
+
+function hub(env: Record<string, string> = {}) {
+  const config = loadConfig({ API_KEYS: ADMIN, DATA_DIR: mkdtempSync(join(tmpdir(), 'hub-')), TRUSTED_PROXY: '1', ...env });
+  const upstream: string[] = [];
+  const lines: string[] = [];
+  const browser = {
+    get: async (url: string) => { upstream.push(url); return { status: 200, text: PAGES[url] ?? '<html></html>', url }; },
+    getBytes: async (url: string) => { upstream.push(url); return url.endsWith('gone.png') ? { status: 404, type: 'text/plain', bytes: Buffer.from('no') } : { status: 200, type: 'image/png', bytes: Buffer.from([1, 2, 3]) }; },
+  };
+  const app = createApp(config, { browser, plain: async () => ({ status: 200, type: 'text/html', body: Buffer.from('<html></html>'), url: 'u' }) }, (line) => lines.push(line));
+  const ask = (path: string, key?: string, init: RequestInit = {}) =>
+    app.request(`/api/v1${path}`, { ...init, headers: { 'x-forwarded-for': '9.9.9.9', ...(key ? { authorization: `Bearer ${key}` } : {}), ...init.headers } });
+  const admin = async <T>(path: string, init?: RequestInit) => (await ask(path, ADMIN, init)).json() as Promise<T>;
+  const events = (event: string) => lines.map((line) => JSON.parse(line)).filter((line) => line.event === event);
+  return { app, ask, admin, upstream, events };
+}
+
+describe('hub search', () => {
+  it('runs core providers through the cache: a repeat search is a hit and fetches nothing upstream', async () => {
+    const { admin, upstream } = hub();
+    const search = () => admin<Array<{ provider: string; games: Array<{ id: string }>; error?: string }>>('/hub/search?q=test');
+    const first = await search();
+    expect(first.find((hit) => hit.provider === 'zeldadungeon')?.games).toMatchObject([{ id: 'zelda-test-walkthrough', title: 'Test Quest' }]);
+    const fetched = upstream.length;
+    expect(await search()).toEqual(first);
+    expect(upstream).toHaveLength(fetched);
+
+    const metrics = await admin<{ cache: Record<string, number>; upstream: Record<string, { fetches: number; byStatus: Record<string, number> }> }>('/hub/metrics');
+    expect(metrics.cache.hit).toBeGreaterThanOrEqual(1);
+    expect(metrics.cache.miss).toBe(fetched);
+    expect(metrics.upstream['www.zeldadungeon.net']).toMatchObject({ fetches: 1, byStatus: { 200: 1 } });
+  });
+
+  it('lists a game\'s guides', async () => {
+    const { admin } = hub();
+    const params = new URLSearchParams({ provider: 'zeldadungeon', gameId: 'zelda-test-walkthrough', title: 'Test Quest', url: `${ZD}/zelda-test-walkthrough/` });
+    expect(await admin(`/hub/guides?${params}`)).toMatchObject([{ id: 'zelda-test-walkthrough', primary: true }]);
+  });
+});
+
+describe('hub precache', () => {
+  it('fetches the guide pages and every image into the cache and reports failures', async () => {
+    const { admin, ask, upstream, events } = hub();
+    const ref = { provider: 'zeldadungeon', id: 'zelda-test-walkthrough', gameId: 'zelda-test-walkthrough', title: 'Test Quest Walkthrough', format: 'html', url: `${ZD}/zelda-test-walkthrough/` };
+    const queued = await ask('/hub/precache', ADMIN, { method: 'POST', body: JSON.stringify({ ref }), headers: { 'content-type': 'application/json' } });
+    expect(queued.status).toBe(202);
+
+    type Job = { status: string; pages: number; images: number; failed: string[] };
+    let job: Job | undefined;
+    do { await new Promise((resolve) => setTimeout(resolve, 100)); [job] = await admin<Job[]>('/hub/precache'); } while (job?.status !== 'done');
+    expect(job).toMatchObject({ pages: 3, images: 2, failed: [`${ZD}/gone.png`] });
+    expect(events('precache.start')).toMatchObject([{ provider: 'zeldadungeon', title: 'Test Quest Walkthrough' }]);
+    expect(events('precache.done')).toMatchObject([{ pages: 3, images: 2, failed: 1 }]);
+
+    const fetched = upstream.length;
+    const asked = (url: string, bytes = false) => ask(`/proxy?url=${encodeURIComponent(url)}${bytes ? '&bytes=1' : ''}`, ADMIN);
+    expect((await asked(`${ZD}/zelda-test-walkthrough/two/`)).status).toBe(200);
+    expect((await asked(`${ZD}/a.png`, true)).headers.get('content-type')).toBe('image/png');
+    expect(upstream).toHaveLength(fetched);
+    expect((await admin<{ entries: number }>('/cache')).entries).toBe(5);
+  });
+});
+
+describe('hub access', () => {
+  it('refuses device keys on every /hub route', async () => {
+    const { ask, admin } = hub();
+    const { code } = await admin<{ code: string }>('/pair/code', { method: 'POST' });
+    const { key } = (await (await ask('/pair', undefined, { method: 'POST', body: JSON.stringify({ code, name: 'Duo' }), headers: { 'content-type': 'application/json' } })).json()) as { key: string };
+    for (const [path, init] of [['/hub/search?q=x', {}], ['/hub/guides', {}], ['/hub/precache', {}], ['/hub/precache', { method: 'POST', body: '{}' }], ['/hub/metrics', {}]] as const) {
+      expect((await ask(path, key, init)).status, path).toBe(403);
+    }
+  });
+
+  it('serves the admin page and its assets without a key', async () => {
+    const uiDir = mkdtempSync(join(tmpdir(), 'ui-'));
+    mkdirSync(join(uiDir, 'assets'));
+    writeFileSync(join(uiDir, 'hub.html'), '<title>hub page</title>');
+    writeFileSync(join(uiDir, 'assets', 'hub.js'), 'console.log(1)');
+    const { app } = hub({ UI_DIR: uiDir });
+    const page = await app.request('/');
+    expect([page.status, await page.text()]).toEqual([200, '<title>hub page</title>']);
+    expect((await app.request('/assets/hub.js')).status).toBe(200);
+    expect((await app.request('/api/v1/hub/metrics', { headers: { 'x-forwarded-for': '9.9.9.9' } })).status).toBe(401);
+  });
+});

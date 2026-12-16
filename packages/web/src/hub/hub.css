@@ -1,0 +1,14 @@
+.hub { display: flex; flex-direction: column; gap: var(--space-4); max-width: 960px; margin: 0 auto; padding: var(--space-4); }
+.hub-bar { display: flex; align-items: center; gap: var(--space-2); }
+.hub-bar .material-symbols-rounded { color: var(--md-primary); }
+.hub-bar h1 { flex: 1; margin: 0; }
+.hub-panes { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); align-items: start; }
+@media (max-width: 700px) { .hub-panes { grid-template-columns: 1fr; } }
+.hub button.row { cursor: pointer; }
+.hub .row .tonal { flex: none; }
+.hub-code { height: 36px; font: 600 20px/28px var(--font-mono); letter-spacing: .12em; user-select: text; }
+.stat { display: flex; flex-direction: column; min-width: 96px; padding-right: var(--space-4); }
+.stat b { font: 600 20px/28px var(--font-ui); }
+.hub .row .meter { margin: var(--space-1) 0 0; }
+.hub input { user-select: text; }
+.hub .card label.outlined { margin: 0; }

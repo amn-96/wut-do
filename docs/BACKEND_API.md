@@ -1,7 +1,7 @@
 # Server API (v1)
 
 Base: `https://<hub>/api/v1` (dev: `http://127.0.0.1:8787/api/v1`). Every endpoint needs `Authorization: Bearer <key>`
-except `POST /pair` (it takes a pairing code instead); the only other open path is `GET /healthz` (outside `/api/v1`), which answers `200 ok` and nothing else. It exists for the container
+except `POST /pair` (it takes a pairing code instead); the only other open paths are outside `/api/v1`: `GET /healthz`, which answers `200 ok` and nothing else, and the admin page's static files (`/`, `/assets/*`; see Admin page). It exists for the container
 healthcheck and uptime monitors; it reveals no version, config or dependency state.
 
 ## Auth
@@ -10,7 +10,7 @@ healthcheck and uptime monitors; it reveals no version, config or dependency sta
 - `API_KEYS` (comma-separated) and/or `API_KEYS_FILE` (one key per line, `#` comments; use a Docker secret). Several keys may be valid
   at once: add the new key, move clients over, then delete the old one and restart (revocation = removing the line).
 - Two roles. **Admin** keys come from `API_KEYS`/`API_KEYS_FILE` and may call everything. **Device** keys are issued by pairing (below) and may call only
-  `/proxy`, `/health`, `/media/resolve` and `/ai/chat`; admin endpoints (`/pair/code`, `/devices`, `/cache`, `/settings`) answer `403 {"error":"admin key required"}`.
+  `/proxy`, `/health`, `/media/resolve` and `/ai/chat`; admin endpoints (`/pair/code`, `/devices`, `/cache`, `/settings`, `/hub/*`) answer `403 {"error":"admin key required"}`.
 - Keys are SHA-256 hashed and compared with `timingSafeEqual` against every configured key. Wrong or missing: `401`.
 - Rate limits are token buckets per key and per client IP (`RATE_BURST` default 1000, refill `RATE_PER_MIN` default 3000; an image-heavy guide is hundreds of requests in seconds): `429` with
   `Retry-After`. An IP with more than `AUTH_FAILURES_PER_10_MIN` (10) failed keys gets `429` for everything until it refills.
@@ -19,7 +19,9 @@ healthcheck and uptime monitors; it reveals no version, config or dependency sta
 - Logs are JSON lines with `t` and `event`. Headers, bodies, cache keys, keys and pairing codes are never logged, so keys and AI `apiKey`s cannot appear.
   - `request` (every request): ip, `key` label (admin keys: first 8 hex chars of the key hash) or `device` (device keys: the device name), method, path, target host, `cache` (`/proxy` only: `hit`, `miss`, `stale`, or `bypass` = fetched but not cacheable), status, ms.
   - `fetch.upstream`: host, `via` (`chromium`|`plain`), status, ms, bytes. One per real upstream fetch.
+  - `cache.read`: host, `kind` (`page`|`image`), `outcome` (`hit`|`stale`|`miss`|`bypass`). One per cached lookup, whether it came from `/proxy` or the hub's own providers.
   - `cache.write`: host, bytes, `kind` (`page`|`image`).
+  - `precache.start`: provider, title. `precache.done`: provider, title, pages, images, failed (image count), `error` when the guide itself failed.
   - `settings.change`: fields (the values just set).
   - `device.pair`: deviceId, name. `device.revoke`: deviceId, name. `device.seen`: deviceId, name; once per device per hub process, on its first authenticated request.
 
@@ -34,6 +36,7 @@ healthcheck and uptime monitors; it reveals no version, config or dependency sta
 | `AI_ALLOW_BASE_URLS` | empty (endpoint off) | exact base URLs `/ai/chat` may call |
 | `MEDIA_ALLOW_HOSTS` | YouTube hosts | `/media/resolve` |
 | `CHROMIUM_PATH`, `CHROMIUM_SANDBOX` (`0` = `--no-sandbox`), `BROWSER_IDLE_MS` (120000), `BROWSER_IMAGE_CONCURRENCY` (4) | | Chromium starts on demand and closes when idle; image fetches in flight per Cloudflare host |
+| `UI_DIR` | `packages/web/dist-hub` | the built admin page (see Admin page) |
 | `DATA_DIR` | `./data` (image: `/data`, a volume) | the cache lives in `<DATA_DIR>/cache` |
 | `CACHE_PAGE_TTL_HOURS`, `CACHE_IMAGE_TTL_HOURS` | 168, 2160 | how long a cached page / image (`bytes=1`) is served before it is refetched |
 | `MAX_BODY_BYTES` (2 MiB), `MAX_RESPONSE_BYTES` (25 MiB), `FETCH_TIMEOUT_MS` (30000), `BROWSER_TIMEOUT_MS` (90000), `AI_TIMEOUT_MS` (120000) | | limits |
@@ -74,6 +77,18 @@ Saved overrides live in `<DATA_DIR>/settings.json` and win over env, which wins 
 
 ## GET /cache, DELETE /cache
 Admin only. `GET` returns `{"entries":n,"bytes":n}` (body bytes on disk). `DELETE` removes every entry and returns the same shape (zeros).
+
+## Admin page and `/hub/*`
+`GET /` serves a small admin page (built from `packages/web/hub.html` + `src/hub/` with `npm run build:hub -w @guide-shelf/web`; the Docker image builds it). It is static, so it
+loads without a key; the key is asked for once and kept in the browser's localStorage, and every data call is a normal admin call. It does not read or render guides. It can search games, pre-cache guides,
+and shows cache size (with purge), metrics, paired devices (list, revoke, pairing code) and the runtime settings. Develop it with `npm run dev:hub -w @guide-shelf/web` (proxies `/api` to a hub on 8787).
+
+All `/hub/*` routes are admin only. The hub runs core's providers server-side, but their HTTP goes through the same allowlist, disk cache and coalescing as `/proxy`, so a search or pre-cache fills the cache that devices read.
+- `GET /hub/search?q=` returns `[{"provider","name","games":[Game],"error"?}]`, one entry per provider; a failing provider reports `error` and the others still answer. `400` without `q`.
+- `GET /hub/guides?provider=&gameId=&title=&url=` takes a game as returned by search and returns its `[GuideRef]`, best first. `400` when a parameter is missing or the provider is unknown.
+- `POST /hub/precache {"ref": GuideRef}` queues a guide: the provider fetches its pages, then every image is fetched as bytes, all through the cache. One guide runs at a time, the rest wait; a guide already queued or running returns its existing job. `202` with the job. `400` for an unknown provider.
+- `GET /hub/precache` returns every job since start: `[{"id","ref","status":"queued"|"running"|"done"|"failed","phase":"pages"|"images","done","total","pages","images","failed":[image urls],"error"?}]`. Providers' own page delays and the per-host serialization still apply.
+- `GET /hub/metrics` returns counters since the hub started (not persisted): `{"since","requestsByClient":{<device name | "admin <key label>" | "unauthenticated">:n},"cache":{"hit","stale","miss","bypass"},"cacheWrites":{"count","bytes"},"upstream":{<host>:{"fetches","bytes","byStatus":{<status>:n}}}}`. They are fed by the same events as the log.
 
 ## POST /media/resolve
 Request `{"url":"https://www.youtube.com/watch?v=..."}` (https, host in `MEDIA_ALLOW_HOSTS`, else `403`). Runs `yt-dlp -J --no-playlist`. The published image does not include yt-dlp, so this answers `501` there.

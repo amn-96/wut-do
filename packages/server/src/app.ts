@@ -1,26 +1,27 @@
 import { execFile } from 'node:child_process';
-import { join } from 'node:path';
 import { promisify } from 'node:util';
+import { serveStatic } from '@hono/node-server/serve-static';
+import { ContentService, type GuideRef, createProviders } from '@guide-shelf/core';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
 import { type AuthVariables, guards } from './auth.js';
-import { cacheKey, createCache, type CachedResponse } from './cache.js';
-import type { Browser } from './browser.js';
 import type { Config } from './config.js';
 import { createDevices } from './devices.js';
+import { HttpError, assertAllowed } from './guard.js';
+import { createMetrics } from './metrics.js';
+import { createPrecache } from './precache.js';
 import { createSettings } from './settings.js';
-import { HttpError, assertAllowed, safeGet } from './guard.js';
+import { type Fetchers, createUpstream } from './upstream.js';
 
 const run = promisify(execFile);
 
-export interface Fetchers { browser: Pick<Browser, 'get' | 'getBytes'>; plain: typeof safeGet }
-
-const withTimeout = <T>(work: Promise<T>, ms: number) =>
-  Promise.race([work, new Promise<never>((_, reject) => setTimeout(() => reject(new HttpError(504, 'timed out')), ms).unref())]);
-
 export function createApp(config: Config, fetchers: Fetchers, log: (line: string) => void = (line) => console.log(line)) {
-  const emit = (event: string, fields: Record<string, unknown>) => log(JSON.stringify({ t: new Date().toISOString(), event, ...fields }));
+  const metrics = createMetrics();
+  const emit = (event: string, fields: Record<string, unknown>) => {
+    metrics.record(event, fields);
+    log(JSON.stringify({ t: new Date().toISOString(), event, ...fields }));
+  };
   type Variables = AuthVariables & { cache?: string };
   const settings = createSettings(config);
   const devices = createDevices(config.dataDir);
@@ -58,27 +59,7 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
     return c.json({ ok: true, ytdlp, ai: config.aiBaseUrls.length > 0 });
   });
 
-  const cache = createCache(join(config.dataDir, 'cache'));
-  const inFlight = new Map<string, Promise<CachedResponse>>();
-  const hours = (count: number) => count * 3_600_000;
-
-  async function fetchUpstream(url: URL, bytes: boolean): Promise<CachedResponse> {
-    const began = Date.now();
-    const via = config.browserHosts.includes(url.hostname) ? 'chromium' : 'plain';
-    let response: CachedResponse;
-    if (via === 'plain') {
-      const upstream = await fetchers.plain(url, config);
-      response = { status: upstream.status, type: upstream.type, finalUrl: upstream.url, body: upstream.body };
-    } else if (bytes) {
-      const image = await withTimeout(fetchers.browser.getBytes(url.toString()), config.browserTimeoutMs);
-      response = { status: image.status, type: image.type || 'application/octet-stream', body: image.bytes };
-    } else {
-      const page = await withTimeout(fetchers.browser.get(url.toString()), config.browserTimeoutMs);
-      response = { status: page.status, type: 'text/html; charset=utf-8', finalUrl: page.url, body: Buffer.from(page.text) };
-    }
-    emit('fetch.upstream', { host: url.hostname, via, status: response.status, ms: Date.now() - began, bytes: response.body.length });
-    return response;
-  }
+  const upstream = createUpstream(config, fetchers, emit);
 
   /**
    * GET /proxy?url=[&bytes=1]  Allowlisted GET. Cloudflare hosts go through headless Chromium (see browser.ts); others use a
@@ -90,37 +71,43 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
     if (!raw) return c.json({ error: 'url required' }, 400);
     let url: URL;
     try { url = new URL(raw); } catch { return c.json({ error: 'bad url' }, 400); }
-    assertAllowed(url, config.proxyAllowHosts);
-    const bytes = c.req.query('bytes') === '1';
-    const key = cacheKey(url.toString(), bytes);
-    const ttlMs = hours(bytes ? config.cacheImageTtlHours : config.cachePageTtlHours);
-
-    const cached = await cache.read(key);
-    let response = cached?.response;
-    if (cached && Date.now() - cached.storedAt < ttlMs) {
-      c.set('cache', 'hit');
-    } else {
-      c.set('cache', cached ? 'stale' : 'miss');
-      let fetching = inFlight.get(key);
-      if (!fetching) {
-        fetching = fetchUpstream(url, bytes).then(async (fetched) => {
-          if (fetched.body.length > config.maxResponseBytes) throw new HttpError(502, 'response too large');
-          const real = fetched.status >= 200 && fetched.status < 300 && !(bytes && fetched.type.startsWith('text/html'));
-          if (real) {
-            await cache.write(key, fetched);
-            emit('cache.write', { host: url.hostname, bytes: fetched.body.length, kind: bytes ? 'image' : 'page' });
-          } else c.set('cache', 'bypass');
-          return fetched;
-        }).finally(() => inFlight.delete(key));
-        inFlight.set(key, fetching);
-      }
-      response = await fetching;
-    }
-    return new Response(new Uint8Array(response!.body), { status: response!.status, headers: { 'content-type': response!.type, ...(response!.finalUrl ? { 'x-final-url': response!.finalUrl } : {}) } });
+    const { response, outcome } = await upstream.get(url, c.req.query('bytes') === '1');
+    c.set('cache', outcome);
+    return new Response(new Uint8Array(response.body), { status: response.status, headers: { 'content-type': response.type, ...(response.finalUrl ? { 'x-final-url': response.finalUrl } : {}) } });
   });
 
-  api.get('/cache', admin, async (c) => c.json(await cache.stats()));
-  api.delete('/cache', admin, async (c) => { await cache.purge(); return c.json(await cache.stats()); });
+  api.use('/hub/*', admin);
+  const providers = createProviders(upstream.http);
+  // listTtlMs 0: every search and listing goes through the disk cache, so purging it takes effect at once.
+  const content = new ContentService(providers, undefined, { listTtlMs: 0 });
+  const precache = createPrecache(providers, upstream.http, () => config.browserImageConcurrency, emit);
+
+  /** GET /hub/search?q=  Games matching `q` on every provider; a provider that fails reports `error` and the others still answer. */
+  api.get('/hub/search', async (c) => {
+    const query = c.req.query('q')?.trim();
+    if (!query) return c.json({ error: 'q required' }, 400);
+    return c.json(await Promise.all(content.sources().map(({ id, name }) =>
+      content.searchGames(id, query).then((games) => ({ provider: id, name, games }), (e: Error) => ({ provider: id, name, games: [], error: e.message })))));
+  });
+
+  /** GET /hub/guides?provider=&gameId=&title=&url=  The guides of one game as returned by /hub/search, best first. */
+  api.get('/hub/guides', async (c) => {
+    const { provider, gameId, title, url } = c.req.query();
+    if (!providers.some((known) => known.id === provider) || !gameId || !title || !url) return c.json({ error: 'provider, gameId, title and url required' }, 400);
+    return c.json(await content.listGuides({ provider: provider as GuideRef['provider'], id: gameId, title, url }));
+  });
+
+  /** POST /hub/precache {ref}  Queues a guide (a ref from /hub/guides): its pages, then every image, are fetched into the cache. */
+  api.post('/hub/precache', async (c) => {
+    const { ref } = await c.req.json<{ ref?: GuideRef }>();
+    if (!ref || !providers.some((known) => known.id === ref.provider)) return c.json({ error: 'ref with a known provider required' }, 400);
+    return c.json(precache.enqueue(ref), 202);
+  });
+  api.get('/hub/precache', (c) => c.json(precache.list()));
+  api.get('/hub/metrics', (c) => c.json(metrics.snapshot()));
+
+  api.get('/cache', admin, async (c) => c.json(await upstream.cache.stats()));
+  api.delete('/cache', admin, async (c) => { await upstream.cache.purge(); return c.json(await upstream.cache.stats()); });
 
   api.post('/pair/code', admin, (c) => c.json(devices.issueCode()));
   api.get('/devices', admin, (c) => c.json(devices.list()));
@@ -182,6 +169,9 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
   const app = new Hono<{ Variables: Variables }>();
   // Liveness only: no auth, no body, nothing about the deployment. For the container healthcheck and uptime monitors.
   app.get('/healthz', (c) => c.text('ok'));
+  // The admin page: static files, no auth (its data calls carry the key). Registered before the request log so loading it is not logged or counted.
+  app.get('/', serveStatic({ root: config.uiDir, path: 'hub.html' }));
+  app.get('/assets/*', serveStatic({ root: config.uiDir }));
   app.use('*', async (c, next) => {
     const began = Date.now();
     await next();

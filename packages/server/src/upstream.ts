@@ -1,0 +1,83 @@
+import { join } from 'node:path';
+import type { HttpClient } from '@guide-shelf/core';
+import type { Browser } from './browser.js';
+import { cacheKey, createCache, type CachedResponse } from './cache.js';
+import type { Config } from './config.js';
+import { HttpError, assertAllowed, safeGet } from './guard.js';
+
+export interface Fetchers { browser: Pick<Browser, 'get' | 'getBytes'>; plain: typeof safeGet }
+export type CacheOutcome = 'hit' | 'stale' | 'miss' | 'bypass';
+export type Emit = (event: string, fields: Record<string, unknown>) => void;
+
+const withTimeout = <T>(work: Promise<T>, ms: number) =>
+  Promise.race([work, new Promise<never>((_, reject) => setTimeout(() => reject(new HttpError(504, 'timed out')), ms).unref())]);
+
+const hours = (count: number) => count * 3_600_000;
+
+/** The one path to the sites: allowlist, disk cache, coalescing of identical in-flight fetches, then plain fetch or Chromium. Used by /proxy and by the hub's own providers. */
+export function createUpstream(config: Config, fetchers: Fetchers, emit: Emit) {
+  const cache = createCache(join(config.dataDir, 'cache'));
+  const inFlight = new Map<string, Promise<{ response: CachedResponse; stored: boolean }>>();
+
+  async function fetchUpstream(url: URL, bytes: boolean): Promise<CachedResponse> {
+    const began = Date.now();
+    const via = config.browserHosts.includes(url.hostname) ? 'chromium' : 'plain';
+    let response: CachedResponse;
+    if (via === 'plain') {
+      const upstream = await fetchers.plain(url, config);
+      response = { status: upstream.status, type: upstream.type, finalUrl: upstream.url, body: upstream.body };
+    } else if (bytes) {
+      const image = await withTimeout(fetchers.browser.getBytes(url.toString()), config.browserTimeoutMs);
+      response = { status: image.status, type: image.type || 'application/octet-stream', body: image.bytes };
+    } else {
+      const page = await withTimeout(fetchers.browser.get(url.toString()), config.browserTimeoutMs);
+      response = { status: page.status, type: 'text/html; charset=utf-8', finalUrl: page.url, body: Buffer.from(page.text) };
+    }
+    emit('fetch.upstream', { host: url.hostname, via, status: response.status, ms: Date.now() - began, bytes: response.body.length });
+    return response;
+  }
+
+  async function get(url: URL, bytes: boolean): Promise<{ response: CachedResponse; outcome: CacheOutcome }> {
+    assertAllowed(url, config.proxyAllowHosts);
+    const key = cacheKey(url.toString(), bytes);
+    const kind = bytes ? 'image' : 'page';
+    const ttlMs = hours(bytes ? config.cacheImageTtlHours : config.cachePageTtlHours);
+
+    const cached = await cache.read(key);
+    let response = cached?.response;
+    let outcome: CacheOutcome = 'hit';
+    if (!cached || Date.now() - cached.storedAt >= ttlMs) {
+      let fetching = inFlight.get(key);
+      if (!fetching) {
+        fetching = fetchUpstream(url, bytes).then(async (fetched) => {
+          if (fetched.body.length > config.maxResponseBytes) throw new HttpError(502, 'response too large');
+          const stored = fetched.status >= 200 && fetched.status < 300 && !(bytes && fetched.type.startsWith('text/html'));
+          if (stored) {
+            await cache.write(key, fetched);
+            emit('cache.write', { host: url.hostname, bytes: fetched.body.length, kind });
+          }
+          return { response: fetched, stored };
+        }).finally(() => inFlight.delete(key));
+        inFlight.set(key, fetching);
+      }
+      const fetched = await fetching;
+      response = fetched.response;
+      outcome = !fetched.stored ? 'bypass' : cached ? 'stale' : 'miss';
+    }
+    emit('cache.read', { host: url.hostname, kind, outcome });
+    return { response: response!, outcome };
+  }
+
+  const http: Required<HttpClient> = {
+    async get(url) {
+      const { response } = await get(new URL(url), false);
+      return { status: response.status, text: response.body.toString('utf8'), url: response.finalUrl ?? url };
+    },
+    async getBytes(url) {
+      const { response } = await get(new URL(url), true);
+      return { status: response.status, type: response.type, bytes: response.body };
+    },
+  };
+
+  return { get, http, cache };
+}

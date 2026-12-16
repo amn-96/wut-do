@@ -4,9 +4,8 @@ import { exportBackup } from './backupFile';
 import { Icon } from './Icon';
 import type { Position } from './position';
 import { Sheet } from './Sheet';
-import { Notice, progressLabel, useDownloads, useGuard } from './ui';
+import { Notice, fmt, progressLabel, useDownloads, useGuard } from './ui';
 
-export const fmt = (n: number) => (n > 2 ** 30 ? `${(n / 2 ** 30).toFixed(1)} GB` : n > 2 ** 20 ? `${(n / 2 ** 20).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 const day = (t?: number) => (t ? new Date(t).toLocaleDateString() : '');
 
 /**

@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 /** Minimum length of a key: 32 random bytes as base64url. */
 export const KEY_MIN_LENGTH = 43;
@@ -18,6 +19,8 @@ function loadKeys(env: NodeJS.ProcessEnv): string[] {
 export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
   return {
     port: int(env.PORT, 8787),
+    /** The built admin page: `npm run build:hub -w @guide-shelf/web`, which the image runs. */
+    uiDir: env.UI_DIR ?? resolve(import.meta.dirname, '../../web/dist-hub'),
     host: env.HOST ?? '127.0.0.1',
     apiKeys: loadKeys(env),
     /** Allowed browser origins. CORS is not the security boundary (the key is); it only stops other web pages from reading answers. */

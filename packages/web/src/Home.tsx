@@ -1,11 +1,11 @@
 import { type ContentService, type GuideRef, type LibraryGame, type SavedGuide, matchesGame, resumeGuide } from '@guide-shelf/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Downloads } from './Downloads';
-import { GameMenu, fmt } from './GameMenu';
+import { GameMenu } from './GameMenu';
 import { Icon } from './Icon';
 import { type Position, useLocalUrls } from './position';
 import { useStretch } from './stretch';
-import { Empty, Notice, progressLabel, useDownloads } from './ui';
+import { Empty, Notice, fmt, progressLabel, useDownloads } from './ui';
 
 const WARN_AT = 0.8; // of the browser's storage quota
 
