@@ -14,6 +14,9 @@ const BASE = 'https://www.zeldadungeon.net';
  *   are the walkthrough. Other one-level links on the page (BotW: shrines, side quests, korok seeds, DLC) are separate guides.
  * - Page body is `.content.page-content`: `div.walkthrough` > screenshot grids (`.scrn > .outwrap > .inwrap > img`), `section#cN_M`
  *   per step with a `.summary` card, text, and a chapter-nav `ul` before and after. Images are same-host and often `http://`.
+ * - Newer games (Tears of the Kingdom, Echoes of Wisdom, captured 2026-12-16) keep their game page on WordPress but their chapters on the
+ *   MediaWiki (`/wiki/Walkthrough:<name>`, body `#mw-content-text`, mobile-skin sections, lazy images as `.lazy-image-placeholder[data-mw-src]`,
+ *   galleries, a `.infobox` repeating the chapter list, edit links, a TOC and a `.navbox`). The game page lists them like any chapter list.
  */
 export class ZeldaDungeonProvider implements GuideProvider {
   readonly id = 'zeldadungeon' as const;
@@ -95,12 +98,12 @@ export function parseGames(doc: Document): Game[] {
   return [...out.values()];
 }
 
-/** Chapter entries of a `ul` whose items link one level below the game (a chapter's own page has its current chapter unlinked), else none. */
+/** Chapter entries of a list whose items link one level below the game, or to a wiki `Walkthrough:` page (a chapter's own page has its current chapter unlinked), else none. */
 function chapterItems(ul: Element, root: string): Array<{ title: string; url: string }> {
   const items = Array.from(ul.children).flatMap((li) => {
     const a = Array.from(li.children).find((c) => c.tagName === 'A');
     const url = a?.getAttribute('href') && resolveUrl(a.getAttribute('href')!, BASE);
-    return url && isChapter(url, root) ? [{ title: li.textContent?.replace(/\s+/g, ' ').trim() ?? url, url }] : [];
+    return url && (isChapter(url, root) || isWikiWalkthrough(url)) ? [{ title: li.textContent?.replace(/\s+/g, ' ').trim() ?? url, url }] : [];
   });
   return items.length > 1 && ul.children.length - items.length <= 1 ? items : [];
 }
@@ -114,6 +117,8 @@ export function chapterLinks(doc: Document, root: string): Array<{ title: string
   return [];
 }
 
+/** Newer games (Tears of the Kingdom, Echoes of Wisdom) keep their chapters on the MediaWiki at `/wiki/Walkthrough:<name>`. */
+const isWikiWalkthrough = (url: string) => { const u = new URL(url); return !u.hash && /^\/wiki\/Walkthrough:/.test(decodeURIComponent(u.pathname)); };
 const isChapter = (url: string, root: string) => { const p = new URL(url).pathname; return p.startsWith(root) && p.length > root.length && p.slice(root.length).replace(/\/$/, '').indexOf('/') < 0; };
 
 /**
@@ -123,13 +128,19 @@ const isChapter = (url: string, root: string) => { const p = new URL(url).pathna
  * from links to their full-size copy. `intro` keeps only what precedes the first heading or list.
  */
 function cleanPage(doc: Document, url: string, root: string, intro?: 'intro'): string {
-  const body = doc.querySelector('.page-content');
-  if (!body) throw new ProviderError('zeldadungeon', 'parse', `no .page-content at ${url}`);
+  const body = doc.querySelector('.page-content, #mw-content-text');
+  if (!body) throw new ProviderError('zeldadungeon', 'parse', `no .page-content or #mw-content-text at ${url}`);
   if (intro) {
     const cut = Array.from(body.children).findIndex((n) => /^(H[1-6]|UL)$/.test(n.tagName));
     if (cut >= 0) Array.from(body.children).slice(cut).forEach((n) => n.remove());
   }
-  body.querySelectorAll('script, style, iframe, noscript, form, ins, [data-fuse], .adsbygoogle').forEach((n) => n.remove());
+  body.querySelectorAll('.lazy-image-placeholder').forEach((span) => {
+    const img = doc.createElement('img');
+    img.setAttribute('src', span.getAttribute('data-mw-src')!);
+    img.setAttribute('alt', span.getAttribute('data-alt') ?? '');
+    span.replaceWith(img);
+  });
+  body.querySelectorAll('script, style, iframe, noscript, form, ins, [data-fuse], .adsbygoogle, .mw-editsection, .toc, .navbox, .indicator').forEach((n) => n.remove());
   body.querySelectorAll('*').forEach((el) => {
     for (const attr of Array.from(el.attributes)) if (/^on/i.test(attr.name) || COLOR_ATTRS.test(attr.name)) el.removeAttribute(attr.name);
     const style = el.getAttribute('style');
@@ -138,10 +149,10 @@ function cleanPage(doc: Document, url: string, root: string, intro?: 'intro'): s
     if (layout) el.setAttribute('style', layout); else el.removeAttribute('style');
   });
   let navs = 0;
-  for (const ul of Array.from(body.querySelectorAll('ul'))) {
+  for (const ul of Array.from(body.querySelectorAll('ul, ol'))) {
     if (!chapterItems(ul, root).length) continue;
     const steps = navs++ === 0 ? ul.querySelector('li > ul') : null;
-    if (steps) ul.replaceWith(steps); else ul.remove();
+    if (steps) ul.replaceWith(steps); else (ul.closest('.infobox') ?? ul).remove();
   }
   for (const img of Array.from(body.querySelectorAll('img'))) {
     const src = img.getAttribute('data-src') || img.getAttribute('src');
@@ -149,7 +160,7 @@ function cleanPage(doc: Document, url: string, root: string, intro?: 'intro'): s
     img.setAttribute('src', absolute(src, url));
     ['srcset', 'sizes', 'data-src', 'decoding', 'fetchpriority'].forEach((a) => img.removeAttribute(a));
     const link = img.parentElement;
-    if (link?.tagName === 'A' && /\.(jpe?g|png|gif|webp)(\?|$)/i.test(link.getAttribute('href') ?? '')) link.replaceWith(img);
+    if (link?.tagName === 'A' && (link.classList.contains('mw-file-description') || /\.(jpe?g|png|gif|webp)(\?|$)/i.test(link.getAttribute('href') ?? ''))) link.replaceWith(img);
   }
   for (const a of Array.from(body.querySelectorAll('a[href]'))) {
     const href = a.getAttribute('href')!;

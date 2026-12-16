@@ -55,7 +55,7 @@ describe.skipIf(!HAVE)('ZeldaDungeonProvider (real fixtures)', () => {
   /** Serve the game page and answer every chapter URL with one real chapter page. */
   const download = async (game: typeof alttp, rootFile: string, chapterFile: string) => {
     pages[game.url] = fx(rootFile);
-    for (const m of fx(rootFile).matchAll(new RegExp(`href="(?:${B})?(/${game.id}/[^"/]+/)"`, 'g'))) pages[B + m[1]] = fx(chapterFile);
+    for (const m of fx(rootFile).matchAll(new RegExp(`href="((?:${B})?/(?:${game.id}/[^"/]+/|wiki/Walkthrough:[^"#]+))"`, 'g'))) pages[new URL(m[1]!, B).href] = fx(chapterFile);
     const progress: number[] = [];
     const [ref] = await provider().listGuides(game);
     const guide = await provider().fetchGuide(ref!, { onProgress: (d) => progress.push(d) });
@@ -123,6 +123,45 @@ describe.skipIf(!HAVE)('ZeldaDungeonProvider (real fixtures)', () => {
     });
   });
 
+  describe('MediaWiki walkthroughs (#14)', () => {
+    const eow = { provider: 'zeldadungeon' as const, id: 'echoes-of-wisdom-walkthrough-guide', title: 'Echoes of Wisdom', url: `${B}/echoes-of-wisdom-walkthrough-guide/` };
+    const totk = { provider: 'zeldadungeon' as const, id: 'tears-of-the-kingdom-walkthrough', title: 'Tears of the Kingdom', url: `${B}/tears-of-the-kingdom-walkthrough/` };
+
+    it('both games are in the homepage menu', async () => {
+      pages[`${B}/`] = fx('home.html');
+      expect((await provider().searchGames('echoes')).map((g) => g.id)).toEqual([eow.id]);
+      expect((await provider().searchGames('tears kingdom')).map((g) => g.id)).toEqual([totk.id]);
+    });
+
+    it('the wiki walkthrough pages are the chapters, in order, after an introduction', async () => {
+      const { pages: got, progress } = await download(eow, 'eow-root.html', 'eow-suthorn-forest.html');
+      expect(got).toHaveLength(16);
+      expect(got.slice(0, 3).map((p) => p.title)).toEqual(['Introduction', 'Chapter 1 – Suthorn Forest', 'Chapter 2 – Suthorn Ruins']);
+      expect(got[2]!.url).toBe(`${B}/wiki/Walkthrough:Suthorn%20Ruins%20(Echoes%20of%20Wisdom)`);
+      expect(progress.at(-1)).toBe(15);
+      expect(got[0]!.html).toContain('Welcome to our Echoes of Wisdom Walkthrough');
+      expect(got[0]!.html).not.toContain('Chapter 1');
+    });
+
+    it.skipIf(!have('totk-fire-temple.html'))('a game page with a few wiki walkthroughs among many other wiki links keeps only those as chapters', async () => {
+      const { pages: got } = await download(totk, 'totk-root.html', 'totk-fire-temple.html');
+      expect(got.map((p) => p.title)).toEqual(['Introduction', 'Wind Temple', 'Fire Temple', 'Water Temple', 'Lightning Temple']);
+      expect(got[1]!.html).toContain('Fire Temple');
+    });
+
+    it('strips the wiki chrome and shows the images', async () => {
+      const html = (await download(eow, 'eow-root.html', 'eow-suthorn-forest.html')).pages[1]!.html;
+      expect(html).toContain('Suthorn Forest Walkthrough');
+      expect(html).toContain('class="gallerybox"');
+      expect(html).not.toMatch(/mw-editsection|id="toc"|navbox|infobox|printfooter|catlinks|lazy-image-placeholder|<noscript|onclick|<script/);
+      expect(html).not.toContain('Suthorn Ruins</a></li>'); // the chapter list repeated on every page
+      const imgs = Array.from(html.matchAll(/<img\b[^>]*>/g), (m) => m[0]);
+      expect(imgs.length).toBe(48);
+      expect(imgs.every((i) => /\ssrc="https:\/\/www\.zeldadungeon\.net\/wiki\/images\//.test(i))).toBe(true);
+      expect(html).not.toMatch(/<a [^>]*mw-file-description/);
+    });
+  });
+
   describe('offline', () => {
     const bytes = (n: string) => new Uint8Array(readFileSync(new URL(`./fixtures/zeldadungeon/${n}`, import.meta.url)));
 
@@ -165,10 +204,10 @@ describe.skipIf(!HAVE)('ZeldaDungeonProvider (real fixtures)', () => {
       return guide.html;
     };
 
-    for (const name of ['alttp-eastern', 'botw-plateau', 'oot-forest-temple', 'botw-shrines', 'botw-shrine-guide']) {
+    for (const name of ['alttp-eastern', 'botw-plateau', 'oot-forest-temple', 'botw-shrines', 'botw-shrine-guide', 'eow-suthorn-forest', 'totk-fire-temple']) {
       it.skipIf(!have(`${name}.html`))(`${name} carries no site colours`, async () => {
         const html = await single(`${B}/${name}/`, fx(`${name}.html`));
-        expect(html).toContain('walkthrough');
+        expect(html).toMatch(/walkthrough/i);
         expect(html).not.toMatch(SITE_COLOUR);
       });
     }

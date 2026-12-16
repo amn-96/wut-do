@@ -24,6 +24,11 @@ export const ZD_CSS = `
 .wt-tip > h3, .wt-optional > h3 { margin: 0 0 6px; font-size: 1.05em; }
 .wt-tip_enemy { border-left: 3px solid #c0554d; } .wt-tip_item { border-left: 3px solid #8e6bb0; } .wt-tip_linked { border-left: 3px solid #4f9a6a; }
 .wt-tip img { float: right; margin: 0 0 8px 12px; }
+.gallery { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: none !important; margin: 0 0 14px; padding: 0; list-style: none; }
+.gallerybox { box-sizing: border-box; flex: 0 1 calc(50% - 3px); width: auto !important; min-width: 0; margin: 0; padding: 3px; border: 1px solid var(--zd-line); border-radius: 6px; background: var(--zd-card); }
+.gallerybox .thumb { width: auto !important; height: auto !important; }
+.gallerybox img { display: block; width: 100%; height: auto; border-radius: 3px; }
+.gallerytext { padding: 2px 4px; font-size: .85em; }
 .aligncenter { display: block; margin: 0 auto; } .alignleft { float: left; margin: 0 12px 6px 0; } .alignright { float: right; margin: 0 0 6px 12px; }
 figure { margin: 0 0 1em; } figcaption, .wp-caption-text { font-size: .85em; color: var(--reader-dim); text-align: center; }
 `;

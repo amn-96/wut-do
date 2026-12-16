@@ -38,6 +38,10 @@ cap "https://www.zeldadungeon.net/ocarina-of-time-walkthrough/" $F/zeldadungeon/
 cap "https://www.zeldadungeon.net/ocarina-of-time-walkthrough/forest-temple/" $F/zeldadungeon/oot-forest-temple.html
 cap "https://www.zeldadungeon.net/breath-of-the-wild-walkthrough/shrine-locations/" $F/zeldadungeon/botw-shrines.html
 cap "https://www.zeldadungeon.net/breath-of-the-wild-walkthrough/shrine-locations/dagah-keek-shrine-guide/" $F/zeldadungeon/botw-shrine-guide.html
+cap "https://www.zeldadungeon.net/echoes-of-wisdom-walkthrough-guide/" $F/zeldadungeon/eow-root.html
+cap "https://www.zeldadungeon.net/wiki/Walkthrough:Suthorn_Forest_(Echoes_of_Wisdom)" $F/zeldadungeon/eow-suthorn-forest.html
+cap "https://www.zeldadungeon.net/tears-of-the-kingdom-walkthrough/" $F/zeldadungeon/totk-root.html
+cap "https://www.zeldadungeon.net/wiki/Walkthrough:Fire_Temple_(Tears_of_the_Kingdom)" $F/zeldadungeon/totk-fire-temple.html
 # TXT corpus sources (tools/build-corpus.ts turns them into fixtures/corpus/*.txt); the three corpus guides already captured above are read from there.
 C=$F/corpus/src
 cap "https://gamefaqs.gamespot.com/snes/563538-chrono-trigger/faqs/17035" $C/gf-ct-17035.html
