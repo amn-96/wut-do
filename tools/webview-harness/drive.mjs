@@ -37,7 +37,7 @@ for (let i = 0; i < count && !dead; i++) {
   const started = Date.now();
   const outcome = await Promise.race([
     evaluate(`Capacitor.Plugins.WebViewFetch.get({url:${JSON.stringify(url)}}).then(r=>JSON.stringify({s:r.status,len:r.text.length,ch:r.challenged,ms:r.ms})).catch(e=>'ERR '+e)`),
-    sleep(200000).then(() => ({ timeout: true })),
+    sleep(Number(process.env.TIMEOUT ?? 200000)).then(() => ({ timeout: true })),
   ]);
   const alive = adb('shell', `pidof ${PKG}`).trim();
   console.log(i + 1, Date.now() - started, 'ms', JSON.stringify(outcome.result?.result?.value ?? outcome), alive ? '' : 'PROCESS DEAD');

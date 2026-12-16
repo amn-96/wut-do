@@ -42,7 +42,9 @@ import org.json.JSONTokener;
  * Fetches Cloudflare-protected pages with a real WebView (same Chromium engine and TLS fingerprint as Chrome), which clears the
  * managed challenge where curl/OkHttp get 403. Mirrors server/src/browser.ts: one request at a time, host homepage warmed once per
  * session, Referer chained from the last good page, challenge titles waited out, query re-requested if the challenge drops it.
- * The WebView lives behind the app's own WebView (alpha 0). A challenge that does not clear by itself brings it to the front with
+ * One WebView per host, each staying on its site and fetching further pages with in-page fetch() (navigating away from a loaded,
+ * ad-heavy page can abort the system WebView); the WebViews live behind the app's own WebView (alpha 0). A challenge that does not
+ * clear by itself brings that WebView to the front with
  * a Cancel button so the user can tick the checkbox. Cookies are the app-wide CookieManager jar, so clearance survives restarts.
  */
 @CapacitorPlugin(name = "WebViewFetch")
@@ -59,6 +61,8 @@ public class WebViewFetchPlugin extends Plugin {
     private volatile CompletableFuture<String[]> pendingBytes;
     private volatile boolean started, cancelled;
     private volatile int status = 200;
+    private final Map<String, WebView> webs = new HashMap<>();
+    private final Map<String, FrameLayout> overlays = new HashMap<>();
     private FrameLayout overlay;
     private WebView web;
     private boolean interactiveShown, interactiveSeen;
@@ -93,7 +97,7 @@ public class WebViewFetchPlugin extends Plugin {
         String url = call.getString("url");
         queue.execute(() -> {
             try {
-                ensureWebView();
+                ensureWebView(Uri.parse(url).getHost());
                 navigate(url, null);
                 awaitClear();
                 JSObject out = new JSObject();
@@ -108,17 +112,13 @@ public class WebViewFetchPlugin extends Plugin {
     }
 
     private JSObject fetchPage(String url) throws Exception {
-        ensureWebView();
         String host = Uri.parse(url).getHost();
+        ensureWebView(host);
         long begin = System.currentTimeMillis();
         boolean challenged = false;
         interactiveSeen = false;
         pace(host);
         if (warmed.contains(host)) {
-            if (!host.equals(Uri.parse(js("location.href")).getHost())) {
-                navigate(lastOkUrl.get(host), null);
-                awaitClear();
-            }
             JSObject quick = fetchInPage(url, begin);
             if (quick != null) {
                 lastEnd.put(host, System.currentTimeMillis());
@@ -190,8 +190,8 @@ public class WebViewFetchPlugin extends Plugin {
 
     /** Image on a Cloudflare host: fetch() from inside the cleared page so the request carries the browser's cookies and TLS identity. */
     private JSObject fetchBytes(String url) throws Exception {
-        ensureWebView();
         String host = Uri.parse(url).getHost();
+        ensureWebView(host);
         long begin = System.currentTimeMillis();
         pace(host);
         if (!host.equals(Uri.parse(js("location.href")).getHost())) {
@@ -269,10 +269,15 @@ public class WebViewFetchPlugin extends Plugin {
     }
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
-    private void ensureWebView() throws InterruptedException {
-        if (web != null) return;
+    private void ensureWebView(String host) throws InterruptedException {
         CountDownLatch ready = new CountDownLatch(1);
         getActivity().runOnUiThread(() -> {
+            if (webs.containsKey(host)) {
+                web = webs.get(host);
+                overlay = overlays.get(host);
+                ready.countDown();
+                return;
+            }
             web = new WebView(getActivity());
             WebSettings settings = web.getSettings();
             settings.setJavaScriptEnabled(true);
@@ -302,6 +307,8 @@ public class WebViewFetchPlugin extends Plugin {
                 }
             });
             buildOverlay();
+            webs.put(host, web);
+            overlays.put(host, overlay);
             ready.countDown();
         });
         ready.await();
