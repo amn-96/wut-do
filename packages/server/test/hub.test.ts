@@ -134,6 +134,11 @@ describe('ai and media', () => {
     expect((await ask('/media/resolve', KEY_A, { method: 'POST', body: JSON.stringify({ url: 'https://evil.example/v' }) })).status).toBe(403);
     expect((await ask('/media/resolve', KEY_A, { method: 'POST', body: JSON.stringify({ url: 'http://www.youtube.com/watch?v=1' }) })).status).toBe(403);
   });
+  it('answers 400 to a body that is not JSON', async () => {
+    const { ask, lines } = hub();
+    const res = await ask('/media/resolve', KEY_A, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{nope' });
+    expect(res.status, lines.join()).toBe(400);
+  });
   it('rejects oversized bodies', async () => {
     const { ask } = hub({ MAX_BODY_BYTES: '100' });
     const response = await ask('/ai/chat', KEY_A, { method: 'POST', body: 'x'.repeat(500), headers: { 'content-length': '500' } });
@@ -186,6 +191,14 @@ describe('response cache', () => {
     await ask(PAGE);
     expect(upstream.page).toBe(2);
     expect(events('request').map((line) => line.cache)).toEqual(['miss', 'stale']);
+  });
+  it('skips and replaces a fresh cached entry when asked for fresh=1 (re-download)', async () => {
+    const { ask, upstream, events } = cachingHub();
+    await ask(PAGE);
+    await ask(`${PAGE}&fresh=1`);
+    await ask(PAGE);
+    expect(upstream.page).toBe(2);
+    expect(events('request').map((line) => line.cache)).toEqual(['miss', 'refresh', 'hit']);
   });
   it('makes one upstream fetch for concurrent identical requests', async () => {
     const { ask, upstream } = cachingHub();

@@ -5,7 +5,7 @@ import { GameMenu } from './GameMenu';
 import { Icon } from './Icon';
 import { type Position, useLocalUrls } from './position';
 import { useStretch } from './stretch';
-import { Empty, Notice, fmt, progressLabel, useDownloads } from './ui';
+import { Empty, Notice, ProgressMeter, fmt, progressLabel, useDownloads } from './ui';
 
 const WARN_AT = 0.8; // of the browser's storage quota
 
@@ -140,6 +140,7 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings }:
         <button className="fab busy drift" onClick={() => setShowDownloads(true)} role="status">
           <span className="spinner" />
           <span className="fab-text"><b>{downloading.ref.title}</b><small>{progressLabel(downloading)}{downloads.queued.length > 0 && ` · +${downloads.queued.length} queued`}</small></span>
+          <ProgressMeter {...downloading} />
         </button>
       ) : (
         <button className="fab drift" onClick={downloads.failed.length ? () => setShowDownloads(true) : onAdd}>

@@ -1,5 +1,5 @@
 import { CapacitorHttp, registerPlugin } from '@capacitor/core';
-import { DEFAULT_UA, FallbackHttpClient, type BytesResponse, type HttpClient, type HttpResponse } from '@guide-shelf/core';
+import { DEFAULT_UA, FallbackHttpClient, type ByteHttpClient, type BytesResponse, type HttpResponse } from '@guide-shelf/core';
 
 interface FetchTiming { ms: number; challenged: boolean; interactive: boolean }
 interface WebViewFetchPlugin {
@@ -19,7 +19,7 @@ const timing = (url: string, t: FetchTiming) => { if (t.challenged) log(`challen
 const header = (headers: Record<string, string>, name: string) => Object.entries(headers).find(([key]) => key.toLowerCase() === name)?.[1] ?? '';
 
 /** Cloudflare hosts through the WebView plugin, everything else through plain native HTTP (no CORS, no browser needed). */
-class DeviceHttpClient implements Required<HttpClient> {
+class DeviceHttpClient implements ByteHttpClient {
   async get(url: string): Promise<HttpResponse> {
     if (BROWSER_HOSTS.includes(new URL(url).hostname)) {
       const page = await webView.get({ url });
@@ -40,4 +40,4 @@ class DeviceHttpClient implements Required<HttpClient> {
   }
 }
 
-export const createDeviceHttp = (server?: Required<HttpClient>) => new FallbackHttpClient(new DeviceHttpClient(), server, log);
+export const createDeviceHttp = (server?: ByteHttpClient) => new FallbackHttpClient(new DeviceHttpClient(), server, log);

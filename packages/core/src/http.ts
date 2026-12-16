@@ -1,4 +1,4 @@
-import type { BytesResponse, HttpClient, HttpResponse } from './types';
+import type { ByteHttpClient, BytesResponse, HttpClient, HttpResponse } from './types';
 
 export const DEFAULT_UA =
   'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36';
@@ -16,17 +16,18 @@ export class FetchHttpClient implements HttpClient {
 
 /** Routes through a guide-shelf server (the dev server or a paired hub) to dodge CORS and Cloudflare; `apiKey` is the hub's Bearer key. */
 export class ProxyHttpClient implements HttpClient {
+  fresh = false;
   constructor(private proxyBase: string, private apiKey = '') {}
   private get auth(): Record<string, string> { return this.apiKey ? { authorization: `Bearer ${this.apiKey}` } : {}; }
   async get(url: string, opts?: { headers?: Record<string, string> }): Promise<HttpResponse> {
-    const res = await fetch(`${this.proxyBase}/api/v1/proxy?url=${encodeURIComponent(url)}`, {
+    const res = await fetch(`${this.proxyBase}/api/v1/proxy?${this.fresh ? 'fresh=1&' : ''}url=${encodeURIComponent(url)}`, {
       headers: { ...opts?.headers, ...this.auth },
     });
     return { status: res.status, text: await res.text(), url: res.headers.get('x-final-url') ?? url };
   }
   /** `bytes=1` makes the server return the raw body even for browser-fetched (Cloudflare) hosts. */
   async getBytes(url: string): Promise<BytesResponse> {
-    const res = await fetch(`${this.proxyBase}/api/v1/proxy?bytes=1&url=${encodeURIComponent(url)}`, { headers: this.auth });
+    const res = await fetch(`${this.proxyBase}/api/v1/proxy?bytes=1&${this.fresh ? 'fresh=1&' : ''}url=${encodeURIComponent(url)}`, { headers: this.auth });
     return { status: res.status, type: res.headers.get('content-type') ?? '', bytes: new Uint8Array(await res.arrayBuffer()) };
   }
 }
@@ -34,14 +35,16 @@ export class ProxyHttpClient implements HttpClient {
 /** Tries `primary`; on a throw or a blocked/failed answer (403, 5xx) retries on `fallback` if there is one. `log` gets one line per request. */
 export class FallbackHttpClient implements HttpClient {
   constructor(
-    private primary: Required<HttpClient>,
-    private fallback?: Required<HttpClient>,
+    private primary: ByteHttpClient,
+    private fallback?: ByteHttpClient,
     private log: (line: string) => void = () => {},
   ) {}
+  get fresh() { return this.fallback?.fresh ?? false; }
+  set fresh(on: boolean) { if (this.fallback) this.fallback.fresh = on; }
   get(url: string, opts?: { headers?: Record<string, string> }) { return this.run(url, (client) => client.get(url, opts)); }
   getBytes(url: string) { return this.run(url, (client) => client.getBytes(url)); }
 
-  private async run<T extends { status: number }>(url: string, call: (client: Required<HttpClient>) => Promise<T>): Promise<T> {
+  private async run<T extends { status: number }>(url: string, call: (client: ByteHttpClient) => Promise<T>): Promise<T> {
     const host = new URL(url).hostname;
     const began = Date.now();
     let failure: string;

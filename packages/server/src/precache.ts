@@ -1,4 +1,4 @@
-import { DEFAULT_ASSET_LIMITS, type GuideProvider, type GuideRef, type HttpClient, fetchAssets, imageUrls } from '@guide-shelf/core';
+import { DEFAULT_ASSET_LIMITS, type GuideProvider, type GuideRef, type ByteHttpClient, fetchAssets, imageUrls } from '@guide-shelf/core';
 import type { Emit } from './upstream.js';
 
 export interface PrecacheJob {
@@ -16,7 +16,7 @@ export interface PrecacheJob {
 }
 
 /** Fetches guides and their images through the hub's cache, one guide at a time, in order. Jobs are kept in memory since start. */
-export function createPrecache(providers: GuideProvider[], http: Required<HttpClient>, concurrency: () => number, emit: Emit) {
+export function createPrecache(providers: GuideProvider[], http: ByteHttpClient, concurrency: () => number, emit: Emit) {
   const jobs: PrecacheJob[] = [];
   let tail: Promise<void> = Promise.resolve();
 

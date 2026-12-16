@@ -4,7 +4,7 @@ const count = (counters: Record<string, number>, name: string, by = 1) => { coun
 export function createMetrics() {
   const since = new Date().toISOString();
   const requestsByClient: Record<string, number> = {};
-  const cache = { hit: 0, stale: 0, miss: 0, bypass: 0 };
+  const cache = { hit: 0, stale: 0, miss: 0, bypass: 0, refresh: 0 };
   const cacheWrites = { count: 0, bytes: 0 };
   const upstream: Record<string, { fetches: number; bytes: number; byStatus: Record<string, number> }> = {};
 

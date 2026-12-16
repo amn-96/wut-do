@@ -157,6 +157,7 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 .fab-text { display: flex; flex-direction: column; min-width: 0; }
 .fab-text b, .fab-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fab-text small { font: 500 12px/16px var(--font-ui); }
+.fab .meter { position: absolute; left: 18px; right: 22px; bottom: 7px; height: 3px; margin: 0; }
 .spinner { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 3px solid currentColor; border-right-color: transparent; animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .storage { margin-top: var(--space-5); }

@@ -14,6 +14,9 @@ export const useDownloads = (service: ContentService) => useSyncExternalStore((c
 /** Byte count for display. */
 export const fmt = (n: number) => (n > 2 ** 30 ? `${(n / 2 ** 30).toFixed(1)} GB` : n > 2 ** 20 ? `${(n / 2 ** 20).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 export const progressLabel = ({ done, total, phase }: NonNullable<DownloadState['current']>) => (total ? `${phase === 'images' ? 'images' : 'page'} ${done}/${total}` : 'starting…');
+export const ProgressMeter = ({ done, total }: NonNullable<DownloadState['current']>) => (
+  <div className="meter" role="progressbar" aria-valuenow={done} aria-valuemax={total}><div style={{ width: `${total ? (done / total) * 100 : 0}%` }} /></div>
+);
 
 export const Notice = ({ err, onRetry }: { err: string; onRetry?: () => void }) => err ? (
   <div className="notice" role="alert"><Icon name="error" /><span>{err}</span>{onRetry && <button className="tonal" onClick={onRetry}>Retry</button>}</div>

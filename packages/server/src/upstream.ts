@@ -1,12 +1,12 @@
 import { join } from 'node:path';
-import type { HttpClient } from '@guide-shelf/core';
+import type { ByteHttpClient } from '@guide-shelf/core';
 import type { Browser } from './browser.js';
 import { cacheKey, createCache, type CachedResponse } from './cache.js';
 import type { Config } from './config.js';
 import { HttpError, assertAllowed, safeGet } from './guard.js';
 
 export interface Fetchers { browser: Pick<Browser, 'get' | 'getBytes'>; plain: typeof safeGet }
-export type CacheOutcome = 'hit' | 'stale' | 'miss' | 'bypass';
+export type CacheOutcome = 'hit' | 'stale' | 'miss' | 'bypass' | 'refresh';
 export type Emit = (event: string, fields: Record<string, unknown>) => void;
 
 const withTimeout = <T>(work: Promise<T>, ms: number) =>
@@ -37,7 +37,8 @@ export function createUpstream(config: Config, fetchers: Fetchers, emit: Emit) {
     return response;
   }
 
-  async function get(url: URL, bytes: boolean): Promise<{ response: CachedResponse; outcome: CacheOutcome }> {
+  /** `fresh` skips the cached copy (a device re-downloading a guide) and stores the new answer. */
+  async function get(url: URL, bytes: boolean, fresh = false): Promise<{ response: CachedResponse; outcome: CacheOutcome }> {
     assertAllowed(url, config.proxyAllowHosts);
     const key = cacheKey(url.toString(), bytes);
     const kind = bytes ? 'image' : 'page';
@@ -46,7 +47,7 @@ export function createUpstream(config: Config, fetchers: Fetchers, emit: Emit) {
     const cached = await cache.read(key);
     let response = cached?.response;
     let outcome: CacheOutcome = 'hit';
-    if (!cached || Date.now() - cached.storedAt >= ttlMs) {
+    if (fresh || !cached || Date.now() - cached.storedAt >= ttlMs) {
       let fetching = inFlight.get(key);
       if (!fetching) {
         fetching = fetchUpstream(url, bytes).then(async (fetched) => {
@@ -62,13 +63,13 @@ export function createUpstream(config: Config, fetchers: Fetchers, emit: Emit) {
       }
       const fetched = await fetching;
       response = fetched.response;
-      outcome = !fetched.stored ? 'bypass' : cached ? 'stale' : 'miss';
+      outcome = !fetched.stored ? 'bypass' : fresh ? 'refresh' : cached ? 'stale' : 'miss';
     }
     emit('cache.read', { host: url.hostname, kind, outcome });
     return { response: response!, outcome };
   }
 
-  const http: Required<HttpClient> = {
+  const http: ByteHttpClient = {
     async get(url) {
       const { response } = await get(new URL(url), false);
       return { status: response.status, text: response.body.toString('utf8'), url: response.finalUrl ?? url };

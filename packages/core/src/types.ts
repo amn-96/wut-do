@@ -19,7 +19,12 @@ export interface HttpClient {
   get(url: string, opts?: { headers?: Record<string, string> }): Promise<HttpResponse>;
   /** Binary GET (images). Optional: without it guides are saved without their images and readers load them remotely. */
   getBytes?(url: string): Promise<BytesResponse>;
+  /** While true, a hub client asks the hub to skip its cache, so a re-download gets the site's current pages. */
+  fresh?: boolean;
 }
+
+/** A client that can also fetch images. */
+export type ByteHttpClient = HttpClient & Required<Pick<HttpClient, 'getBytes'>>;
 
 export interface BytesResponse {
   status: number;

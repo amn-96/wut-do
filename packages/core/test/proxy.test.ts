@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ProxyHttpClient } from '../src/http';
+import { ContentService, type GuideProvider, type GuideRef, ProxyHttpClient } from '../src';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -14,5 +14,21 @@ describe('ProxyHttpClient', () => {
     expect(seen[1]?.authorization).toBe(`Bearer ${'k'.repeat(43)}`);
     await new ProxyHttpClient('http://localhost:8787').getBytes('https://a.test/i.png');
     expect(seen[2]).toEqual({});
+  });
+
+  it('asks the hub for fresh copies only while re-downloading, and stops even when the re-download fails', async () => {
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => { urls.push(url); return new Response('x'); });
+    const hub = new ProxyHttpClient('https://hub.test');
+    let fail = false;
+    const provider = { id: 'gamefaqs', async fetchGuide() { await hub.get('https://a.test/'); if (fail) throw new Error('blocked'); return { kind: 'txt', text: 'x' }; } } as unknown as GuideProvider;
+    const ref = { provider: 'gamefaqs', id: '1', gameId: 'g', title: 't', format: 'txt', url: 'https://a.test/' } as GuideRef;
+    const svc = new ContentService([provider], undefined, { http: hub });
+    await svc.getGuide(ref);
+    await svc.getGuide(ref, { refresh: true });
+    fail = true;
+    await expect(svc.getGuide(ref, { refresh: true })).rejects.toThrow('blocked');
+    await hub.get('https://a.test/');
+    expect(urls.map((url) => url.includes('fresh=1'))).toEqual([false, true, true, false]);
   });
 });

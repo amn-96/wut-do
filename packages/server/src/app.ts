@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { ContentService, type GuideRef, createProviders } from '@guide-shelf/core';
-import { Hono } from 'hono';
+import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
 import { type AuthVariables, guards } from './auth.js';
@@ -15,6 +15,8 @@ import { createSettings } from './settings.js';
 import { type Fetchers, createUpstream } from './upstream.js';
 
 const run = promisify(execFile);
+
+const jsonBody = <T>(c: Context) => c.req.json<T>().catch(() => { throw new HttpError(400, 'invalid JSON body'); });
 
 export function createApp(config: Config, fetchers: Fetchers, log: (line: string) => void = (line) => console.log(line)) {
   const metrics = createMetrics();
@@ -34,7 +36,7 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
 
   /** POST /pair {code, name}  Trades a pairing code for a device key. No bearer; a wrong or expired code counts as a failed auth for the caller's IP. */
   api.post('/pair', async (c) => {
-    const { code, name } = await c.req.json<{ code?: string; name?: string }>();
+    const { code, name } = await jsonBody<{ code?: string; name?: string }>(c);
     const deviceName = typeof name === 'string' ? name.trim() : '';
     if (!deviceName || deviceName.length > 64) return c.json({ error: 'name required (1-64 characters)' }, 400);
     const paired = typeof code === 'string' ? await devices.pair(code, deviceName) : undefined;
@@ -64,14 +66,14 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
   /**
    * GET /proxy?url=[&bytes=1]  Allowlisted GET. Cloudflare hosts go through headless Chromium (see browser.ts); others use a
    * public-address-only fetch. `bytes=1` asks for the raw body (images); for Chromium hosts that is the network response, not the rendered DOM.
-   * Successful answers are cached on disk, shared by all keys and devices.
+   * Successful answers are cached on disk, shared by all keys and devices; `fresh=1` skips the cached copy and replaces it.
    */
   api.get('/proxy', async (c) => {
     const raw = c.req.query('url');
     if (!raw) return c.json({ error: 'url required' }, 400);
     let url: URL;
     try { url = new URL(raw); } catch { return c.json({ error: 'bad url' }, 400); }
-    const { response, outcome } = await upstream.get(url, c.req.query('bytes') === '1');
+    const { response, outcome } = await upstream.get(url, c.req.query('bytes') === '1', c.req.query('fresh') === '1');
     c.set('cache', outcome);
     return new Response(new Uint8Array(response.body), { status: response.status, headers: { 'content-type': response.type, ...(response.finalUrl ? { 'x-final-url': response.finalUrl } : {}) } });
   });
@@ -99,7 +101,7 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
 
   /** POST /hub/precache {ref}  Queues a guide (a ref from /hub/guides): its pages, then every image, are fetched into the cache. */
   api.post('/hub/precache', async (c) => {
-    const { ref } = await c.req.json<{ ref?: GuideRef }>();
+    const { ref } = await jsonBody<{ ref?: GuideRef }>(c);
     if (!ref || !providers.some((known) => known.id === ref.provider)) return c.json({ error: 'ref with a known provider required' }, 400);
     return c.json(precache.enqueue(ref), 202);
   });
@@ -120,7 +122,7 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
 
   api.get('/settings', admin, (c) => c.json(settings.current()));
   api.put('/settings', admin, async (c) => {
-    const patch = await c.req.json();
+    const patch = await jsonBody(c);
     const invalid = await settings.update(patch);
     if (invalid) return c.json({ error: invalid }, 400);
     retune();
@@ -130,7 +132,7 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
 
   /** POST /media/resolve {url}  Metadata + direct stream URLs via yt-dlp, limited to MEDIA_ALLOW_HOSTS. yt-dlp is Python, so it cannot run on-device. */
   api.post('/media/resolve', async (c) => {
-    const { url } = await c.req.json<{ url?: string }>();
+    const { url } = await jsonBody<{ url?: string }>(c);
     let target: URL;
     try { target = new URL(url ?? ''); } catch { return c.json({ error: 'url required' }, 400); }
     assertAllowed(target, config.mediaAllowHosts);
@@ -153,7 +155,7 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
    * Streams SSE through untouched.
    */
   api.post('/ai/chat', async (c) => {
-    const { baseUrl, apiKey, ...chatBody } = await c.req.json<{ baseUrl?: string; apiKey?: string } & Record<string, unknown>>();
+    const { baseUrl, apiKey, ...chatBody } = await jsonBody<{ baseUrl?: string; apiKey?: string } & Record<string, unknown>>(c);
     const base = baseUrl?.replace(/\/+$/, '') ?? '';
     if (!config.aiBaseUrls.includes(base)) return c.json({ error: 'baseUrl not allowed' }, 403);
     const upstream = await fetch(`${base}/chat/completions`, {

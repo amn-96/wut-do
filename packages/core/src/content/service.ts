@@ -170,14 +170,21 @@ export class ContentService {
     return this.provider(ref.provider).view?.(doc) ?? doc;
   }
 
-  private async download(ref: GuideRef, key: string, opts: FetchGuideOptions): Promise<GuideContent> {
-    const content = await this.provider(ref.provider).fetchGuide(ref, { onProgress: opts.onProgress });
-    const urls = imageUrls(content);
+  private async download(ref: GuideRef, key: string, opts: { refresh?: boolean } & FetchGuideOptions): Promise<GuideContent> {
     const http = this.http;
+    // Downloads run one at a time (the queue), so the flag only covers this guide's requests plus any search made meanwhile.
+    if (http && opts.refresh) http.fresh = true;
+    let content: GuideContent;
     let failedImages: string[] = [];
-    if (urls.length && http?.getBytes) {
-      ({ assets: content.assets, failed: failedImages } = await fetchAssets({ getBytes: (u) => http.getBytes!(u) }, urls, this.limits, (d, t) => opts.onProgress?.(d, t, 'images')));
-      sizeImages(content);
+    try {
+      content = await this.provider(ref.provider).fetchGuide(ref, { onProgress: opts.onProgress });
+      const urls = imageUrls(content);
+      if (urls.length && http?.getBytes) {
+        ({ assets: content.assets, failed: failedImages } = await fetchAssets({ getBytes: (u) => http.getBytes!(u) }, urls, this.limits, (d, t) => opts.onProgress?.(d, t, 'images')));
+        sizeImages(content);
+      }
+    } finally {
+      if (http) http.fresh = false;
     }
     opts.signal?.throwIfAborted();
     await this.store.put(key, content);
