@@ -8,7 +8,7 @@ import { PALETTES, type PaletteId, swatch } from './palette';
 import { Sheet } from './Sheet';
 import { FONT_MAX, FONT_MIN, type Settings, normalizeServerUrl } from './settings';
 import { useSystemAccent } from './theme';
-import { Choice, Field, READER_BGS, Toggle, TopBar } from './ui';
+import { Choice, Field, READER_BGS, Select, Toggle, TopBar } from './ui';
 
 const Card = ({ title, children }: { title: string; children: ReactNode }) => <section className="card"><h2>{title}</h2>{children}</section>;
 export function SettingsPane({ service, settings, setSettings, onBack }: { service: ContentService; settings: Settings; setSettings: (s: Settings) => void; onBack: () => void }) {
@@ -18,7 +18,8 @@ export function SettingsPane({ service, settings, setSettings, onBack }: { servi
   const accent = useSystemAccent();
   const set = (patch: Partial<Settings>) => setSettings({ ...settings, ...patch });
   const backup = async (fn: () => Promise<string>) => { try { setBackupMsg(await fn()); } catch (e) { setBackupMsg(`Failed: ${(e as Error).message}`); } };
-  const palettes = (group: string) => (Object.keys(PALETTES) as PaletteId[]).filter((id) => PALETTES[id].group === group).map((id) => ({ id, label: PALETTES[id].name, swatch: swatch(id, accent) }));
+  // The current palette first, then the rest in their groups' order.
+  const palettes = (Object.keys(PALETTES) as PaletteId[]).sort((a, b) => Number(b === settings.palette) - Number(a === settings.palette)).map((id) => ({ id, label: PALETTES[id].name, swatch: swatch(id, accent) }));
   const fixedMode = 'fixed' in PALETTES[settings.palette];
   const seconds = (key: 'chromeHideSec' | 'dimSec', label: string, choices: Array<[number, string]>) => (
     <Field label={label}><Choice label={label} cols={choices.length} value={String(settings[key])} onChange={(v) => set({ [key]: Number(v) })} options={choices.map(([n, text]) => ({ id: String(n), label: text }))} /></Field>
@@ -27,25 +28,21 @@ export function SettingsPane({ service, settings, setSettings, onBack }: { servi
   return (
     <>
       <TopBar title="Settings" onBack={onBack}>
-        <button className="icon-btn" onClick={() => setConnection(true)} aria-label="Connection"><Icon name="wifi" /></button>
+        <button className="icon-btn" onClick={() => setConnection(true)} aria-label="Server"><Icon name="dns" /></button>
       </TopBar>
       <main className="screen settings">
         <Card title="Appearance">
           <Field label="Theme">
             <div className={fixedMode ? 'disabled' : ''}><Choice label="Theme" cols={3} value={fixedMode ? ('' as Settings['theme']) : settings.theme} onChange={(theme) => set({ theme })} options={[{ id: 'light', label: 'Light', icon: 'light_mode' }, { id: 'dark', label: 'Dark', icon: 'dark_mode' }, { id: 'system', label: 'System', icon: 'brightness_auto' }]} /></div>
           </Field>
-          <div className="cols3">
-            <Field label="Color"><Choice label="Material You" value={settings.palette} onChange={(palette) => set({ palette })} options={palettes('dynamic')} /></Field>
-            <Field label="Pastel"><Choice label="Pastel" value={settings.palette} onChange={(palette) => set({ palette })} options={palettes('pastel')} /></Field>
-            <Field label="Monochrome"><Choice label="Monochrome" value={settings.palette} onChange={(palette) => set({ palette })} options={palettes('mono')} /></Field>
-          </div>
-          <Field label="Reader background"><Choice label="Reader background" cols={3} value={settings.readerTheme} onChange={(readerTheme) => set({ readerTheme })} options={[...READER_BGS]} /></Field>
+          <Field label="Color"><Select label="Color" value={settings.palette} onChange={(palette) => set({ palette })} options={palettes} /></Field>
         </Card>
         <Card title="Performance">
           <Toggle label="Low Performance Mode" checked={settings.lowPerf} onChange={(lowPerf) => set({ lowPerf })} />
           <Toggle label="Reduce motion" checked={settings.reduceMotion} onChange={(reduceMotion) => set({ reduceMotion })} />
         </Card>
-        <Card title="Reading">
+        <Card title="Reader">
+          <Field label="Background"><Choice label="Reader background" cols={3} value={settings.readerTheme} onChange={(readerTheme) => set({ readerTheme })} options={[...READER_BGS]} /></Field>
           <Field label="Text size">
             <div className="stepper">
               <button className="step" onClick={() => set({ fontSize: Math.max(FONT_MIN, settings.fontSize - 1) })} aria-label="Smaller text">A</button>
@@ -53,18 +50,15 @@ export function SettingsPane({ service, settings, setSettings, onBack }: { servi
               <button className="step big" onClick={() => set({ fontSize: Math.min(FONT_MAX, settings.fontSize + 1) })} aria-label="Larger text">A</button>
             </div>
           </Field>
-          <Field label="Reader bar"><Choice label="Reader bar" cols={3} value={settings.readerBar} onChange={(readerBar) => set({ readerBar })} options={[{ id: 'auto', label: 'Auto-hide' }, { id: 'always', label: 'Always' }, { id: 'hide', label: 'Hidden' }]} /></Field>
-          <div className="cols2">
-            <Field label="Options panel side"><Choice label="Options panel side" cols={2} value={settings.panelSide} onChange={(panelSide) => set({ panelSide })} options={[{ id: 'left', label: 'Left', icon: 'dock_to_right' }, { id: 'right', label: 'Right', icon: 'dock_to_left' }]} /></Field>
-            <Field label="Multi-page guides"><Choice label="Multi-page guides" cols={2} value={settings.pageMode} onChange={(pageMode) => set({ pageMode })} options={[{ id: 'contents', label: 'Pages' }, { id: 'scroll', label: 'Scroll' }]} /></Field>
-          </div>
+          <Field label="Options panel side"><Choice label="Options panel side" cols={2} value={settings.panelSide} onChange={(panelSide) => set({ panelSide })} options={[{ id: 'left', label: 'Left', icon: 'dock_to_right' }, { id: 'right', label: 'Right', icon: 'dock_to_left' }]} /></Field>
+          <Field label="Multi-page guides"><Choice label="Multi-page guides" cols={2} value={settings.pageMode} onChange={(pageMode) => set({ pageMode })} options={[{ id: 'contents', label: 'Pages' }, { id: 'scroll', label: 'Scroll' }]} /></Field>
         </Card>
         <Card title="Screen protection">
           {seconds('chromeHideSec', 'Hide controls after', [[0, 'Never'], [5, '5 s'], [10, '10 s'], [30, '30 s']])}
           {seconds('dimSec', 'Dim screen after', [[0, 'Never'], [30, '30 s'], [60, '1 min'], [120, '2 min'], [300, '5 min']])}
         </Card>
         <Card title="Library">
-          <div className="actions">
+          <div className="actions wide">
             <button className="tonal" onClick={() => backup(async () => { await exportBackup(service); return 'Exported.'; })}><Icon name="download" />Export</button>
             <button className="tonal" onClick={() => picker.current?.click()}><Icon name="upload" />Import</button>
             <button className="text danger" onClick={() => { if (confirm('Delete all saved guides?')) service.clearLibrary(); }}><Icon name="delete" />Delete all</button>

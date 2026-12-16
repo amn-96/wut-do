@@ -1,5 +1,6 @@
 import type { ContentService, DownloadState } from '@guide-shelf/core';
 import { type ReactNode, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
 
 /** Runs an async action, keeping its error for display and the action itself for Retry. */
@@ -38,6 +39,37 @@ export function Choice<T extends string>({ value, options, onChange, label, cols
         </button>
       ))}
     </div>
+  );
+}
+
+const OptionBody = ({ o }: { o: Option<string> }) => <>{o.swatch && <i className="swatch" style={{ background: o.swatch }} />}{o.icon && <Icon name={o.icon} />}<span>{o.label}</span></>;
+
+/**
+ * M3 exposed dropdown: a field showing the choice, opening a menu of options below it (above when the screen ends first).
+ * The menu is portaled to <body>, since the reader panel's `contain: paint` would clip it.
+ */
+export function Select<T extends string>({ value, options, onChange, label }: { value: T; options: Array<Option<T>>; onChange: (v: T) => void; label: string }) {
+  const field = useRef<HTMLButtonElement>(null);
+  const [at, setAt] = useState<DOMRect | null>(null);
+  const current = options.find((o) => o.id === value);
+  const below = at ? innerHeight - at.bottom > at.top : true;
+  const menuStyle = at && { left: at.left, width: at.width, ...(below ? { top: at.bottom + 4, maxHeight: innerHeight - at.bottom - 12 } : { bottom: innerHeight - at.top + 4, maxHeight: at.top - 12 }) };
+  return (
+    <>
+      <button ref={field} className="select" aria-haspopup="listbox" aria-expanded={!!at} aria-label={label} onClick={() => setAt(field.current!.getBoundingClientRect())}>
+        {current && <OptionBody o={current} />}<Icon name="arrow_drop_down" />
+      </button>
+      {at && createPortal(
+        <div className="menu-scrim" onClick={() => setAt(null)}>
+          <ul className="menu" role="listbox" aria-label={label} style={menuStyle!} onClick={(e) => e.stopPropagation()}>
+            {options.map((o) => (
+              <li key={o.id}><button role="option" aria-selected={o.id === value} className={o.id === value ? 'on' : ''} onClick={() => { onChange(o.id); setAt(null); }}><OptionBody o={o} /></button></li>
+            ))}
+          </ul>
+        </div>,
+        document.body,
+      )}
+    </>
   );
 }
 
