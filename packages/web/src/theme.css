@@ -36,7 +36,8 @@
 
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px;
   --panel-w: 312px;
-  --bar-h: 48px;
+  --bar-h: 56px;
+  --float: 8px; /* reader chrome's inset from the screen edge */
 
   --font-ui: system-ui, "Roboto Flex", Roboto, sans-serif;
   --font-mono: ui-monospace, "Roboto Mono", "Droid Sans Mono", Menlo, Consolas, monospace;
