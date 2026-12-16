@@ -20,6 +20,7 @@ healthcheck and uptime monitors; it reveals no version, config or dependency sta
   - `request` (every request): ip, `key` label (admin keys: first 8 hex chars of the key hash) or `device` (device keys: the device name), method, path, target host, `cache` (`/proxy` only: `hit`, `miss`, `stale`, or `bypass` = fetched but not cacheable), status, ms.
   - `fetch.upstream`: host, `via` (`chromium`|`plain`), status, ms, bytes. One per real upstream fetch.
   - `cache.write`: host, bytes, `kind` (`page`|`image`).
+  - `settings.change`: fields (the values just set).
   - `device.pair`: deviceId, name. `device.revoke`: deviceId, name. `device.seen`: deviceId, name; once per device per hub process, on its first authenticated request.
 
 ## Env
@@ -58,6 +59,18 @@ Instead of copying a key by hand, an admin creates a short-lived code and the de
 - `GET /devices` (admin) returns `[{"id","name","pairedAt","lastSeenAt"}]` (epoch ms), never key material.
 - `DELETE /devices/:id` (admin) revokes the key immediately: `204`, or `404` for an unknown id.
 - Devices live in `<DATA_DIR>/devices.json` as SHA-256 key hashes. `lastSeenAt` is live in memory and written to disk at most once a minute per device.
+
+## GET /settings, PUT /settings
+Admin only. Hub tunables that take effect immediately, with no restart. `GET` returns the effective values; `PUT` takes a partial JSON object, validates it, applies it, saves it and returns the new effective values. Any invalid field (unknown name, non-integer, out of range) is `400 {"error":...}` and nothing is changed.
+
+| Field | Range | Env default |
+|---|---|---|
+| `cachePageTtlHours`, `cacheImageTtlHours` | 0-87600 | `CACHE_PAGE_TTL_HOURS`, `CACHE_IMAGE_TTL_HOURS` |
+| `browserImageConcurrency` | 1-16 | `BROWSER_IMAGE_CONCURRENCY` (applies to image fetches that start after the change) |
+| `browserIdleMs` | 1000-86400000 | `BROWSER_IDLE_MS` |
+| `ratePerMin`, `rateBurst` | 1-1000000 | `RATE_PER_MIN`, `RATE_BURST` |
+
+Saved overrides live in `<DATA_DIR>/settings.json` and win over env, which wins over the built-in defaults; delete a key from the file (and restart) to fall back to env. Logged as `settings.change` with the fields sent.
 
 ## GET /cache, DELETE /cache
 Admin only. `GET` returns `{"entries":n,"bytes":n}` (body bytes on disk). `DELETE` removes every entry and returns the same shape (zeros).

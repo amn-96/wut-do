@@ -84,7 +84,7 @@ describe('device keys', () => {
   it('are refused on admin endpoints', async () => {
     const { ask, pair } = hub();
     const { key } = await pair();
-    for (const [path, init] of [['/pair/code', { method: 'POST' }], ['/devices', {}], ['/devices/x', { method: 'DELETE' }], ['/cache', {}], ['/cache', { method: 'DELETE' }]] as const) {
+    for (const [path, init] of [['/pair/code', { method: 'POST' }], ['/devices', {}], ['/devices/x', { method: 'DELETE' }], ['/cache', {}], ['/cache', { method: 'DELETE' }], ['/settings', {}], ['/settings', { method: 'PUT', body: '{}' }]] as const) {
       expect((await ask(path, key, init)).status, path).toBe(403);
     }
   });
@@ -131,5 +131,48 @@ describe('device keys', () => {
       await ask('/health', key);
       expect(await onDisk()).toBe(paired + 70_000);
     } finally { vi.useRealTimers(); }
+  });
+});
+
+describe('runtime settings', () => {
+  const put = (body: unknown): RequestInit => ({ method: 'PUT', body: JSON.stringify(body), headers: { 'content-type': 'application/json' } });
+
+  it('reports the effective values, with env over defaults', async () => {
+    const { ask } = hub({ CACHE_PAGE_TTL_HOURS: '12' });
+    expect(await (await ask('/settings', ADMIN)).json()).toEqual({ cachePageTtlHours: 12, cacheImageTtlHours: 2160, browserImageConcurrency: 4, browserIdleMs: 120_000, ratePerMin: 3000, rateBurst: 1000 });
+  });
+
+  it('takes effect without a restart: a TTL change flips a hit to stale', async () => {
+    const { ask, upstream, events } = hub();
+    await ask(PAGE, ADMIN);
+    await ask(PAGE, ADMIN);
+    expect(upstream.page).toBe(1);
+    expect((await ask('/settings', ADMIN, put({ cachePageTtlHours: 0 }))).status).toBe(200);
+    await ask(PAGE, ADMIN);
+    expect(upstream.page).toBe(2);
+    expect(events('request').filter((line) => line.cache).map((line) => line.cache)).toEqual(['miss', 'hit', 'stale']);
+    expect(events('settings.change')).toMatchObject([{ fields: { cachePageTtlHours: 0 } }]);
+  });
+
+  it('takes effect on the rate limiter', async () => {
+    const { ask } = hub();
+    await ask('/settings', ADMIN, put({ rateBurst: 1 }));
+    expect((await ask('/health', ADMIN, {}, '3.3.3.3')).status).toBe(200);
+    expect((await ask('/health', ADMIN, {}, '3.3.3.3')).status).toBe(429);
+  });
+
+  it('rejects bad input with 400 and changes nothing', async () => {
+    const { ask } = hub();
+    for (const body of [{ cachePageTtlHours: -1 }, { browserImageConcurrency: 0 }, { rateBurst: 1.5 }, { ratePerMin: '5' }, { nope: 1 }, { cachePageTtlHours: 5, browserIdleMs: 1 }, [], 'x']) {
+      expect((await ask('/settings', ADMIN, put(body))).status, JSON.stringify(body)).toBe(400);
+    }
+    expect(await (await ask('/settings', ADMIN)).json()).toMatchObject({ cachePageTtlHours: 168 });
+  });
+
+  it('overrides env and survives a restart', async () => {
+    const first = hub({ CACHE_PAGE_TTL_HOURS: '12' });
+    await first.ask('/settings', ADMIN, put({ cachePageTtlHours: 24, browserIdleMs: 5000 }));
+    const second = hub({ CACHE_PAGE_TTL_HOURS: '12' }, first.dataDir);
+    expect(await (await second.ask('/settings', ADMIN)).json()).toMatchObject({ cachePageTtlHours: 24, browserIdleMs: 5000, rateBurst: 1000 });
   });
 });

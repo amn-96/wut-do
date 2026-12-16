@@ -52,7 +52,8 @@ export function createBrowser(options: BrowserOptions) {
   let idleTimer: NodeJS.Timeout | undefined;
   // One long-lived warmed page per host that image fetches run in, and the per-host cap on those fetches.
   const fetchPages = new Map<string, Promise<Page>>();
-  const imageGates = new Map<string, ReturnType<typeof createGate>>();
+  // A changed `imageConcurrency` gets a fresh gate; requests already inside the old one finish there.
+  const imageGates = new Map<string, { limit: number; run: ReturnType<typeof createGate> }>();
 
   function context(): Promise<BrowserContext> {
     ctx ??= (async () => {
@@ -154,8 +155,8 @@ export function createBrowser(options: BrowserOptions) {
   async function getBytes(url: string): Promise<BrowserBytes> {
     const host = new URL(url).hostname;
     let gate = imageGates.get(host);
-    if (!gate) imageGates.set(host, gate = createGate(options.imageConcurrency));
-    return gate(() => busy(async () => {
+    if (gate?.limit !== options.imageConcurrency) imageGates.set(host, gate = { limit: options.imageConcurrency, run: createGate(options.imageConcurrency) });
+    return gate.run(() => busy(async () => {
       const pending = fetchPage(host);
       const page = await pending;
       const res = await page.evaluate(async (target) => {

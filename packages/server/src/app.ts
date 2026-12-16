@@ -9,6 +9,7 @@ import { cacheKey, createCache, type CachedResponse } from './cache.js';
 import type { Browser } from './browser.js';
 import type { Config } from './config.js';
 import { createDevices } from './devices.js';
+import { createSettings } from './settings.js';
 import { HttpError, assertAllowed, safeGet } from './guard.js';
 
 const run = promisify(execFile);
@@ -21,8 +22,9 @@ const withTimeout = <T>(work: Promise<T>, ms: number) =>
 export function createApp(config: Config, fetchers: Fetchers, log: (line: string) => void = (line) => console.log(line)) {
   const emit = (event: string, fields: Record<string, unknown>) => log(JSON.stringify({ t: new Date().toISOString(), event, ...fields }));
   type Variables = AuthVariables & { cache?: string };
+  const settings = createSettings(config);
   const devices = createDevices(config.dataDir);
-  const { ipGate, authenticate, admin, failed } = guards(config, devices);
+  const { ipGate, authenticate, admin, retune, failed } = guards(config, devices);
   const seen = new Set<string>();
   const api = new Hono<{ Variables: Variables }>();
   api.use('*', cors({ origin: (origin) => (config.corsOrigins.includes(origin) ? origin : null), allowHeaders: ['Authorization', 'Content-Type'], exposeHeaders: ['x-final-url'] }));
@@ -127,6 +129,16 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
     if (!revoked) return c.json({ error: 'no such device' }, 404);
     emit('device.revoke', { deviceId: revoked.id, name: revoked.name });
     return c.body(null, 204);
+  });
+
+  api.get('/settings', admin, (c) => c.json(settings.current()));
+  api.put('/settings', admin, async (c) => {
+    const patch = await c.req.json();
+    const invalid = await settings.update(patch);
+    if (invalid) return c.json({ error: invalid }, 400);
+    retune();
+    emit('settings.change', { fields: patch });
+    return c.json(settings.current());
   });
 
   /** POST /media/resolve {url}  Metadata + direct stream URLs via yt-dlp, limited to MEDIA_ALLOW_HOSTS. yt-dlp is Python, so it cannot run on-device. */

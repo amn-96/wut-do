@@ -9,7 +9,7 @@ export const sha256 = (text: string) => createHash('sha256').update(text).digest
 /** Refills `ratePerMs` tokens per millisecond up to `capacity`; `take` spends one. Idle buckets are swept so the map cannot grow without bound. */
 export class RateLimiter {
   private buckets = new Map<string, { tokens: number; at: number }>();
-  constructor(private capacity: number, private ratePerMs: number, private now = Date.now) {
+  constructor(public capacity: number, public ratePerMs: number, private now = Date.now) {
     setInterval(() => this.sweep(), 60_000).unref();
   }
   private level(id: string) {
@@ -74,5 +74,8 @@ export function guards(config: Config, devices: ReturnType<typeof createDevices>
   const admin: MiddlewareHandler<{ Variables: AuthVariables }> = async (c, next) =>
     c.get('role') === 'admin' ? next() : c.json({ error: 'admin key required' }, 403);
 
-  return { ipGate, authenticate, admin, failed: (c: Context) => failures.take(c.get('ip')) };
+  /** Applies changed `ratePerMin` / `rateBurst` from config to the live limiters. */
+  const retune = () => { for (const limiter of [ipLimit, keyLimit]) { limiter.capacity = config.rateBurst; limiter.ratePerMs = perMs(config.ratePerMin); } };
+
+  return { ipGate, authenticate, admin, retune, failed: (c: Context) => failures.take(c.get('ip')) };
 }
