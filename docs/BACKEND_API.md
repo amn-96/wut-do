@@ -1,7 +1,7 @@
 # Server API (v1)
 
-Base: `https://<hub>/api/v1` (dev: `http://127.0.0.1:8787/api/v1`). Every endpoint needs `Authorization: Bearer <key>`;
-the only open path is `GET /healthz` (outside `/api/v1`), which answers `200 ok` and nothing else. It exists for the container
+Base: `https://<hub>/api/v1` (dev: `http://127.0.0.1:8787/api/v1`). Every endpoint needs `Authorization: Bearer <key>`
+except `POST /pair` (it takes a pairing code instead); the only other open path is `GET /healthz` (outside `/api/v1`), which answers `200 ok` and nothing else. It exists for the container
 healthcheck and uptime monitors; it reveals no version, config or dependency state.
 
 ## Auth
@@ -9,15 +9,18 @@ healthcheck and uptime monitors; it reveals no version, config or dependency sta
   `docker run --rm guide-shelf-hub keygen` (or `openssl rand -base64 32 | tr '+/' '-_' | tr -d '='`).
 - `API_KEYS` (comma-separated) and/or `API_KEYS_FILE` (one key per line, `#` comments; use a Docker secret). Several keys may be valid
   at once: add the new key, move clients over, then delete the old one and restart (revocation = removing the line).
+- Two roles. **Admin** keys come from `API_KEYS`/`API_KEYS_FILE` and may call everything. **Device** keys are issued by pairing (below) and may call only
+  `/proxy`, `/health`, `/media/resolve` and `/ai/chat`; admin endpoints (`/pair/code`, `/devices`, `/cache`, `/settings`) answer `403 {"error":"admin key required"}`.
 - Keys are SHA-256 hashed and compared with `timingSafeEqual` against every configured key. Wrong or missing: `401`.
 - Rate limits are token buckets per key and per client IP (`RATE_BURST` default 1000, refill `RATE_PER_MIN` default 3000; an image-heavy guide is hundreds of requests in seconds): `429` with
   `Retry-After`. An IP with more than `AUTH_FAILURES_PER_10_MIN` (10) failed keys gets `429` for everything until it refills.
 - Client IP is the socket address, or with `TRUSTED_PROXY=<n>` the n-th entry from the right of `X-Forwarded-For`. Set it to the number of
   reverse proxies in front, otherwise all clients share the proxy's address and one bucket.
-- Logs are JSON lines with `t` and `event`. Headers, bodies and cache keys are never logged, so keys and AI `apiKey`s cannot appear.
-  - `request` (every request): ip, key label (first 8 hex chars of the key hash), method, path, target host, `cache` (`/proxy` only: `hit`, `miss`, `stale`, or `bypass` = fetched but not cacheable), status, ms.
+- Logs are JSON lines with `t` and `event`. Headers, bodies, cache keys, keys and pairing codes are never logged, so keys and AI `apiKey`s cannot appear.
+  - `request` (every request): ip, `key` label (admin keys: first 8 hex chars of the key hash) or `device` (device keys: the device name), method, path, target host, `cache` (`/proxy` only: `hit`, `miss`, `stale`, or `bypass` = fetched but not cacheable), status, ms.
   - `fetch.upstream`: host, `via` (`chromium`|`plain`), status, ms, bytes. One per real upstream fetch.
   - `cache.write`: host, bytes, `kind` (`page`|`image`).
+  - `device.pair`: deviceId, name. `device.revoke`: deviceId, name. `device.seen`: deviceId, name; once per device per hub process, on its first authenticated request.
 
 ## Env
 | Var | Default | |
@@ -48,8 +51,16 @@ HTML answer to it (a challenge) comes back as `403`. Image hosts (`faqs.neoseeke
 - Cache: raw successful answers (2xx; never errors, timeouts, or an HTML answer to `bytes=1`) are stored on disk keyed by SHA-256 of the URL and the `bytes` flag, shared by every key and device. The hub never parses them. A fresh entry is served with no upstream call; an expired one is refetched and overwritten. Concurrent identical misses share one upstream fetch. There is no eviction or size cap; purge with `DELETE /cache`.
 - Otherwise upstream status and body are returned verbatim; headers: `content-type`, `x-final-url` (after redirects). `504` on timeout, `502` on other upstream failure.
 
+## Pairing and devices
+Instead of copying a key by hand, an admin creates a short-lived code and the device trades it for its own key.
+- `POST /pair/code` (admin) returns `{"code":"K7M2QX9P","expiresAt":<epoch ms>}`. Eight characters from `A-Z2-9` without `I L O 0 1`; single use; valid 10 minutes; kept in memory, so a hub restart voids unused codes.
+- `POST /pair` (no bearer) with `{"code","name"}` (name 1-64 characters, shown in the device list and logs) returns `{"key","deviceId"}`; the key is 32 random bytes as base64url and is shown only this once. A wrong, used or expired code is `401` and counts as a failed auth for the caller's IP (see rate limits). `400` for a bad name.
+- `GET /devices` (admin) returns `[{"id","name","pairedAt","lastSeenAt"}]` (epoch ms), never key material.
+- `DELETE /devices/:id` (admin) revokes the key immediately: `204`, or `404` for an unknown id.
+- Devices live in `<DATA_DIR>/devices.json` as SHA-256 key hashes. `lastSeenAt` is live in memory and written to disk at most once a minute per device.
+
 ## GET /cache, DELETE /cache
-`GET` returns `{"entries":n,"bytes":n}` (body bytes on disk). `DELETE` removes every entry and returns the same shape (zeros).
+Admin only. `GET` returns `{"entries":n,"bytes":n}` (body bytes on disk). `DELETE` removes every entry and returns the same shape (zeros).
 
 ## POST /media/resolve
 Request `{"url":"https://www.youtube.com/watch?v=..."}` (https, host in `MEDIA_ALLOW_HOSTS`, else `403`). Runs `yt-dlp -J --no-playlist`. The published image does not include yt-dlp, so this answers `501` there.

@@ -4,10 +4,11 @@ import { promisify } from 'node:util';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
-import { guards } from './auth.js';
+import { type AuthVariables, guards } from './auth.js';
 import { cacheKey, createCache, type CachedResponse } from './cache.js';
 import type { Browser } from './browser.js';
 import type { Config } from './config.js';
+import { createDevices } from './devices.js';
 import { HttpError, assertAllowed, safeGet } from './guard.js';
 
 const run = promisify(execFile);
@@ -19,10 +20,35 @@ const withTimeout = <T>(work: Promise<T>, ms: number) =>
 
 export function createApp(config: Config, fetchers: Fetchers, log: (line: string) => void = (line) => console.log(line)) {
   const emit = (event: string, fields: Record<string, unknown>) => log(JSON.stringify({ t: new Date().toISOString(), event, ...fields }));
-  const api = new Hono<{ Variables: { ip: string; key: string; cache?: string } }>();
+  type Variables = AuthVariables & { cache?: string };
+  const devices = createDevices(config.dataDir);
+  const { ipGate, authenticate, admin, failed } = guards(config, devices);
+  const seen = new Set<string>();
+  const api = new Hono<{ Variables: Variables }>();
   api.use('*', cors({ origin: (origin) => (config.corsOrigins.includes(origin) ? origin : null), allowHeaders: ['Authorization', 'Content-Type'], exposeHeaders: ['x-final-url'] }));
-  api.use('*', guards(config));
+  api.use('*', ipGate);
   api.use('*', bodyLimit({ maxSize: config.maxBodyBytes, onError: (c) => c.json({ error: 'body too large' }, 413) }));
+
+  /** POST /pair {code, name}  Trades a pairing code for a device key. No bearer; a wrong or expired code counts as a failed auth for the caller's IP. */
+  api.post('/pair', async (c) => {
+    const { code, name } = await c.req.json<{ code?: string; name?: string }>();
+    const deviceName = typeof name === 'string' ? name.trim() : '';
+    if (!deviceName || deviceName.length > 64) return c.json({ error: 'name required (1-64 characters)' }, 400);
+    const paired = typeof code === 'string' ? await devices.pair(code, deviceName) : undefined;
+    if (!paired) { failed(c); return c.json({ error: 'invalid or expired code' }, 401); }
+    emit('device.pair', { deviceId: paired.device.id, name: deviceName });
+    return c.json({ key: paired.key, deviceId: paired.device.id });
+  });
+
+  api.use('*', authenticate);
+  api.use('*', async (c, next) => {
+    const device = c.get('device');
+    if (device) {
+      await devices.touch(device);
+      if (!seen.has(device.id)) { seen.add(device.id); emit('device.seen', { deviceId: device.id, name: device.name }); }
+    }
+    return next();
+  });
 
   api.get('/health', async (c) => {
     let ytdlp: string | null = null;
@@ -91,8 +117,17 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
     return new Response(new Uint8Array(response!.body), { status: response!.status, headers: { 'content-type': response!.type, ...(response!.finalUrl ? { 'x-final-url': response!.finalUrl } : {}) } });
   });
 
-  api.get('/cache', async (c) => c.json(await cache.stats()));
-  api.delete('/cache', async (c) => { await cache.purge(); return c.json(await cache.stats()); });
+  api.get('/cache', admin, async (c) => c.json(await cache.stats()));
+  api.delete('/cache', admin, async (c) => { await cache.purge(); return c.json(await cache.stats()); });
+
+  api.post('/pair/code', admin, (c) => c.json(devices.issueCode()));
+  api.get('/devices', admin, (c) => c.json(devices.list()));
+  api.delete('/devices/:id', admin, async (c) => {
+    const revoked = await devices.revoke(c.req.param('id'));
+    if (!revoked) return c.json({ error: 'no such device' }, 404);
+    emit('device.revoke', { deviceId: revoked.id, name: revoked.name });
+    return c.body(null, 204);
+  });
 
   /** POST /media/resolve {url}  Metadata + direct stream URLs via yt-dlp, limited to MEDIA_ALLOW_HOSTS. yt-dlp is Python, so it cannot run on-device. */
   api.post('/media/resolve', async (c) => {
@@ -132,14 +167,14 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
     return new Response(upstream.body, { status: upstream.status, headers: { 'content-type': upstream.headers.get('content-type') ?? 'application/json' } });
   });
 
-  const app = new Hono<{ Variables: { ip: string; key: string; cache?: string } }>();
+  const app = new Hono<{ Variables: Variables }>();
   // Liveness only: no auth, no body, nothing about the deployment. For the container healthcheck and uptime monitors.
   app.get('/healthz', (c) => c.text('ok'));
   app.use('*', async (c, next) => {
     const began = Date.now();
     await next();
     const target = c.req.query('url');
-    emit('request', { ip: c.get('ip'), key: c.get('key'), method: c.req.method, path: c.req.path, host: target && URL.canParse(target) ? new URL(target).hostname : undefined, cache: c.get('cache'), status: c.res.status, ms: Date.now() - began });
+    emit('request', { ip: c.get('ip'), key: c.get('key'), device: c.get('device')?.name, method: c.req.method, path: c.req.path, host: target && URL.canParse(target) ? new URL(target).hostname : undefined, cache: c.get('cache'), status: c.res.status, ms: Date.now() - began });
   });
   app.route('/api/v1', api);
   app.onError((e, c) => {

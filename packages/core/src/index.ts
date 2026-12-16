@@ -1,5 +1,6 @@
 export * from './types';
 export * from './http';
+export * from './hub';
 export * from './html';
 export * from './ai';
 export * from './text/reflow';

@@ -2,8 +2,9 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { getConnInfo } from '@hono/node-server/conninfo';
 import type { Context, MiddlewareHandler } from 'hono';
 import type { Config } from './config.js';
+import type { Device, createDevices } from './devices.js';
 
-const sha256 = (text: string) => createHash('sha256').update(text).digest();
+export const sha256 = (text: string) => createHash('sha256').update(text).digest();
 
 /** Refills `ratePerMs` tokens per millisecond up to `capacity`; `take` spends one. Idle buckets are swept so the map cannot grow without bound. */
 export class RateLimiter {
@@ -34,8 +35,12 @@ export function clientIp(c: Context, trustedProxyHops: number): string {
 /** Short stable label for a key in logs and limiter ids. Derived from the hash, so it does not reveal the key. */
 export const keyLabel = (key: string) => sha256(key).toString('hex').slice(0, 8);
 
-export function guards(config: Config, now = Date.now) {
-  const keyHashes = config.apiKeys.map(sha256);
+export type Role = 'admin' | 'device';
+export interface AuthVariables { ip: string; role: Role; key?: string; device?: Device }
+
+/** `ipGate` throttles by address before any key is looked at; `authenticate` then accepts an admin key (config) or a paired device key. */
+export function guards(config: Config, devices: ReturnType<typeof createDevices>, now = Date.now) {
+  const adminHashes = config.apiKeys.map(sha256);
   const perMs = (perMin: number) => perMin / 60_000;
   const ipLimit = new RateLimiter(config.rateBurst, perMs(config.ratePerMin), now);
   const keyLimit = new RateLimiter(config.rateBurst, perMs(config.ratePerMin), now);
@@ -43,21 +48,31 @@ export function guards(config: Config, now = Date.now) {
 
   const tooMany = (c: Context, limiter: RateLimiter) => { c.header('retry-after', String(limiter.retryAfterSec())); return c.json({ error: 'rate limited' }, 429); };
 
-  const middleware: MiddlewareHandler<{ Variables: { ip: string; key: string } }> = async (c, next) => {
+  const ipGate: MiddlewareHandler<{ Variables: AuthVariables }> = async (c, next) => {
     const ip = clientIp(c, config.trustedProxyHops);
     c.set('ip', ip);
     if (!failures.has(ip)) return tooMany(c, failures);
     if (!ipLimit.take(ip)) return tooMany(c, ipLimit);
+    return next();
+  };
 
+  const authenticate: MiddlewareHandler<{ Variables: AuthVariables }> = async (c, next) => {
     const presented = /^Bearer (\S+)$/.exec(c.req.header('authorization') ?? '')?.[1] ?? '';
     const presentedHash = sha256(presented);
     // No early exit: every stored key is compared, so timing does not reveal which one (or how many) matched.
-    const matched = keyHashes.map((stored) => timingSafeEqual(stored, presentedHash)).findIndex(Boolean);
-    if (matched < 0) { failures.take(ip); return c.json({ error: 'unauthorized' }, 401, { 'www-authenticate': 'Bearer' }); }
+    const adminIndex = adminHashes.map((stored) => timingSafeEqual(stored, presentedHash)).findIndex(Boolean);
+    const device = devices.find(presentedHash);
+    if (adminIndex < 0 && !device) { failures.take(c.get('ip')); return c.json({ error: 'unauthorized' }, 401, { 'www-authenticate': 'Bearer' }); }
 
-    c.set('key', keyLabel(config.apiKeys[matched]!));
-    if (!keyLimit.take(c.get('key'))) return tooMany(c, keyLimit);
+    c.set('role', adminIndex >= 0 ? 'admin' : 'device');
+    if (adminIndex >= 0) c.set('key', keyLabel(config.apiKeys[adminIndex]!));
+    else c.set('device', device!);
+    if (!keyLimit.take(c.get('key') ?? `device:${device!.id}`)) return tooMany(c, keyLimit);
     return next();
   };
-  return middleware;
+
+  const admin: MiddlewareHandler<{ Variables: AuthVariables }> = async (c, next) =>
+    c.get('role') === 'admin' ? next() : c.json({ error: 'admin key required' }, 403);
+
+  return { ipGate, authenticate, admin, failed: (c: Context) => failures.take(c.get('ip')) };
 }

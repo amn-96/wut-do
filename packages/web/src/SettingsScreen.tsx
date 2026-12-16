@@ -1,4 +1,4 @@
-import type { ContentService } from '@guide-shelf/core';
+import { type ContentService, pairWithHub } from '@guide-shelf/core';
 import { Capacitor } from '@capacitor/core';
 import { type ReactNode, useRef, useState } from 'react';
 import { exportBackup, importBackup } from './backupFile';
@@ -81,6 +81,19 @@ export function SettingsPane({ service, settings, setSettings, onBack }: { servi
 function ConnectionSheet({ settings, set, onClose }: { settings: Settings; set: (patch: Partial<Settings>) => void; onClose: () => void }) {
   const [msg, setMsg] = useState('');
   const [showKey, setShowKey] = useState(false);
+  const [code, setCode] = useState('');
+  const [deviceName, setDeviceName] = useState(Capacitor.isNativePlatform() ? 'Android device' : 'Browser');
+  const pair = async () => {
+    setMsg('Pairing...');
+    try {
+      const { key } = await pairWithHub(normalizeServerUrl(settings.serverUrl), code, deviceName);
+      set({ serverApiKey: key });
+      setCode('');
+      setMsg('Paired. This device now has its own key.');
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
+  };
   const test = async () => {
     setMsg('Testing...');
     try {
@@ -101,6 +114,15 @@ function ConnectionSheet({ settings, set, onClose }: { settings: Settings; set: 
             <input type={showKey ? 'text' : 'password'} value={settings.serverApiKey} onChange={(e) => set({ serverApiKey: e.target.value.trim() })} autoCapitalize="off" autoCorrect="off" spellCheck={false} />
             <button className="icon-btn" onClick={() => setShowKey(!showKey)} aria-label={showKey ? 'Hide key' : 'Show key'}><Icon name={showKey ? 'visibility_off' : 'visibility'} /></button>
           </div>
+        </Field>
+        <Field label="Pairing code">
+          <div className="input with-btn">
+            <input value={code} onChange={(e) => setCode(e.target.value)} autoCapitalize="characters" autoCorrect="off" spellCheck={false} />
+            <button className="icon-btn" disabled={!settings.serverUrl || !code.trim() || !deviceName.trim()} onClick={pair} aria-label="Pair"><Icon name="link" /></button>
+          </div>
+        </Field>
+        <Field label="Device name">
+          <input className="input" value={deviceName} onChange={(e) => setDeviceName(e.target.value)} maxLength={64} autoCorrect="off" spellCheck={false} />
         </Field>
         {Capacitor.isNativePlatform() && (
           <Field label="Fetch mode"><Choice label="Fetch mode" cols={2} value={settings.fetchMode} onChange={(fetchMode) => set({ fetchMode })} options={[{ id: 'device', label: 'On device', icon: 'smartphone' }, { id: 'server', label: 'Server only', icon: 'dns' }]} /></Field>

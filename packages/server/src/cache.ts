@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { readFile, readdir, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { writeAtomic } from './atomic.js';
 
 /** Everything /proxy needs to reproduce an upstream answer. */
 export interface CachedResponse { status: number; type: string; finalUrl?: string; body: Buffer }
@@ -25,10 +26,8 @@ export function createCache(dir: string) {
 
   async function write(key: string, response: CachedResponse) {
     const { body, ...head } = response;
-    await mkdir(dir, { recursive: true });
-    const put = async (path: string, contents: string | Buffer) => { await writeFile(`${path}.part`, contents); await rename(`${path}.part`, path); };
-    await put(bodyPath(key), body);
-    await put(metaPath(key), JSON.stringify({ ...head, storedAt: Date.now() } satisfies Meta));
+    await writeAtomic(bodyPath(key), body);
+    await writeAtomic(metaPath(key), JSON.stringify({ ...head, storedAt: Date.now() } satisfies Meta));
   }
 
   async function stats() {

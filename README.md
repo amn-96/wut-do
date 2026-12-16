@@ -44,6 +44,14 @@ docker compose up -d --build                    # listens on 127.0.0.1:8787 only
 
 Raw upstream pages and images are cached on the `hub_data` volume (`/data`; `DATA_DIR`), shared by all devices, with no size cap: `GET`/`DELETE /api/v1/cache` to inspect or purge.
 
+To add a device without copying the admin key, create a pairing code (valid 10 minutes, single use) and enter it in the app under Settings > Connection > Pairing code:
+
+```sh
+curl -X POST -H "Authorization: Bearer <admin key>" https://<hub>/api/v1/pair/code
+```
+
+Each device gets its own key and shows up by name in `GET /api/v1/devices` and the logs; `DELETE /api/v1/devices/<id>` revokes it. Paired devices are stored in `devices.json` under `DATA_DIR`.
+
 Put it behind your TLS reverse proxy (Caddy, nginx, Traefik, Pangolin...) pointing at `127.0.0.1:8787`, then in the app set Settings > Server URL to the public
 https URL and Server API key to a line from `api_keys.txt`. Rotate a key by adding a second line, switching the app, deleting the old line and `docker compose restart hub`.
 The proxy must pass `X-Forwarded-For` and `TRUSTED_PROXY` must equal the number of proxies in front, or all clients share one rate limit. The container runs with all capabilities
