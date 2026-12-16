@@ -77,7 +77,7 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 .switch { appearance: none; position: relative; width: 52px; height: 32px; box-sizing: border-box; margin: 0; flex: none; border: 2px solid var(--md-outline); border-radius: var(--radius-full); background: var(--surface-sel); transition: background var(--dur-medium) var(--ease-standard); }
 .switch::before { content: ''; position: absolute; top: 6px; left: 6px; width: 16px; height: 16px; border-radius: 50%; background: var(--md-outline); transition: transform var(--dur-medium) var(--ease-standard), width var(--dur-medium), height var(--dur-medium), background var(--dur-medium); }
 .switch:checked { background: var(--md-primary); border-color: var(--md-primary); }
-.switch:checked::before { transform: translate(20px, -4px); width: 24px; height: 24px; top: 6px; background: var(--md-on-primary); }
+.switch:checked::before { transform: translate(16px, -4px); width: 24px; height: 24px; top: 6px; background: var(--md-on-primary); }
 .switch-label { display: flex; align-items: center; gap: var(--space-2); min-height: var(--target); font: 500 16px/22px var(--font-ui); }
 
 .row { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: var(--row-h); padding: var(--space-2) var(--space-4); margin-bottom: 6px; text-align: left; background-color: var(--surface); border: 1px solid var(--hairline); border-radius: var(--radius-md); }
