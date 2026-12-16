@@ -67,11 +67,13 @@ export function createBrowser(options: BrowserOptions) {
       browser.on('disconnected', () => { ctx = undefined; fetchPages.clear(); });
       const context = await browser.newContext({ userAgent: UA, locale: 'en-US', storageState: cookies });
       // Navigations stay on allowlisted hosts (a redirect cannot leave them); page subresources are limited to what a challenge needs.
+      // Off-site loads (ads, embeds, trackers) are blocked: they cost memory and bandwidth and refresh themselves on a long-lived page.
       await context.route('**/*', (route) => {
         const request = route.request();
         const { protocol, hostname } = new URL(request.url());
         if (request.isNavigationRequest() && request.frame().parentFrame() === null && !options.allowHosts.includes(hostname)) return route.abort('blockedbyclient');
-        if (protocol !== 'https:' || (!request.isNavigationRequest() && ['image', 'media', 'font'].includes(request.resourceType()))) return route.abort('blockedbyclient');
+        const onSite = options.allowHosts.includes(hostname) || hostname === 'challenges.cloudflare.com';
+        if (protocol !== 'https:' || !onSite || (!request.isNavigationRequest() && ['image', 'media', 'font'].includes(request.resourceType()))) return route.abort('blockedbyclient');
         return route.continue();
       });
       return context;
