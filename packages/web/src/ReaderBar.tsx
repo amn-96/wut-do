@@ -10,7 +10,7 @@ import type { Settings } from './settings';
 
 export interface FindProps { total: number; index: number; onQuery: (q: string) => void; onStep: (delta: 1 | -1) => void }
 
-/** Bottom bar for guides read one page at a time: prev and next (absent at either end) around the current section's name. */
+/** Prev and next page (absent at either end) for guides read one page at a time; they flank the bottom bar's contents button. */
 export interface Pager { prev?: () => void; next?: () => void }
 
 /** What every reader shares: the title, how to leave, bar behavior, and what the options panel needs. */
@@ -41,6 +41,7 @@ export function ReaderBar({ chrome, find, extras, chapters, pager }: { chrome: C
   const contents = extras?.contents;
   const section = contents?.entries[contents.current]?.label;
   const paged = !!pager;
+  const footer = paged || !!contents?.entries.length;
 
   const maxScroll = useMaxScroll();
   // Restoring the saved position scrolls too, so only scrolls that follow the reader's own input hide the bar.
@@ -105,11 +106,11 @@ export function ReaderBar({ chrome, find, extras, chapters, pager }: { chrome: C
     </header>
     <div className={`progress${idle ? ' hidden' : ''}`}><div ref={progress} /></div>
     <ScrubBar side={panel.settings.panelSide} hidden={!visible || idle} chapters={chapters} />
-    {pager && (
+    {footer && (
       <nav className={`pager-bar glass${visible && !idle ? '' : ' hidden'}`} inert={!visible || idle}>
-        <button className="icon-btn" disabled={!pager.prev} onClick={pager.prev} aria-label="Previous page"><Icon name="chevron_left" /></button>
-        <button className="section" onClick={() => setDrawerOpen(true)}><span>{section}</span></button>
-        <button className="icon-btn" disabled={!pager.next} onClick={pager.next} aria-label="Next page"><Icon name="chevron_right" /></button>
+        {pager && <button className="icon-btn" disabled={!pager.prev} onClick={pager.prev} aria-label="Previous page"><Icon name="chevron_left" /></button>}
+        <button className="section" disabled={!contents?.entries.length} onClick={() => setDrawerOpen(true)}><Icon name="toc" /><span>{section ?? 'Contents'}</span></button>
+        {pager && <button className="icon-btn" disabled={!pager.next} onClick={pager.next} aria-label="Next page"><Icon name="chevron_right" /></button>}
       </nav>
     )}
     {drawerOpen && contents && (

@@ -1,7 +1,6 @@
 import { type GuidePage, findPage, joinPages, localizeImages, pageAnchor } from '@guide-shelf/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { wrap } from './FindBar';
-import { Choice } from './ui';
 import { type Chrome, ReaderBar } from './ReaderBar';
 import { scrubbing } from './ScrubBar';
 import { HtmlFrame, findAnchor, fracInFrame, scrollToFrac, scrollToInFrame, stickyOffset } from './HtmlFrame';
@@ -187,10 +186,8 @@ export function PagedReader({ pages, local, css, fontSize, mode, setMode, initia
             entries,
             current: pageOfEntry.indexOf(mode === 'scroll' ? current : page ?? -2),
             onPick: (k) => go(pageOfEntry[k]!),
-            extra: (
-              <Choice label="Page mode" cols={2} value={mode} onChange={switchMode} options={[{ id: 'contents', label: 'Pages' }, { id: 'scroll', label: 'Scroll' }]} />
-            ),
           },
+          pageMode: { value: mode, set: switchMode },
         }}
       />
       {mode === 'scroll' && <HtmlFrame html={joined} css={css} fontSize={fontSize} onLink={onLink} frameRef={frame} />}

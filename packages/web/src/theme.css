@@ -38,6 +38,7 @@
   --panel-w: 312px;
   --bar-h: 56px;
   --float: 8px; /* reader chrome's inset from the screen edge */
+  --dock-w: min(640px, 100vw - 2 * var(--float)); /* reader bottom bar and the contents drawer above it */
 
   --font-ui: system-ui, "Roboto Flex", Roboto, sans-serif;
   --font-mono: ui-monospace, "Roboto Mono", "Droid Sans Mono", Menlo, Consolas, monospace;

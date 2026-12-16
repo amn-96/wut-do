@@ -42,7 +42,7 @@ export function Choice<T extends string>({ value, options, onChange, label, cols
   );
 }
 
-const OptionBody = ({ o }: { o: Option<string> }) => <>{o.swatch && <i className="swatch" style={{ background: o.swatch }} />}{o.icon && <Icon name={o.icon} />}<span>{o.label}</span></>;
+const OptionBody = ({ o }: { o: Option<string> }) => <>{o.swatch && <i className="swatch" style={{ background: o.swatch }} />}{o.icon && <Icon name={o.icon} />}<span className="opt-label">{o.label}</span></>;
 
 /**
  * M3 exposed dropdown: a field showing the choice, opening a menu of options below it (above when the screen ends first).
@@ -52,7 +52,7 @@ export function Select<T extends string>({ value, options, onChange, label }: { 
   const field = useRef<HTMLButtonElement>(null);
   const [at, setAt] = useState<DOMRect | null>(null);
   const current = options.find((o) => o.id === value);
-  const below = at ? innerHeight - at.bottom > at.top : true;
+  const below = at ? innerHeight - at.bottom >= 200 || innerHeight - at.bottom > at.top : true;
   const menuStyle = at && { left: at.left, width: at.width, ...(below ? { top: at.bottom + 4, maxHeight: innerHeight - at.bottom - 12 } : { bottom: innerHeight - at.top + 4, maxHeight: at.top - 12 }) };
   return (
     <>

@@ -1,10 +1,11 @@
 import type { Bookmark, ViewDoc } from '@guide-shelf/core';
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { Icon } from './Icon';
-import { type ContentsEntry, ContentsList } from './Sheet';
+import type { PageMode } from './PagedReader';
+import type { ContentsEntry } from './Sheet';
 import type { Position } from './position';
 import { FONT_MAX, FONT_MIN, type Settings } from './settings';
-import { Choice, Field, READER_BGS, Toggle } from './ui';
+import { Choice, Field, READER_BGS, Select, Switch } from './ui';
 
 /** What the reader owns: settings it can change and the bookmarks of the open guide. */
 export interface PanelProps {
@@ -17,22 +18,23 @@ export interface PanelProps {
   onJump: (pos: Position) => void;
 }
 
-/** What only the inner reader knows: its contents list and (text guides) the rewrap toggle. */
+/** What only the inner reader knows: its contents list (shown from the bottom bar), the rewrap toggle (text) and page mode (multi-page). */
 export interface PanelExtras {
-  contents?: { entries: ContentsEntry[]; current: number; onPick: (i: number) => void; extra?: ReactNode };
+  contents?: { entries: ContentsEntry[]; current: number; onPick: (i: number) => void };
   rewrap?: { on: boolean; toggle: () => void };
+  pageMode?: { value: PageMode; set: (m: PageMode) => void };
 }
 
-const TABS = [{ id: 'display', label: 'Display', icon: 'tune' }, { id: 'contents', label: 'Contents', icon: 'toc' }, { id: 'bookmarks', label: 'Bookmarks', icon: 'bookmarks' }] as const;
+const TABS = [{ id: 'display', label: 'Display', icon: 'tune' }, { id: 'bookmarks', label: 'Bookmarks', icon: 'bookmarks' }] as const;
 
 /**
- * Side options panel: display options, contents, bookmarks. Mounted on the left or right edge and overlays the text
+ * Side options panel: display options and bookmarks. Mounted on the left or right edge and overlays the text
  * (ReaderBar decides when it is `shown`).
  */
-export function ReaderPanel({ panel, contents, rewrap, shown, onClose }: PanelExtras & { panel: PanelProps; shown: boolean; onClose: () => void }) {
+export function ReaderPanel({ panel, rewrap, pageMode, shown, onClose }: PanelExtras & { panel: PanelProps; shown: boolean; onClose: () => void }) {
   const { kind, settings, set, bookmarks } = panel;
   const [tab, setTab] = useState<(typeof TABS)[number]['id']>('display');
-  const tabs = TABS.filter((t) => (t.id === 'contents' ? !!contents?.entries.length : t.id === 'bookmarks' ? kind !== 'image' : true));
+  const tabs = TABS.filter((t) => t.id !== 'bookmarks' || kind !== 'image');
   const active = tabs.some((t) => t.id === tab) ? tab : 'display';
   const font = (size: number) => set({ fontSize: Math.min(FONT_MAX, Math.max(FONT_MIN, size)) });
 
@@ -50,30 +52,29 @@ export function ReaderPanel({ panel, contents, rewrap, shown, onClose }: PanelEx
       <div className="panel-body">
         {active === 'display' && (
           <>
-            <Field label="Background"><Choice label="Background" value={settings.readerTheme} onChange={(readerTheme) => set({ readerTheme })} options={[...READER_BGS]} /></Field>
-            {kind !== 'image' && (
-              <Field label="Text size">
-                <div className="stepper">
-                  <button className="step" onClick={() => font(settings.fontSize - 1)} disabled={settings.fontSize <= FONT_MIN} aria-label="Smaller text">A</button>
-                  <span className="value">{settings.fontSize}<small>px</small></span>
-                  <button className="step big" onClick={() => font(settings.fontSize + 1)} disabled={settings.fontSize >= FONT_MAX} aria-label="Larger text">A</button>
-                </div>
-              </Field>
-            )}
             <Field label="Brightness">
               <div className="slider-row">
-                <Icon name="brightness_low" />
-                <input type="range" min={0.02} max={1} step={0.01} value={settings.brightness ?? 1} onChange={(e) => set({ brightness: Number(e.target.value) })} aria-label="Brightness" />
+                <div className="bright">
+                  <input type="range" min={0.02} max={1} step={0.01} value={settings.brightness ?? 1} onChange={(e) => set({ brightness: Number(e.target.value) })} aria-label="Brightness" />
+                  <Icon name="brightness_low" />
+                </div>
                 <button className={`chip-btn${settings.brightness === null ? ' on' : ''}`} aria-pressed={settings.brightness === null} onClick={() => set({ brightness: null })}>{settings.brightness === null ? 'System' : `${Math.round(settings.brightness * 100)}%`}</button>
               </div>
             </Field>
-            {rewrap && <Toggle label="Rewrap text" checked={rewrap.on} onChange={rewrap.toggle} />}
-          </>
-        )}
-        {active === 'contents' && contents && (
-          <>
-            {contents.extra}
-            <ContentsList entries={contents.entries} current={contents.current} onPick={(i) => { contents.onPick(i); onClose(); }} />
+            <Field label="Background"><Select label="Background" value={settings.readerTheme} onChange={(readerTheme) => set({ readerTheme })} options={[...READER_BGS]} /></Field>
+            {kind !== 'image' && (
+              <div className="pair">
+                <Field label="Text size">
+                  <div className="stepper">
+                    <button className="step" onClick={() => font(settings.fontSize - 1)} disabled={settings.fontSize <= FONT_MIN} aria-label="Smaller text">A</button>
+                    <span className="value">{settings.fontSize}<small>px</small></span>
+                    <button className="step big" onClick={() => font(settings.fontSize + 1)} disabled={settings.fontSize >= FONT_MAX} aria-label="Larger text">A</button>
+                  </div>
+                </Field>
+                {rewrap && <Field label="Rewrap"><div className="switch-cell"><Switch label="Rewrap text" checked={rewrap.on} onChange={rewrap.toggle} /></div></Field>}
+              </div>
+            )}
+            {pageMode && <Field label="Page mode"><Choice label="Page mode" cols={2} value={pageMode.value} onChange={pageMode.set} options={[{ id: 'contents', label: 'Pages' }, { id: 'scroll', label: 'Scroll' }]} /></Field>}
           </>
         )}
         {active === 'bookmarks' && (
