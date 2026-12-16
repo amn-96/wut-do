@@ -25,7 +25,7 @@ export function useStretch(ref: RefObject<HTMLElement | null>, on: boolean) {
     let distance = 0; // EdgeEffect.mDistance: 0..1 of the viewport height
     let velocity = 0; // px/s
     let edge: 'top' | 'bottom' = 'top';
-    let touching = false, releasedAt = 0, anchorY = 0, frame = 0, lastT = 0;
+    let touching = false, releasedAt = 0, frame = 0, lastT = 0;
     let lastScrollY = window.scrollY, lastScrollT = 0, scrollV = 0;
     const atEnd = (e: typeof edge) => (e === 'top' ? window.scrollY <= 0 : window.scrollY >= document.documentElement.scrollHeight - innerHeight - 1);
 
@@ -62,28 +62,32 @@ export function useStretch(ref: RefObject<HTMLElement | null>, on: boolean) {
     const animate = () => { if (!frame) { lastT = performance.now(); frame = requestAnimationFrame(step); } };
     const stop = () => { cancelAnimationFrame(frame); frame = 0; };
 
+    // Once a drag stretches, native scrolling in the same gesture would move the page while the stretch unwinds: two motion sources.
+    // The page is locked and this drag scrolls it from JS instead, unwinding the stretch first like EdgeEffect.
+    const root = document.documentElement;
+    let locked = false, lastY = 0;
+    const lock = (on: boolean) => { locked = on; root.style.overflow = on ? 'hidden' : ''; };
     const start = (e: TouchEvent) => {
       touching = true;
       stop();
       velocity = 0;
-      // Catch a stretch still in motion where it is (EdgeEffect.onPull restores mPullDistance from mDistance).
-      anchorY = e.touches[0]!.clientY - (edge === 'top' ? 1 : -1) * distance * innerHeight;
+      lastY = e.touches[0]!.clientY;
+      lock(distance > 0); // a stretch still in motion is caught where it is
     };
     const move = (e: TouchEvent) => {
-      const y = e.touches[0]!.clientY;
-      const pull = y - anchorY;
-      if (distance === 0) {
-        const want = pull > 0 ? 'top' : 'bottom';
-        if (motionOff() || pull === 0 || !atEnd(want)) { anchorY = y; return; }
-        edge = want;
-      }
-      distance = Math.min(1, Math.max(0, (edge === 'top' ? pull : -pull) / innerHeight));
-      if (distance === 0) anchorY = y;
+      const y = e.touches[0]!.clientY, dy = y - lastY;
+      lastY = y;
+      if (motionOff() || dy === 0) return;
+      const want = dy > 0 ? 'top' : 'bottom';
+      if (distance === 0 && !atEnd(want)) { if (locked) window.scrollTo(0, window.scrollY - dy); return; }
+      if (distance === 0) { edge = want; lock(true); }
+      distance = Math.min(1, Math.max(0, distance + ((edge === 'top' ? dy : -dy)) / innerHeight));
       paint();
     };
     const end = () => {
       touching = false;
       releasedAt = performance.now();
+      lock(false);
       if (distance > 0) animate();
     };
     // A fling that runs into an end: EdgeEffect.onAbsorb starts the spring from the fling's velocity.
@@ -107,6 +111,6 @@ export function useStretch(ref: RefObject<HTMLElement | null>, on: boolean) {
     const listeners = { touchstart: start, touchmove: move, touchend: end, touchcancel: end, scroll } as const;
     const entries = Object.entries(listeners) as Array<[string, EventListener]>;
     entries.forEach(([type, fn]) => window.addEventListener(type, fn, { passive: true }));
-    return () => { stop(); grid.style.willChange = ''; entries.forEach(([type, fn]) => window.removeEventListener(type, fn)); };
+    return () => { stop(); lock(false); grid.style.willChange = ''; entries.forEach(([type, fn]) => window.removeEventListener(type, fn)); };
   }, [ref, on]);
 }
