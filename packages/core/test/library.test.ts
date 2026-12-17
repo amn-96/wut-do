@@ -103,6 +103,24 @@ describe('backup', () => {
     expect(one.bookmarks.map((x) => x.label).sort()).toEqual(['Castle', 'Local']);
   });
 
+  it('keeps AI summaries with the guide: newest first, regenerating replaces, removing deletes, backups carry and union them', async () => {
+    const a = await seeded();
+    const sum = (id: string, createdAt: number, reply = '{}') => ({ id, title: 'Chapter 2', reply, linked: ['Bow'], pos: { line: 3 }, createdAt });
+    await a.svc.saveSummary('neoseeker:1', sum('x', 1));
+    await a.svc.saveSummary('neoseeker:1', sum('y', 2));
+    await a.svc.saveSummary('neoseeker:1', sum('x', 1, 'again'));
+    expect((await a.svc.summaries('neoseeker:1')).map((x) => [x.id, x.reply])).toEqual([['y', '{}'], ['x', 'again']]);
+
+    const b = newService(5000);
+    await b.svc.getGuide(ref('1', 'ct', 'Chrono Trigger'));
+    await b.svc.saveSummary('neoseeker:1', sum('z', 3));
+    await b.svc.importBackup(parseBackup(serializeBackup(await a.svc.exportGames())));
+    expect((await b.svc.summaries('neoseeker:1')).map((x) => x.id)).toEqual(['z', 'y', 'x']);
+
+    await b.svc.removeSummary('neoseeker:1', 'y');
+    expect((await b.svc.summaries('neoseeker:1')).map((x) => x.id)).toEqual(['z', 'x']);
+  });
+
   it('mergeGame fills blanks from the import but keeps local title and art', () => {
     const base = { sources: [], meta: {}, guides: [], pinned: false, finished: false };
     const merged = mergeGame({ ...base, key: 'k', title: 'Mine' }, { ...base, key: 'k', title: 'Theirs', platform: 'SNES', art: { url: 'u' } });

@@ -22,8 +22,21 @@ export interface SavedGuide {
   /** Text guides: rewrap instead of as authored. */
   reflow?: boolean;
   bookmarks: Bookmark[];
+  summaries?: SavedSummary[];
   /** Image URLs the last download could not save; `ContentService.retryImages` refetches just these. */
   failedImages?: string[];
+}
+
+/** A saved AI summary of one part of a guide. `reply` is the model's answer as received; `linked` are its key items that appear word for word in the section, so the reader can link them to the guide. */
+export interface SavedSummary {
+  id: string;
+  /** The section it was for (a contents entry or page title), or the guide's title when it has none. */
+  title: string;
+  reply: string;
+  linked: string[];
+  /** Where the reader was, so the summary can be regenerated for the same spot. */
+  pos: ReadingPosition;
+  createdAt: number;
 }
 
 export interface GameSource { provider: ProviderId; gameId: string }

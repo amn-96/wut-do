@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { READING_MARKER, htmlToText, parseSummary, sectionAt, summaryMessages, toViewDoc } from '../src';
+import { READING_MARKER, htmlToText, linkableItems, parseSummary, sectionAt, summaryMessages, toViewDoc } from '../src';
 
 const textDoc = (lines: string[], toc: Array<{ title: string; line: number | null }>) => ({ ...toViewDoc({ kind: 'txt', text: lines.join('\n') }), toc: toc.map((e) => ({ ...e, level: 1 as const })) });
 const lines = Array.from({ length: 30 }, (_, i) => `line ${i}`);
@@ -64,5 +64,12 @@ describe('parseSummary', () => {
     expect(parseSummary(JSON.stringify(ok))).toEqual(ok);
     expect(parseSummary('1. Go left')).toBeUndefined();
     expect(parseSummary('{"steps":[]}')).toBeUndefined();
+  });
+});
+
+describe('linkableItems', () => {
+  it('keeps the key items that occur in the section, ignoring case', () => {
+    const summary = { key_items: [{ item: 'Big Key', location: '' }, { item: 'Hookshot', location: '' }, { item: 'Pendant of Courage', location: '' }], summary: '', steps: [] };
+    expect(linkableItems(summary, 'Grab the big key, then the Pendant of Courage.')).toEqual(['Big Key', 'Pendant of Courage']);
   });
 });

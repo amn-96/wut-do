@@ -105,3 +105,9 @@ export function summaryMessages(prompt: string, gameTitle: string, section: Guid
     { role: 'user', content: `Guide for ${gameTitle}${where}. ${note}\n\n${section.text}` },
   ];
 }
+
+/** The key items of a summary that occur, ignoring case, in the section it was made from: the ones a reader can find in the guide. */
+export function linkableItems(summary: GuideSummary, sectionText: string): string[] {
+  const haystack = sectionText.toLowerCase();
+  return summary.key_items.map((k) => k.item).filter((name) => name.trim() && haystack.includes(name.toLowerCase()));
+}

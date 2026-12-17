@@ -2,7 +2,7 @@ import type { ByteHttpClient, FetchGuideOptions, Game, GuideContent, GuideProvid
 import { ProviderError } from '../types';
 import { type AssetLimits, DEFAULT_ASSET_LIMITS, fetchAssets, imageUrls, sizeImages } from './assets';
 import { type Backup, mergeGame } from './backup';
-import { type Bookmark, type GameRecord, type GameStore, type LibraryGame, MemoryGameStore, type ReadingPosition, type SavedGuide, gameKey, groupLibrary, newGame } from './game';
+import { type Bookmark, type GameRecord, type GameStore, type LibraryGame, MemoryGameStore, type ReadingPosition, type SavedGuide, type SavedSummary, gameKey, groupLibrary, newGame } from './game';
 import { type GuideStore, MemoryGuideStore } from './store';
 import { type ViewDoc, toViewDoc } from './view';
 
@@ -301,6 +301,13 @@ export class ContentService {
     return bm;
   }
   removeBookmark(key: string, id: string): Promise<void> { return this.updateGuide(key, (g) => { g.bookmarks = g.bookmarks.filter((b) => b.id !== id); }); }
+
+  async summaries(key: string): Promise<SavedSummary[]> { return [...((await this.savedGuide(key))?.summaries ?? [])].sort((a, b) => b.createdAt - a.createdAt); }
+  /** Adds the summary, or replaces the one with the same id (a regenerated one). */
+  saveSummary(key: string, summary: SavedSummary): Promise<void> {
+    return this.updateGuide(key, (g) => { g.summaries = [...(g.summaries ?? []).filter((s) => s.id !== summary.id), summary]; });
+  }
+  removeSummary(key: string, id: string): Promise<void> { return this.updateGuide(key, (g) => { g.summaries = (g.summaries ?? []).filter((s) => s.id !== id); }); }
 
   // ---- backup ----
   /** The given games (all when omitted) with their guide bodies. Settings and credentials are not included. */

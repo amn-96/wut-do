@@ -29,13 +29,13 @@ export function parseBackup(text: string): Backup {
   return backup;
 }
 
-const unionBookmarks = (a: Bookmark[], b: Bookmark[]) => [...new Map([...a, ...b].map((x) => [x.id, x])).values()];
+const unionById = <T extends { id: string }>(a: T[], b: T[]) => [...new Map([...a, ...b].map((x) => [x.id, x])).values()];
 
-/** Same guide on both sides: newest download wins the copy, most recently read wins the reading state, bookmarks are unioned. */
+/** Same guide on both sides: newest download wins the copy, most recently read wins the reading state, bookmarks and summaries are unioned. */
 function mergeGuide(mine: SavedGuide, theirs: SavedGuide): SavedGuide {
   const copy = theirs.savedAt > mine.savedAt ? theirs : mine;
   const read = (theirs.lastReadAt ?? 0) > (mine.lastReadAt ?? 0) ? theirs : mine;
-  return { ...copy, lastReadAt: read.lastReadAt, position: read.position, reflow: read.reflow, bookmarks: unionBookmarks(mine.bookmarks, theirs.bookmarks) };
+  return { ...copy, lastReadAt: read.lastReadAt, position: read.position, reflow: read.reflow, bookmarks: unionById(mine.bookmarks, theirs.bookmarks), summaries: unionById(mine.summaries ?? [], theirs.summaries ?? []) };
 }
 
 /**
