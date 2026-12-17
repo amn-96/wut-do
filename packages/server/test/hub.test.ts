@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -28,6 +28,15 @@ describe('config', () => {
   it('refuses to start without keys or with a short one', () => {
     expect(() => loadConfig({})).toThrow(/No API keys/);
     expect(() => loadConfig({ API_KEYS: 'short' })).toThrow(/shorter than 43/);
+  });
+
+  it('creates a key file on first start and reuses it afterwards', () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'hub-')), 'secrets', 'api_keys.txt');
+    const first = loadConfig({ API_KEYS_FILE: file }).apiKeys;
+    expect(first).toHaveLength(1);
+    expect(readFileSync(file, 'utf8').trim()).toBe(first[0]);
+    expect(statSync(file).mode & 0o777).toBe(0o600);
+    expect(loadConfig({ API_KEYS_FILE: file }).apiKeys).toEqual(first);
   });
 });
 

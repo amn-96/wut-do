@@ -1,5 +1,6 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { BROWSER_HOSTS } from '@wutdo/core';
 
 /** Minimum length of a key: 32 random bytes as base64url. */
@@ -8,7 +9,16 @@ export const KEY_MIN_LENGTH = 43;
 const list = (value: string | undefined, fallback = '') => (value ?? fallback).split(',').map((entry) => entry.trim()).filter(Boolean);
 const int = (value: string | undefined, fallback: number) => (value ? Number(value) : fallback);
 
+/** First start: a missing key file is created with one new admin key, printed once, so setup needs no separate keygen step. */
+function createKeyFile(path: string) {
+  const key = randomBytes(32).toString('base64url');
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `${key}\n`, { mode: 0o600 });
+  console.log(`No API key found. Created an admin key in ${path}:\n${key}`);
+}
+
 function loadKeys(env: NodeJS.ProcessEnv): string[] {
+  if (env.API_KEYS_FILE && !env.API_KEYS && !existsSync(env.API_KEYS_FILE)) createKeyFile(env.API_KEYS_FILE);
   const fromFile = env.API_KEYS_FILE ? readFileSync(env.API_KEYS_FILE, 'utf8').split('\n').filter((line) => line.trim() && !line.startsWith('#')) : [];
   const keys = [...list(env.API_KEYS), ...fromFile.map((line) => line.trim())];
   if (!keys.length) throw new Error('No API keys: set API_KEYS or API_KEYS_FILE (generate one with `keygen`)');
