@@ -30,6 +30,8 @@ Update this file when an item is done or the order changes.
   (native plugin, window attribute only). OLED protection: reader chrome idle-hides, home header/FAB and a pinned panel drift, idle dim with
   a setting. Server URL field no longer capitalizes or autocorrects and lowercases the scheme.
 
+- Local AI summary (2026-12-16): sparkle button in the reader bar summarizes the contents entry / page you are in (text only, trimmed around your spot to `aiMaxChars`) against an editable prompt (Settings > sparkle icon). OpenAI-compatible endpoint set under Connections > Local AI (URL, key, model all required). Deferred: images (#37), asking questions (needs RAG over chunked guides).
+
 - Connections (Settings > server icon) is its own page: guide hub card and RomM card (URL, API key, Pair device, Test).
 
 ## Device testing (2026-12-14, Retroid Pocket Duo, web UI in Chrome over LAN)
