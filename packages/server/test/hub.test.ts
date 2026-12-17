@@ -238,7 +238,7 @@ describe('cors', () => {
 describe('archives', () => {
   const ref = { provider: 'gamefaqs', id: '55027', gameId: 'snes/563538', gameTitle: 'Chrono Trigger', title: 'Guide', format: 'txt', url: 'https://gamefaqs.gamespot.com/x' };
   const gz = Buffer.concat([Buffer.from([0x1f, 0x8b]), Buffer.from('0123456789')]);
-  const put = (ask: ReturnType<typeof hub>['ask'], body: Buffer = gz) => ask('/archives', KEY_B, { method: 'PUT', body, headers: { 'x-archive-ref': JSON.stringify(ref) } });
+  const put = (ask: ReturnType<typeof hub>['ask'], body: Buffer = gz) => ask('/archives', KEY_B, { method: 'PUT', body, headers: { 'x-archive-ref': encodeURIComponent(JSON.stringify(ref)) } });
 
   it('stores an upload, lists it and serves it back in chunks', async () => {
     const { ask } = hub();

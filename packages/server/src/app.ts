@@ -103,10 +103,10 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
     if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end <= start || end > info.bytes) return c.json({ error: 'bad range' }, 400);
     return new Response(new Uint8Array(await archives.chunk(info.key, start, end)), { headers: { 'content-type': 'application/octet-stream' } });
   });
-  /** PUT /archives  Body: the gzip; header `x-archive-ref`: the guide's GuideRef as JSON. Replaces an earlier upload of the same guide. */
+  /** PUT /archives  Body: the gzip; header `x-archive-ref`: the guide's GuideRef as URI-encoded JSON. Replaces an earlier upload of the same guide. */
   api.put('/archives', async (c) => {
     let ref: GuideRef;
-    try { ref = JSON.parse(c.req.header('x-archive-ref') ?? ''); } catch { return c.json({ error: 'x-archive-ref must be the guide ref as JSON' }, 400); }
+    try { ref = JSON.parse(decodeURIComponent(c.req.header('x-archive-ref') ?? '')); } catch { return c.json({ error: 'x-archive-ref must be the guide ref as JSON' }, 400); }
     if (typeof ref?.provider !== 'string' || typeof ref?.id !== 'string') return c.json({ error: 'x-archive-ref needs provider and id' }, 400);
     const info = await archives.put(ref, Buffer.from(await c.req.arrayBuffer()));
     if (!info) return c.json({ error: 'body is not gzip' }, 400);

@@ -17,6 +17,7 @@ export * from './content/service';
 export * from './content/assets';
 export * from './content/game';
 export * from './content/backup';
+export * from './content/archive';
 export * from './content/view';
 
 import type { GuideProvider, HttpClient } from './types';

@@ -20,10 +20,13 @@ const toBase64 = (b: Uint8Array) => {
 };
 
 /** JSON with binary (guide images, art) embedded as base64. */
-export const serializeBackup = (backup: Backup) => JSON.stringify(backup, (_k, v) => (v instanceof Uint8Array ? { [B64]: toBase64(v) } : v));
+export const toBinaryJson = (value: unknown) => JSON.stringify(value, (_k, v) => (v instanceof Uint8Array ? { [B64]: toBase64(v) } : v));
+export const fromBinaryJson = (text: string) => JSON.parse(text, (_k, v) => (v && typeof v === 'object' && B64 in v ? Uint8Array.from(atob(v[B64]), (c) => c.charCodeAt(0)) : v));
+
+export const serializeBackup = (backup: Backup) => toBinaryJson(backup);
 
 export function parseBackup(text: string): Backup {
-  const backup = JSON.parse(text, (_k, v) => (v && typeof v === 'object' && B64 in v ? Uint8Array.from(atob(v[B64]), (c) => c.charCodeAt(0)) : v));
+  const backup = fromBinaryJson(text);
   // Files exported before the rename say 'guide-shelf-backup'.
   if (!['wutdo-backup', 'game-guide-duo-backup', 'guide-shelf-backup'].includes(backup?.format) || backup.version !== 1) throw new Error('Not a WutDo backup file');
   return backup;

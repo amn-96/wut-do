@@ -1,5 +1,7 @@
 import type { ByteHttpClient, FetchGuideOptions, Game, GuideContent, GuideProvider, GuideRef, HttpClient, ProviderId, SavedAsset } from '../types';
 import { ProviderError } from '../types';
+import { type HubArchiveSource, HubError } from '../hub';
+import { packArchive, unpackArchive } from './archive';
 import { type AssetLimits, DEFAULT_ASSET_LIMITS, fetchAssets, imageUrls, sizeImages } from './assets';
 import { type Backup, mergeGame } from './backup';
 import { type Bookmark, type GameRecord, type GameStore, type LibraryGame, MemoryGameStore, type ReadingPosition, type SavedGuide, type SavedSummary, gameKey, groupLibrary, newGame } from './game';
@@ -12,9 +14,16 @@ const byteLength = (c: GuideContent) =>
   (c.kind === 'txt' ? c.text.length : c.kind === 'html' ? c.html.length : c.kind === 'pages' ? c.pages.reduce((n, p) => n + p.html.length, 0) : 0) +
   Object.values(c.assets ?? {}).reduce((n, a) => n + a.bytes.length, 0);
 
+/** Pages and images come from scraping; the `hub-` phases from a hub archive (`done`/`total` are bytes while downloading, compressed bytes while unpacking). */
+export type DownloadPhase = 'pages' | 'images' | 'hub-found' | 'hub-download' | 'hub-unpack';
+type GuideOptions = { refresh?: boolean; signal?: AbortSignal; onProgress?: (done: number, total: number, phase?: DownloadPhase) => void };
+
+/** The user said no to downloading on-device after the hub could not be reached: ends the download without a failure to show. */
+class HubDeclined extends Error {}
+
 /** The download queue as the UI sees it. A new object each time it changes. */
 export interface DownloadState {
-  current?: { ref: GuideRef; done: number; total: number; phase?: 'pages' | 'images' };
+  current?: { ref: GuideRef; done: number; total: number; phase?: DownloadPhase };
   queued: GuideRef[];
   /** Downloads that failed since last retried; `enqueue` the ref again to retry. */
   failed: Array<{ ref: GuideRef; error: string; refresh?: boolean }>;
@@ -31,6 +40,12 @@ export interface ContentServiceOptions {
   games?: GameStore;
   /** Preferred cover art (RomM): finds an image URL for the game, fetched with its own `http` (never the hub); tried before scraping and replaces scraped art. */
   coverArt?: CoverArtSource;
+  /** The hub's guide archives. When set, a download first looks for the guide there (not on `refresh`). */
+  hub?: HubArchiveSource;
+  /** Asked when the hub cannot be reached during a download: true scrapes on-device instead, false ends the download. */
+  confirmHubFallback?: (reason: string) => Promise<boolean>;
+  /** How long "Found on Hub" stays up before the download starts, so it can be read. */
+  hubFoundHoldMs?: number;
 }
 
 export interface CoverArtSource {
@@ -56,6 +71,10 @@ export class ContentService {
   private artTail: Promise<unknown> = Promise.resolve();
   private artDone = new Set<string>();
   private coverArt?: CoverArtSource;
+  private hub?: HubArchiveSource;
+  private confirmHubFallback?: (reason: string) => Promise<boolean>;
+  private hubFoundHoldMs: number;
+  private hubArt = new Map<string, Promise<SavedAsset | undefined>>();
   private downloadTail: Promise<unknown> = Promise.resolve();
   private downloadJobs = new Map<string, { done: Promise<void>; abort: AbortController }>();
   private downloadState: DownloadState = { queued: [], failed: [] };
@@ -68,6 +87,9 @@ export class ContentService {
     this.limits = { ...DEFAULT_ASSET_LIMITS, ...opts.assetLimits };
     this.gameStore = opts.games ?? new MemoryGameStore();
     this.coverArt = opts.coverArt;
+    this.hub = opts.hub;
+    this.confirmHubFallback = opts.confirmHubFallback;
+    this.hubFoundHoldMs = opts.hubFoundHoldMs ?? 400;
   }
 
   sources(): Array<{ id: ProviderId; name: string }> {
@@ -98,7 +120,7 @@ export class ContentService {
    * Returns the saved copy when there is one; otherwise fetches, saves, and returns it. `refresh` forces a re-fetch (re-download):
    * the saved copy is only replaced once the new one, images included, has fully arrived, so a failed re-download keeps it.
    */
-  async getGuide(ref: GuideRef, opts: { refresh?: boolean } & FetchGuideOptions = {}): Promise<GuideContent> {
+  async getGuide(ref: GuideRef, opts: GuideOptions = {}): Promise<GuideContent> {
     const key = guideKey(ref);
     if (!opts.refresh) {
       const hit = await this.store.get(key);
@@ -146,7 +168,7 @@ export class ContentService {
 
   private async runDownload(ref: GuideRef, key: string, opts: { refresh?: boolean }, signal: AbortSignal): Promise<void> {
     if (signal.aborted) return;
-    const progress = (done: number, total: number, phase?: 'pages' | 'images') => {
+    const progress = (done: number, total: number, phase?: DownloadPhase) => {
       signal.throwIfAborted();
       this.setDownloads({ current: { ref, done, total, phase } });
     };
@@ -156,7 +178,7 @@ export class ContentService {
     try {
       await this.getGuide(ref, { refresh: opts.refresh, onProgress: progress, signal });
     } catch (e) {
-      error = String((e as Error).message ?? e);
+      if (!(e instanceof HubDeclined)) error = String((e as Error).message ?? e);
     }
     if (signal.aborted) return;
     this.downloadJobs.delete(key);
@@ -175,23 +197,25 @@ export class ContentService {
   }
 
   /** The guide as a reader shows it: saved or freshly downloaded content, adjusted by its provider's `view` hook. */
-  async view(ref: GuideRef, opts: { refresh?: boolean } & FetchGuideOptions = {}): Promise<ViewDoc> {
+  async view(ref: GuideRef, opts: GuideOptions = {}): Promise<ViewDoc> {
     const doc = toViewDoc(await this.getGuide(ref, opts));
     return this.provider(ref.provider).view?.(doc) ?? doc;
   }
 
-  private async download(ref: GuideRef, key: string, opts: { refresh?: boolean } & FetchGuideOptions): Promise<GuideContent> {
+  private async download(ref: GuideRef, key: string, opts: GuideOptions): Promise<GuideContent> {
     const http = this.http;
     // Downloads run one at a time (the queue), so the flag only covers this guide's requests plus any search made meanwhile.
     if (http && opts.refresh) http.fresh = true;
-    let content: GuideContent;
+    let content = opts.refresh ? undefined : await this.fromHub(key, opts);
     let failedImages: string[] = [];
     try {
-      content = await this.provider(ref.provider).fetchGuide(ref, { onProgress: opts.onProgress });
-      const urls = imageUrls(content);
-      if (urls.length && http?.getBytes) {
-        ({ assets: content.assets, failed: failedImages } = await fetchAssets({ getBytes: (u) => http.getBytes!(u) }, urls, this.limits, (d, t) => opts.onProgress?.(d, t, 'images')));
-        sizeImages(content);
+      if (!content) {
+        content = await this.provider(ref.provider).fetchGuide(ref, { onProgress: opts.onProgress });
+        const urls = imageUrls(content);
+        if (urls.length && http?.getBytes) {
+          ({ assets: content.assets, failed: failedImages } = await fetchAssets({ getBytes: (u) => http.getBytes!(u) }, urls, this.limits, (d, t) => opts.onProgress?.(d, t, 'images')));
+          sizeImages(content);
+        }
       }
     } finally {
       if (http) http.fresh = false;
@@ -204,6 +228,52 @@ export class ContentService {
     }, ref);
     void this.ensureArt(gameKey(ref));
     return content;
+  }
+
+  /** The guide from the hub's archive: undefined when there is no hub or it has none (scrape instead). An unreachable hub asks `confirmHubFallback`. */
+  private async fromHub(key: string, opts: GuideOptions): Promise<GuideContent | undefined> {
+    if (!this.hub) return undefined;
+    let info;
+    try {
+      info = await this.hub.info(key);
+    } catch (e) {
+      if (!(e instanceof HubError)) throw e;
+      if (await this.confirmHubFallback?.(e.message)) return undefined;
+      throw new HubDeclined();
+    }
+    if (!info) return undefined;
+    opts.onProgress?.(0, 0, 'hub-found');
+    await new Promise((resolve) => setTimeout(resolve, this.hubFoundHoldMs));
+    opts.signal?.throwIfAborted();
+    const gz = await this.hub.download(info, (done, total) => { opts.signal?.throwIfAborted(); opts.onProgress?.(done, total, 'hub-download'); });
+    return (await unpackArchive(gz, (done, total) => opts.onProgress?.(done, total, 'hub-unpack'))).content;
+  }
+
+  /** Sends a saved guide, images included, to the hub so other devices get it from there. */
+  async uploadToHub(key: string): Promise<void> {
+    const saved = (await this.savedGuide(key))!;
+    await this.hub!.upload(saved.ref, await packArchive(saved.ref, (await this.store.get(key))!));
+  }
+
+  /** Hub archives this device has not saved. Throws `HubError` with the reason when the hub cannot be reached. */
+  async hubGuides(): Promise<GuideRef[]> {
+    const saved = new Set((await this.library()).map((g) => g.key));
+    return (await this.hub!.list()).filter((info) => !saved.has(info.key)).map((info) => info.ref);
+  }
+
+  /** RomM cover for a game that is not saved here (a hub guide). Kept for the session, not saved. */
+  hubCover(ref: GuideRef): Promise<SavedAsset | undefined> {
+    const key = gameKey(ref);
+    if (!this.hubArt.has(key)) {
+      const art = this.coverArt;
+      this.hubArt.set(key, !art ? Promise.resolve(undefined) : (async () => {
+        const url = await art.find(newGame(ref));
+        const res = url ? await art.http.getBytes(url) : undefined;
+        const type = res?.type.split(';')[0]!.trim().toLowerCase();
+        return res && res.status < 400 && type!.startsWith('image/') ? { type: type!, bytes: res.bytes } : undefined;
+      })().catch(() => undefined));
+    }
+    return this.hubArt.get(key)!;
   }
 
   /** Refetches only the images a saved guide failed to save, then updates its record. Resolves to how many are still missing. */
