@@ -1,6 +1,6 @@
 import type { SavedAsset } from '@game-guide-duo/core';
 
-const THUMB_HEIGHT_PX = 240; // a tile's art box is 106 CSS px high, 212 device px on the Duo
+const THUMB_HEIGHT_PX = 360; // a tile's 2:3 art box is about 168 CSS px high, 336 device px on the Duo
 
 export async function makeThumb({ type, bytes }: SavedAsset): Promise<SavedAsset> {
   const bitmap = await createImageBitmap(new Blob([bytes as BlobPart], { type }), { resizeHeight: THUMB_HEIGHT_PX });
