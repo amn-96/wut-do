@@ -3,14 +3,15 @@ import { useEffect, useState } from 'react';
 import { Icon } from './Icon';
 import { Choice, Empty, Notice, progressLabel, useDownloads, useGuard } from './ui';
 
-interface Props { service: ContentService; onOpen: (ref: GuideRef) => Promise<void> }
+/** `initial` (from the RomM browser) picks the source and runs the search on open. */
+interface Props { service: ContentService; onOpen: (ref: GuideRef) => Promise<void>; initial?: { pid: ProviderId; query: string } }
 
 const meta = (g: GuideRef) => [g.platform, g.author, g.size, g.format, ...(g.badges ?? [])].filter(Boolean).join(' · ');
 
-export function Search({ service, onOpen }: Props) {
+export function Search({ service, onOpen, initial }: Props) {
   const sources = service.sources();
-  const [pid, setPid] = useState<ProviderId>(sources[0]!.id);
-  const [q, setQ] = useState('');
+  const [pid, setPid] = useState<ProviderId>(initial?.pid ?? sources[0]!.id);
+  const [q, setQ] = useState(initial?.query ?? '');
   const [games, setGames] = useState<Game[]>([]);
   const [game, setGame] = useState<Game | null>(null);
   const [guides, setGuides] = useState<GuideRef[] | null>(null);
@@ -25,6 +26,7 @@ export function Search({ service, onOpen }: Props) {
   useEffect(() => { service.libraryGames().then((all) => setSaved(new Set(all.flatMap((g) => g.guides.map((x) => x.key))))); }, [service, downloads.current?.ref.id, downloads.queued.length]);
 
   const search = () => run(async () => { setGuides(null); setGame(null); setPrimaries({}); setGames(await service.searchGames(pid, q)); });
+  useEffect(() => { if (initial) void search(); }, []);
   const showGuides = async (g: Game) => { setGame(g); const all = await service.listGuides(g); setTop(await service.topGuides(g)); setGuides(all); };
   const tap = (g: GuideRef) => (saved.has(guideKey(g)) ? run(() => onOpen(g)) : void service.enqueue(g));
   const pick = (g: Game) => {
@@ -66,7 +68,7 @@ export function Search({ service, onOpen }: Props) {
         <Choice label="Source" value={pid} cols={sources.length} options={sources.map((s) => ({ id: s.id, label: s.name }))} onChange={setPid} />
         <div className="field">
           <Icon name="search" />
-          <input autoFocus type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search games" aria-label="Search games" />
+          <input autoFocus={!initial} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search games" aria-label="Search games" />
           {q && <button type="button" className="icon-btn" onClick={() => setQ('')} aria-label="Clear"><Icon name="close" /></button>}
           <button className="icon-btn" disabled={busy || !q.trim()} aria-label="Search"><Icon name="arrow_forward" /></button>
         </div>

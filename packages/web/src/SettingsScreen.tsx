@@ -1,9 +1,12 @@
 import { type ContentService, pairWithHub } from '@game-guide-duo/core';
 import { Capacitor } from '@capacitor/core';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { Browser } from '@capacitor/browser';
+import type { RommPairing } from '@game-guide-duo/core';
+import { type Dispatch, type ReactNode, type SetStateAction, useEffect, useRef, useState } from 'react';
 import { exportBackup, exportLog, importBackup } from './backupFile';
 import { fetchLog } from './deviceHttp';
 import { Icon } from './Icon';
+import { rommClient } from './romm';
 import { PALETTES, type PaletteId, swatch } from './palette';
 import { Sheet } from './Sheet';
 import { FONT_MAX, FONT_MIN, type Settings, normalizeServerUrl } from './settings';
@@ -31,8 +34,7 @@ function StorageMeter({ service, refresh }: { service: ContentService; refresh: 
     </>
   );
 }
-export function SettingsPane({ service, settings, setSettings, onBack }: { service: ContentService; settings: Settings; setSettings: (s: Settings) => void; onBack: () => void }) {
-  const [connection, setConnection] = useState(false);
+export function SettingsPane({ service, settings, setSettings, onBack, onConnections }: { service: ContentService; settings: Settings; setSettings: (s: Settings) => void; onBack: () => void; onConnections: () => void }) {
   const [backupMsg, setBackupMsg] = useState('');
   const picker = useRef<HTMLInputElement>(null);
   const accent = useSystemAccent();
@@ -49,7 +51,7 @@ export function SettingsPane({ service, settings, setSettings, onBack }: { servi
     <>
       <TopBar title="Settings" onBack={onBack}>
         <button className="icon-btn float glass" onClick={() => exportLog(fetchLog)} aria-label="Export log"><Icon name="receipt_long" /></button>
-        <button className="icon-btn float glass" onClick={() => setConnection(true)} aria-label="Server"><Icon name="dns" /></button>
+        <button className="icon-btn float glass" onClick={onConnections} aria-label="Connections"><Icon name="dns" /></button>
       </TopBar>
       <main className="screen settings">
         <Card title="Appearance">
@@ -89,12 +91,35 @@ export function SettingsPane({ service, settings, setSettings, onBack }: { servi
           {backupMsg && <p className="note" role="status">{backupMsg}</p>}
         </Card>
       </main>
-      {connection && <ConnectionSheet settings={settings} set={set} onClose={() => setConnection(false)} />}
     </>
   );
 }
 
-function ConnectionSheet({ settings, set, onClose }: { settings: Settings; set: (patch: Partial<Settings>) => void; onClose: () => void }) {
+const keyInput = (value: string, onChange: (v: string) => void, shown: boolean, toggle: () => void) => (
+  <div className="input with-btn">
+    <input type={shown ? 'text' : 'password'} value={value} onChange={(e) => onChange(e.target.value.trim())} autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+    <button className="icon-btn" onClick={toggle} aria-label={shown ? 'Hide key' : 'Show key'}><Icon name={shown ? 'visibility_off' : 'visibility'} /></button>
+  </div>
+);
+
+const urlInput = (value: string, onChange: (v: string) => void) => (
+  <input className="input" value={value} onChange={(e) => onChange(e.target.value)} onBlur={() => onChange(normalizeServerUrl(value))} inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+);
+
+/** Servers the app talks to: the guide hub and RomM. A page of its own, since both are set once and forgotten. */
+export function ConnectionsPane({ settings, setSettings, onBack }: { settings: Settings; setSettings: Dispatch<SetStateAction<Settings>>; onBack: () => void }) {
+  return (
+    <>
+      <TopBar title="Connections" onBack={onBack} />
+      <main className="screen settings">
+        <HubCard settings={settings} set={(patch) => setSettings((s) => ({ ...s, ...patch }))} />
+        <RommCard settings={settings} set={(patch) => setSettings((s) => ({ ...s, romm: { ...s.romm, ...patch } }))} />
+      </main>
+    </>
+  );
+}
+
+function HubCard({ settings, set }: { settings: Settings; set: (patch: Partial<Settings>) => void }) {
   const [msg, setMsg] = useState('');
   const [showKey, setShowKey] = useState(false);
   const [code, setCode] = useState('');
@@ -121,17 +146,9 @@ function ConnectionSheet({ settings, set, onClose }: { settings: Settings; set: 
     }
   };
   return (
-    <Sheet title="Connection" onClose={onClose}>
-      <div className="connection">
-        <Field label="Server URL">
-          <input className="input" value={settings.serverUrl} onChange={(e) => set({ serverUrl: e.target.value })} onBlur={() => set({ serverUrl: normalizeServerUrl(settings.serverUrl) })} inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
-        </Field>
-        <Field label="API key">
-          <div className="input with-btn">
-            <input type={showKey ? 'text' : 'password'} value={settings.serverApiKey} onChange={(e) => set({ serverApiKey: e.target.value.trim() })} autoCapitalize="off" autoCorrect="off" spellCheck={false} />
-            <button className="icon-btn" onClick={() => setShowKey(!showKey)} aria-label={showKey ? 'Hide key' : 'Show key'}><Icon name={showKey ? 'visibility_off' : 'visibility'} /></button>
-          </div>
-        </Field>
+    <Card title="Guide hub">
+        <Field label="Server URL">{urlInput(settings.serverUrl, (serverUrl) => set({ serverUrl }))}</Field>
+        <Field label="API key">{keyInput(settings.serverApiKey, (serverApiKey) => set({ serverApiKey }), showKey, () => setShowKey(!showKey))}</Field>
         <Field label="Pairing code">
           <div className="input with-btn">
             <input value={code} onChange={(e) => setCode(e.target.value)} autoCapitalize="characters" autoCorrect="off" spellCheck={false} />
@@ -148,10 +165,71 @@ function ConnectionSheet({ settings, set, onClose }: { settings: Settings; set: 
           <button className="filled" disabled={!settings.serverUrl || (Capacitor.isNativePlatform() && settings.fetchMode === 'device')} onClick={test}><Icon name="network_check" />Test connection</button>
           {msg && <span className="note" role="status">{msg}</span>}
         </div>
-        {Capacitor.isNativePlatform() && <details><summary>Fetch log</summary><pre className="note">{fetchLog.join('\n') || 'Nothing fetched yet.'}</pre></details>}
-      </div>
+        {Capacitor.isNativePlatform() && <details className="log"><summary>Fetch log</summary><pre className="note">{fetchLog.join('\n') || 'Nothing fetched yet.'}</pre></details>}
       {warning && <DeviceWarning onCancel={() => setWarning(false)} onAccept={(hide) => { set({ fetchMode: 'device', hideDeviceWarning: hide }); setWarning(false); }} />}
-    </Sheet>
+    </Card>
+  );
+}
+
+function RommCard({ settings, set }: { settings: Settings; set: (patch: Partial<Settings['romm']>) => void }) {
+  const { url, token } = settings.romm;
+  const [msg, setMsg] = useState('');
+  const [showKey, setShowKey] = useState(false);
+  const [pairing, setPairing] = useState<RommPairing | null>(null);
+  const pairRun = useRef(0);
+  useEffect(() => () => { pairRun.current++; }, []);
+
+  const test = async () => {
+    setMsg('Testing...');
+    try { setMsg(`Connected. ${(await rommClient(url, token).platforms()).length} platforms.`); } catch (e) { setMsg((e as Error).message); }
+  };
+  const pair = async () => {
+    const run = ++pairRun.current;
+    const deviceId = settings.romm.deviceId || crypto.randomUUID();
+    const client = rommClient(url);
+    setMsg('');
+    try {
+      const p = await client.startPairing({ id: deviceId, name: 'Game Guide Duo', platform: Capacitor.getPlatform() });
+      set({ deviceId });
+      setPairing(p);
+      const until = Date.now() + p.expiresInSec * 1000;
+      while (run === pairRun.current && Date.now() < until) {
+        await new Promise((r) => setTimeout(r, p.intervalSec * 1000));
+        if (run !== pairRun.current) return;
+        const newToken = await client.pollPairing(p.deviceCode);
+        if (newToken) { set({ token: newToken }); setMsg('Paired.'); return; }
+      }
+      if (run === pairRun.current) setMsg('Pairing code expired; start again.');
+    } catch (e) {
+      if (run === pairRun.current) setMsg((e as Error).message);
+    } finally {
+      if (run === pairRun.current) setPairing(null);
+    }
+  };
+  const cancel = () => { pairRun.current++; setPairing(null); };
+
+  return (
+    <Card title="RomM">
+      <Field label="Server URL">{urlInput(url, (v) => set({ url: v }))}</Field>
+      <Field label="API key">{keyInput(token, (v) => set({ token: v }), showKey, () => setShowKey(!showKey))}</Field>
+      {pairing ? (
+        <div className="pairing" role="status">
+          <span className="row-meta">Approve this code in RomM</span>
+          <b className="pair-code">{pairing.userCode}</b>
+          <span className="row-meta pair-url">{pairing.approveUrl}</span>
+          <div className="actions">
+            <button className="tonal" onClick={() => Browser.open({ url: pairing.approveUrl })}><Icon name="open_in_new" />Open RomM</button>
+            <button className="text" onClick={cancel}>Cancel</button>
+          </div>
+        </div>
+      ) : (
+        <div className="actions">
+          <button className="filled" disabled={!url} onClick={pair}><Icon name="link" />Pair device</button>
+          <button className="tonal" disabled={!url || !token} onClick={test}><Icon name="network_check" />Test</button>
+          {msg && <span className="note" role="status">{msg}</span>}
+        </div>
+      )}
+    </Card>
   );
 }
 

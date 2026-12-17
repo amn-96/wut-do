@@ -54,6 +54,7 @@ export class ContentService {
   private games?: Promise<Map<string, GameRecord>>;
   private artJobs = new Map<string, Promise<boolean>>();
   private artTail: Promise<unknown> = Promise.resolve();
+  private artDone = new Set<string>();
   private coverArt?: CoverArtSource;
   private downloadTail: Promise<unknown> = Promise.resolve();
   private downloadJobs = new Map<string, { done: Promise<void>; abort: AbortController }>();
@@ -228,7 +229,7 @@ export class ContentService {
   ensureArt(key: string): Promise<boolean> {
     let job = this.artJobs.get(key);
     if (!job) {
-      job = this.artTail.then(() => this.fetchArt(key)).catch(() => false);
+      job = this.artTail.then(() => this.fetchArt(key)).catch(() => false).finally(() => this.artDone.add(key));
       this.artTail = job;
       this.artJobs.set(key, job);
     }
@@ -237,7 +238,7 @@ export class ContentService {
 
   /** Whether `ensureArt` could still improve the game's art this session. */
   wantsArt(game: GameRecord): boolean {
-    return !this.artJobs.has(game.key) && (!game.art?.image || (!!this.coverArt && game.art.source !== 'cover'));
+    return !this.artDone.has(game.key) && (!game.art?.image || (!!this.coverArt && game.art.source !== 'cover'));
   }
 
   private async fetchArt(key: string): Promise<boolean> {
@@ -280,6 +281,7 @@ export class ContentService {
     for (const g of game?.guides ?? []) await this.store.remove(g.key);
     (await this.records()).delete(key);
     this.artJobs.delete(key);
+    this.artDone.delete(key);
     await this.gameStore.remove(key);
   }
   async clearLibrary(): Promise<void> {

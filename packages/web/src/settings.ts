@@ -13,6 +13,8 @@ export interface Settings {
   hideDeviceWarning: boolean;
   ai: { baseUrl: string; apiKey: string; model: string };
   ra: { username: string; apiKey: string };
+  /** RomM server, its Bearer token (pasted or from pairing) and this install's id for RomM's device list. Never part of a backup. */
+  romm: { url: string; token: string; deviceId: string };
   fontSize: number;
   /** Multi-page guides: one page at a time from a contents list, or all pages as one scroll. */
   pageMode: PageMode;
@@ -45,6 +47,7 @@ const DEFAULTS: Settings = {
   hideDeviceWarning: false,
   ai: { baseUrl: 'http://localhost:11434/v1', apiKey: '', model: 'llama3' },
   ra: { username: '', apiKey: '' },
+  romm: { url: '', token: '', deviceId: '' },
   fontSize: DEFAULT_FONT,
   pageMode: 'contents',
   theme: 'system',

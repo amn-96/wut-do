@@ -4,16 +4,17 @@ import { Downloads } from './Downloads';
 import { GameMenu } from './GameMenu';
 import { Icon } from './Icon';
 import { type Position, useLocalUrls } from './position';
+import rommLogo from './romm-logo.svg';
 import { makeThumb } from './thumb';
 import { useStretch } from './stretch';
 import { Empty, Notice, ProgressMeter, fmt, progressLabel, useDownloads } from './ui';
 
-function GameTile({ game, artUrl, onOpen, onMenu }: { game: LibraryGame; artUrl?: string; onOpen: () => void; onMenu: () => void }) {
+function GameTile({ game, artUrl, matching, onOpen, onMenu }: { game: LibraryGame; artUrl?: string; matching: boolean; onOpen: () => void; onMenu: () => void }) {
   const n = game.guides.length;
   return (
     <div className={`tile${artUrl ? '' : ' blank'}${game.finished ? ' finished' : ''}`} onContextMenu={(e) => { e.preventDefault(); onMenu(); }} data-game={game.key}>
       <button className="tile-main" onClick={onOpen} aria-label={`Open ${game.title}`}>
-        <span className="art">{game.guides.some((g) => !g.lastReadAt) && <span className="badge-new">New</span>}{artUrl ? <img src={artUrl} alt="" draggable={false} /> : <span className="name">{game.title}</span>}</span>
+        <span className="art">{game.guides.some((g) => !g.lastReadAt) && <span className="badge-new">New</span>}{artUrl ? <img src={artUrl} alt="" draggable={false} /> : <span className="name">{game.title}</span>}{matching && <span className="spinner art-busy" aria-label="Finding art" />}</span>
         <span className="meta"><b>{game.title}</b><small>{game.finished ? 'Finished' : `${n} guide${n === 1 ? '' : 's'}`}</small></span>
       </button>
       {game.pinned && <span className="badge-pin" title="Pinned"><Icon name="push_pin" /></span>}
@@ -25,9 +26,10 @@ function GameTile({ game, artUrl, onOpen, onMenu }: { game: LibraryGame; artUrl?
 
 /**
  * Home: the offline games as a grid of art tiles (pinned first, then most recently read). Tap resumes the game's last guide;
- * long-press or the overflow button opens its menu. Games saved before art existed get theirs lazily, one at a time.
+ * long-press or the overflow button opens its menu. Art is filled in lazily, one game at a time: RomM's when it has the game,
+ * else scraped from a guide site.
  */
-export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings }: {
+export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, onRomm }: {
   service: ContentService;
   /** False while another screen covers home; reloads the list each time it returns. */
   active: boolean;
@@ -36,6 +38,8 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings }:
   onOpenGuide: (ref: GuideRef) => Promise<void>;
   onAdd: () => void;
   onSettings: () => void;
+  /** Opens the RomM library; unset when RomM is not configured. */
+  onRomm?: () => void;
 }) {
   const [all, setAll] = useState<LibraryGame[] | null>(null);
   const [filter, setFilter] = useState('');
@@ -48,16 +52,24 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings }:
   const downloads = useDownloads(service);
   const downloading = downloads.current;
   useEffect(() => { if (active) reload(); }, [active, reload, downloading?.ref.id]);
+  const [matching, setMatching] = useState<string | null>(null);
   useEffect(() => {
     if (!active || !all) return;
-    let changed = false;
+    let changed = false, stale = false;
     (async () => {
       for (const g of all) {
-        if (!g.art?.image) changed = (await service.ensureArt(g.key)) || changed;
-        else if (!g.art.thumb) { await service.saveArtThumb(g.key, await makeThumb(g.art.image)); changed = true; }
+        if (stale) return;
+        if (service.wantsArt(g)) {
+          setMatching(g.key);
+          if (await service.ensureArt(g.key)) { changed = true; continue; }
+        }
+        if (g.art?.image && !g.art.thumb) { await service.saveArtThumb(g.key, await makeThumb(g.art.image)); changed = true; }
       }
+      if (stale) return;
+      setMatching(null);
       if (changed) reload();
     })();
+    return () => { stale = true; };
   }, [active, all, service, reload]);
   const arts = useMemo(() => Object.fromEntries((all ?? []).flatMap((g) => (g.art?.image ? [[g.key, g.art.thumb ?? g.art.image]] : []))), [all]);
   const artUrls = useLocalUrls(arts);
@@ -93,6 +105,7 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings }:
             {all && all.length > 0 && <span className="sub">{guides.length} guide{guides.length === 1 ? '' : 's'}</span>}
             <span className="spacer" />
             {all && all.length > 0 && <button className="icon-btn" onClick={() => setFiltering(true)} aria-label="Filter games"><Icon name="search" /></button>}
+            {onRomm && <button className="icon-btn" onClick={onRomm} aria-label="RomM library"><img className="romm-logo" src={rommLogo} alt="" draggable={false} /></button>}
             {all && all.length > 0 && <button className={`icon-btn${hideFinished ? ' on' : ''}`} aria-pressed={hideFinished} onClick={() => setHideFinished(!hideFinished)} aria-label="Hide finished"><Icon name="visibility_off" /></button>}
           </>
         )}
@@ -103,7 +116,7 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings }:
       {all?.length === 0 && <Empty icon="menu_book" title="No games yet">Tap Add Game to find a guide.</Empty>}
       {all && all.length > 0 && games.length === 0 && <Empty icon="filter_list_off" title="No saved games match" />}
       <div className="grid">
-        {games.map((g) => <GameTile key={g.key} game={g} artUrl={artUrls(g.key)} onOpen={() => open(resumeGuide(g))} onMenu={() => setMenuKey(g.key)} />)}
+        {games.map((g) => <GameTile key={g.key} game={g} artUrl={artUrls(g.key)} matching={matching === g.key} onOpen={() => open(resumeGuide(g))} onMenu={() => setMenuKey(g.key)} />)}
       </div>
       </div>
       {downloading ? (

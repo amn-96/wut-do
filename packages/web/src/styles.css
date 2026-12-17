@@ -189,8 +189,22 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 .card { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4) 0; }
 .card + .card { border-top: 1px solid var(--hairline); }
 .card h2 { font: 500 16px/22px var(--font-ui); color: var(--md-primary); }
-.connection { display: flex; flex-direction: column; gap: var(--space-3); padding-bottom: var(--space-2); }
-.connection summary { min-height: 40px; display: flex; align-items: center; color: var(--md-on-surface-variant); }
+.log summary { min-height: 40px; display: flex; align-items: center; color: var(--md-on-surface-variant); }
+.pairing { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--surface); border: 1px solid var(--hairline); }
+.pair-code { font: 600 30px/38px var(--font-mono); letter-spacing: .08em; color: var(--md-primary); }
+.pair-url { overflow-wrap: anywhere; margin-bottom: var(--space-2); }
+
+/* RomM browser: an opaque page over home with its own scroller, so each level keeps its place */
+.page { position: fixed; inset: 0; z-index: 25; overflow-y: auto; overscroll-behavior: contain; background: var(--bg); padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.romm-list { max-width: 760px; margin: 0 auto; padding-top: var(--space-1); }
+.romm-row { min-height: 60px; padding: 6px var(--space-3) 6px 6px; margin-bottom: 4px; }
+.romm-row .row-title { font-size: 17px; line-height: 22px; }
+.romm-row .row-meta { font-size: 14px; line-height: 18px; }
+.thumb { flex: none; display: grid; place-items: center; width: 48px; height: 48px; overflow: hidden; border-radius: var(--radius-sm); background: var(--md-surface-container-highest); color: var(--md-on-surface-variant); }
+.thumb img { width: 100%; height: 100%; object-fit: cover; }
+.thumb.contain img { object-fit: contain; padding: 4px; }
+.romm-logo { width: 26px; height: 26px; }
+.tile .art .art-busy { position: absolute; z-index: 1; top: 12px; right: 48px; width: 18px; height: 18px; border-width: 2.5px; color: #fff; opacity: .85; filter: drop-shadow(0 0 2px rgb(0 0 0 / .6)); }
 .preview { margin: var(--space-2) 0; padding: var(--space-2); font-family: var(--font-mono); line-height: var(--reader-lh-mono); background: var(--reader-bg); color: var(--reader-fg); border-radius: var(--radius-sm); }
 
 /* Reader */

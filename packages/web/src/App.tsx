@@ -1,6 +1,6 @@
 import { App as AppPlugin } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
-import { ContentService, type FetchGuideOptions, type GuideRef, ProxyHttpClient, type SavedGuide, type ViewDoc, createProviders, gameKey, guideKey } from '@game-guide-duo/core';
+import { ContentService, type FetchGuideOptions, type GuideRef, type ProviderId, ProxyHttpClient, type SavedGuide, type ViewDoc, createProviders, gameKey, guideKey } from '@game-guide-duo/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { IdleDim, useBurnInShift } from './burnin';
@@ -8,15 +8,19 @@ import { createDeviceHttp } from './deviceHttp';
 import { Home } from './Home';
 import { IndexedDbGameStore, IndexedDbGuideStore, migrateLegacyData } from './idbStore';
 import { Reader } from './Reader';
+import { RommBrowser } from './RommBrowser';
+import { rommClient, rommConfigured, rommCoverArt } from './romm';
 import { Search } from './Search';
-import { SettingsPane } from './SettingsScreen';
+import { ConnectionsPane, SettingsPane } from './SettingsScreen';
 import { useSettings } from './settings';
 import { useApplyTheme } from './theme';
 import { transition } from './transition';
 import { TopBar } from './ui';
 
 interface Open { ref: GuideRef; doc: ViewDoc; saved?: SavedGuide }
-type View = 'home' | 'add' | 'settings';
+type View = 'home' | 'add' | 'settings' | 'connections' | 'romm';
+/** Screens that lie over home, which keeps its scroll position underneath. */
+const OVERLAYS: View[] = ['settings', 'connections', 'romm'];
 
 const tileArt = (ref: GuideRef) => document.querySelector(`[data-game="${CSS.escape(gameKey(ref))}"] .art`);
 
@@ -33,21 +37,31 @@ export function App() {
     const server = settings.serverUrl ? new ProxyHttpClient(settings.serverUrl, settings.serverApiKey) : undefined;
     return Capacitor.isNativePlatform() && settings.fetchMode === 'device' ? createDeviceHttp(server) : new ProxyHttpClient(settings.serverUrl, settings.serverApiKey);
   }, [settings.serverUrl, settings.serverApiKey, settings.fetchMode]);
-  const service = useMemo(() => new ContentService(createProviders(http), new IndexedDbGuideStore(), { http, games: new IndexedDbGameStore() }), [http]); // http also saves guide images
+  const romm = useMemo(() => (rommConfigured(settings) ? rommClient(settings.romm.url, settings.romm.token) : undefined), [settings.romm.url, settings.romm.token]);
+  const service = useMemo(() => new ContentService(createProviders(http), new IndexedDbGuideStore(), { http, games: new IndexedDbGameStore(), coverArt: romm && rommCoverArt(romm) }), [http, romm]); // http also saves guide images
+  /** Add Game opened from the RomM browser: back returns there, and the browser stays mounted underneath. */
+  const [addFrom, setAddFrom] = useState<{ pid: ProviderId; query: string } | null>(null);
+  const [rommOpen, setRommOpen] = useState(false);
+  const parent = (v: View): View => (v === 'connections' ? 'settings' : v === 'add' && addFrom ? 'romm' : 'home');
 
-  // Settings lies over home, which keeps its scroll position underneath.
   const go = (to: View) => {
-    if (to === 'settings') transition('open', () => setView(to));
-    else if (view === 'settings') transition('close', () => setView(to));
-    else { setView(to); window.scrollTo(0, 0); }
+    const show = () => {
+      setView(to);
+      if (to === 'romm') setRommOpen(true);
+      if (to === 'home') { setRommOpen(false); setAddFrom(null); }
+      if (to === 'add' || view === 'add') window.scrollTo(0, 0);
+    };
+    if (OVERLAYS.includes(to) || OVERLAYS.includes(view)) transition(to === parent(view) ? 'close' : 'open', show);
+    else show();
   };
-  // Back from Add Game / Settings goes home. At home (and in the reader, which handles its own) the system default applies.
-  const subScreen = view !== 'home' && !open;
+  const searchFromRomm = (pid: ProviderId, query: string) => { setAddFrom({ pid, query }); go('add'); };
+  // Back from a sub-screen goes to its parent. At home (and in the reader and RomM browser, which handle their own) the system default applies.
+  const subScreen = view !== 'home' && view !== 'romm' && !open;
   useEffect(() => {
     if (!subScreen) return;
-    const back = AppPlugin.addListener('backButton', () => go('home'));
+    const back = AppPlugin.addListener('backButton', () => go(parent(view)));
     return () => { back.then((h) => h.remove()); };
-  }, [subScreen]);
+  }, [subScreen, view, addFrom]);
 
   const openGuide = async (ref: GuideRef, opts?: FetchGuideOptions) => {
     const doc = await service.view(ref, opts);
@@ -62,9 +76,11 @@ export function App() {
     <>
       {open && <Reader service={service} doc={open.doc} saved={open.saved} title={open.ref.title} guideKey={guideKey(open.ref)} settings={settings} setSettings={setSettings} onBack={closeGuide} />}
       <div className="shell" hidden={!!open}>
-        <Home service={service} active={view === 'home' && !open} shown={view !== 'add'} onOpenGuide={openGuide} onAdd={() => go('add')} onSettings={() => go('settings')} />
-        {view === 'add' && <><TopBar title="Add Game" onBack={() => go('home')} /><Search service={service} onOpen={openGuide} /></>}
-        {view === 'settings' && <div className="overlay glass"><SettingsPane service={service} settings={settings} setSettings={setSettings} onBack={() => go('home')} /></div>}
+        <Home service={service} active={view === 'home' && !open} shown={view !== 'add'} onOpenGuide={openGuide} onAdd={() => go('add')} onSettings={() => go('settings')} onRomm={romm && (() => go('romm'))} />
+        {view === 'add' && <><TopBar title="Add Game" onBack={() => go(parent('add'))} /><Search service={service} onOpen={openGuide} initial={addFrom ?? undefined} /></>}
+        {romm && rommOpen && <RommBrowser client={romm} shown={view === 'romm'} sources={service.sources()} onSearch={searchFromRomm} onClose={() => go('home')} />}
+        {view === 'settings' && <div className="overlay glass"><SettingsPane service={service} settings={settings} setSettings={setSettings} onBack={() => go('home')} onConnections={() => go('connections')} /></div>}
+        {view === 'connections' && <div className="overlay glass"><ConnectionsPane settings={settings} setSettings={setSettings} onBack={() => go('settings')} /></div>}
       </div>
       <IdleDim seconds={settings.dimSec} />
     </>
