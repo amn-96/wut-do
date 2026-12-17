@@ -31,7 +31,7 @@ It's an Android app (Capacitor) and an early personal project, tested on the Ret
   [self-hosted hub](docs/HUB.md) can fetch and cache for all your devices, and keeps ready-made copies of guides it has seen.
 - **Look**: Material You colors, light and dark, built for a 640x480 landscape screen.
 
-<p align="center"><img src="docs/media/hub-cache-demo.gif" width="480" alt="The same Zelda Dungeon walkthrough downloaded twice at 3x speed: scraped from the site it takes 49.8 seconds, from the hub's ready-made copy 11.8 seconds"></p>
+<p align="center"><img src="docs/media/hub-cache-demo.gif" width="720" alt="The same Zelda Dungeon walkthrough downloaded twice at 3x speed, side by side: scraped from the site it takes 47.1 seconds, from the hub's ready-made copy 2.9 seconds"></p>
 
 Not yet: gamepad navigation, RetroAchievements, YouTube walkthroughs. See [the roadmap](docs/ROADMAP.md).
 
