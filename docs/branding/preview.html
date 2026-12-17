@@ -31,7 +31,7 @@ const concepts = [
   ['1-quest-mark', 'Quest Mark', 'The question mark is a sword: grip curls into the hook, gem pommel, and the dot is a flame. Most "brand-like" — reads as an emblem at any size.', '<span class="word w1">Wut<b>Do</b></span>'],
   ['2-duo-buddy', 'Duo Buddy', 'A dual-screen handheld with a puzzled face on the top screen and a guide on the bottom. Literally the device it lives on. Mascot material.', '<span class="word w2">wut<b>do</b></span>'],
   ['3-ember-wisp', 'Ember Wisp', 'A little flame spirit whose tip curls into a question mark. Cozy campfire guide vibes; strong silhouette on dark launchers.', '<span class="word w3">WutDo</span>'],
-  ['4-pixel-crossroads', 'Pixel Crossroads', 'Retro signpost at a forked path: one arrow says WUT, the other says DO!. Campfire at the side. The name is the joke.', '<span class="word w4">WUT DO!</span>'],
+  ['4-pixel-crossroads', 'Pixel Crossroads', 'Retro signpost at a forked path; the post is a blocky question mark whose dot is its footing in the path. Campfire at the side.', '<span class="word w4">WUT DO!</span>'],
   ['5-blob-hero', 'Blob Hero', 'A worried mochi blob next to a sword far too big for it. Sweat drop, raised brow, floating ?. Peak lighthearted.', '<span class="word w5">wut<b>do</b>?</span>'],
 ];
 const strip = (file, cls, word = '') => `<div class="strip ${cls}">${[96, 64, 40].map(s => `<figure><img class="sq" src="${file}.svg" width="${s}" height="${s}">${s}</figure>`).join('')}<figure><img class="ci" src="${file}.svg" width="96" height="96">circle</figure>${word}</div>`;
