@@ -64,13 +64,15 @@ Instead of copying a key by hand, an admin creates a short-lived code and the de
 - `DELETE /devices/:id` (admin) revokes the key immediately: `204`, or `404` for an unknown id.
 - Devices live in `<DATA_DIR>/devices.json` as SHA-256 key hashes. `lastSeenAt` is live in memory and written to disk at most once a minute per device.
 
-## Guide archives: GET /archives, GET /archives/info, GET /archives/chunk, PUT /archives
-Any key (device or admin). A device that scraped a guide itself can upload it (Game menu > Upload to hub); other devices then download it from the hub instead of scraping it page by page and image by image. The hub never parses an archive: it stores the bytes under `<DATA_DIR>/archives`.
+## Guide archives: GET /archives, GET /archives/info, GET /archives/chunk, PUT /archives, POST /archives/build
+Any key (device or admin). Other devices download an archived guide in one go instead of scraping it page by page and image by image. Archives come from three places: a device that scraped a guide itself uploads it (Game menu > Upload to hub), a device that fetched a guide through `/proxy` asks the hub to build one (`/archives/build`), and admin precache writes one per finished job. Files live under `<DATA_DIR>/archives`; the hub never unpacks them.
 - The archive is the gzip of a JSON document (`format: "wutdo-guide-archive"`, `version: 1`, the `ref` and the guide's `content` with its images as base64), built by core's `packArchive`.
-- `PUT /archives`: body is the gzip; header `x-archive-ref` is the guide's `GuideRef` as URI-encoded JSON. `201` with the listing entry. `400` when the body is not gzip or the ref is missing, `413` over `MAX_ARCHIVE_BYTES`. Uploading the same guide again replaces it.
-- `GET /archives` returns `[{"key","ref","bytes","uploadedAt"}]`, newest first. `key` is `<provider>:<guide id>`, `bytes` the compressed size.
+- Each archive carries the parser stamp of the code that parsed it (core's `PARSER_STAMPS`, one hash per provider, see `npm run stamp`). Devices ignore archives whose stamp differs from their own: they are left out of the hub list and a download scrapes instead.
+- `PUT /archives`: body is the gzip; header `x-archive-ref` is the guide's `GuideRef` as URI-encoded JSON, optional `x-archive-parser` the stamp the guide was parsed with. `201` with the listing entry. `400` when the body is not gzip or the ref is missing, `413` over `MAX_ARCHIVE_BYTES`. Uploading the same guide again replaces it.
+- `GET /archives` returns `[{"key","ref","bytes","uploadedAt","parser"}]`, newest first. `key` is `<provider>:<guide id>`, `bytes` the compressed size.
 - `GET /archives/info?key=` returns one entry, or `404`.
 - `GET /archives/chunk?key=&start=&end=` returns bytes `[start, end)` of the file (`400` for a bad range, `404` for an unknown key). The app asks for 1 MiB at a time so a slow link shows steady progress.
+- `POST /archives/build {"ref"}`: `202` with the queued job (it shows in `GET /hub/precache`). The job parses the guide from the hub's cache only and never contacts the site: a page that is not cached fails the job and nothing is written; an uncached image is left out like any failed image. The app sends this after it fetched a guide through the hub in Auto or Server only mode.
 
 ## GET /settings, PUT /settings
 Admin only. Hub tunables that take effect immediately, with no restart. `GET` returns the effective values; `PUT` takes a partial JSON object, validates it, applies it, saves it and returns the new effective values. Any invalid field (unknown name, non-integer, out of range) is `400 {"error":...}` and nothing is changed.

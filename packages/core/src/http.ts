@@ -59,3 +59,36 @@ export class FallbackHttpClient implements HttpClient {
     return response;
   }
 }
+
+/**
+ * Through the hub while it can be reached; when a call to it throws (no connection), on the device for the next `retryMs`, then the
+ * hub again. An answer from the hub, even a failed one, is kept: only an unreachable hub moves work to the device.
+ */
+export class HubFirstHttpClient implements HttpClient {
+  private downUntil = 0;
+  constructor(
+    private hub: ByteHttpClient,
+    private device: ByteHttpClient,
+    private log: (line: string) => void = () => {},
+    private retryMs = 60_000,
+    private now = Date.now,
+  ) {}
+  get fresh() { return this.hub.fresh ?? false; }
+  set fresh(on: boolean) { this.hub.fresh = on; }
+  /** Called when the hub was found unreachable some other way (its archive check), so the next requests skip it. */
+  hubDown() { this.downUntil = this.now() + this.retryMs; }
+  get(url: string, opts?: { headers?: Record<string, string> }) { return this.run((client) => client.get(url, opts)); }
+  getBytes(url: string) { return this.run((client) => client.getBytes(url)); }
+
+  private async run<T>(call: (client: ByteHttpClient) => Promise<T>): Promise<T> {
+    if (this.now() >= this.downUntil) {
+      try {
+        return await call(this.hub);
+      } catch (e) {
+        this.hubDown();
+        this.log(`hub unreachable (${(e as Error).message}), on device for ${this.retryMs / 1000}s`);
+      }
+    }
+    return call(this.device);
+  }
+}

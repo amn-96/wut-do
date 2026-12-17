@@ -24,4 +24,5 @@ MVP on device: Capacitor Android shell, touch/landscape UI per `docs/DESIGN.md`,
 ## Constraints
 - Cloudflare sites need real Chromium; curl/fetch get 403. Be gentle with request rate: serialize per host, cache aggressively.
 - Fixtures in `packages/core/test/fixtures/` are gitignored third-party content; provider tests skip when absent.
+- Changing anything a provider's parse output depends on (its folder, `html.ts`, `types.ts`, `content/view.ts`, `content/assets.ts`, `content/archive.ts`, and what they import) needs `npm run stamp`, committed with the change. It changes that provider's `PARSER_STAMPS`, so devices stop trusting hub archives built by the old code. `test/stamps.test.ts` fails until you run it.
 - `npm test`, `npm run typecheck`. Run Chromium server with `API_KEYS=<43+ char key> CHROMIUM_PATH=/path npm run dev:server` (key: `npm run -s keygen -w @wutdo/server`); the app sends it from Settings > Server API key. Hub Docker deploy: `docs/HUB.md`.

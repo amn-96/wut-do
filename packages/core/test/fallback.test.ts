@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FallbackHttpClient } from '../src/http';
+import { FallbackHttpClient, HubFirstHttpClient } from '../src/http';
 import type { BytesResponse, HttpResponse } from '../src/types';
 
 const ok = (text: string) => ({ get: async (): Promise<HttpResponse> => ({ status: 200, text, url: 'u' }), getBytes: async (): Promise<BytesResponse> => ({ status: 200, type: 'image/png', bytes: new Uint8Array([1]) }) });
@@ -27,5 +27,24 @@ describe('FallbackHttpClient', () => {
   it('falls back for bytes too', async () => {
     const failing = { ...ok(''), getBytes: async (): Promise<BytesResponse> => ({ status: 403, type: 'text/html', bytes: new Uint8Array() }) };
     expect((await new FallbackHttpClient(failing, ok('')).getBytes('https://a.test/i.png')).type).toBe('image/png');
+  });
+});
+
+describe('HubFirstHttpClient', () => {
+  it('uses the hub, moves to the device while the hub is unreachable, and tries the hub again later', async () => {
+    let now = 0;
+    let hubUp = false;
+    const hub = { ...ok('hub'), get: async (): Promise<HttpResponse> => { if (!hubUp) throw new TypeError('Failed to fetch'); return { status: 200, text: 'hub', url: 'u' }; } };
+    const client = new HubFirstHttpClient(hub, ok('device'), undefined, 60_000, () => now);
+    expect((await client.get('https://a.test/')).text).toBe('device');
+    hubUp = true;
+    expect((await client.get('https://a.test/')).text).toBe('device');
+    now = 60_000;
+    expect((await client.get('https://a.test/')).text).toBe('hub');
+    client.hubDown();
+    expect((await client.get('https://a.test/')).text).toBe('device');
+  });
+  it('keeps the hub answer even when it is a failure', async () => {
+    expect((await new HubFirstHttpClient(blocked, ok('device')).get('https://a.test/')).status).toBe(403);
   });
 });

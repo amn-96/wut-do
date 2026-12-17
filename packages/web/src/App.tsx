@@ -1,10 +1,10 @@
 import { App as AppPlugin } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
-import { ContentService, type GuideOptions, type GuideRef, HubArchives, type ProviderId, ProxyHttpClient, type SavedGuide, type ViewDoc, createProviders, gameKey, guideKey } from '@wutdo/core';
+import { ContentService, type GuideOptions, type GuideRef, HubArchives, HubFirstHttpClient, type ProviderId, ProxyHttpClient, type SavedGuide, type ViewDoc, createProviders, gameKey, guideKey } from '@wutdo/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { IdleDim, useBurnInShift } from './burnin';
-import { createDeviceHttp } from './deviceHttp';
+import { createDeviceHttp, log } from './deviceHttp';
 import { Home } from './Home';
 import { IndexedDbGameStore, IndexedDbGuideStore, migrateLegacyData } from './idbStore';
 import { Reader } from './Reader';
@@ -33,18 +33,25 @@ export function App() {
   const [ready, setReady] = useState(false);
   useEffect(() => { migrateLegacyData().then(() => setReady(true)); }, []);
   const returnY = useRef(0);
+  const fetchMode = Capacitor.isNativePlatform() ? settings.fetchMode : 'server';
   const http = useMemo(() => {
-    const server = settings.serverUrl ? new ProxyHttpClient(settings.serverUrl, settings.serverApiKey) : undefined;
-    return Capacitor.isNativePlatform() && settings.fetchMode === 'device' ? createDeviceHttp(server) : new ProxyHttpClient(settings.serverUrl, settings.serverApiKey);
-  }, [settings.serverUrl, settings.serverApiKey, settings.fetchMode]);
+    const server = new ProxyHttpClient(settings.serverUrl, settings.serverApiKey);
+    if (fetchMode === 'server') return server;
+    return fetchMode === 'auto' && settings.serverUrl ? new HubFirstHttpClient(server, createDeviceHttp(), log) : createDeviceHttp();
+  }, [settings.serverUrl, settings.serverApiKey, fetchMode]);
   const romm = useMemo(() => (rommConfigured(settings) ? rommClient(settings.romm.url, settings.romm.token) : undefined), [settings.romm.url, settings.romm.token]);
   const service = useMemo(() => new ContentService(createProviders(http), new IndexedDbGuideStore(), {
     http, // also saves guide images
     games: new IndexedDbGameStore(),
     coverArt: romm && rommCoverArt(romm),
     hub: settings.serverUrl && settings.serverApiKey ? new HubArchives(settings.serverUrl, settings.serverApiKey) : undefined,
-    confirmHubFallback: async (reason) => confirm(`Hub is unreachable (${reason}). Download on-device?`),
-  }), [http, romm, settings.serverUrl, settings.serverApiKey]);
+    hubFirst: fetchMode !== 'device',
+    confirmHubFallback: http instanceof HubFirstHttpClient ? async (reason) => {
+      const onDevice = confirm(`Hub is unreachable (${reason}). Download on-device?`);
+      if (onDevice) http.hubDown();
+      return onDevice;
+    } : undefined,
+  }), [http, romm, settings.serverUrl, settings.serverApiKey, fetchMode]);
   /** Add Game opened from the RomM browser: back returns there, and the browser stays mounted underneath. */
   const [addFrom, setAddFrom] = useState<{ pid: ProviderId; query: string } | null>(null);
   const [rommOpen, setRommOpen] = useState(false);

@@ -127,7 +127,7 @@ function HubCard({ settings, set }: { settings: Settings; set: (patch: Partial<S
   const [showKey, setShowKey] = useState(false);
   const [code, setCode] = useState('');
   const [deviceName, setDeviceName] = useState(Capacitor.isNativePlatform() ? 'Android device' : 'Browser');
-  const [warning, setWarning] = useState(false);
+  const [warning, setWarning] = useState<'auto' | 'device'>();
   const pair = async () => {
     setMsg('Pairing...');
     try {
@@ -162,14 +162,14 @@ function HubCard({ settings, set }: { settings: Settings; set: (patch: Partial<S
           <input className="input" value={deviceName} onChange={(e) => setDeviceName(e.target.value)} maxLength={64} autoCorrect="off" spellCheck={false} />
         </Field>
         {Capacitor.isNativePlatform() && (
-          <Field label="Fetch mode"><Choice label="Fetch mode" cols={2} value={settings.fetchMode} onChange={(fetchMode) => (fetchMode === 'device' && !settings.hideDeviceWarning ? setWarning(true) : set({ fetchMode }))} options={[{ id: 'device', label: 'On device', icon: 'smartphone' }, { id: 'server', label: 'Server only', icon: 'dns' }]} /></Field>
+          <Field label="Fetch mode"><Choice label="Fetch mode" cols={3} value={settings.fetchMode} onChange={(fetchMode) => (fetchMode !== 'server' && !settings.hideDeviceWarning ? setWarning(fetchMode) : set({ fetchMode }))} options={[{ id: 'auto', label: 'Auto', icon: 'auto_mode' }, { id: 'device', label: 'On device', icon: 'smartphone' }, { id: 'server', label: 'Server only', icon: 'dns' }]} /></Field>
         )}
         <div className="actions">
           <button className="filled" disabled={!settings.serverUrl || (Capacitor.isNativePlatform() && settings.fetchMode === 'device')} onClick={test}><Icon name="network_check" />Test connection</button>
           {msg && <span className="note" role="status">{msg}</span>}
         </div>
         {Capacitor.isNativePlatform() && <details className="log"><summary>Fetch log</summary><pre className="note">{fetchLog.join('\n') || 'Nothing fetched yet.'}</pre></details>}
-      {warning && <DeviceWarning onCancel={() => setWarning(false)} onAccept={(hide) => { set({ fetchMode: 'device', hideDeviceWarning: hide }); setWarning(false); }} />}
+      {warning && <DeviceWarning onCancel={() => setWarning(undefined)} onAccept={(hide) => { set({ fetchMode: warning, hideDeviceWarning: hide }); setWarning(undefined); }} />}
     </Card>
   );
 }

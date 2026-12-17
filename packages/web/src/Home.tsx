@@ -176,7 +176,7 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
           <h2 className="section-title">Available on the Hub</h2>
           <Notice err={hubErr} onRetry={loadHub} />
           <div className={`grid ${layout}`}>
-            {hubGuides.map((g) => <HubTile key={guideKey(g)} guide={g} artUrl={hubArtUrls(gameKey(g))} onTap={() => void service.enqueue(g)} />)}
+            {hubGuides.map((g) => <HubTile key={guideKey(g)} guide={g} artUrl={hubArtUrls(gameKey(g))} onTap={() => void service.enqueue(g, { fromHub: true })} />)}
           </div>
         </section>
       )}

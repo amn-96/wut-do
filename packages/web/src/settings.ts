@@ -9,8 +9,11 @@ export interface Settings {
   serverUrl: string;
   /** Bearer key of the paired hub. Never part of a backup (those hold games only). */
   serverApiKey: string;
-  /** App only: fetch on the device (server as fallback when a URL is set), or only through the server. */
-  fetchMode: 'device' | 'server';
+  /**
+   * App only. Auto: through the hub when one is set and reachable, else on the device. On device: never the hub, except guides picked
+   * from its list. Server only: always the hub. Auto and server only use the hub's archives first and have it archive what they fetch.
+   */
+  fetchMode: 'auto' | 'device' | 'server';
   /** Skips the caveats popup when switching to on-device fetching. */
   hideDeviceWarning: boolean;
   /** OpenAI-compatible endpoint. All three are required; servers that take no key accept any placeholder such as "noop". */
@@ -54,7 +57,7 @@ const DEFAULTS: Settings = {
   // In a browser: the host the UI was served from, so it works from other LAN devices. In the app the page origin is the app itself.
   serverUrl: Capacitor.isNativePlatform() ? '' : `http://${location.hostname}:8787`,
   serverApiKey: '',
-  fetchMode: 'device',
+  fetchMode: 'auto',
   hideDeviceWarning: false,
   ai: { baseUrl: '', apiKey: '', model: '' },
   aiSummaryPrompt: null,
