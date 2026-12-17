@@ -70,6 +70,32 @@ function lineSpan(lines: string[], from: number, to: number, line: number) {
 
 const WINDOW_LINES = 400; // a guide with no usable contents: this many lines either side
 
+type TextDoc = Extract<ViewDoc, { kind: 'text' }>;
+
+/** The lines of a text guide that make up the section containing `line`: its contents entry, else a window around it. */
+function textSpan(doc: TextDoc, line: number) {
+  const located = doc.toc.filter((e) => e.line !== null);
+  const index = located.findLastIndex((e) => e.line! <= line);
+  const entry = located[index];
+  return {
+    title: entry?.title ?? '',
+    from: entry ? entry.line! : Math.max(0, line - WINDOW_LINES),
+    to: entry ? (located[index + 1]?.line ?? doc.lines.length) : Math.min(doc.lines.length, line + WINDOW_LINES),
+  };
+}
+
+/**
+ * Where a summary's section is in the guide, for readers to confine a search to it: `lines` (text guides, `from` up to `to`) or `page`
+ * (multi-page guides), and the reader's spot in it (`line`, `frac`). A single-page HTML guide has only the spot.
+ */
+export interface SectionScope { page?: number; lines?: [from: number, to: number]; line?: number; frac?: number }
+
+export function scopeOf(doc: ViewDoc, pos: ReadingPosition): SectionScope {
+  if (doc.kind === 'pages') return { page: pos.page ?? 0, frac: pos.frac };
+  if (doc.kind === 'text') { const { from, to } = textSpan(doc, pos.line ?? 0); return { lines: [from, to], line: pos.line ?? 0 }; }
+  return { frac: pos.frac };
+}
+
 /**
  * What to hand a model for "how do I get through this part": the contents entry (text guides) or page (multi-page guides) the
  * reader is in, whole, or the stretch of it around the reader when it will not fit in `maxChars`. Guides with neither contents
@@ -87,13 +113,9 @@ export function sectionAt(doc: ViewDoc, pos: ReadingPosition, maxChars: number):
     return withMarker('', text, Math.round((pos.frac ?? 0) * text.length), maxChars);
   }
   const line = pos.line ?? 0;
-  const located = doc.toc.filter((e) => e.line !== null);
-  const index = located.findLastIndex((e) => e.line! <= line);
-  const entry = located[index];
-  const from = entry ? entry.line! : Math.max(0, line - WINDOW_LINES);
-  const to = entry ? (located[index + 1]?.line ?? doc.lines.length) : Math.min(doc.lines.length, line + WINDOW_LINES);
+  const { title: entryTitle, from, to } = textSpan(doc, line);
   const { text, focus } = lineSpan(doc.lines, from, to, line);
-  return withMarker(entry?.title ?? '', text, focus, maxChars);
+  return withMarker(entryTitle, text, focus, maxChars);
 }
 
 /** The chat for a summary: the instruction as the system message, the section as the user's. */

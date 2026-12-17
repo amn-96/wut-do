@@ -1,4 +1,4 @@
-import { type Bookmark, type ContentService, type SavedGuide, type ViewDoc } from '@game-guide-duo/core';
+import { type Bookmark, type ContentService, type SavedGuide, type SectionScope, type ViewDoc, scopeOf } from '@game-guide-duo/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AiSummary } from './AiSummary';
 import { wrap } from './FindBar';
@@ -72,7 +72,7 @@ export function Reader({ doc, saved, title, guideKey, service, settings, setSett
         <AiSummary
           summary={summaries.current}
           fromFab={summaries.fromFab}
-          onFind={(item) => { summaries.minimize(); setFindReq({ q: item, n: Date.now() }); }}
+          onFind={(item) => { summaries.minimize(); setFindReq({ q: item, n: Date.now(), scope: scopeOf(doc, summaries.current!.pos) }); }}
           onRegenerate={summaries.regenerate}
           onMinimize={summaries.minimize}
           onDismiss={summaries.dismiss}
@@ -90,13 +90,13 @@ function HtmlReader({ html, local, css, fontSize, initial, onPosition, chrome, j
   const [total, setTotal] = useState(0);
   const [cur, setCur] = useState(0);
   const show = (i: number) => { setCur(i); scrollToInFrame(frame.current, focusMark(marks.current, i)); };
-  const onQuery = (q: string, near?: boolean) => {
+  const onQuery = (q: string, scope?: SectionScope) => {
     const d = frame.current?.contentDocument;
     if (!d) return;
     marks.current = markAll(d, q);
     setTotal(marks.current.length);
-    const reading = fracInFrame(frame.current);
-    const first = near ? Math.max(0, marks.current.findIndex((m) => m.getBoundingClientRect().top / (frame.current?.offsetHeight || 1) >= reading)) : 0;
+    const from = scope?.frac ?? 0;
+    const first = scope ? Math.max(0, marks.current.findIndex((m) => m.getBoundingClientRect().top / (frame.current?.offsetHeight || 1) >= from)) : 0;
     if (marks.current.length) show(first); else setCur(0);
   };
   const onReady = () => {

@@ -1,4 +1,5 @@
 import { App as AppPlugin } from '@capacitor/app';
+import type { SectionScope } from '@game-guide-duo/core';
 import { type MouseEvent as TapEvent, useEffect, useRef, useState } from 'react';
 import { useIdle } from './burnin';
 import { FindBar } from './FindBar';
@@ -9,20 +10,20 @@ import { type Chapters, ScrubBar, useMaxScroll } from './ScrubBar';
 import { motionOff } from './transition';
 import type { Settings } from './settings';
 
-/** `near` asks for the first match at or after where the reader is, instead of the first in the guide. */
-export interface FindProps { total: number; index: number; onQuery: (q: string, near?: boolean) => void; onStep: (delta: 1 | -1) => void }
+/** `scope` confines the first match shown to a section of the guide (see `SectionScope`); without it the first match is the first in the guide. */
+export interface FindProps { total: number; index: number; onQuery: (q: string, scope?: SectionScope) => void; onStep: (delta: 1 | -1) => void }
 
 /** Prev and next page (absent at either end) for guides read one page at a time; they flank the bottom bar's contents button. */
 export interface Pager { prev?: () => void; next?: () => void }
 
 /** What every reader shares: the title, how to leave, bar behavior, and what the options panel needs. */
 /**
- * `ai` is absent when no AI endpoint is set up or the guide has no text. `findReq` opens find with that text, near the reader's spot (a new `n`
+ * `ai` is absent when no AI endpoint is set up or the guide has no text. `findReq` opens find with that text, landing in `scope` (a new `n`
  * asks again). `floating` is the minimized summary: its button shows while `shown`.
  */
 export interface Chrome {
   title: string; onBack: () => void; mode: Settings['readerBar']; panel: PanelProps; ai?: () => void;
-  findReq?: { q: string; n: number };
+  findReq?: { q: string; n: number; scope?: SectionScope };
   floating?: { shown: boolean; working: boolean; onOpen: () => void };
 }
 
@@ -114,7 +115,7 @@ export function ReaderBar({ chrome, find, extras, chapters, pager }: { chrome: C
     <>
     <header className={`reader-bar glass${visible && !idle ? '' : ' hidden'}`} inert={!visible || idle}>
       {!finding && <button className="icon-btn" onClick={onBack} aria-label="Back to home"><Icon name="arrow_back" /></button>}
-      {finding && find ? <FindBar key={findReq?.n} {...find} initial={findReq?.q} /> : (
+      {finding && find ? <FindBar key={findReq?.n} {...find} initial={findReq?.q} scope={findReq?.scope} /> : (
         <div className="title"><h1>{chrome.title}</h1>{section && <small>{section}</small>}</div>
       )}
       {!finding && <span className="percent" ref={percent}>0%</span>}

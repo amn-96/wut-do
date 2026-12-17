@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { READING_MARKER, htmlToText, linkableItems, parseSummary, sectionAt, summaryMessages, toViewDoc } from '../src';
+import { READING_MARKER, htmlToText, scopeOf, linkableItems, parseSummary, sectionAt, summaryMessages, toViewDoc } from '../src';
 
 const textDoc = (lines: string[], toc: Array<{ title: string; line: number | null }>) => ({ ...toViewDoc({ kind: 'txt', text: lines.join('\n') }), toc: toc.map((e) => ({ ...e, level: 1 as const })) });
 const lines = Array.from({ length: 30 }, (_, i) => `line ${i}`);
@@ -71,5 +71,15 @@ describe('linkableItems', () => {
   it('keeps the key items that occur in the section, ignoring case', () => {
     const summary = { key_items: [{ item: 'Big Key', location: '' }, { item: 'Hookshot', location: '' }, { item: 'Pendant of Courage', location: '' }], summary: '', steps: [] };
     expect(linkableItems(summary, 'Grab the big key, then the Pendant of Courage.')).toEqual(['Big Key', 'Pendant of Courage']);
+  });
+});
+
+describe('scopeOf', () => {
+  it('bounds a text guide to its contents entry and a paged guide to its page', () => {
+    const doc = textDoc(lines, [{ title: 'Intro', line: 0 }, { title: 'Dungeon 1', line: 10 }, { title: 'Dungeon 2', line: 20 }]);
+    expect(scopeOf(doc, { line: 14 })).toEqual({ lines: [10, 20], line: 14 });
+    expect(scopeOf(doc, { line: 25 })).toEqual({ lines: [20, 30], line: 25 });
+    const pages = toViewDoc({ kind: 'pages', pages: [{ title: 'a', url: 'a', html: '' }, { title: 'b', url: 'b', html: '' }] });
+    expect(scopeOf(pages, { page: 1, frac: 0.4 })).toEqual({ page: 1, frac: 0.4 });
   });
 });

@@ -1,4 +1,4 @@
-import { type Match, type ViewDoc, findMatches, lastAtOrBefore } from '@game-guide-duo/core';
+import { type Match, type SectionScope, type ViewDoc, findMatches, lastAtOrBefore } from '@game-guide-duo/core';
 import { type ReactNode, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { wrap } from './FindBar';
 import { type Chrome, ReaderBar } from './ReaderBar';
@@ -149,12 +149,17 @@ export function TextReader({ doc, fontSize, initial, reflow: initialReflow, onRe
     aim();
   };
   const step = (d: 1 | -1) => { const n = wrap(cur + d, matches.length); setCur(n); if (matches[n]) scrollToItem(matches[n]!.item); };
-  const nearSpot = useRef(false);
-  const onQuery = (q: string, near?: boolean) => { nearSpot.current = !!near; setQuery(q); setCur(0); };
+  const scopeRef = useRef<SectionScope | undefined>(undefined);
+  const onQuery = (q: string, scope?: SectionScope) => { scopeRef.current = scope; setQuery(q); setCur(0); };
   useEffect(() => {
     if (!matches[0]) return;
-    const first = nearSpot.current ? Math.max(0, matches.findIndex((m) => m.item >= (topItem() ?? 0))) : 0;
-    nearSpot.current = false;
+    const scope = scopeRef.current;
+    scopeRef.current = undefined;
+    let first = 0;
+    if (scope?.lines) {
+      const [from, to] = [itemOfLine(scope.lines[0]), itemOfLine(scope.lines[1] - 1)];
+      first = Math.max(0, matches.findLastIndex((m) => m.item >= from && m.item <= to));
+    }
     setCur(first);
     scrollToItem(matches[first]!.item);
   }, [matches]); // eslint-disable-line react-hooks/exhaustive-deps

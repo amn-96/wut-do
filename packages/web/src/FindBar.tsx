@@ -1,11 +1,12 @@
+import type { SectionScope } from '@game-guide-duo/core';
 import { useEffect, useState } from 'react';
 import { Icon } from './Icon';
 
 /** Search box with match count and prev/next. Enter = next, Shift+Enter = previous. Debounced so big guides stay responsive. */
-export function FindBar({ total, index, onQuery, onStep, initial }: { total: number; index: number; onQuery: (q: string, near?: boolean) => void; onStep: (delta: 1 | -1) => void; initial?: string }) {
+export function FindBar({ total, index, onQuery, onStep, initial, scope }: { total: number; index: number; onQuery: (q: string, scope?: SectionScope) => void; onStep: (delta: 1 | -1) => void; initial?: string; scope?: SectionScope }) {
   const [q, setQ] = useState(initial ?? '');
-  // A search handed in (from a summary's key item) starts near the reader's spot; one the reader types starts at the top of the guide.
-  useEffect(() => { const t = setTimeout(() => onQuery(q, !!initial && q === initial), 200); return () => clearTimeout(t); }, [q]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A search handed in (a summary's key item) lands in its section; one the reader types starts at the top of the guide.
+  useEffect(() => { const t = setTimeout(() => onQuery(q, q === initial ? scope : undefined), 200); return () => clearTimeout(t); }, [q]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <span className="find">
       <input
