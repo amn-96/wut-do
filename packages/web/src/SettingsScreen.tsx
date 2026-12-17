@@ -1,4 +1,4 @@
-import { type ContentService, DEFAULT_SUMMARY_PROMPT, chat, pairWithHub } from '@game-guide-duo/core';
+import { type ContentService, DEFAULT_SUMMARY_PROMPT, pairWithHub } from '@game-guide-duo/core';
 import { Capacitor } from '@capacitor/core';
 import { Browser } from '@capacitor/browser';
 import type { RommPairing } from '@game-guide-duo/core';
