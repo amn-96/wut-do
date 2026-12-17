@@ -47,14 +47,24 @@ const concepts = [
   ['1-quest-mark', 'Quest Mark', '#f2a516'],
   ['2-duo-buddy', 'Duo Buddy', '#2bb3c0'],
   ['3-ember-wisp', 'Ember Wisp', '#ff8a24'],
-  ['4-pixel-crossroads', 'Pixel Crossroads', '#56c26a'],
+  ['4-pixel-crossroads', 'Pixel Crossroads', '#56c26a', true],
   ['5-blob-hero', 'Blob Hero', '#ff7aa8'],
 ];
 // Placeholder neighbours so the icon is judged among other apps, not alone.
 const others = [['Emulator', '#e5484d', 'E'], ['Files', '#3e63dd', 'F'], ['Music', '#8e4ec6', '♪'], ['Browser', '#12a594', 'B'],
   ['Camera', '#5b5b66', '◉'], ['Store', '#f76b15', 'S'], ['Chat', '#30a46c', 'C'], ['Photos', '#d6409f', 'P'], ['Clock', '#0090ff', 'C'], ['Settings', '#6e6e7a', '⚙']];
 
-function device(theme, [file, , accent]) {
+// Inlined (not <img>) so the glyph takes currentColor; file:// blocks fetching it for a CSS mask.
+const glyph = (file, size) => glyphs[file].replace('<svg ', `<svg width="${size}" height="${size}" `);
+const glyphs = {
+  '4-pixel-crossroads': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" shape-rendering="crispEdges">
+  <path d="M9 1h6v1H9zM8 2h2v2H8zM14 2h2v2h-2zM13 4h2v1h-2zM12 5h2v1h-2zM11 6h2v17h-2zM3 8h8v4H3zM2 9h1v2H2zM13 15h8v4h-8zM21 16h1v2h-1z"/>
+</svg>`,
+};
+
+function device(theme, [file, , accent, hasGlyph]) {
+  const barMark = hasGlyph ? `<span style="color:${accent};display:flex">${glyph(file, 26)}</span>` : `<img src="${file}.svg">`;
+  const emptyMark = hasGlyph ? `<span style="color:var(--dim);margin-bottom:10px">${glyph(file, 72)}</span>` : `<img src="${file}.svg">`;
   const apps = others.slice(0, 4).map(appIcon).join('') + `<div class="app"><img class="ic" src="${file}.svg">WutDo</div>` + others.slice(4).map(appIcon).join('');
   return `<div><h2>${theme === 'light' ? 'Light' : 'Dark'}</h2><div class="device ${theme}">
     <div class="screen top"><div class="status"><span>12:30</span><span>Wi-Fi · 84%</span></div>
@@ -62,8 +72,8 @@ function device(theme, [file, , accent]) {
       <div class="dock">${others.slice(0, 4).map(([, c, g]) => `<span class="ic" style="background:${c}">${g}</span>`).join('')}</div></div>
     <div class="hinge"></div>
     <div class="screen bottom">
-      <div class="bar"><img src="${file}.svg"><span class="word">Wut<span style="color:${accent}">Do</span></span><span class="gear"></span></div>
-      <div class="empty"><img src="${file}.svg"><b>No games yet</b><p>Add a game and WutDo will find its guides.</p></div>
+      <div class="bar">${barMark}<span class="word">Wut<span style="color:${accent}">Do</span></span><span class="gear"></span></div>
+      <div class="empty">${emptyMark}<b>No games yet</b><p>Add a game and WutDo will find its guides.</p></div>
       <div class="fab" style="background:${accent}">+ Add Game</div>
     </div></div></div>`;
 }

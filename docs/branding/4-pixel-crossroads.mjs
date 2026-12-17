@@ -4,19 +4,17 @@ const set = (x, y, c) => { if (x >= 0 && x < N && y >= 0 && y < N) grid[y][x] = 
 const rect = (x0, y0, w, h, c) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) set(x, y, c); };
 
 rect(0, 20, N, 12, 'grass');
-for (const [x, y] of [[3,23],[8,28],[26,22],[11,22],[5,30],[21,30]]) { set(x, y, 'grassD'); set(x + 1, y - 1, 'grassD'); }
-for (const [x, y, w] of [[24,2,5],[23,3,7],[1,8,5],[0,9,7]]) rect(x, y, w, 1, 'cloud');
+for (const [x, y] of [[3,23],[22,28],[26,26],[11,22],[12,30],[28,30]]) { set(x, y, 'grassD'); set(x + 1, y - 1, 'grassD'); }
+for (const [x, y, w] of [[24,2,5],[23,3,7],[1,4,5],[0,5,7]]) rect(x, y, w, 1, 'cloud');
 
 // forked path: stem from the bottom, splitting left and right toward the horizon
 rect(13, 26, 6, 6, 'path');
 for (let i = 0; i < 6; i++) { rect(12 - i * 2, 25 - i, 6, 1, 'path'); rect(14 + i * 2, 25 - i, 6, 1, 'path'); }
 
-// the signpost is a blocky question mark; its dot is the post's footing in the path
+// the post's top curls over like a question mark's hook
 const POST = {
-  2: [[12, 19]], 3: [[11, 20]], 4: [[10, 12], [19, 21]], 5: [[10, 12], [19, 21]], 6: [[10, 12], [19, 21]],
-  7: [[19, 21]], 8: [[18, 21]], 9: [[17, 20]], 10: [[15, 19]], 11: [[14, 18]],
-  ...Object.fromEntries([12, 13, 14, 15, 16, 17, 18, 19].map(y => [y, [[14, 16]]])),
-  24: [[14, 16]], 25: [[14, 16]], 26: [[14, 16]],
+  3: [[12, 18]], 4: [[11, 19]], 5: [[11, 13], [17, 19]], 6: [[17, 19]], 7: [[16, 19]], 8: [[15, 18]],
+  ...Object.fromEntries(Array.from({ length: 18 }, (_, i) => [9 + i, [[14, 16]]])),
 };
 const isPost = (x, y) => (POST[y] ?? []).some(([a, b]) => x >= a && x <= b);
 for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
@@ -34,12 +32,12 @@ function board(x0, x1, y0, dir) {
   rect(x0 + 1, y0 + 4, x1 - x0 - 1, 2, 'woodD');
   rect(tip, y0 + 4, 1, 1, 'woodD');
 }
-board(4, 13, 12, -1);
-board(17, 26, 15, 1);
+board(4, 13, 9, -1);
+board(17, 26, 18, 1);
 
 const fire = ['..r..', '.ror.', 'rooor', 'oyyyo', '.oyo.'];
-fire.forEach((row, dy) => [...row].forEach((c, dx) => c !== '.' && set(25 + dx, 24 + dy, { r: 'fireR', o: 'fireO', y: 'fireY' }[c])));
-rect(24, 29, 7, 1, 'log'); set(24, 29, 'ink'); set(30, 29, 'ink');
+fire.forEach((row, dy) => [...row].forEach((c, dx) => c !== '.' && set(4 + dx, 25 + dy, { r: 'fireR', o: 'fireO', y: 'fireY' }[c])));
+rect(3, 30, 7, 1, 'log'); set(3, 30, 'ink'); set(9, 30, 'ink');
 
 const PAL = { sky0: '#6ec6ff', sky: '#9bdcff', cloud: '#ffffff', grass: '#56c26a', grassD: '#3a9a52', path: '#f0c987',
   post: '#9a5f2e', postL: '#c98a4a', wood: '#ffcf5a', woodD: '#e8a83a', ink: '#2b1d3a', fireR: '#ff4a3d', fireO: '#ff9a24', fireY: '#fff07a', log: '#7a4a24' };
