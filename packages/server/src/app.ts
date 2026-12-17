@@ -32,7 +32,7 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
   const { ipGate, authenticate, admin, retune, failed } = guards(config, devices);
   const seen = new Set<string>();
   const api = new Hono<{ Variables: Variables }>();
-  api.use('*', cors({ origin: (origin) => (config.corsOrigins.includes(origin) ? origin : null), allowHeaders: ['Authorization', 'Content-Type', 'x-archive-ref'], exposeHeaders: ['x-final-url'] }));
+  api.use('*', cors({ origin: (origin) => (config.corsOrigins.includes(origin) ? origin : null), allowHeaders: ['Authorization', 'Content-Type', 'x-archive-ref', 'x-archive-parser'], exposeHeaders: ['x-final-url'] }));
   api.use('*', ipGate);
   const limit = (maxSize: number) => bodyLimit({ maxSize, onError: (c) => c.json({ error: 'body too large' }, 413) });
   const smallBody = limit(config.maxBodyBytes);

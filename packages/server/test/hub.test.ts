@@ -233,6 +233,12 @@ describe('cors', () => {
     expect((await preflight('http://localhost')).headers.get('access-control-allow-origin')).toBe('http://localhost');
     expect((await preflight('https://evil.example')).headers.get('access-control-allow-origin')).toBeNull();
   });
+
+  it('allows the headers an archive upload sends', async () => {
+    const { app } = hub();
+    const res = await app.request('/api/v1/archives', { method: 'OPTIONS', headers: { origin: 'http://localhost', 'access-control-request-method': 'PUT', 'access-control-request-headers': 'authorization,x-archive-ref,x-archive-parser', 'x-forwarded-for': '5.5.5.5' } });
+    expect(res.headers.get('access-control-allow-headers')?.toLowerCase().split(',')).toEqual(expect.arrayContaining(['authorization', 'x-archive-ref', 'x-archive-parser']));
+  });
 });
 
 describe('archives', () => {
