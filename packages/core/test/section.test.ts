@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest';
+import { READING_MARKER, htmlToText, sectionAt, summaryMessages, toViewDoc } from '../src';
+
+const textDoc = (lines: string[], toc: Array<{ title: string; line: number | null }>) => ({ ...toViewDoc({ kind: 'txt', text: lines.join('\n') }), toc: toc.map((e) => ({ ...e, level: 1 as const })) });
+const lines = Array.from({ length: 30 }, (_, i) => `line ${i}`);
+
+describe('sectionAt', () => {
+  it('takes the whole contents entry the reader is in, with the marker at their line', () => {
+    const doc = textDoc(lines, [{ title: 'Intro', line: 0 }, { title: 'Dungeon 1', line: 10 }, { title: 'Dungeon 2', line: 20 }]);
+    const s = sectionAt(doc, { line: 14 }, 10_000)!;
+    expect(s.title).toBe('Dungeon 1');
+    expect(s.trimmed).toBe(false);
+    expect(s.text.split('\n')).toEqual([...lines.slice(10, 14), READING_MARKER, ...lines.slice(14, 20)]);
+  });
+  it('skips contents entries that could not be located', () => {
+    const doc = textDoc(lines, [{ title: 'Intro', line: 0 }, { title: 'Lost', line: null }, { title: 'Next', line: 20 }]);
+    expect(sectionAt(doc, { line: 5 }, 10_000)!.title).toBe('Intro');
+  });
+  it('trims a long section to the stretch around the reader', () => {
+    const long = Array.from({ length: 2000 }, (_, i) => `row ${i}`);
+    const s = sectionAt(textDoc(long, [{ title: 'Big', line: 0 }]), { line: 1000 }, 500)!;
+    expect(s.trimmed).toBe(true);
+    expect(s.text.length).toBe(500);
+    expect(s.text).toContain(READING_MARKER);
+  });
+  it('without contents, uses a window of lines around the reader', () => {
+    const long = Array.from({ length: 2000 }, (_, i) => `row ${i}`);
+    const s = sectionAt(textDoc(long, []), { line: 1000 }, 100_000)!;
+    expect(s.title).toBe('');
+    expect(s.text).toContain('row 700');
+    expect(s.text).not.toContain('row 500\n');
+  });
+  it('uses the page the reader is on for multi-page guides', () => {
+    const doc = toViewDoc({ kind: 'pages', pages: [{ title: 'Ch 1', url: 'a', html: '<p>one</p>' }, { title: 'Ch 2', url: 'b', html: '<p>Go left &amp; jump</p><p>Then right</p>' }] });
+    const s = sectionAt(doc, { page: 1, frac: 0 }, 10_000)!;
+    expect(s.title).toBe('Ch 2');
+    expect(s.text).toContain('Go left & jump');
+    expect(s.text).not.toContain('one');
+  });
+  it('has nothing for image guides', () => {
+    expect(sectionAt(toViewDoc({ kind: 'image', images: [] }), {}, 1000)).toBeNull();
+  });
+});
+
+describe('htmlToText', () => {
+  it('drops scripts and tags, keeps paragraph breaks', () => {
+    expect(htmlToText('<style>a{}</style><h2>Boss</h2><p>Hit it&nbsp;twice</p><script>x()</script><ul><li>a</li><li>b</li></ul>')).toBe('Boss\nHit it twice\na\nb');
+  });
+});
+
+describe('summaryMessages', () => {
+  it('puts the instruction in system and names the game and section', () => {
+    const [sys, user] = summaryMessages('Be brief.', 'Zelda', { title: 'Forest', text: 'abc', trimmed: true });
+    expect(sys).toEqual({ role: 'system', content: 'Be brief.' });
+    expect(user!.content).toContain('Zelda, section "Forest"');
+    expect(user!.content).toContain('too long');
+    expect(user!.content.endsWith('abc')).toBe(true);
+  });
+});

@@ -29,3 +29,4 @@ export function createProviders(http: HttpClient): GuideProvider[] {
   return [new GameFaqsProvider(http), new NeoseekerProvider(http), new ZeldaDungeonProvider(http)];
 }
 export * from './browser';
+export * from './content/section';
