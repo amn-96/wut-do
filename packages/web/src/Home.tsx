@@ -52,7 +52,6 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
 }) {
   const [all, setAll] = useState<LibraryGame[] | null>(null);
   const [filter, setFilter] = useState('');
-  const [hideFinished, setHideFinished] = useState(false);
   const [filtering, setFiltering] = useState(false);
   const [menuKey, setMenuKey] = useState<string | null>(null);
   const [err, setErr] = useState('');
@@ -92,7 +91,9 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
     } catch (e) { setErr(String((e as Error).message ?? e)); }
   };
 
-  const games = (all ?? []).filter((g) => matchesGame(g.title, filter) && !(hideFinished && g.finished));
+  const games = (all ?? []).filter((g) => matchesGame(g.title, filter));
+  const completed = games.filter((g) => g.finished);
+  const tile = (g: LibraryGame) => <GameTile key={g.key} game={g} artUrl={artUrls(g.key)} matching={matching === g.key} onOpen={() => open(resumeGuide(g))} onMenu={() => setMenuKey(g.key)} />;
   const guides = (all ?? []).flatMap((g) => g.guides);
   const menuGame = all?.find((g) => g.key === menuKey);
   const content = useRef<HTMLDivElement>(null);
@@ -116,7 +117,6 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
             {all && all.length > 0 && <button className="icon-btn" onClick={() => setFiltering(true)} aria-label="Filter games"><Icon name="search" /></button>}
             {all && all.length > 0 && <button className="icon-btn" onClick={() => onLayout(LAYOUTS[layout].next)} aria-label={`Layout: ${LAYOUTS[layout].label}`}><Icon name={LAYOUTS[layout].icon} /></button>}
             {onRomm && <button className="icon-btn" onClick={onRomm} aria-label="RomM library"><img className="romm-logo" src={rommLogo} alt="" draggable={false} /></button>}
-            {all && all.length > 0 && <button className={`icon-btn${hideFinished ? ' on' : ''}`} aria-pressed={hideFinished} onClick={() => setHideFinished(!hideFinished)} aria-label="Hide finished"><Icon name="visibility_off" /></button>}
           </>
         )}
         <button className="icon-btn" onClick={onSettings} aria-label="Settings"><Icon name="settings" /></button>
@@ -126,8 +126,16 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
       {all?.length === 0 && <Empty icon="menu_book" title="No games yet">Tap Add Game to find a guide.</Empty>}
       {all && all.length > 0 && games.length === 0 && <Empty icon="filter_list_off" title="No saved games match" />}
       <div className={`grid ${layout}`}>
-        {games.map((g) => <GameTile key={g.key} game={g} artUrl={artUrls(g.key)} matching={matching === g.key} onOpen={() => open(resumeGuide(g))} onMenu={() => setMenuKey(g.key)} />)}
+        {games.filter((g) => !g.finished).map(tile)}
       </div>
+      {completed.length > 0 && (
+        <section aria-label="Completed">
+          <h2 className="section-title">Completed</h2>
+          <div className={`grid ${layout}`}>
+            {completed.map(tile)}
+          </div>
+        </section>
+      )}
       </div>
       {downloading ? (
         <button className="fab busy drift" onClick={() => setShowDownloads(true)} role="status">

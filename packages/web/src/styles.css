@@ -148,6 +148,8 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 .app-bar .field { flex: 1; height: 40px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: var(--space-3); padding-top: 67px; }
 .grid.wide { grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); }
+.section-title { padding: var(--space-5) 2px var(--space-3); font: 500 16px/22px var(--font-ui); color: var(--md-primary); }
+.section-title + .grid { padding-top: 0; }
 .grid.cards { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
 .tile { position: relative; min-width: 0; }
 .tile-main { display: block; width: 100%; text-align: left; }
