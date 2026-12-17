@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "icons": "node scripts/subset-icons.mjs",
+    "android-icons": "node scripts/android-icons.mjs",
     "predev": "npm run icons",
     "dev": "vite --host 0.0.0.0",
     "prebuild": "npm run icons",

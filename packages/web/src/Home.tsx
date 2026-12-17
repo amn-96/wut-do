@@ -110,7 +110,7 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
           </div>
         ) : (
           <>
-            <Icon name="menu_book" />
+            <Icon name="wutdo_logo" />
             <h1>WutDo</h1>
             {all && all.length > 0 && <span className="sub">{guides.length} guide{guides.length === 1 ? '' : 's'}</span>}
             <span className="spacer" />
@@ -123,7 +123,7 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
       </header>
       <div ref={content}>
       <Notice err={err} />
-      {all?.length === 0 && <Empty icon="menu_book" title="No games yet">Tap Add Game to find a guide.</Empty>}
+      {all?.length === 0 && <Empty icon="wutdo_logo" title="No games yet">Tap Add Game to find a guide.</Empty>}
       {all && all.length > 0 && games.length === 0 && <Empty icon="filter_list_off" title="No saved games match" />}
       <div className={`grid ${layout}`}>
         {games.filter((g) => !g.finished).map(tile)}
