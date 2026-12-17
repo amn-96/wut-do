@@ -1,5 +1,5 @@
 import { type ContentService, type Game, type GuideRef, type ProviderId, guideKey } from '@wutdo/core';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Icon } from './Icon';
 import { Choice, Empty, Notice, progressLabel, useDownloads, useGuard } from './ui';
 
@@ -20,6 +20,7 @@ export function Search({ service, onOpen, initial }: Props) {
   /** Picked games that have a single walkthrough, by game id: they download from the results list without opening their guides. */
   const [primaries, setPrimaries] = useState<Record<string, GuideRef>>({});
   const [busy, setBusy] = useState(false);
+  const gamesScrollY = useRef(0);
   const downloads = useDownloads(service);
   const { err, guard, retry } = useGuard();
   const run = (fn: () => Promise<void>) => { setBusy(true); return guard(fn).finally(() => setBusy(false)); };
@@ -27,7 +28,15 @@ export function Search({ service, onOpen, initial }: Props) {
 
   const search = () => run(async () => { setGuides(null); setGame(null); setPrimaries({}); setGames(await service.searchGames(pid, q)); });
   useEffect(() => { if (initial) void search(); }, []);
-  const showGuides = async (g: Game) => { setGame(g); const all = await service.listGuides(g); setTop(await service.topGuides(g)); setGuides(all); };
+  const showGuides = async (g: Game) => {
+    setGame(g);
+    const all = await service.listGuides(g);
+    setTop(await service.topGuides(g));
+    gamesScrollY.current = window.scrollY;
+    setGuides(all);
+    window.scrollTo(0, 0);
+  };
+  const backToGames = () => { setGuides(null); requestAnimationFrame(() => window.scrollTo(0, gamesScrollY.current)); };
   const tap = (g: GuideRef) => (saved.has(guideKey(g)) ? run(() => onOpen(g)) : void service.enqueue(g));
   const pick = (g: Game) => {
     const known = primaries[g.id];
@@ -98,7 +107,7 @@ export function Search({ service, onOpen, initial }: Props) {
         )}
         {guides && (
           <section className="guides-pane" aria-label="Guides">
-            <button className="text only-narrow" onClick={() => setGuides(null)}><Icon name="arrow_back" />Games</button>
+            <button className="text only-narrow" onClick={backToGames}><Icon name="arrow_back" />Games</button>
             <h2>{game?.title}</h2>
             {guides.length === 0 && <Empty icon="menu_book" title="No guides listed">This site has no guides for this game.</Empty>}
             {top.length > 0 && <><h3>Top picks</h3>{top.map((g, i) => guideRow(g, true, i === 0))}</>}
