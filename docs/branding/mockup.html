@@ -36,6 +36,7 @@
   .empty { display: grid; place-items: center; text-align: center; padding: 22px 30px 0; }
   .empty img { width: 92px; height: 92px; border-radius: 26%; margin-bottom: 10px; box-shadow: 0 8px 20px -8px #0008; }
   .empty b { font-size: 15px; } .empty p { margin: 4px 0 0; color: var(--dim); font-size: 12px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; padding: 4px 10px 4px 8px; border-radius: 8px; background: var(--tile); font: 600 12px system-ui; }
   .fab { position: absolute; right: 12px; bottom: 12px; padding: 10px 16px; border-radius: 999px; background: #ffb02e; color: #2b1d3a; font: 700 12.5px system-ui; }
 </style>
 
@@ -55,16 +56,19 @@ const others = [['Emulator', '#e5484d', 'E'], ['Files', '#3e63dd', 'F'], ['Music
   ['Camera', '#5b5b66', '◉'], ['Store', '#f76b15', 'S'], ['Chat', '#30a46c', 'C'], ['Photos', '#d6409f', 'P'], ['Clock', '#0090ff', 'C'], ['Settings', '#6e6e7a', '⚙']];
 
 // Inlined (not <img>) so the glyph takes currentColor; file:// blocks fetching it for a CSS mask.
-const glyph = (file, size) => glyphs[file].replace('<svg ', `<svg width="${size}" height="${size}" `);
+const glyph = (name, size) => glyphs[name].replace('<svg ', `<svg width="${size}" height="${size}" `);
 const glyphs = {
-  '4-pixel-crossroads': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" shape-rendering="crispEdges">
-  <path d="M9 1h6v1H9zM8 2h2v2H8zM14 2h2v2h-2zM13 4h2v1h-2zM12 5h2v1h-2zM11 6h2v17h-2zM3 8h8v4H3zM2 9h1v2H2zM13 15h8v4h-8zM21 16h1v2h-1z"/>
+  pixel: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" shape-rendering="crispEdges">
+  <path d="M11 3h2v19h-2zM3 6h8v4H3zM2 7h1v2H2zM13 13h8v4h-8zM21 14h1v2h-1z"/>
+</svg>`,
+  material: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M12 3v18M8.5 21h7M12 5H6.5L4 7.5 6.5 10H12M12 13h5.5l2.5 2.5-2.5 2.5H12"/>
 </svg>`,
 };
 
 function device(theme, [file, , accent, hasGlyph]) {
-  const barMark = hasGlyph ? `<span style="color:${accent};display:flex">${glyph(file, 26)}</span>` : `<img src="${file}.svg">`;
-  const emptyMark = hasGlyph ? `<span style="color:var(--dim);margin-bottom:10px">${glyph(file, 72)}</span>` : `<img src="${file}.svg">`;
+  const barMark = hasGlyph ? `<span style="color:${accent};display:flex">${glyph('pixel', 26)}</span>` : `<img src="${file}.svg">`;
+  const emptyMark = hasGlyph ? `<span style="color:var(--dim);margin-bottom:10px">${glyph('pixel', 72)}</span>` : `<img src="${file}.svg">`;
   const apps = others.slice(0, 4).map(appIcon).join('') + `<div class="app"><img class="ic" src="${file}.svg">WutDo</div>` + others.slice(4).map(appIcon).join('');
   return `<div><h2>${theme === 'light' ? 'Light' : 'Dark'}</h2><div class="device ${theme}">
     <div class="screen top"><div class="status"><span>12:30</span><span>Wi-Fi · 84%</span></div>
@@ -73,7 +77,7 @@ function device(theme, [file, , accent, hasGlyph]) {
     <div class="hinge"></div>
     <div class="screen bottom">
       <div class="bar">${barMark}<span class="word">Wut<span style="color:${accent}">Do</span></span><span class="gear"></span></div>
-      <div class="empty">${emptyMark}<b>No games yet</b><p>Add a game and WutDo will find its guides.</p></div>
+      <div class="empty">${emptyMark}<b>No games yet</b><p>Add a game and WutDo will find its guides.</p>${hasGlyph ? `<span class="chip">${glyph('material', 18)}Summary</span>` : ''}</div>
       <div class="fab" style="background:${accent}">+ Add Game</div>
     </div></div></div>`;
 }
