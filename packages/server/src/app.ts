@@ -1,10 +1,12 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { serveStatic } from '@hono/node-server/serve-static';
+import { join } from 'node:path';
 import { ContentService, type GuideRef, createProviders } from '@wutdo/core';
 import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
+import { createArchives } from './archives.js';
 import { type AuthVariables, guards } from './auth.js';
 import type { Config } from './config.js';
 import { createDevices } from './devices.js';
@@ -30,9 +32,12 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
   const { ipGate, authenticate, admin, retune, failed } = guards(config, devices);
   const seen = new Set<string>();
   const api = new Hono<{ Variables: Variables }>();
-  api.use('*', cors({ origin: (origin) => (config.corsOrigins.includes(origin) ? origin : null), allowHeaders: ['Authorization', 'Content-Type'], exposeHeaders: ['x-final-url'] }));
+  api.use('*', cors({ origin: (origin) => (config.corsOrigins.includes(origin) ? origin : null), allowHeaders: ['Authorization', 'Content-Type', 'x-archive-ref'], exposeHeaders: ['x-final-url'] }));
   api.use('*', ipGate);
-  api.use('*', bodyLimit({ maxSize: config.maxBodyBytes, onError: (c) => c.json({ error: 'body too large' }, 413) }));
+  const limit = (maxSize: number) => bodyLimit({ maxSize, onError: (c) => c.json({ error: 'body too large' }, 413) });
+  const smallBody = limit(config.maxBodyBytes);
+  const archiveBody = limit(config.maxArchiveBytes);
+  api.use('*', (c, next) => (c.req.path === '/api/v1/archives' && c.req.method === 'PUT' ? archiveBody(c, next) : smallBody(c, next)));
 
   /** POST /pair {code, name}  Trades a pairing code for a device key. No bearer; a wrong or expired code counts as a failed auth for the caller's IP. */
   api.post('/pair', async (c) => {
@@ -76,6 +81,37 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
     const { response, outcome } = await upstream.get(url, c.req.query('bytes') === '1', c.req.query('fresh') === '1');
     c.set('cache', outcome);
     return new Response(new Uint8Array(response.body), { status: response.status, headers: { 'content-type': response.type, ...(response.finalUrl ? { 'x-final-url': response.finalUrl } : {}) } });
+  });
+
+  const archives = createArchives(join(config.dataDir, 'archives'));
+  const archiveKey = (c: Context) => c.req.query('key') ?? '';
+
+  /**
+   * Guide archives: gzip files a device built from a guide it scraped itself and uploaded by hand. Any paired device may list, upload and
+   * download them. Downloads are cut into chunks by the caller (`start` inclusive, `end` exclusive) so a slow link makes steady progress.
+   */
+  api.get('/archives', async (c) => c.json(await archives.list()));
+  api.get('/archives/info', async (c) => {
+    const info = await archives.info(archiveKey(c));
+    return info ? c.json(info) : c.json({ error: 'no such archive' }, 404);
+  });
+  api.get('/archives/chunk', async (c) => {
+    const info = await archives.info(archiveKey(c));
+    const start = Number(c.req.query('start'));
+    const end = Number(c.req.query('end'));
+    if (!info) return c.json({ error: 'no such archive' }, 404);
+    if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end <= start || end > info.bytes) return c.json({ error: 'bad range' }, 400);
+    return new Response(new Uint8Array(await archives.chunk(info.key, start, end)), { headers: { 'content-type': 'application/octet-stream' } });
+  });
+  /** PUT /archives  Body: the gzip; header `x-archive-ref`: the guide's GuideRef as JSON. Replaces an earlier upload of the same guide. */
+  api.put('/archives', async (c) => {
+    let ref: GuideRef;
+    try { ref = JSON.parse(c.req.header('x-archive-ref') ?? ''); } catch { return c.json({ error: 'x-archive-ref must be the guide ref as JSON' }, 400); }
+    if (typeof ref?.provider !== 'string' || typeof ref?.id !== 'string') return c.json({ error: 'x-archive-ref needs provider and id' }, 400);
+    const info = await archives.put(ref, Buffer.from(await c.req.arrayBuffer()));
+    if (!info) return c.json({ error: 'body is not gzip' }, 400);
+    emit('archive.put', { key: info.key, bytes: info.bytes });
+    return c.json(info, 201);
   });
 
   api.use('/hub/*', admin);

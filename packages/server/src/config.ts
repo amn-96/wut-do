@@ -51,6 +51,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     cacheImageTtlHours: int(env.CACHE_IMAGE_TTL_HOURS, 2160),
     ytDlpBin: env.YTDLP_BIN ?? 'yt-dlp',
     maxBodyBytes: int(env.MAX_BODY_BYTES, 2 * 1024 * 1024),
+    /** Largest guide archive a device may upload (compressed). */
+    maxArchiveBytes: int(env.MAX_ARCHIVE_BYTES, 256 * 1024 * 1024),
     maxResponseBytes: int(env.MAX_RESPONSE_BYTES, 25 * 1024 * 1024),
     fetchTimeoutMs: int(env.FETCH_TIMEOUT_MS, 30_000),
     browserTimeoutMs: int(env.BROWSER_TIMEOUT_MS, 90_000),

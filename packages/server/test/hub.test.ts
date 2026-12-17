@@ -234,3 +234,34 @@ describe('cors', () => {
     expect((await preflight('https://evil.example')).headers.get('access-control-allow-origin')).toBeNull();
   });
 });
+
+describe('archives', () => {
+  const ref = { provider: 'gamefaqs', id: '55027', gameId: 'snes/563538', gameTitle: 'Chrono Trigger', title: 'Guide', format: 'txt', url: 'https://gamefaqs.gamespot.com/x' };
+  const gz = Buffer.concat([Buffer.from([0x1f, 0x8b]), Buffer.from('0123456789')]);
+  const put = (ask: ReturnType<typeof hub>['ask'], body: Buffer = gz) => ask('/archives', KEY_B, { method: 'PUT', body, headers: { 'x-archive-ref': JSON.stringify(ref) } });
+
+  it('stores an upload, lists it and serves it back in chunks', async () => {
+    const { ask } = hub();
+    expect((await ask('/archives/info?key=gamefaqs:55027', KEY_B)).status).toBe(404);
+    expect((await put(ask)).status).toBe(201);
+    const info = await (await ask('/archives/info?key=gamefaqs:55027', KEY_B)).json();
+    expect(info).toMatchObject({ key: 'gamefaqs:55027', bytes: gz.length, ref: { gameTitle: 'Chrono Trigger' } });
+    expect(await (await ask('/archives', KEY_A)).json()).toHaveLength(1);
+    const first = Buffer.from(await (await ask('/archives/chunk?key=gamefaqs:55027&start=0&end=5', KEY_B)).arrayBuffer());
+    const rest = Buffer.from(await (await ask(`/archives/chunk?key=gamefaqs:55027&start=5&end=${gz.length}`, KEY_B)).arrayBuffer());
+    expect(Buffer.concat([first, rest])).toEqual(gz);
+  });
+
+  it('refuses a body that is not gzip, a missing ref, a bad range and oversize uploads', async () => {
+    const { ask } = hub({ MAX_ARCHIVE_BYTES: '100' });
+    expect((await put(ask, Buffer.from('plain text'))).status).toBe(400);
+    expect((await ask('/archives', KEY_B, { method: 'PUT', body: gz })).status).toBe(400);
+    expect((await put(ask)).status).toBe(201);
+    expect((await ask('/archives/chunk?key=gamefaqs:55027&start=5&end=999', KEY_B)).status).toBe(400);
+    expect((await put(ask, Buffer.concat([gz, Buffer.alloc(200)]))).status).toBe(413);
+  });
+
+  it('needs a key', async () => {
+    expect((await hub().ask('/archives', undefined)).status).toBe(401);
+  });
+});
