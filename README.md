@@ -28,8 +28,10 @@ It's an Android app (Capacitor) and an early personal project, tested on the Ret
 - **AI summaries** (optional): ask "where am I, what do I do next?" and get the key items and steps for the section you're reading,
   from any OpenAI-compatible endpoint, including a local model. Summaries are saved per guide.
 - **Fetching**: the device fetches guides itself, using a hidden WebView for Cloudflare-protected sites. An optional
-  [self-hosted hub](docs/HUB.md) can fetch and cache for all your devices.
+  [self-hosted hub](docs/HUB.md) can fetch and cache for all your devices, and keeps ready-made copies of guides it has seen.
 - **Look**: Material You colors, light and dark, built for a 640x480 landscape screen.
+
+<p align="center"><img src="docs/media/hub-cache-demo.gif" alt="The same Zelda Dungeon walkthrough downloaded twice at 3x speed: scraped from the site it takes 49.8 seconds, from the hub's ready-made copy 11.8 seconds"></p>
 
 Not yet: gamepad navigation, RetroAchievements, YouTube walkthroughs. See [the roadmap](docs/ROADMAP.md).
 
