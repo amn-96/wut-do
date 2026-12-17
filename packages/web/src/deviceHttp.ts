@@ -10,9 +10,16 @@ interface WebViewFetchPlugin {
 }
 const webView = registerPlugin<WebViewFetchPlugin>('WebViewFetch');
 
-/** One line per request, newest last, for the debug view in Settings. */
-export const fetchLog: string[] = [];
-const log = (line: string) => { fetchLog.push(`${new Date().toLocaleTimeString()} ${line}`); if (fetchLog.length > 40) fetchLog.shift(); };
+const LOG_KEY = 'wutdo.log';
+const LOG_LINES = 300;
+
+/** One line per request or crash, newest last, for the debug view and Export log. Kept in localStorage so it outlives the process. */
+export const fetchLog: string[] = JSON.parse(localStorage.getItem(LOG_KEY) ?? '[]');
+export const log = (line: string) => {
+  fetchLog.push(`${new Date().toLocaleString()} ${line}`);
+  if (fetchLog.length > LOG_LINES) fetchLog.shift();
+  localStorage.setItem(LOG_KEY, JSON.stringify(fetchLog));
+};
 
 const header = (headers: Record<string, string>, name: string) => Object.entries(headers).find(([key]) => key.toLowerCase() === name)?.[1] ?? '';
 

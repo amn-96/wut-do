@@ -16,6 +16,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(WebViewFetchPlugin.class);
         registerPlugin(DynamicColorPlugin.class);
         registerPlugin(ScrollbarPlugin.class);
+        registerPlugin(ExitReasonsPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // Its stretch effect takes the app's fixed bars with it; stretch.ts redoes it on the content alone.
