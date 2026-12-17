@@ -1,9 +1,18 @@
 import { parseHtml, resolveUrl } from '../../html';
-import { type Game, type GuideContent, type GuideProvider, type GuideRef, type HttpClient, ProviderError } from '../../types';
-import { fetchDoc, fetchText } from '../shared';
+import type { ViewDoc } from '../../content/view';
+import { type FetchGuideOptions, type Game, type GuideContent, type GuidePage, type GuideProvider, type GuideRef, type HttpClient, ProviderError } from '../../types';
+import { absolutizeUrls, fetchDoc, fetchDocRetrying, fetchText, sleep } from '../shared';
 import { rankGames, scoreGuide } from './rank';
 
 const BASE = 'https://gamefaqs.gamespot.com';
+
+/** Authors' tables and ASCII art in HTML guides: keep tables inside the screen and the art monospaced. */
+const HTML_GUIDE_CSS = `
+img { max-width: 100%; height: auto; }
+pre { font-family: monospace; white-space: pre-wrap; }
+table.ffaq { border-collapse: collapse; max-width: 100%; display: block; overflow-x: auto; }
+th.ffaq, td.ffaq { border: 1px solid currentColor; padding: 0.25em 0.5em; text-align: left; }
+`;
 
 /**
  * Selectors verified against real pages (test/fixtures/gamefaqs, captured 2026-10-01).
@@ -14,7 +23,8 @@ const BASE = 'https://gamefaqs.gamespot.com';
 export class GameFaqsProvider implements GuideProvider {
   readonly id = 'gamefaqs' as const;
   readonly name = 'GameFAQs';
-  constructor(private http: HttpClient) {}
+  /** `pageDelayMs`: pause between pages of an HTML guide. `retryDelaysMs`: backoff for a blocked page. */
+  constructor(private http: HttpClient, private opts: { pageDelayMs?: number; retryDelaysMs?: number[] } = {}) {}
 
   private page(url: string) {
     return fetchDoc(this.http, this.id, url);
@@ -90,7 +100,7 @@ export class GameFaqsProvider implements GuideProvider {
         section: li.closest('.body')?.previousElementSibling?.textContent?.trim() || undefined,
         updated: li.querySelector('.guide_date')?.getAttribute('title') || undefined,
         size: meta.match(/\b\d+KB\b/)?.[0],
-        format: isMap ? 'image' : 'txt', // HTML guide rows not seen in fixtures yet
+        format: isMap ? 'image' : 'txt', // text vs HTML guide is only visible on the guide page itself
         url: resolveUrl(href, BASE),
         badges: badges.length ? badges : undefined,
       };
@@ -100,7 +110,7 @@ export class GameFaqsProvider implements GuideProvider {
     return out;
   }
 
-  async fetchGuide(ref: GuideRef): Promise<GuideContent> {
+  async fetchGuide(ref: GuideRef, opts: FetchGuideOptions = {}): Promise<GuideContent> {
     const doc = await this.page(ref.url);
     if (ref.format === 'image') {
       // Map page: one `<img id="gf_map" src="/<plat>/<game>/map/<id>?raw=1">` (on the Cloudflare host, so it must be saved, not hotlinked).
@@ -110,8 +120,32 @@ export class GameFaqsProvider implements GuideProvider {
     }
     // A guide is split across consecutive <pre id="faqspan-N"> chunks (~50KB each), cut mid-line: join with no separator.
     const pres = Array.from(doc.querySelectorAll('#faqtext pre'));
-    if (pres.length === 0) throw new ProviderError(this.id, 'parse', 'no #faqtext <pre> chunks found');
-    return { kind: 'txt', text: pres.map((p) => p.textContent ?? '').join('') };
+    if (pres.length > 0) return { kind: 'txt', text: pres.map((p) => p.textContent ?? '').join('') };
+    if (!doc.querySelector('#faqwrap')) throw new ProviderError(this.id, 'parse', 'no #faqtext <pre> chunks or #faqwrap found');
+    return this.fetchHtmlGuide(ref, doc, opts);
+  }
+
+  /** HTML guides are formatted pages, split into `?page=N` (from 0) with "Page 1 of N" in `ul.paginate`; one chapter per page. */
+  private async fetchHtmlGuide(ref: GuideRef, firstDoc: Document, opts: FetchGuideOptions): Promise<GuideContent> {
+    const total = Number(firstDoc.querySelector('ul.paginate li')?.textContent?.match(/of\s+(\d+)/)?.[1] ?? 1);
+    const pages: GuidePage[] = [];
+    for (let i = 0; i < total; i++) {
+      if (i > 0) await sleep(this.opts.pageDelayMs ?? 1500);
+      const url = i === 0 ? ref.url : `${ref.url}?page=${i}`;
+      const doc = i === 0 ? firstDoc : await fetchDocRetrying(this.http, this.id, url, this.opts.retryDelaysMs ?? [10_000, 30_000]);
+      const body = doc.querySelector('#faqwrap');
+      if (!body) throw new ProviderError(this.id, 'parse', `no #faqwrap at ${url}`);
+      // The table of contents links across pages with "?page=N#sectionM", which the reader cannot follow.
+      body.querySelectorAll('script, style, iframe, form, .ftoc').forEach((n) => n.remove());
+      absolutizeUrls(body, BASE);
+      pages.push({ title: `Page ${i + 1}`, url, html: body.innerHTML.trim() });
+      opts.onProgress?.(i + 1, total);
+    }
+    return { kind: 'pages', pages };
+  }
+
+  view(doc: ViewDoc): ViewDoc {
+    return doc.kind === 'pages' ? { ...doc, css: HTML_GUIDE_CSS } : doc;
   }
 
   /**

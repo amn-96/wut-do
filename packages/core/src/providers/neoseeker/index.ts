@@ -1,6 +1,6 @@
 import { parseHtml, resolveUrl } from '../../html';
 import { type FetchGuideOptions, type Game, type GuideContent, type GuidePage, type GuideProvider, type GuideRef, type HttpClient, ProviderError } from '../../types';
-import { fetchDoc, fetchDocRetrying, fetchText, sleep } from '../shared';
+import { absolutizeUrls, fetchDoc, fetchDocRetrying, fetchText, sleep } from '../shared';
 
 const BASE = 'https://www.neoseeker.com';
 
@@ -204,14 +204,6 @@ export function parseWikiToc(doc: Document, rootUrl: string): Array<Omit<GuidePa
 function cleanMarkup(el: Element, base: string): string {
   el.querySelectorAll('script, style, iframe, noscript, form, [id^="div-gpt-ad"], .video-thumb, .section-vu, .prms_inc, .mw-editsection').forEach((n) => n.remove());
   el.querySelectorAll('.hidden_text').forEach((n) => n.setAttribute('class', 'gs-spoiler')); // reader's generic spoiler markup
-  for (const img of Array.from(el.querySelectorAll('img'))) {
-    const src = img.getAttribute('data-src') || img.getAttribute('src');
-    if (src) img.setAttribute('src', resolveUrl(src, base));
-    img.removeAttribute('srcset');
-  }
-  for (const a of Array.from(el.querySelectorAll('a[href]'))) {
-    const href = a.getAttribute('href')!;
-    if (!href.startsWith('#') && !/^(javascript|mailto):/i.test(href)) a.setAttribute('href', resolveUrl(href, base));
-  }
+  absolutizeUrls(el, base);
   return el.innerHTML.replace(/<!--[\s\S]*?-->/g, '').trim();
 }

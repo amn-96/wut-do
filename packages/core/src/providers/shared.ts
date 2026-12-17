@@ -1,4 +1,4 @@
-import { looksBlocked, parseHtml } from '../html';
+import { looksBlocked, parseHtml, resolveUrl } from '../html';
 import { type HttpClient, type ProviderId, ProviderError } from '../types';
 
 /** GET a page and turn block/HTTP failures into ProviderErrors. Shared by every site folder. */
@@ -24,5 +24,18 @@ export async function fetchDocRetrying(http: HttpClient, provider: ProviderId, u
       if (!(e instanceof ProviderError && e.code === 'blocked') || attempt >= backoffMs.length) throw e;
       await sleep(backoffMs[attempt]!);
     }
+  }
+}
+
+/** Make image sources and links absolute so saved HTML stands alone. Lazy-loaded images carry the real URL in `data-src`. */
+export function absolutizeUrls(el: Element, base: string): void {
+  for (const img of Array.from(el.querySelectorAll('img'))) {
+    const src = img.getAttribute('data-src') || img.getAttribute('src');
+    if (src) img.setAttribute('src', resolveUrl(src, base));
+    img.removeAttribute('srcset');
+  }
+  for (const a of Array.from(el.querySelectorAll('a[href]'))) {
+    const href = a.getAttribute('href')!;
+    if (!href.startsWith('#') && !/^(javascript|mailto):/i.test(href)) a.setAttribute('href', resolveUrl(href, base));
   }
 }
