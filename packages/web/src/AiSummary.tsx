@@ -1,4 +1,4 @@
-import { type GuideSummary, parseSummary } from '@game-guide-duo/core';
+import { type GuideSummary, parseSummary } from '@wutdo/core';
 import { Icon } from './Icon';
 import { Sheet } from './Sheet';
 import type { CurrentSummary } from './summaries';

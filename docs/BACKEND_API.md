@@ -79,9 +79,9 @@ Saved overrides live in `<DATA_DIR>/settings.json` and win over env, which wins 
 Admin only. `GET` returns `{"entries":n,"bytes":n}` (body bytes on disk). `DELETE` removes every entry and returns the same shape (zeros).
 
 ## Admin page and `/hub/*`
-`GET /` serves a small admin page (built from `packages/web/hub.html` + `src/hub/` with `npm run build:hub -w @game-guide-duo/web`; the Docker image builds it). It is static, so it
+`GET /` serves a small admin page (built from `packages/web/hub.html` + `src/hub/` with `npm run build:hub -w @wutdo/web`; the Docker image builds it). It is static, so it
 loads without a key; the key is asked for once and kept in the browser's localStorage, and every data call is a normal admin call. It does not read or render guides. It can search games, pre-cache guides,
-and shows cache size (with purge), metrics, paired devices (list, revoke, pairing code) and the runtime settings. Develop it with `npm run dev:hub -w @game-guide-duo/web` (proxies `/api` to a hub on 8787).
+and shows cache size (with purge), metrics, paired devices (list, revoke, pairing code) and the runtime settings. Develop it with `npm run dev:hub -w @wutdo/web` (proxies `/api` to a hub on 8787).
 
 All `/hub/*` routes are admin only. The hub runs core's providers server-side, but their HTTP goes through the same allowlist, disk cache and coalescing as `/proxy`, so a search or pre-cache fills the cache that devices read.
 - `GET /hub/search?q=` returns `[{"provider","name","games":[Game],"error"?}]`, one entry per provider; a failing provider reports `error` and the others still answer. `400` without `q`.

@@ -1,4 +1,4 @@
-package io.github.amn_96.gameguideduo;
+package io.github.amn_96.wutdo;
 
 import android.os.Bundle;
 import android.view.View;

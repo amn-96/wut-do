@@ -1,4 +1,4 @@
-import { type ContentService, type Game, type GuideRef, type ProviderId, guideKey } from '@game-guide-duo/core';
+import { type ContentService, type Game, type GuideRef, type ProviderId, guideKey } from '@wutdo/core';
 import { useEffect, useState } from 'react';
 import { Icon } from './Icon';
 import { Choice, Empty, Notice, progressLabel, useDownloads, useGuard } from './ui';

@@ -1,4 +1,4 @@
-import { localizeImages } from '@game-guide-duo/core';
+import { localizeImages } from '@wutdo/core';
 import { Browser } from '@capacitor/browser';
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { Lightbox } from './Lightbox';

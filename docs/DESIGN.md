@@ -1,4 +1,4 @@
-# Game Guide Duo: UI design
+# WutDo: UI design
 
 Visual reference: `docs/mockups/blend.html` (chosen 2026-12-14; `styles.html` keeps the three directions it came from). App name is a working title.
 
@@ -8,7 +8,7 @@ Target: Android (Capacitor + React/CSS) on dual-screen retro handhelds (Retroid 
 
 Source: `~/Documents/romm_sync/src/webui_static/` (`styles.css`, `index.html`, `app.js`). Taken: structure, surface model, motion. Not taken: palette (it is RomM's), ambient halos, hero, brand mark.
 
-| Element | romm_sync pattern | Source | Game Guide Duo use |
+| Element | romm_sync pattern | Source | WutDo use |
 |---|---|---|---|
 | Tokens | One `:root` block, dark overrides via `[data-theme]`; semantic names (`--surface`, `--hairline`, `--text-dim`, `--chip-bg`, `--shadow-card/raised`) with tints for state | `styles.css` L4-L70 | Same layering, but named after M3 roles so dynamic color can overwrite them (section 3) |
 | Surfaces | Translucent `--surface` + 1px hairline + `--radius: 14px`; big/repeated cards use opaque `--surface-flat` (no blur) | L5-8, L262-266 | Cards are flat tonal surfaces; hairline kept |
@@ -245,7 +245,7 @@ Replace emoji-ish glyphs (`★`, `←`) with an icon set (Material Symbols Round
 - Palettes: Material You dynamic (default), five pastels, Paper / Grey / OLED Black monochromes. Faithful M3 accent strength.
 - Home header has no outline (a hairline variant is the fallback to try on device).
 - Settings order: Appearance, Performance, then the rest; Connection behind a wifi icon. No explanatory text.
-- Reader side-panel glyph: `view_sidebar`. Working name: Game Guide Duo.
+- Reader side-panel glyph: `view_sidebar`. Working name: WutDo.
 
 - Duo CSS viewports measured via adb: bottom 640x480, top ~832x468. 80 mono columns fit the bottom screen at ~13px.
 - Reader bar hides on scroll by default (reader mode); scroll up or tap brings it back (Start later, with the gamepad).

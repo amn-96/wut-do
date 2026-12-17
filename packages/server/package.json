@@ -1,5 +1,5 @@
 {
-  "name": "@game-guide-duo/server",
+  "name": "@wutdo/server",
   "version": "0.0.1",
   "type": "module",
   "scripts": {
@@ -9,7 +9,7 @@
     "keygen": "tsx src/index.ts keygen"
   },
   "dependencies": {
-    "@game-guide-duo/core": "*",
+    "@wutdo/core": "*",
     "@hono/node-server": "^2.1.11",
     "hono": "^4.13.23",
     "linkedom": "^0.18.15",

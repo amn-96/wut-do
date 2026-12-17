@@ -1,4 +1,4 @@
-import { type Bookmark, type SavedSummary, type ViewDoc, parseSummary } from '@game-guide-duo/core';
+import { type Bookmark, type SavedSummary, type ViewDoc, parseSummary } from '@wutdo/core';
 import { useState } from 'react';
 import { Icon } from './Icon';
 import type { PageMode } from './PagedReader';

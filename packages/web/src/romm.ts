@@ -1,5 +1,5 @@
 import { CapacitorHttp } from '@capacitor/core';
-import { type CoverArtSource, FetchHttpClient, RommClient, type RommTransport } from '@game-guide-duo/core';
+import { type CoverArtSource, FetchHttpClient, RommClient, type RommTransport } from '@wutdo/core';
 import { Capacitor } from '@capacitor/core';
 import { createDeviceHttp } from './deviceHttp';
 import type { Settings } from './settings';

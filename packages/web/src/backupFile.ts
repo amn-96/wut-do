@@ -1,4 +1,4 @@
-import { type ContentService, parseBackup, serializeBackup } from '@game-guide-duo/core';
+import { type ContentService, parseBackup, serializeBackup } from '@wutdo/core';
 import { Capacitor } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
@@ -20,10 +20,10 @@ export async function shareFile(filename: string, text: string, type: string): P
 const today = () => new Date().toISOString().slice(0, 10);
 
 export async function exportBackup(service: ContentService, gameKeys?: string[], name = 'backup'): Promise<void> {
-  await shareFile(`game-guide-duo-${name.replace(/[^\w-]+/g, '-')}-${today()}.json`, serializeBackup(await service.exportGames(gameKeys)), 'application/json');
+  await shareFile(`wutdo-${name.replace(/[^\w-]+/g, '-')}-${today()}.json`, serializeBackup(await service.exportGames(gameKeys)), 'application/json');
 }
 
-export const exportLog = (lines: string[]) => shareFile(`game-guide-duo-log-${today()}.txt`, [navigator.userAgent, '', ...lines].join('\n'), 'text/plain');
+export const exportLog = (lines: string[]) => shareFile(`wutdo-log-${today()}.txt`, [navigator.userAgent, '', ...lines].join('\n'), 'text/plain');
 
 export async function importBackup(service: ContentService, file: File): Promise<number> {
   return service.importBackup(parseBackup(await file.text()));

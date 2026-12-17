@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { type ContentService, type GuideRef, type LibraryGame, type SavedGuide, guideKey } from '@game-guide-duo/core';
+import { type ContentService, type GuideRef, type LibraryGame, type SavedGuide, guideKey } from '@wutdo/core';
 import { exportBackup } from './backupFile';
 import { Icon } from './Icon';
 import type { Position } from './position';

@@ -73,10 +73,11 @@ describe('backup', () => {
   });
 
   it('rejects files that are not backups', () => {
-    expect(() => parseBackup('{"hello":1}')).toThrow('Not a Game Guide Duo backup');
+    expect(() => parseBackup('{"hello":1}')).toThrow('Not a WutDo backup');
   });
 
-  it('reads backups exported under the old Guide Shelf name', () => {
+  it('reads backups exported under the old Game Guide Duo and Guide Shelf names', () => {
+    expect(parseBackup('{"format":"game-guide-duo-backup","version":1,"games":[]}').games).toEqual([]);
     expect(parseBackup('{"format":"guide-shelf-backup","version":1,"games":[]}').games).toEqual([]);
   });
 

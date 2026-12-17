@@ -1,5 +1,5 @@
 {
-  "name": "game-guide-duo",
+  "name": "wutdo",
   "private": true,
   "version": "0.0.1",
   "type": "module",
@@ -7,11 +7,11 @@
     "packages/*"
   ],
   "scripts": {
-    "dev:server": "npm run dev -w @game-guide-duo/server",
-    "dev:web": "npm run dev -w @game-guide-duo/web",
-    "test": "npm run test -w @game-guide-duo/core -w @game-guide-duo/server",
+    "dev:server": "npm run dev -w @wutdo/server",
+    "dev:web": "npm run dev -w @wutdo/web",
+    "test": "npm run test -w @wutdo/core -w @wutdo/server",
     "typecheck": "tsc -b packages/core packages/server packages/web",
-    "android": "npm run android -w @game-guide-duo/web"
+    "android": "npm run android -w @wutdo/web"
   },
   "devDependencies": {
     "ws": "^8.23.2"

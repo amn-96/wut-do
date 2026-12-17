@@ -1,5 +1,5 @@
 import { App as AppPlugin } from '@capacitor/app';
-import type { SectionScope } from '@game-guide-duo/core';
+import type { SectionScope } from '@wutdo/core';
 import { type MouseEvent as TapEvent, useEffect, useRef, useState } from 'react';
 import { useIdle } from './burnin';
 import { FindBar } from './FindBar';

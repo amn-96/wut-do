@@ -1,4 +1,4 @@
-import type { SavedAsset } from '@game-guide-duo/core';
+import type { SavedAsset } from '@wutdo/core';
 
 const THUMB_HEIGHT_PX = 360; // a tile's 2:3 art box is about 168 CSS px high, 336 device px on the Duo
 

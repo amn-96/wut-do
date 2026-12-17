@@ -25,7 +25,7 @@ export function Hub() {
   return (
     <main className="hub">
       <header className="hub-bar">
-        <Icon name="dns" /><h1>Game Guide Duo hub</h1>
+        <Icon name="dns" /><h1>WutDo hub</h1>
         <button className="text" onClick={() => { saveKey(''); setKey(''); }}>Change key</button>
       </header>
       <Browse />

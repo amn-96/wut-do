@@ -1,4 +1,4 @@
-# Game Guide Duo
+# WutDo
 
 Self-hostable, privacy-respecting game guide browser/reader. Prototype: web frontend first, Android (Capacitor) later.
 Inspired by Pixel Guide / Pocket Codex. See `docs/ARCHITECTURE.md`.
@@ -6,7 +6,7 @@ Inspired by Pixel Guide / Pocket Codex. See `docs/ARCHITECTURE.md`.
 ```sh
 npm install
 npm test                  # core unit tests (reflow, TOC, AI client)
-API_KEYS=$(npm run -s keygen -w @game-guide-duo/server) npm run dev:server   # http://127.0.0.1:8787 (needs a key; see Hub)
+API_KEYS=$(npm run -s keygen -w @wutdo/server) npm run dev:server   # http://127.0.0.1:8787 (needs a key; see Hub)
 npm run dev:web           # http://localhost:5173
 ```
 
@@ -60,7 +60,7 @@ If your host forbids unprivileged user namespaces, set `CHROMIUM_SANDBOX=0` in `
 Cloudflare is harsher on datacenter IPs: from a VPS, GameFAQs works and Neoseeker stays on its challenge page (403); from a home (residential) IP both work; see `docs/ARCHITECTURE.md`.
 
 Open the hub's own URL in a browser for its admin page: enter an admin key once, then search games, pre-cache guides into the hub's cache, and see cache size (with purge), request metrics, paired devices (list, revoke, generate a pairing code) and the runtime settings.
-The page does not show guides. Develop it with `npm run dev:hub -w @game-guide-duo/web` against `npm run dev:server` (the server serves the built copy from `packages/web/dist-hub`, `npm run build:hub -w @game-guide-duo/web`).
+The page does not show guides. Develop it with `npm run dev:hub -w @wutdo/web` against `npm run dev:server` (the server serves the built copy from `packages/web/dist-hub`, `npm run build:hub -w @wutdo/web`).
 
 The home-server deployment is `.forgejo/workflows/cicd.yml`: on push to `main`, after typecheck, tests and a test image build, the repo is rsynced to
 `/srv/wutdo-hub` (keeping `.env`, `secrets/` and `data/` there, with `PUID=1000`, `PGID=1002` for the deploy group) and rebuilt with compose.

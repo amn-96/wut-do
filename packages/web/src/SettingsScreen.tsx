@@ -1,7 +1,7 @@
-import { type ContentService, DEFAULT_SUMMARY_PROMPT, pairWithHub } from '@game-guide-duo/core';
+import { type ContentService, DEFAULT_SUMMARY_PROMPT, pairWithHub } from '@wutdo/core';
 import { Capacitor } from '@capacitor/core';
 import { Browser } from '@capacitor/browser';
-import type { RommPairing } from '@game-guide-duo/core';
+import type { RommPairing } from '@wutdo/core';
 import { type Dispatch, type ReactNode, type SetStateAction, useEffect, useRef, useState } from 'react';
 import { exportBackup, exportLog, importBackup } from './backupFile';
 import { aiConfig, ask, lastAiRequest } from './ai';
@@ -192,7 +192,7 @@ function RommCard({ settings, set }: { settings: Settings; set: (patch: Partial<
     const client = rommClient(url);
     setMsg('');
     try {
-      const p = await client.startPairing({ id: deviceId, name: 'Game Guide Duo', platform: Capacitor.getPlatform() });
+      const p = await client.startPairing({ id: deviceId, name: 'WutDo', platform: Capacitor.getPlatform() });
       set({ deviceId });
       setPairing(p);
       const until = Date.now() + p.expiresInSec * 1000;

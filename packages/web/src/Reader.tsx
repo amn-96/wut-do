@@ -1,4 +1,4 @@
-import { type Bookmark, type ContentService, type SavedGuide, type SectionScope, type ViewDoc, scopeOf } from '@game-guide-duo/core';
+import { type Bookmark, type ContentService, type SavedGuide, type SectionScope, type ViewDoc, scopeOf } from '@wutdo/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AiSummary } from './AiSummary';
 import { wrap } from './FindBar';

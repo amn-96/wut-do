@@ -1,4 +1,4 @@
-import type { ReadingPosition, SavedAsset } from '@game-guide-duo/core';
+import type { ReadingPosition, SavedAsset } from '@wutdo/core';
 import { useCallback, useEffect, useMemo } from 'react';
 
 /**

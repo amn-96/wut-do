@@ -1,6 +1,6 @@
 import { App as AppPlugin } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
-import { ContentService, type FetchGuideOptions, type GuideRef, type ProviderId, ProxyHttpClient, type SavedGuide, type ViewDoc, createProviders, gameKey, guideKey } from '@game-guide-duo/core';
+import { ContentService, type FetchGuideOptions, type GuideRef, type ProviderId, ProxyHttpClient, type SavedGuide, type ViewDoc, createProviders, gameKey, guideKey } from '@wutdo/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { IdleDim, useBurnInShift } from './burnin';

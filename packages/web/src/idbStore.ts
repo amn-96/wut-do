@@ -1,6 +1,6 @@
-import { type GameRecord, type GameStore, type GuideContent, type GuideStore, type LegacyData, gamesFromLegacy } from '@game-guide-duo/core';
+import { type GameRecord, type GameStore, type GuideContent, type GuideStore, type LegacyData, gamesFromLegacy } from '@wutdo/core';
 
-const DB = 'game-guide-duo';
+const DB = 'wutdo';
 const BODY = 'body';
 const GAMES = 'games';
 // Flags (one-time migration done).

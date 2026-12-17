@@ -59,11 +59,11 @@ One `GameRecord` per game (core/src/content/game.ts), keyed `<provider>:<gameId>
   stay in `GuideStore` keyed by guide key, so the list never loads 400 KB bodies.
 - `lastGuide` (resume target), `pinned`, `finished`. A record outlives its last guide (pin/finished/art are kept); the Library only lists games with saved guides.
 
-Web persistence is IndexedDB db `game-guide-duo` v3: `games`, `body`, `state`. `migrateLegacyData` (web/src/idbStore.ts; pure transform `gamesFromLegacy` in core) runs once at startup before the UI: it folds the old
+Web persistence is IndexedDB db `wutdo` v3: `games`, `body`, `state`. `migrateLegacyData` (web/src/idbStore.ts; pure transform `gamesFromLegacy` in core) runs once at startup before the UI: it folds the old
 `meta` store, `state/shelf` and localStorage `guide-shelf.position` / `guide-shelf.reflow` into game records, writing games and the `games-migrated` flag in one transaction. The old stores
 and keys stay untouched as a rollback copy. Settings (including AI/RetroAchievements keys and the hub key) stay in localStorage and are never part of game data.
 
-**Backup** (core/src/content/backup.ts): `exportGames(keys?)` -> one JSON file (`format: game-guide-duo-backup`; `guide-shelf-backup` also accepted, `version: 1`) of whole games: records plus guide bodies, binary as `{"$b64": ...}`.
+**Backup** (core/src/content/backup.ts): `exportGames(keys?)` -> one JSON file (`format: wutdo-backup`; `guide-shelf-backup` also accepted, `version: 1`) of whole games: records plus guide bodies, binary as `{"$b64": ...}`.
 No settings or credentials by construction. `importBackup` merges (`mergeGame`), never drops: guides are unioned; for a guide on both sides the newer download supplies the copy, the more
 recently read side supplies position/reflow/`lastReadAt`, bookmarks are unioned by id; `pinned`/`finished` kept if either side has them; `lastGuide` is the most recently read; title, platform, art,
 meta, achievements stay as here unless empty. The file is built as one string, so export a very large library per game. Android: Capacitor Filesystem (cache) + Share for export (the WebView ignores

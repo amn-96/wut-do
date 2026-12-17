@@ -84,7 +84,7 @@ export class RommClient {
   /** Starts RomM's device pairing: the user approves `userCode` at `approveUrl` in the RomM web UI while `pollPairing` waits. */
   async startPairing(device: { id: string; name: string; platform: string }): Promise<RommPairing> {
     const res = await this.call<{ device_code: string; user_code: string; verification_path_complete: string; interval: number; expires_in: number }>('POST', '/api/auth/device/init', {}, {
-      client_device_identifier: device.id, name: device.name, client: 'Game Guide Duo', platform: device.platform, requested_scopes: PAIR_SCOPES,
+      client_device_identifier: device.id, name: device.name, client: 'WutDo', platform: device.platform, requested_scopes: PAIR_SCOPES,
     });
     return { deviceCode: res.device_code, userCode: res.user_code, approveUrl: `${this.base}${res.verification_path_complete}`, intervalSec: res.interval, expiresInSec: res.expires_in };
   }

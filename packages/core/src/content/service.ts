@@ -319,7 +319,7 @@ export class ContentService {
       for (const g of game.guides) content[g.key] = (await this.store.get(g.key))!;
       exported.push({ game: structuredClone(game), content });
     }
-    return { format: 'game-guide-duo-backup', version: 1, exportedAt: this.now(), games: exported };
+    return { format: 'wutdo-backup', version: 1, exportedAt: this.now(), games: exported };
   }
   /** Merges a backup in (`mergeGame`); guide bodies are only taken when the file's copy is new or newer. Returns the games touched. */
   async importBackup(backup: Backup): Promise<number> {

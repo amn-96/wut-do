@@ -1,4 +1,4 @@
-package io.github.amn_96.gameguideduo;
+package io.github.amn_96.wutdo;
 
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;

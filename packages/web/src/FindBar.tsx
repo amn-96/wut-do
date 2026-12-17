@@ -1,4 +1,4 @@
-import type { SectionScope } from '@game-guide-duo/core';
+import type { SectionScope } from '@wutdo/core';
 import { useEffect, useState } from 'react';
 import { Icon } from './Icon';
 

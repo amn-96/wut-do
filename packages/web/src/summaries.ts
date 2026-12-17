@@ -1,4 +1,4 @@
-import { type ContentService, DEFAULT_SUMMARY_PROMPT, SUMMARY_FORMAT, type SavedSummary, type ViewDoc, linkableItems, parseSummary, sectionAt, summaryMessages } from '@game-guide-duo/core';
+import { type ContentService, DEFAULT_SUMMARY_PROMPT, SUMMARY_FORMAT, type SavedSummary, type ViewDoc, linkableItems, parseSummary, sectionAt, summaryMessages } from '@wutdo/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { aiConfig, ask } from './ai';
 import type { Position } from './position';

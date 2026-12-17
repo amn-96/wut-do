@@ -1,4 +1,4 @@
-# Game Guide Duo
+# WutDo
 
 Game-guide reader. Fetches guides from external sites (GameFAQs, Neoseeker, Zelda Dungeon), caches them, and shows them in a
 readable form. Target is an Android app (Capacitor) on landscape retro handhelds (Retroid Pocket Duo, AYN Thor).
@@ -24,4 +24,4 @@ MVP on device: Capacitor Android shell, touch/landscape UI per `docs/DESIGN.md`,
 ## Constraints
 - Cloudflare sites need real Chromium; curl/fetch get 403. Be gentle with request rate: serialize per host, cache aggressively.
 - Fixtures in `packages/core/test/fixtures/` are gitignored third-party content; provider tests skip when absent.
-- `npm test`, `npm run typecheck`. Run Chromium server with `API_KEYS=<43+ char key> CHROMIUM_PATH=/path npm run dev:server` (key: `npm run -s keygen -w @game-guide-duo/server`); the app sends it from Settings > Server API key. Hub Docker deploy: README.
+- `npm test`, `npm run typecheck`. Run Chromium server with `API_KEYS=<43+ char key> CHROMIUM_PATH=/path npm run dev:server` (key: `npm run -s keygen -w @wutdo/server`); the app sends it from Settings > Server API key. Hub Docker deploy: README.

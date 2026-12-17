@@ -1,7 +1,7 @@
 plugins { id 'com.android.application' }
 android {
-    namespace = "io.github.amn_96.gameguideduo.scrape"
+    namespace = "io.github.amn_96.wutdo.scrape"
     compileSdk = 37
-    defaultConfig { applicationId "io.github.amn_96.gameguideduo.harness"; minSdk 26; targetSdk 37; versionCode 1; versionName "1" }
+    defaultConfig { applicationId "io.github.amn_96.wutdo.harness"; minSdk 26; targetSdk 37; versionCode 1; versionName "1" }
 }
 dependencies { implementation "androidx.webkit:webkit:1.17.1" }

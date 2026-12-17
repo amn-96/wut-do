@@ -1,4 +1,4 @@
-import { type ContentService, type GuideRef, type LibraryGame, type SavedGuide, matchesGame, resumeGuide } from '@game-guide-duo/core';
+import { type ContentService, type GuideRef, type LibraryGame, type SavedGuide, matchesGame, resumeGuide } from '@wutdo/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Downloads } from './Downloads';
 import { GameMenu } from './GameMenu';
@@ -111,7 +111,7 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
         ) : (
           <>
             <Icon name="menu_book" />
-            <h1>Game Guide Duo</h1>
+            <h1>WutDo</h1>
             {all && all.length > 0 && <span className="sub">{guides.length} guide{guides.length === 1 ? '' : 's'}</span>}
             <span className="spacer" />
             {all && all.length > 0 && <button className="icon-btn" onClick={() => setFiltering(true)} aria-label="Filter games"><Icon name="search" /></button>}

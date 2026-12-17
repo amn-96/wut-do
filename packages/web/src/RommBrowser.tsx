@@ -1,5 +1,5 @@
 import { App as AppPlugin } from '@capacitor/app';
-import type { ProviderId, RommClient, RommCollection, RommPlatform, RommRom, RommScope } from '@game-guide-duo/core';
+import type { ProviderId, RommClient, RommCollection, RommPlatform, RommRom, RommScope } from '@wutdo/core';
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from './Icon';
 import { Sheet } from './Sheet';

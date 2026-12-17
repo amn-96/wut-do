@@ -1,4 +1,4 @@
-import type { Game, GuideRef } from '@game-guide-duo/core';
+import type { Game, GuideRef } from '@wutdo/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 const KEY = 'hubAdminKey';

@@ -1,4 +1,4 @@
-import { BrowserFetcher, type BrowserDriver } from '@game-guide-duo/core';
+import { BrowserFetcher, type BrowserDriver } from '@wutdo/core';
 import { chromium, type BrowserContext, type Page } from 'playwright-core';
 
 /**

@@ -1,5 +1,5 @@
 import { CapacitorHttp, Capacitor } from '@capacitor/core';
-import { type AiConfig, type ChatExtra, type ChatMessage, chat } from '@game-guide-duo/core';
+import { type AiConfig, type ChatExtra, type ChatMessage, chat } from '@wutdo/core';
 import type { Settings } from './settings';
 
 const LONG_MS = 5 * 60_000; // a local model can think for minutes; CapacitorHttp gives up after 10 s by default

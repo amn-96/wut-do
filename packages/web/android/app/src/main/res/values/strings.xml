@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Game Guide Duo</string>
-    <string name="title_activity_main">Game Guide Duo</string>
-    <string name="package_name">io.github.amn_96.gameguideduo</string>
-    <string name="custom_url_scheme">io.github.amn_96.gameguideduo</string>
+    <string name="app_name">WutDo</string>
+    <string name="title_activity_main">WutDo</string>
+    <string name="package_name">io.github.amn_96.wutdo</string>
+    <string name="custom_url_scheme">io.github.amn_96.wutdo</string>
 </resources>

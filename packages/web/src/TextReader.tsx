@@ -1,4 +1,4 @@
-import { type Match, type SectionScope, type ViewDoc, findMatches, lastAtOrBefore } from '@game-guide-duo/core';
+import { type Match, type SectionScope, type ViewDoc, findMatches, lastAtOrBefore } from '@wutdo/core';
 import { type ReactNode, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { wrap } from './FindBar';
 import { type Chrome, ReaderBar } from './ReaderBar';

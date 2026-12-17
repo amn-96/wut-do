@@ -1,4 +1,4 @@
-import { type GuidePage, type SectionScope, findPage, joinPages, pageAnchor, pageBody } from '@game-guide-duo/core';
+import { type GuidePage, type SectionScope, findPage, joinPages, pageAnchor, pageBody } from '@wutdo/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { wrap } from './FindBar';
 import { type Chrome, ReaderBar } from './ReaderBar';

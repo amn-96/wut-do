@@ -7,12 +7,12 @@ COPY package.json package-lock.json tsconfig.base.json ./
 COPY packages/core/package.json packages/core/tsconfig.json packages/core/
 COPY packages/web/package.json packages/web/tsconfig.json packages/web/vite.hub.config.ts packages/web/hub.html packages/web/
 COPY packages/server/package.json packages/server/
-RUN npm ci -w @game-guide-duo/web --ignore-scripts
+RUN npm ci -w @wutdo/web --ignore-scripts
 COPY packages/core/src packages/core/src
 COPY packages/web/scripts packages/web/scripts
 COPY packages/web/src packages/web/src
-RUN npm run build:hub -w @game-guide-duo/web
-RUN rm -rf node_modules && npm ci --omit=dev -w @game-guide-duo/server --ignore-scripts
+RUN npm run build:hub -w @wutdo/web
+RUN rm -rf node_modules && npm ci --omit=dev -w @wutdo/server --ignore-scripts
 
 # Debian, not Alpine: Alpine's musl issues syscalls (pwritev2) that Chromium's own seccomp sandbox policy kills, so the renderer
 # crashes with the sandbox on and Alpine would force --no-sandbox.
