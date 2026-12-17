@@ -46,6 +46,22 @@ export function countMatches(html: string, query: string): number {
   return n;
 }
 
+/** Index (among all matches of `query` in `html`, as `countMatches` counts them) of the first one inside an element matching `selector`, or -1. */
+export function firstMatchUnder(html: string, query: string, selector: string): number {
+  const q = query.toLowerCase();
+  if (!q.trim()) return -1;
+  const d = new DOMParser().parseFromString(html, 'text/html');
+  let n = 0;
+  for (const t of textNodes(d.body)) {
+    const s = t.data.toLowerCase();
+    for (let at = s.indexOf(q); at >= 0; at = s.indexOf(q, at + q.length)) {
+      if (t.parentElement?.closest(selector)) return n;
+      n++;
+    }
+  }
+  return -1;
+}
+
 /** Make the current hit visible: reveal a spoiler it sits in, flag it as current. */
 export function focusMark(marks: HTMLElement[], i: number): HTMLElement | undefined {
   marks.forEach((m, k) => m.classList.toggle('gs-cur', k === i));

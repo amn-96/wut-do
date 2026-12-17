@@ -5,7 +5,7 @@ import { type Chrome, ReaderBar } from './ReaderBar';
 import { scrubbing } from './ScrubBar';
 import { type Filler, sectionAt } from './fill';
 import { HtmlFrame, findAnchor, fracInFrame, scrollToFrac, scrollToInFrame, stickyOffset } from './HtmlFrame';
-import { countMatches, focusMark, markAll } from './find';
+import { countMatches, firstMatchUnder, focusMark, markAll } from './find';
 import type { Jump, Position } from './position';
 
 export type PageMode = 'contents' | 'scroll';
@@ -14,11 +14,12 @@ export type PageMode = 'contents' | 'scroll';
  * Multi-page guide. "contents": table of contents, then one page at a time with prev/next. "scroll": every page joined into one
  * continuous document with a jump-to menu that follows the reading position. Links between pages stay inside the guide.
  */
-export function PagedReader({ pages, local, css, fontSize, mode, setMode, initial, onPosition, chrome, jump }: {
+export function PagedReader({ pages, local, css, itemMention, fontSize, mode, setMode, initial, onPosition, chrome, jump }: {
   pages: GuidePage[];
   /** Local URL for a saved image; applied only to the page on screen (see `useLocalUrls`). */
   local: (url: string) => string | undefined;
   css?: string;
+  itemMention?: string;
   fontSize: number;
   mode: PageMode;
   setMode: (m: PageMode) => void;
@@ -58,14 +59,22 @@ export function PagedReader({ pages, local, css, fontSize, mode, setMode, initia
   };
   const scopeRef = useRef<SectionScope | undefined>(undefined);
   const onQuery = (q: string, scope?: SectionScope) => { scopeRef.current = scope; setQuery(q); setHit(0); };
-  /** The match to show first: the last one in the scope's page (its first is usually the page's own summary table); 0 for a search typed by hand. */
+  /**
+   * The match to show first, in the scope's page: the guide's own mention of the item when the provider marks one (`itemMention`),
+   * else the last match (the first is usually the page's own summary table); 0 for a search typed by hand.
+   */
   const firstHit = () => {
     const scope = scopeRef.current;
     scopeRef.current = undefined;
     if (scope?.page === undefined) return 0;
-    if (mode === 'contents') return Math.max(0, counts.slice(0, scope.page + 1).reduce((a, b) => a + b, 0) - 1);
+    if (mode === 'contents') {
+      const before = counts.slice(0, scope.page).reduce((a, b) => a + b, 0);
+      const own = itemMention ? firstMatchUnder(pages[scope.page]!.html, query, itemMention) : -1;
+      return own >= 0 ? before + own : Math.max(0, before + counts[scope.page]! - 1);
+    }
     const section = frame.current?.contentDocument?.getElementById(pageAnchor(scope.page));
-    return Math.max(0, marks.current.findLastIndex((m) => !!section?.contains(m)));
+    const inside = marks.current.flatMap((m, n) => (section?.contains(m) ? [n] : []));
+    return inside.find((n) => itemMention && marks.current[n]!.closest(itemMention)) ?? inside.at(-1) ?? 0;
   };
   useEffect(() => {
     if (mode === 'scroll') { fill.current?.finish().then(() => { setScrollTotal(remark()); if (marks.current.length) showHit(firstHit()); }); return; }

@@ -18,6 +18,12 @@ export type ViewDoc = (
   assets?: Record<string, SavedAsset>;
   /** The provider's stylesheet, applied by the reader's frame at display time so saved guides pick up CSS fixes. */
   css?: string;
+  /**
+   * CSS selector of the elements a guide uses for an item's own mention, set by a provider that marks it (Zelda Dungeon hyperlinks
+   * an item where it is picked up, but also in its summary box). A reader sends a summary's item links to the first such mention
+   * in the section, instead of the last mention.
+   */
+  itemMention?: string;
 };
 
 export function toViewDoc(c: GuideContent): ViewDoc {

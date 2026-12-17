@@ -18,6 +18,9 @@ const BASE = 'https://www.zeldadungeon.net';
  *   MediaWiki (`/wiki/Walkthrough:<name>`, body `#mw-content-text`, mobile-skin sections, lazy images as `.lazy-image-placeholder[data-mw-src]`,
  *   galleries, a `.infobox` repeating the chapter list, edit links, a TOC and a `.navbox`). The game page lists them like any chapter list.
  */
+/** Items are hyperlinked to their wiki page where they are first used; the "New in this section" `<aside>` links them all, so it does not count. */
+const ITEM_MENTION = 'a[href*="/wiki/"]:not(aside a)';
+
 export class ZeldaDungeonProvider implements GuideProvider {
   readonly id = 'zeldadungeon' as const;
   readonly name = 'Zelda Dungeon';
@@ -56,7 +59,7 @@ export class ZeldaDungeonProvider implements GuideProvider {
   view(doc: ViewDoc): ViewDoc {
     const unbake = (html: string) => html.replace(/^<style>[\s\S]*?<\/style>/, '');
     if (doc.kind === 'html') return { ...doc, html: unbake(doc.html), css: ZD_CSS };
-    if (doc.kind === 'pages') return { ...doc, pages: doc.pages.map((p) => ({ ...p, html: unbake(p.html) })), css: ZD_CSS };
+    if (doc.kind === 'pages') return { ...doc, pages: doc.pages.map((p) => ({ ...p, html: unbake(p.html) })), css: ZD_CSS, itemMention: ITEM_MENTION };
     return doc;
   }
 

@@ -62,7 +62,7 @@ export function Reader({ doc, saved, title, guideKey, service, settings, setSett
       {doc.kind === 'text' ? (
         <TextReader doc={doc} fontSize={settings.fontSize} initial={initial} reflow={saved?.reflow ?? false} onReflow={(on) => service.setReflow(guideKey, on)} onPosition={save} chrome={chrome} jump={jump} />
       ) : doc.kind === 'pages' ? (
-        <PagedReader pages={doc.pages} local={local} css={doc.css} fontSize={settings.fontSize} mode={settings.pageMode} setMode={(pageMode) => setSettings({ ...settings, pageMode })} initial={initial} onPosition={save} chrome={chrome} jump={jump} />
+        <PagedReader pages={doc.pages} local={local} css={doc.css} itemMention={doc.itemMention} fontSize={settings.fontSize} mode={settings.pageMode} setMode={(pageMode) => setSettings({ ...settings, pageMode })} initial={initial} onPosition={save} chrome={chrome} jump={jump} />
       ) : doc.kind === 'image' ? (
         <ImageReader images={doc.images} local={local} chrome={chrome} />
       ) : (

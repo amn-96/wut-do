@@ -255,3 +255,10 @@ describe.skipIf(!HAVE)('ZeldaDungeonProvider (real fixtures)', () => {
     });
   });
 });
+
+describe('ZeldaDungeonProvider view', () => {
+  it('names the elements that mark where an item is mentioned, which is a link outside the summary box', () => {
+    const view = provider().view(toViewDoc({ kind: 'pages', pages: [{ title: 'Chapter 2', url: 'x', html: '' }] }));
+    expect(view).toMatchObject({ kind: 'pages', itemMention: expect.stringContaining(':not(aside a)') });
+  });
+});
