@@ -37,8 +37,8 @@ function HubTile({ guide, artUrl, onTap }: { guide: GuideRef; artUrl?: string; o
   );
 }
 
-/** A VPN that is off looks like a timeout or no connection, so say so; other failures are the hub answering. */
-const hubMessage = (e: unknown) => (e instanceof HubError ? (['timed out', 'no connection'].includes(e.message) ? `Can't reach the hub (${e.message}). Is your VPN on?` : `The hub said: ${e.message}.`) : String((e as Error).message ?? e));
+/** Timeouts and refused connections mean the hub is unreachable; anything else is the hub answering with a problem. */
+const hubMessage = (e: unknown) => (e instanceof HubError ? (['timed out', 'no connection'].includes(e.message) ? `Can't reach the hub (${e.message}).` : `The hub said: ${e.message}.`) : String((e as Error).message ?? e));
 
 /**
  * Home: the offline games as a grid of art tiles (pinned first, then most recently read). Tap resumes the game's last guide;
