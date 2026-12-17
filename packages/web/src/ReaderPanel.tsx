@@ -27,7 +27,7 @@ export interface PanelExtras {
   pageMode?: { value: PageMode; set: (m: PageMode) => void };
 }
 
-const TABS = [{ id: 'display', label: 'Display', icon: 'tune' }, { id: 'bookmarks', label: 'Bookmarks', icon: 'bookmarks' }, { id: 'summaries', label: 'Summaries', icon: 'summarize' }] as const;
+const TABS = [{ id: 'display', label: 'Display', icon: 'tune' }, { id: 'bookmarks', label: 'Bookmarks', icon: 'bookmarks' }, { id: 'summaries', label: 'Summaries', icon: 'wutdo_signpost' }] as const;
 
 /**
  * Side options panel: display options and bookmarks. Mounted on the right edge, by its button, and overlays the text

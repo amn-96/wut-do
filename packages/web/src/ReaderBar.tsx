@@ -140,7 +140,7 @@ export function ReaderBar({ chrome, find, extras, chapters, pager }: { chrome: C
     )}
     {chrome.floating && (
       <button className={`ai-fab ${panel.settings.scrollbarSide}${chrome.floating.shown && visible && !idle ? '' : ' hidden'}`} onClick={chrome.floating.onOpen} aria-label="Open summary" inert={!chrome.floating.shown || !visible || idle}>
-        {chrome.floating.working ? <span className="spinner" /> : <Icon name="summarize" />}
+        {chrome.floating.working ? <span className="spinner" /> : <Icon name="wutdo_signpost" />}
       </button>
     )}
     <ReaderPanel {...extras} panel={panel} shown={panelOpen && !idle} onClose={closePanel} />
