@@ -76,7 +76,7 @@ export function App() {
     <>
       {open && <Reader service={service} doc={open.doc} saved={open.saved} title={open.ref.title} guideKey={guideKey(open.ref)} settings={settings} setSettings={setSettings} onBack={closeGuide} />}
       <div className="shell" hidden={!!open}>
-        <Home service={service} active={view === 'home' && !open} shown={view !== 'add'} onOpenGuide={openGuide} onAdd={() => go('add')} onSettings={() => go('settings')} onRomm={romm && (() => go('romm'))} />
+        <Home service={service} active={view === 'home' && !open} shown={view !== 'add'} onOpenGuide={openGuide} onAdd={() => go('add')} onSettings={() => go('settings')} onRomm={romm && (() => go('romm'))} layout={settings.homeLayout} onLayout={(homeLayout) => setSettings((s) => ({ ...s, homeLayout }))} />
         {view === 'add' && <><TopBar title="Add Game" onBack={() => go(parent('add'))} /><Search service={service} onOpen={openGuide} initial={addFrom ?? undefined} /></>}
         {romm && rommOpen && <RommBrowser client={romm} shown={view === 'romm'} sources={service.sources()} onSearch={searchFromRomm} onClose={() => go('home')} />}
         {view === 'settings' && <div className="overlay glass"><SettingsPane service={service} settings={settings} setSettings={setSettings} onBack={() => go('home')} onConnections={() => go('connections')} /></div>}

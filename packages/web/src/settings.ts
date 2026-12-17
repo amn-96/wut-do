@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import type { PageMode } from './PagedReader';
 import type { PaletteId } from './palette';
 
+export type HomeLayout = 'wide' | 'box' | 'cards';
+
 export interface Settings {
   serverUrl: string;
   /** Bearer key of the paired hub. Never part of a backup (those hold games only). */
@@ -15,6 +17,8 @@ export interface Settings {
   ra: { username: string; apiKey: string };
   /** RomM server, its Bearer token (pasted or from pairing) and this install's id for RomM's device list. Never part of a backup. */
   romm: { url: string; token: string; deviceId: string };
+  /** Home grid: 4:3 tiles, 2:3 box-art tiles, or horizontal cards with a 2:3 thumbnail. */
+  homeLayout: HomeLayout;
   fontSize: number;
   /** Multi-page guides: one page at a time from a contents list, or all pages as one scroll. */
   pageMode: PageMode;
@@ -48,6 +52,7 @@ const DEFAULTS: Settings = {
   ai: { baseUrl: 'http://localhost:11434/v1', apiKey: '', model: 'llama3' },
   ra: { username: '', apiKey: '' },
   romm: { url: '', token: '', deviceId: '' },
+  homeLayout: 'box',
   fontSize: DEFAULT_FONT,
   pageMode: 'contents',
   theme: 'system',
