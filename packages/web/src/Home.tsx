@@ -83,7 +83,7 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings }:
         {filtering ? (
           <div className="field">
             <Icon name="search" />
-            <input autoFocus type="search" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter games" aria-label="Filter games" />
+            <input autoFocus type="search" value={filter} onChange={(e) => setFilter(e.target.value)} onBlur={() => { if (!filter) setFiltering(false); }} placeholder="Filter games" aria-label="Filter games" />
             <button className="icon-btn" onClick={() => { setFilter(''); setFiltering(false); }} aria-label="Close filter"><Icon name="close" /></button>
           </div>
         ) : (

@@ -1,11 +1,12 @@
 import { App as AppPlugin } from '@capacitor/app';
-import { useEffect, useRef, useState } from 'react';
+import { type MouseEvent as TapEvent, useEffect, useRef, useState } from 'react';
 import { useIdle } from './burnin';
 import { FindBar } from './FindBar';
 import { Icon } from './Icon';
 import { type PanelExtras, type PanelProps, ReaderPanel } from './ReaderPanel';
 import { ContentsList, Sheet } from './Sheet';
 import { type Chapters, ScrubBar, useMaxScroll } from './ScrubBar';
+import { motionOff } from './transition';
 import type { Settings } from './settings';
 
 export interface FindProps { total: number; index: number; onQuery: (q: string) => void; onStep: (delta: 1 | -1) => void }
@@ -25,6 +26,12 @@ export const TAP_EVENT = 'reader-tap';
  * and returns on scroll up or a tap, like a media player; an open panel locks the page scroll. After `chromeHideSec` without input everything
  * hides, so no bright element stays lit on an OLED screen.
  */
+/** A light squash and spring-back so a tap on the bottom bar visibly lands. */
+const bounce = (e: TapEvent<HTMLElement>) => {
+  if (motionOff() || !(e.target as Element).closest('button:not(:disabled)')) return;
+  e.currentTarget.animate([{ scale: 1 }, { scale: 0.96, offset: 0.35 }, { scale: 1 }], { duration: 260, easing: 'cubic-bezier(.3, 1.4, .5, 1)' });
+};
+
 export function ReaderBar({ chrome, find, extras, chapters, pager }: { chrome: Chrome; find?: FindProps; extras?: PanelExtras; chapters?: Chapters; pager?: Pager }) {
   const { mode, onBack, panel } = chrome;
   const { chromeHideSec } = panel.settings;
@@ -107,7 +114,7 @@ export function ReaderBar({ chrome, find, extras, chapters, pager }: { chrome: C
     <div className={`progress${idle ? ' hidden' : ''}`}><div ref={progress} /></div>
     <ScrubBar side={panel.settings.scrollbarSide} hidden={!visible || idle} chapters={chapters} />
     {footer && (
-      <nav className={`pager-bar glass${visible && !idle ? '' : ' hidden'}`} inert={!visible || idle}>
+      <nav className={`pager-bar glass${visible && !idle ? '' : ' hidden'}`} inert={!visible || idle} onClick={bounce}>
         {pager && <button className="icon-btn" disabled={!pager.prev} onClick={pager.prev} aria-label="Previous page"><Icon name="chevron_left" /></button>}
         <button className="section" disabled={!contents?.entries.length} onClick={() => setDrawerOpen(true)}><Icon name="toc" /><span>{section ?? 'Contents'}</span></button>
         {pager && <button className="icon-btn" disabled={!pager.next} onClick={pager.next} aria-label="Next page"><Icon name="chevron_right" /></button>}
