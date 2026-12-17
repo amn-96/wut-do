@@ -102,7 +102,7 @@ export function ReaderBar({ chrome, find, extras, chapters, pager }: { chrome: C
   return (
     <>
     <header className={`reader-bar glass${visible && !idle ? '' : ' hidden'}`} inert={!visible || idle}>
-      <button className="icon-btn" onClick={onBack} aria-label="Back to home"><Icon name="arrow_back" /></button>
+      {!finding && <button className="icon-btn" onClick={onBack} aria-label="Back to home"><Icon name="arrow_back" /></button>}
       {finding && find ? <FindBar {...find} /> : (
         <div className="title"><h1>{chrome.title}</h1>{section && <small>{section}</small>}</div>
       )}
