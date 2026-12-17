@@ -115,7 +115,10 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 /* Shell */
 .shell { min-height: 100dvh; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 .screen { min-width: 0; padding: var(--space-3) var(--space-4) var(--space-5); }
-.top-bar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 2px; height: 48px; padding: 0 var(--space-2) 0 4px; }
+.top-bar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: var(--space-2); height: 56px; padding: 7px var(--space-3) 0 4px; background: var(--bg); }
+/* Over the glass settings overlay a solid bar would cut the blur off, so the header scrolls with the page instead. */
+.overlay .top-bar { position: static; background: none; }
+.icon-btn.float { width: 44px; height: 44px; border-radius: 50%; box-shadow: var(--shadow); }
 .top-bar h1 { flex: 1; margin: 0 0 0 4px; font: 600 19px/26px var(--font-ui); }
 /* The app bar itself stays put (a shifted bar shows the page behind it), so its contents drift instead. */
 .drift, .app-bar > * { translate: var(--shift-x, 0) var(--shift-y, 0); transition: translate 4s linear; }
@@ -137,13 +140,13 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 
 /* Home */
 .home { padding: 0 var(--space-4) 96px; }
-.app-bar { position: fixed; inset: 0 0 auto 0; z-index: 20; display: flex; align-items: center; gap: 2px; height: 48px; padding: 0 var(--space-2) 0 var(--space-4); }
+.app-bar { position: fixed; inset: 0 0 auto 0; z-index: 20; display: flex; align-items: center; gap: 2px; height: 55px; padding: 7px var(--space-2) 0 var(--space-4); background: var(--bg); }
 .app-bar > .material-symbols-rounded { color: var(--md-primary); font-variation-settings: "FILL" 1; }
 .app-bar h1 { margin: 0 0 0 var(--space-2); font: 600 19px/26px var(--font-ui); white-space: nowrap; }
 .app-bar .sub { margin-left: var(--space-2); font-size: 14.5px; color: var(--md-on-surface-variant); white-space: nowrap; }
 .app-bar .spacer { flex: 1; }
 .app-bar .field { flex: 1; height: 40px; }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: var(--space-3); padding-top: 60px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: var(--space-3); padding-top: 67px; }
 .tile { position: relative; min-width: 0; }
 .tile-main { display: block; width: 100%; text-align: left; }
 .tile .art { position: relative; display: grid; place-items: center; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 16px; background: var(--md-surface-container-highest); border: 1px solid var(--edge); }
@@ -159,7 +162,7 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 .tile .badge-pin .material-symbols-rounded, .tile .badge-done .material-symbols-rounded { font-size: 16px; }
 .tile .art .badge-new, .chip.new { background: var(--md-tertiary, var(--md-primary)); color: var(--md-on-tertiary, var(--md-on-primary)); }
 .tile .art .badge-new { z-index: 1; position: absolute; left: 6px; bottom: 6px; padding: 0 8px; border-radius: var(--radius-full); font: 600 14px/22px var(--font-ui); }
-.fab.busy { max-width: calc(100vw - 2 * var(--space-4)); text-align: left; }
+.fab.busy { max-width: calc(100vw - 2 * var(--space-4)); height: 66px; padding-bottom: 10px; text-align: left; }
 .fab-text { display: flex; flex-direction: column; min-width: 0; }
 .fab-text b, .fab-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fab-text small { font: 500 14px/18px var(--font-ui); }

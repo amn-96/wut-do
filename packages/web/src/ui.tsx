@@ -78,7 +78,7 @@ export const Switch = ({ checked, onChange, label }: { checked: boolean; onChang
 );
 
 export const TopBar = ({ title, onBack, children }: { title: string; onBack: () => void; children?: ReactNode }) => (
-  <header className="top-bar glass"><button className="icon-btn" onClick={onBack} aria-label="Back"><Icon name="arrow_back" /></button><h1>{title}</h1>{children}</header>
+  <header className="top-bar"><button className="icon-btn" onClick={onBack} aria-label="Back"><Icon name="arrow_back" /></button><h1>{title}</h1>{children}</header>
 );
 
 export const Field = ({ label, children }: { label: string; children: ReactNode }) => <div className="setting-field"><div className="label">{label}</div>{children}</div>;

@@ -79,7 +79,7 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings }:
 
   return (
     <main className="home" hidden={!shown} inert={!active}>
-      <header className="app-bar glass">
+      <header className="app-bar">
         {filtering ? (
           <div className="field">
             <Icon name="search" />

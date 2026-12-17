@@ -48,8 +48,8 @@ export function SettingsPane({ service, settings, setSettings, onBack }: { servi
   return (
     <>
       <TopBar title="Settings" onBack={onBack}>
-        <button className="icon-btn" onClick={() => exportLog(fetchLog)} aria-label="Export log"><Icon name="share" /></button>
-        <button className="icon-btn" onClick={() => setConnection(true)} aria-label="Server"><Icon name="dns" /></button>
+        <button className="icon-btn float glass" onClick={() => exportLog(fetchLog)} aria-label="Export log"><Icon name="receipt_long" /></button>
+        <button className="icon-btn float glass" onClick={() => setConnection(true)} aria-label="Server"><Icon name="dns" /></button>
       </TopBar>
       <main className="screen settings">
         <Card title="Appearance">
