@@ -40,6 +40,7 @@ export class RommClient {
     const res = await this.send({ method, url: `${this.base}${path}${qs ? `?${qs}` : ''}`, headers: this.token ? { authorization: `Bearer ${this.token}` } : {}, body });
     if (res.status === 401 || res.status === 403) throw new RommError('RomM rejected the API key', res.status);
     if (res.status >= 400) throw new RommError(`RomM: ${(res.json as { detail?: string } | undefined)?.detail ?? `HTTP ${res.status}`}`, res.status);
+    if (res.json === undefined) throw new RommError(`${this.base} answered with a web page, not RomM's API. Is a login page (reverse-proxy auth) in front of it?`, res.status);
     return res.json as T;
   }
 

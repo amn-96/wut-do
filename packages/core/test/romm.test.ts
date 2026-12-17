@@ -72,4 +72,9 @@ describe('RomM client', () => {
     const { client } = fake({ '/api/platforms': () => ({ status: 401, json: { detail: 'Not authenticated' } }) });
     await expect(client.platforms()).rejects.toThrow('rejected the API key');
   });
+
+  it('reports a login page in front of RomM instead of crashing on it', async () => {
+    const { client } = fake({ '/api/auth/device/init': () => ({ json: undefined }) });
+    await expect(client.startPairing({ id: 'd', name: 'Duo', platform: 'android' })).rejects.toThrow('answered with a web page');
+  });
 });
