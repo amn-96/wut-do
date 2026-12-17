@@ -23,13 +23,14 @@ describe('RomM client', () => {
     expect(normalizeRommName('Mario & Luigi')).toBe('mario and luigi');
   });
 
-  it('matches an exact name over the first search hit, else takes the first hit', async () => {
+  it('prefers the shortest name containing the title over the first search hit, else takes the first hit', async () => {
     const { client, seen } = fake({ '/api/roms': (req) => ({
       json: { items: new URL(req.url).searchParams.get('search_term') === 'Chrono'
         ? [rom(2, 'Chrono Cross', 'PS1')]
-        : [rom(1, 'The Legend of Zelda: A Link to the Past & Four Swords', 'GBA'), rom(3, 'The Legend of Zelda: A Link to the Past')] },
+        : [rom(4, 'The Legend of Zelda: A Link Between Worlds', '3DS'), rom(1, 'The Legend of Zelda: A Link to the Past & Four Swords', 'GBA'), rom(3, 'The Legend of Zelda: A Link to the Past')] },
     }) });
     expect(await client.findRom('Legend of Zelda: A Link to the Past')).toMatchObject({ id: 3, name: 'The Legend of Zelda: A Link to the Past' });
+    expect(await client.findRom('A Link to the Past')).toMatchObject({ id: 3 });
     expect(await client.findRom('Chrono')).toMatchObject({ id: 2 });
     expect(seen[0]!.headers).toEqual({ authorization: 'Bearer tok' });
   });

@@ -65,11 +65,16 @@ export class RommClient {
     return { items: page.items.map(this.rom), total: page.total };
   }
 
-  /** RomM's search is not ranked by relevance, so an exact (normalized) name wins over the first hit. */
+  /**
+   * RomM's search is not ranked by relevance and also matches alternative names, so the shortest name containing the whole
+   * title wins ("A Link to the Past" = "The Legend of Zelda: A Link to the Past", not "...& Four Swords" or "A Link Between
+   * Worlds"); with none, the first hit.
+   */
   async findRom(title: string): Promise<RommRom | undefined> {
     const { items } = await this.call<{ items: RawRom[] }>('GET', '/api/roms', { ...LIST_PARAMS, search_term: title, limit: 20 });
-    const want = normalizeRommName(title);
-    const hit = items.find((r) => normalizeRommName(r.name ?? r.fs_name_no_tags) === want) ?? items[0];
+    const want = ` ${normalizeRommName(title)} `;
+    const named = items.map((r) => ({ r, name: ` ${normalizeRommName(r.name ?? r.fs_name_no_tags)} ` }));
+    const hit = named.filter((n) => n.name.includes(want)).sort((x, y) => x.name.length - y.name.length)[0]?.r ?? items[0];
     return hit && this.rom(hit);
   }
 
