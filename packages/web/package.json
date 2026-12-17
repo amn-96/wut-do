@@ -13,6 +13,7 @@
     "dev:hub": "vite --config vite.hub.config.ts",
     "build:hub": "npm run icons && tsc --noEmit && vite build --config vite.hub.config.ts",
     "android:apk": "npm run build && cap sync android && cd android && ./gradlew assembleDebug",
+    "android:release": "npm run build && cap sync android && cd android && ./gradlew assembleRelease",
     "android": "npm run android:apk && adb ${ADB_SERIAL:+-s $ADB_SERIAL} install -r android/app/build/outputs/apk/debug/app-debug.apk"
   },
   "dependencies": {

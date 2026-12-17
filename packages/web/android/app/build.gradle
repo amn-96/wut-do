@@ -25,10 +25,22 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            def store = System.getenv('WUTDO_KEYSTORE')
+            if (store) {
+                storeFile file(store)
+                storePassword System.getenv('WUTDO_KEYSTORE_PASSWORD')
+                keyAlias 'wutdo'
+                keyPassword System.getenv('WUTDO_KEYSTORE_PASSWORD')
+            }
+        }
+    }
     buildTypes {
         release {
-            minifyEnabled true
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // The app's own plugins are found by reflection, which shrinking would break; the Java side is small anyway.
+            minifyEnabled false
+            if (System.getenv('WUTDO_KEYSTORE')) signingConfig signingConfigs.release
         }
     }
 }

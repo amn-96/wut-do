@@ -47,15 +47,26 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-37" "build-tools;36.0.0"
 
       - run: npm ci
-      - run: npm run android:apk -w @wutdo/web
+
+      - name: Build signed APK
+        env:
+          KEYSTORE_B64: ${{ secrets.WUTDO_KEYSTORE_B64 }}
+          WUTDO_KEYSTORE_PASSWORD: ${{ secrets.WUTDO_KEYSTORE_PASSWORD }}
+        run: |
+          export WUTDO_KEYSTORE="$RUNNER_TEMP/wutdo-release.p12"
+          echo "$KEYSTORE_B64" | base64 -d > "$WUTDO_KEYSTORE"
+          npm run android:release -w @wutdo/web
+          rm -f "$WUTDO_KEYSTORE"
 
       - name: Publish release
         env:
           RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          GH_RELEASE_TOKEN: ${{ secrets.GH_RELEASE_TOKEN }}
+          GH_REPO: ${{ secrets.GH_RELEASE_REPO }}
         run: |
           version=$(cat VERSION)
           apk="wutdo-v${version}.apk"
-          cp packages/web/android/app/build/outputs/apk/debug/app-debug.apk "$apk"
+          cp packages/web/android/app/build/outputs/apk/release/app-release.apk "$apk"
           notes=$(awk -v v="$version" '/^## \[/ { on = index($0, "[" v "]") } on' CHANGELOG.md)
           api="${{ github.server_url }}/api/v1/repos/${{ github.repository }}"
           release_id=$(jq -n --arg v "v$version" --arg sha "${{ github.sha }}" --arg notes "$notes" \
@@ -63,3 +74,14 @@ jobs:
             curl -fsS -X POST -H "Authorization: token $RELEASE_TOKEN" -H "Content-Type: application/json" -d @- "$api/releases" |
             jq -r .id)
           curl -fsS -X POST -H "Authorization: token $RELEASE_TOKEN" -F "attachment=@$apk" "$api/releases/$release_id/assets?name=$apk"
+
+          # The public repo's history is rewritten, so its commits differ from this one: tag its main, which tools/publish-github.sh must have pushed first.
+          if [ -n "$GH_RELEASE_TOKEN" ]; then
+            gh_api="https://api.github.com/repos/$GH_REPO"
+            gh_id=$(jq -n --arg v "v$version" --arg notes "$notes" \
+                '{tag_name: $v, target_commitish: "main", name: $v, body: $notes, prerelease: ($v | startswith("v0."))}' |
+              curl -fsS -X POST -H "Authorization: Bearer $GH_RELEASE_TOKEN" -H "Accept: application/vnd.github+json" -d @- "$gh_api/releases" |
+              jq -r .id)
+            curl -fsS -X POST -H "Authorization: Bearer $GH_RELEASE_TOKEN" -H "Content-Type: application/vnd.android.package-archive" \
+              --data-binary "@$apk" "https://uploads.github.com/repos/$GH_REPO/releases/$gh_id/assets?name=$apk"
+          fi
