@@ -118,7 +118,7 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
   const providers = createProviders(upstream.http);
   // listTtlMs 0: every search and listing goes through the disk cache, so purging it takes effect at once.
   const content = new ContentService(providers, undefined, { listTtlMs: 0 });
-  const precache = createPrecache(providers, upstream.http, () => config.browserImageConcurrency, emit);
+  const precache = createPrecache(providers, upstream.http, archives, () => config.browserImageConcurrency, emit);
 
   /** GET /hub/search?q=  Games matching `q` on every provider; a provider that fails reports `error` and the others still answer. */
   api.get('/hub/search', async (c) => {

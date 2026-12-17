@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { unpackArchive } from '@wutdo/core';
 import { createApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 
@@ -73,6 +74,14 @@ describe('hub precache', () => {
     expect((await asked(`${ZD}/a.png`, true)).headers.get('content-type')).toBe('image/png');
     expect(upstream).toHaveLength(fetched);
     expect((await admin<{ entries: number }>('/cache')).entries).toBe(5);
+
+    const key = 'zeldadungeon:zelda-test-walkthrough';
+    const { bytes } = await (await ask(`/archives/info?key=${key}`, ADMIN)).json();
+    const gz = new Uint8Array(await (await ask(`/archives/chunk?key=${key}&start=0&end=${bytes}`, ADMIN)).arrayBuffer());
+    const { ref: archived, content } = await unpackArchive(gz);
+    expect(archived).toMatchObject({ provider: 'zeldadungeon', id: 'zelda-test-walkthrough' });
+    expect(content.kind === 'pages' && content.pages).toHaveLength(3);
+    expect(Object.keys(content.assets ?? {})).toHaveLength(2);
   });
 });
 

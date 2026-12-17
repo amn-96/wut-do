@@ -10,8 +10,8 @@ const hash = (key: string) => createHash('sha256').update(key).digest('hex');
 const GZIP_MAGIC = [0x1f, 0x8b];
 
 /**
- * Finished guides uploaded by devices, one gzip file per guide (`<hash>.gz`) with its listing entry beside it (`<hash>.json`, written
- * last, so a file without one does not exist). The hub never opens them: devices build and read them.
+ * Finished guides, uploaded by devices or written by precache, one gzip file per guide (`<hash>.gz`) with its listing entry beside it
+ * (`<hash>.json`, written last, so a file without one does not exist). Stored and served as-is; only devices unpack them.
  */
 export function createArchives(dir: string, now = Date.now) {
   const gzPath = (key: string) => join(dir, `${hash(key)}.gz`);

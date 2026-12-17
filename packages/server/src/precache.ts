@@ -1,4 +1,5 @@
-import { DEFAULT_ASSET_LIMITS, type GuideProvider, type GuideRef, type ByteHttpClient, fetchAssets, imageUrls } from '@wutdo/core';
+import { DEFAULT_ASSET_LIMITS, type GuideProvider, type GuideRef, type ByteHttpClient, fetchAssets, imageUrls, packArchive, sizeImages } from '@wutdo/core';
+import type { createArchives } from './archives.js';
 import type { Emit } from './upstream.js';
 
 export interface PrecacheJob {
@@ -15,8 +16,11 @@ export interface PrecacheJob {
   error?: string;
 }
 
-/** Fetches guides and their images through the hub's cache, one guide at a time, in order. Jobs are kept in memory since start. */
-export function createPrecache(providers: GuideProvider[], http: ByteHttpClient, concurrency: () => number, emit: Emit) {
+/**
+ * Fetches guides and their images through the hub's cache, one guide at a time, in order, and saves each finished guide as an archive
+ * for devices to download. Jobs are kept in memory since start.
+ */
+export function createPrecache(providers: GuideProvider[], http: ByteHttpClient, archives: ReturnType<typeof createArchives>, concurrency: () => number, emit: Emit) {
   const jobs: PrecacheJob[] = [];
   let tail: Promise<void> = Promise.resolve();
 
@@ -29,7 +33,9 @@ export function createPrecache(providers: GuideProvider[], http: ByteHttpClient,
       job.pages = guide.kind === 'pages' ? guide.pages.length : 1;
       const urls = imageUrls(guide);
       Object.assign(job, { phase: 'images', done: 0, total: urls.length });
-      const { failed } = await fetchAssets(http, urls, { ...DEFAULT_ASSET_LIMITS, concurrency: concurrency() }, (done, total) => Object.assign(job, { done, total }));
+      const { assets, failed } = await fetchAssets(http, urls, { ...DEFAULT_ASSET_LIMITS, concurrency: concurrency() }, (done, total) => Object.assign(job, { done, total }));
+      if (urls.length) { guide.assets = assets; sizeImages(guide); }
+      await archives.put(ref, Buffer.from(await packArchive(ref, guide)));
       Object.assign(job, { failed, images: urls.length - failed.length, status: 'done' });
     } catch (e) {
       Object.assign(job, { status: 'failed', error: (e as Error).message });
