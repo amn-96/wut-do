@@ -1,9 +1,7 @@
 name: Release APK
 
 on:
-  push:
-    branches: [main]
-    paths: [VERSION]
+  workflow_dispatch:
 
 jobs:
   test:
