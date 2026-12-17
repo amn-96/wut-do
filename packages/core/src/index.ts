@@ -18,6 +18,7 @@ export * from './content/service';
 export * from './content/assets';
 export * from './content/game';
 export * from './content/backup';
+export * from './content/binaryJson';
 export * from './content/archive';
 export * from './content/view';
 

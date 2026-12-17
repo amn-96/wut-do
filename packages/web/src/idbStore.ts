@@ -1,8 +1,10 @@
-import { type GameRecord, type GameStore, type GuideContent, type GuideStore, type LegacyData, gamesFromLegacy } from '@wutdo/core';
+import { type GameRecord, type GuideContent, type GuideStore, type LegacyData, type RecordStore, gamesFromLegacy } from '@wutdo/core';
 
 const DB = 'wutdo';
 const BODY = 'body';
-const GAMES = 'games';
+export const GAMES = 'games';
+// Reading state of deleted guides.
+export const NOTES = 'notes';
 // Flags (one-time migration done).
 const STATE = 'state';
 // Before game records: guide metadata (`meta`) and the shelf document (`state`/'shelf'). Left in place after migration as a backup.
@@ -11,9 +13,9 @@ const LEGACY_META = 'meta';
 let db: Promise<IDBDatabase> | undefined;
 function open(): Promise<IDBDatabase> {
   return (db ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB, 3);
+    const req = indexedDB.open(DB, 4);
     req.onupgradeneeded = () => {
-      for (const [name, opts] of [[LEGACY_META, { keyPath: 'key' }], [BODY, undefined], [STATE, undefined], [GAMES, { keyPath: 'key' }]] as const) {
+      for (const [name, opts] of [[LEGACY_META, { keyPath: 'key' }], [BODY, undefined], [STATE, undefined], [GAMES, { keyPath: 'key' }], [NOTES, { keyPath: 'key' }]] as const) {
         if (!req.result.objectStoreNames.contains(name)) req.result.createObjectStore(name, opts);
       }
     };
@@ -41,16 +43,17 @@ export class IndexedDbGuideStore implements GuideStore {
   }
 }
 
-export class IndexedDbGameStore implements GameStore {
-  async all(): Promise<GameRecord[]> { return wrap((await open()).transaction(GAMES).objectStore(GAMES).getAll()); }
-  async put(game: GameRecord): Promise<void> {
-    const tx = (await open()).transaction(GAMES, 'readwrite');
-    tx.objectStore(GAMES).put(game);
+export class IndexedDbRecordStore<T extends { key: string }> implements RecordStore<T> {
+  constructor(private name: typeof GAMES | typeof NOTES) {}
+  async all(): Promise<T[]> { return wrap((await open()).transaction(this.name).objectStore(this.name).getAll()); }
+  async put(record: T): Promise<void> {
+    const tx = (await open()).transaction(this.name, 'readwrite');
+    tx.objectStore(this.name).put(record);
     await done(tx);
   }
   async remove(key: string): Promise<void> {
-    const tx = (await open()).transaction(GAMES, 'readwrite');
-    tx.objectStore(GAMES).delete(key);
+    const tx = (await open()).transaction(this.name, 'readwrite');
+    tx.objectStore(this.name).delete(key);
     await done(tx);
   }
 }

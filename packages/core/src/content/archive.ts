@@ -1,5 +1,5 @@
 import type { GuideContent, GuideRef } from '../types';
-import { fromBinaryJson, toBinaryJson } from './backup';
+import { fromBinaryJson, toBinaryJson } from './binaryJson';
 
 /** One finished guide, images included, as a device uploads it to the hub (gzip of this as JSON, images as base64). */
 export interface GuideArchive { format: 'wutdo-guide-archive'; version: 1; ref: GuideRef; content: GuideContent }

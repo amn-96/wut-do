@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ContentService, MemoryGameStore, type Game, type GuideProvider, type GuideRef, type HttpClient, ZeldaDungeonProvider, guideKey, imageUrls, joinPages, localizeImages, nextToFill, toViewDoc } from '../src';
+import { ContentService, MemoryRecordStore, type GameRecord, type Game, type GuideProvider, type GuideRef, type HttpClient, ZeldaDungeonProvider, guideKey, imageUrls, joinPages, localizeImages, nextToFill, toViewDoc } from '../src';
 
 const game: Game = { provider: 'neoseeker', id: 'g', title: 'Game', url: 'https://x/g/' };
 const ref: GuideRef = { provider: 'neoseeker', id: '1', gameId: 'g', title: 'Walkthrough', format: 'txt', url: 'https://x/g/faqs/1-a.html' };
@@ -68,7 +68,7 @@ describe('library shelf', () => {
   const setup = () => {
     let t = 1000;
     const provider: GuideProvider = { ...fake().provider, async fetchGuide(g) { return { kind: 'txt', text: `text of ${g.id}` }; } };
-    const games = new MemoryGameStore();
+    const games = new MemoryRecordStore<GameRecord>();
     const svc = new ContentService([provider], undefined, { now: () => (t += 10), games });
     return { svc, games, provider };
   };

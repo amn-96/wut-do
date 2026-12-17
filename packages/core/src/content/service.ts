@@ -5,7 +5,7 @@ import { PARSER_STAMPS } from '../providers/stamps';
 import { packArchive, unpackArchive } from './archive';
 import { type AssetLimits, DEFAULT_ASSET_LIMITS, fetchAssets, fetchGuideWithImages, sizeImages } from './assets';
 import { type Backup, mergeGame } from './backup';
-import { type Bookmark, type GameRecord, type GameStore, type LibraryGame, MemoryGameStore, type ReadingPosition, type SavedGuide, type SavedSummary, gameKey, groupLibrary, newGame } from './game';
+import { type Bookmark, type GameRecord, type GuideNotes, type LibraryGame, MemoryRecordStore, type RecordStore, type ReadingPosition, type SavedGuide, type SavedSummary, gameKey, groupLibrary, newGame } from './game';
 import { type GuideStore, MemoryGuideStore } from './store';
 import { type ViewDoc, toViewDoc } from './view';
 
@@ -45,7 +45,9 @@ export interface ContentServiceOptions {
   http?: HttpClient;
   assetLimits?: Partial<AssetLimits>;
   /** Game records: saved guides, reading state, bookmarks, pins. */
-  games?: GameStore;
+  games?: RecordStore<GameRecord>;
+  /** Reading state of deleted guides, put back when the guide is downloaded again. */
+  notes?: RecordStore<GuideNotes>;
   /** Preferred cover art (RomM): finds an image URL for the game, fetched with its own `http` (never the hub); tried before scraping and replaces scraped art. */
   coverArt?: CoverArtSource;
   /** The hub's guide archives: the hub's list, uploads, and `fromHub` downloads. */
@@ -78,7 +80,8 @@ export class ContentService {
   private now: () => number;
   private http?: HttpClient;
   private limits: AssetLimits;
-  private gameStore: GameStore;
+  private gameStore: RecordStore<GameRecord>;
+  private notes: RecordStore<GuideNotes>;
   private games?: Promise<Map<string, GameRecord>>;
   private artJobs = new Map<string, Promise<boolean>>();
   private artTail: Promise<unknown> = Promise.resolve();
@@ -99,7 +102,8 @@ export class ContentService {
     this.now = opts.now ?? Date.now;
     this.http = opts.http;
     this.limits = { ...DEFAULT_ASSET_LIMITS, ...opts.assetLimits };
-    this.gameStore = opts.games ?? new MemoryGameStore();
+    this.gameStore = opts.games ?? new MemoryRecordStore();
+    this.notes = opts.notes ?? new MemoryRecordStore();
     this.coverArt = opts.coverArt;
     this.hub = opts.hub;
     this.hubFirst = !!opts.hubFirst;
@@ -237,10 +241,12 @@ export class ContentService {
     }
     opts.signal?.throwIfAborted();
     await this.store.put(key, content);
+    const kept = (await this.find(key)) ? undefined : (await this.notes.all()).find((n) => n.key === key);
     await this.update(gameKey(ref), (game) => {
-      const prev = game.guides.find((g) => g.key === key);
+      const prev = game.guides.find((g) => g.key === key) ?? kept;
       game.guides = [...game.guides.filter((g) => g !== prev), { bookmarks: [], ...prev, key, ref, savedAt: this.now(), bytes: byteLength(content), failedImages, parser: PARSER_STAMPS[ref.provider] }];
     }, ref);
+    if (kept) await this.notes.remove(key);
     void this.ensureArt(gameKey(ref));
     return content;
   }
@@ -368,16 +374,22 @@ export class ContentService {
     const game = (await this.find(key))?.game;
     if (game) await this.update(game.key, (g) => { g.guides = g.guides.filter((x) => x.key !== key); if (g.lastGuide === key) delete g.lastGuide; });
   }
-  async removeGame(key: string): Promise<void> {
+  /** `keepNotes`: each guide's reading position, bookmarks and summaries stay behind and return if the guide is downloaded again. */
+  async removeGame(key: string, keepNotes: boolean): Promise<void> {
     const game = (await this.records()).get(key);
-    for (const g of game?.guides ?? []) await this.store.remove(g.key);
+    for (const g of game?.guides ?? []) {
+      await this.store.remove(g.key);
+      if (keepNotes) await this.notes.put({ key: g.key, lastReadAt: g.lastReadAt, position: g.position, reflow: g.reflow, bookmarks: g.bookmarks, summaries: g.summaries });
+      else await this.notes.remove(g.key);
+    }
     (await this.records()).delete(key);
     this.artJobs.delete(key);
     this.artDone.delete(key);
     await this.gameStore.remove(key);
   }
   async clearLibrary(): Promise<void> {
-    for (const key of [...(await this.records()).keys()]) await this.removeGame(key);
+    for (const key of [...(await this.records()).keys()]) await this.removeGame(key, false);
+    for (const n of await this.notes.all()) await this.notes.remove(n.key);
   }
   async libraryBytes(): Promise<number> { return (await this.library()).reduce((n, g) => n + g.bytes, 0); }
 
@@ -411,7 +423,7 @@ export class ContentService {
       for (const g of game.guides) content[g.key] = (await this.store.get(g.key))!;
       exported.push({ game: structuredClone(game), content });
     }
-    return { format: 'wutdo-backup', version: 1, exportedAt: this.now(), games: exported };
+    return { format: 'wutdo-backup', version: 1, exportedAt: this.now(), games: exported, ...(!keys && { notes: await this.notes.all() }) };
   }
   /** Merges a backup in (`mergeGame`); guide bodies are only taken when the file's copy is new or newer. Returns the games touched. */
   async importBackup(backup: Backup): Promise<number> {
@@ -426,6 +438,8 @@ export class ContentService {
       games.set(merged.key, merged);
       await this.gameStore.put(merged);
     }
+    const kept = new Set((await this.notes.all()).map((n) => n.key));
+    for (const n of backup.notes ?? []) if (!kept.has(n.key) && !(await this.find(n.key))) await this.notes.put(n);
     return backup.games.length;
   }
 

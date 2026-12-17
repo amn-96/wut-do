@@ -30,6 +30,7 @@ export function GameMenu({ game, service, onOpen, onChanged, onClose }: {
   const retryImages = (g: SavedGuide) => act(() => service.retryImages(g.key));
   const size = game.guides.reduce((n, g) => n + g.bytes, 0);
   const [upload, setUpload] = useState<'idle' | 'busy' | 'done'>('idle');
+  const [deleting, setDeleting] = useState(false);
   const uploadAll = () => act(async () => {
     setUpload('busy');
     try {
@@ -42,13 +43,14 @@ export function GameMenu({ game, service, onOpen, onChanged, onClose }: {
   });
 
   return (
+    <>
     <Sheet title={game.title} onClose={onClose}>
       <div className="menu-actions icons">
         <button className={`tonal${game.pinned ? ' on' : ''}`} aria-pressed={game.pinned} aria-label="Pin" title="Pin" onClick={() => act(() => service.setPinned(game.key, !game.pinned))}><Icon name="push_pin" /></button>
         <button className={`tonal${game.finished ? ' on' : ''}`} aria-pressed={game.finished} aria-label="Finished" title="Finished" onClick={() => act(() => service.setFinished(game.key, !game.finished))}><Icon name="check_circle" /></button>
         <button className="tonal" disabled={working} aria-label="Re-download" title="Re-download" onClick={redownload}><Icon name="refresh" /></button>
         {service.hasHub && <button className="tonal hub" disabled={upload === 'busy'} aria-label="Upload to hub" title="Upload to hub" onClick={uploadAll}><Icon name="cloud_upload" /></button>}
-        <button className="filled danger" aria-label="Delete" title="Delete" onClick={() => { if (confirm(`Delete ${game.title} and its ${game.guides.length} saved guide(s)?`)) act(() => service.removeGame(game.key), true); }}><Icon name="delete" /></button>
+        <button className="filled danger" aria-label="Delete" title="Delete" onClick={() => setDeleting(true)}><Icon name="delete" /></button>
       </div>
       {upload !== 'idle' && <p className="note" role="status">{upload === 'busy' ? `Uploading ${fmt(size)} to hub…` : 'Uploaded to hub.'}</p>}
       {downloads.current && mine(downloads.current.ref) && <p className="note" role="status">Re-downloading {downloads.current.ref.title}: {progressLabel(downloads.current)}</p>}
@@ -77,6 +79,22 @@ export function GameMenu({ game, service, onOpen, onChanged, onClose }: {
           </span>
         </button>
       ))}
+    </Sheet>
+    {deleting && <DeleteGame game={game} onCancel={() => setDeleting(false)} onDelete={(keepNotes) => { setDeleting(false); act(() => service.removeGame(game.key, keepNotes), true); }} />}
+    </>
+  );
+}
+
+function DeleteGame({ game, onCancel, onDelete }: { game: LibraryGame; onCancel: () => void; onDelete: (keepNotes: boolean) => void }) {
+  const [keep, setKeep] = useState(true);
+  return (
+    <Sheet popup title={`Delete ${game.title}?`} onClose={onCancel}>
+      <p className="note">Removes its {game.guides.length} saved guide(s) from this device. Kept progress comes back if you download a guide again.</p>
+      <div className="menu-actions">
+        <label className="check"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />Keep progress (bookmarks, summaries etc.)</label>
+        <button className="tonal" onClick={onCancel}>Cancel</button>
+        <button className="filled danger" onClick={() => onDelete(keep)}>Delete</button>
+      </div>
     </Sheet>
   );
 }

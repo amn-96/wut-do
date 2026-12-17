@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ContentService, MemoryGameStore, MemoryGuideStore, type GuideProvider, type GuideRef, type ByteHttpClient, type HttpClient, type LegacyData, resumeGuide, gamesFromLegacy, mergeGame, parseBackup, serializeBackup } from '../src';
+import { ContentService, MemoryRecordStore, type GameRecord, MemoryGuideStore, type GuideProvider, type GuideRef, type ByteHttpClient, type HttpClient, type LegacyData, resumeGuide, gamesFromLegacy, mergeGame, parseBackup, serializeBackup } from '../src';
 
 const ref = (id: string, gameId: string, gameTitle: string): GuideRef => ({ provider: 'neoseeker', id, gameId, gameTitle, title: `Guide ${id}`, format: 'txt', url: `https://x/${id}` });
 const provider: GuideProvider = {
@@ -10,7 +10,7 @@ const provider: GuideProvider = {
 };
 const newService = (t = 1000) => {
   let now = t;
-  const games = new MemoryGameStore(), guides = new MemoryGuideStore();
+  const games = new MemoryRecordStore<GameRecord>(), guides = new MemoryGuideStore();
   return { svc: new ContentService([provider], guides, { games, now: () => (now += 10) }), games, guides };
 };
 
@@ -53,7 +53,7 @@ describe('backup', () => {
     await withArt.getGuide(ref('9', 'ct', 'Chrono Trigger'));
 
     const text = serializeBackup(await withArt.exportGames());
-    expect(Object.keys(JSON.parse(text)).sort()).toEqual(['exportedAt', 'format', 'games', 'version']);
+    expect(Object.keys(JSON.parse(text)).sort()).toEqual(['exportedAt', 'format', 'games', 'notes', 'version']);
     expect(text).not.toMatch(/apiKey/);
 
     const b = newService();
@@ -135,7 +135,7 @@ describe('game art', () => {
     const calls = { art: 0, bytes: 0 };
     const withArt: GuideProvider = { ...provider, async fetchArtUrl() { calls.art++; return artUrl(); } };
     const http: HttpClient = { async get() { throw new Error('unused'); }, async getBytes() { calls.bytes++; return { status: 200, type: 'image/png; charset=x', bytes: png }; } };
-    const games = new MemoryGameStore();
+    const games = new MemoryRecordStore<GameRecord>();
     return { svc: new ContentService([withArt], new MemoryGuideStore(), { games, http, coverArt: coverArt && { find: coverArt, http: http as ByteHttpClient } }), calls, games, http };
   };
 
@@ -162,7 +162,7 @@ describe('game art', () => {
     const { svc } = setup(async () => 'https://x/box.png');
     await svc.getGuide(ref('1', 'ct', 'Chrono Trigger'));
     await svc.ensureArt('neoseeker:ct');
-    await svc.removeGame('neoseeker:ct');
+    await svc.removeGame('neoseeker:ct', false);
     expect(await svc.libraryGames()).toEqual([]);
     expect(await svc.isSaved(ref('1', 'ct', 'x'))).toBe(false);
   });
@@ -198,7 +198,7 @@ describe('resume', () => {
 
 describe('download queue', () => {
   const gate = () => { let open!: () => void; const wait = new Promise<void>((r) => (open = r)); return { wait, open }; };
-  const queueService = (fetchGuide: GuideProvider['fetchGuide']) => new ContentService([{ ...provider, fetchGuide }], new MemoryGuideStore(), { games: new MemoryGameStore() });
+  const queueService = (fetchGuide: GuideProvider['fetchGuide']) => new ContentService([{ ...provider, fetchGuide }], new MemoryGuideStore(), { games: new MemoryRecordStore<GameRecord>() });
   const flush = () => new Promise((r) => setTimeout(r, 0));
 
   it('downloads one guide at a time, in the order queued, and reports progress', async () => {
@@ -273,4 +273,48 @@ describe('download queue', () => {
     expect(svc.downloads()).toMatchObject({ current: undefined, queued: [], failed: [] });
   });
 
+});
+
+describe('kept progress', () => {
+  const ct = ref('1', 'ct', 'Chrono Trigger');
+  async function readAndDelete(keepNotes: boolean) {
+    const s = newService();
+    await s.svc.getGuide(ct);
+    await s.svc.markRead('neoseeker:1');
+    await s.svc.savePosition('neoseeker:1', { line: 420 });
+    await s.svc.addBookmark('neoseeker:1', { label: 'Castle', pos: { line: 9 } });
+    await s.svc.setPinned('neoseeker:ct', true);
+    await s.svc.removeGame('neoseeker:ct', keepNotes);
+    return s;
+  }
+
+  it('comes back when a deleted guide is downloaded again; the game itself starts fresh', async () => {
+    const { svc } = await readAndDelete(true);
+    expect(await svc.libraryGames()).toEqual([]);
+    await svc.getGuide(ct);
+    const [game] = await svc.libraryGames();
+    expect(game!.pinned).toBe(false);
+    expect(game!.guides[0]).toMatchObject({ position: { line: 420 }, bookmarks: [{ label: 'Castle' }] });
+    expect(game!.guides[0]!.lastReadAt).toBeDefined();
+  });
+
+  it('is forgotten when the delete unticks it, and by Delete all', async () => {
+    const forgot = await readAndDelete(false);
+    await forgot.svc.getGuide(ct);
+    const fresh = (await forgot.svc.libraryGames())[0]!.guides[0]!;
+    expect([fresh.bookmarks, fresh.position, fresh.lastReadAt]).toEqual([[], undefined, undefined]);
+
+    const cleared = await readAndDelete(true);
+    await cleared.svc.clearLibrary();
+    await cleared.svc.getGuide(ct);
+    expect((await cleared.svc.libraryGames())[0]!.guides[0]!.bookmarks).toEqual([]);
+  });
+
+  it('travels in a full backup to another device', async () => {
+    const a = await readAndDelete(true);
+    const b = newService();
+    await b.svc.importBackup(parseBackup(serializeBackup(await a.svc.exportGames())));
+    await b.svc.getGuide(ct);
+    expect((await b.svc.libraryGames())[0]!.guides[0]).toMatchObject({ position: { line: 420 }, bookmarks: [{ label: 'Castle' }] });
+  });
 });

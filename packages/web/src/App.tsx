@@ -6,7 +6,7 @@ import { flushSync } from 'react-dom';
 import { IdleDim, useBurnInShift } from './burnin';
 import { createDeviceHttp, log } from './deviceHttp';
 import { Home } from './Home';
-import { IndexedDbGameStore, IndexedDbGuideStore, migrateLegacyData } from './idbStore';
+import { GAMES, IndexedDbGuideStore, IndexedDbRecordStore, NOTES, migrateLegacyData } from './idbStore';
 import { Reader } from './Reader';
 import { RommBrowser } from './RommBrowser';
 import { rommClient, rommConfigured, rommCoverArt } from './romm';
@@ -42,7 +42,8 @@ export function App() {
   const romm = useMemo(() => (rommConfigured(settings) ? rommClient(settings.romm.url, settings.romm.token) : undefined), [settings.romm.url, settings.romm.token]);
   const service = useMemo(() => new ContentService(createProviders(http), new IndexedDbGuideStore(), {
     http, // also saves guide images
-    games: new IndexedDbGameStore(),
+    games: new IndexedDbRecordStore(GAMES),
+    notes: new IndexedDbRecordStore(NOTES),
     coverArt: romm && rommCoverArt(romm),
     hub: settings.serverUrl && settings.serverApiKey ? new HubArchives(settings.serverUrl, settings.serverApiKey) : undefined,
     hubFirst: fetchMode !== 'device',

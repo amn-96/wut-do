@@ -70,19 +70,22 @@ export interface GameRecord {
   achievements?: Record<string, unknown>;
 }
 
-/** Persistence seam for game records (web: IndexedDB). */
-export interface GameStore {
-  all(): Promise<GameRecord[]>;
-  put(game: GameRecord): Promise<void>;
+/** Persistence seam for small records keyed by `key`: game records, kept notes (web: IndexedDB). */
+export interface RecordStore<T extends { key: string }> {
+  all(): Promise<T[]>;
+  put(record: T): Promise<void>;
   remove(key: string): Promise<void>;
 }
 
-export class MemoryGameStore implements GameStore {
-  private m = new Map<string, GameRecord>();
+export class MemoryRecordStore<T extends { key: string }> implements RecordStore<T> {
+  private m = new Map<string, T>();
   async all() { return structuredClone([...this.m.values()]); }
-  async put(g: GameRecord) { this.m.set(g.key, structuredClone(g)); }
+  async put(r: T) { this.m.set(r.key, structuredClone(r)); }
   async remove(key: string) { this.m.delete(key); }
 }
+
+/** A guide's reading state, kept after the guide is deleted so downloading it again brings it back. */
+export type GuideNotes = Pick<SavedGuide, 'key' | 'lastReadAt' | 'position' | 'reflow' | 'bookmarks' | 'summaries'>;
 
 export const gameKey = (ref: Pick<GuideRef, 'provider' | 'gameId'>) => `${ref.provider}:${ref.gameId}`;
 
