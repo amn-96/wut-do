@@ -59,7 +59,7 @@ One `GameRecord` per game (core/src/content/game.ts), keyed `<provider>:<gameId>
   stay in `GuideStore` keyed by guide key, so the list never loads 400 KB bodies.
 - `lastGuide` (resume target), `pinned`, `finished`. A record outlives its last guide (pin/finished/art are kept); the Library only lists games with saved guides.
 
-Web persistence is IndexedDB db `guide-shelf` v3: `games`, `body`, `state`. `migrateLegacyData` (web/src/idbStore.ts; pure transform `gamesFromLegacy` in core) runs once at startup before the UI: it folds the old
+Web persistence is IndexedDB db `game-guide-duo` v3: `games`, `body`, `state`. `migrateLegacyData` (web/src/idbStore.ts; pure transform `gamesFromLegacy` in core) runs once at startup before the UI: it folds the old
 `meta` store, `state/shelf` and localStorage `guide-shelf.position` / `guide-shelf.reflow` into game records, writing games and the `games-migrated` flag in one transaction. The old stores
 and keys stay untouched as a rollback copy. Settings (including AI/RetroAchievements keys and the hub key) stay in localStorage and are never part of game data.
 

@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
 
 const SERIAL = process.env.ADB_SERIAL ?? '192.168.1.30:5555';
-const PKG = 'io.github.amn_96.guideshelf';
+const PKG = 'io.github.amn_96.gameguideduo';
 const DISPLAY = 2;
 const PORT = 9223;
 const GAME = 'Chrono Trigger';

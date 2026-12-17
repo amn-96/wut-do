@@ -1,4 +1,4 @@
-package io.github.amn_96.guideshelf.scrape;
+package io.github.amn_96.gameguideduo.scrape;
 
 import android.app.Activity;
 import android.graphics.Bitmap;

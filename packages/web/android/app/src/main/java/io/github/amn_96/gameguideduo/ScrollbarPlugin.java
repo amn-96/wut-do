@@ -1,4 +1,4 @@
-package io.github.amn_96.guideshelf;
+package io.github.amn_96.gameguideduo;
 
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;

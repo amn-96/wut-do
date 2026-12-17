@@ -45,7 +45,7 @@ const SCENARIOS = {
 
 const SEED = `async ({ game, body, bodyKey }) => {
   await new Promise((resolve, reject) => {
-    const req = indexedDB.open('guide-shelf', 3);
+    const req = indexedDB.open('game-guide-duo', 3);
     req.onupgradeneeded = () => { for (const [n, o] of [['meta', { keyPath: 'key' }], ['body', undefined], ['state', undefined], ['games', { keyPath: 'key' }]]) if (!req.result.objectStoreNames.contains(n)) req.result.createObjectStore(n, o); };
     req.onsuccess = () => {
       const tx = req.result.transaction(['games', 'body', 'state'], 'readwrite');
@@ -201,7 +201,7 @@ for (const name of scenarios) {
   await ctx.route('**/*', (route) => (route.request().url().startsWith(url) ? route.continue() : route.fulfill({ body: sizedImage(...(route.request().url().match(/(\d+)x(\d+)\.svg/)?.slice(1) ?? [100, 100])), contentType: 'image/svg+xml' })));
   const page = await ctx.newPage();
   await page.addInitScript(INIT);
-  await page.addInitScript(`localStorage.setItem('guide-shelf.settings', JSON.stringify({ pageMode: '${sc.mode}', theme: 'dark', chromeHideSec: 0, dimSec: 0 }))`);
+  await page.addInitScript(`localStorage.setItem('game-guide-duo.settings', JSON.stringify({ pageMode: '${sc.mode}', theme: 'dark', chromeHideSec: 0, dimSec: 0 }))`);
   await page.goto(url + (check ? '' : '?free'));
   const bodyKey = `zeldadungeon:${sc.key}`;
   await page.evaluate(`(${SEED})(${JSON.stringify({ game: game(sc.key, sc.title, sc.body, sc.position, sc.bookmarks), body: sc.body, bodyKey })})`);

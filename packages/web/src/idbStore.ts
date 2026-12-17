@@ -1,6 +1,6 @@
 import { type GameRecord, type GameStore, type GuideContent, type GuideStore, type LegacyData, gamesFromLegacy } from '@game-guide-duo/core';
 
-const DB = 'guide-shelf';
+const DB = 'game-guide-duo';
 const BODY = 'body';
 const GAMES = 'games';
 // Flags (one-time migration done).

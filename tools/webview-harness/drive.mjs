@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import WebSocket from 'ws';
 
 const SERIAL = process.env.ADB_SERIAL ?? '192.168.1.30:5555';
-const PKG = process.env.PKG ?? 'io.github.amn_96.guideshelf.scrape';
+const PKG = process.env.PKG ?? 'io.github.amn_96.gameguideduo.scrape';
 const PORT = process.env.PORT ?? '9477';
 const adb = (...args) => { try { return execFileSync('adb', ['-s', SERIAL, ...args], { encoding: 'utf8', maxBuffer: 1 << 26 }); } catch { return ''; } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -17,7 +17,7 @@ const gap = Number(process.argv[4] ?? 800);
 adb('shell', 'input keyevent KEYCODE_WAKEUP');
 adb('shell', `am force-stop ${PKG}`);
 adb('logcat', '-b', 'all', '-c');
-adb('shell', `am start --display ${process.env.DISPLAY_ID ?? 2} -n ${PKG}/io.github.amn_96.guideshelf.MainActivity`);
+adb('shell', `am start --display ${process.env.DISPLAY_ID ?? 2} -n ${PKG}/io.github.amn_96.gameguideduo.MainActivity`);
 await sleep(4000);
 const pid = adb('shell', `pidof ${PKG}`).trim();
 adb('forward', `tcp:${PORT}`, `localabstract:webview_devtools_remote_${pid}`);

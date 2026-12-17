@@ -62,7 +62,7 @@ const DEFAULTS: Settings = {
 /** Phone keyboards capitalize the first letter ("Https://..."); URL schemes are case-insensitive but only lowercase reads right. */
 export const normalizeServerUrl = (url: string) => url.trim().replace(/^[a-z][a-z0-9+.-]*(?=:\/\/)/i, (scheme) => scheme.toLowerCase());
 
-const KEY = 'guide-shelf.settings';
+const KEY = 'game-guide-duo.settings';
 /** Reader themes saved before Paper / Grey / OLED. */
 const RENAMED_READER_THEMES: Record<string, Settings['readerTheme']> = { app: 'grey', black: 'oled', sepia: 'paper' };
 
