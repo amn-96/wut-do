@@ -1,4 +1,4 @@
-import { type Bookmark, type ContentService, type GuideSection, type SavedGuide, type ViewDoc, sectionAt } from '@game-guide-duo/core';
+import { type Bookmark, DEFAULT_SUMMARY_PROMPT, type ContentService, type GuideSection, type SavedGuide, type ViewDoc, sectionAt } from '@game-guide-duo/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AiSummary } from './AiSummary';
 import { wrap } from './FindBar';
@@ -62,7 +62,7 @@ export function Reader({ doc, saved, title, guideKey, service, settings, setSett
       ) : (
         <HtmlReader html={doc.html} local={local} css={doc.css} fontSize={settings.fontSize} initial={initial} onPosition={save} chrome={chrome} jump={jump} />
       )}
-      {aiSection && <AiSummary cfg={aiConfig(settings)} prompt={settings.aiSummaryPrompt} gameTitle={title} guideKey={guideKey} section={aiSection} onClose={() => setAiSection(undefined)} />}
+      {aiSection && <AiSummary cfg={aiConfig(settings)} prompt={settings.aiSummaryPrompt ?? DEFAULT_SUMMARY_PROMPT} gameTitle={title} guideKey={guideKey} section={aiSection} onClose={() => setAiSection(undefined)} />}
     </div>
   );
 }

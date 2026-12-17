@@ -5,9 +5,40 @@ import type { ViewDoc } from './view';
 /** The part of a guide the reader is in, as plain text, with a marker where the screen is. */
 export interface GuideSection { title: string; text: string; trimmed: boolean }
 
-export const READING_MARKER = '>>> THE PLAYER IS READING HERE <<<';
+export const READING_MARKER = '***THE USER IS HERE, BEGIN YOUR GUIDE FROM THIS POINT***';
 
-export const DEFAULT_SUMMARY_PROMPT = 'The user wants to understand how to beat this part of the game. This is a detailed guide. Please distill it down to the actions needed to be taken to get through it and present it in a step by step order. Reply in plain text with numbered steps; no markdown.';
+export const DEFAULT_SUMMARY_PROMPT = `The user is playing a video game and wants to know how to get through the part of the guide below. The whole section is given for context, but the user has already done what comes before the line ${READING_MARKER}. Write the guide from that line onward: the actions they need to take, in order. Mention an earlier item only if they still need it. Keep everything brief: a key item is a name and where to get it, the summary is one or two sentences, and each step is a single short action.`;
+
+/** The reply shape a summary request asks the server to enforce (OpenAI `response_format`), so the reader can lay it out itself. */
+export interface GuideSummary { key_items: Array<{ item: string; location: string }>; summary: string; steps: string[] }
+
+export const SUMMARY_FORMAT = {
+  response_format: {
+    type: 'json_schema',
+    json_schema: {
+      name: 'guide_summary',
+      strict: true,
+      schema: {
+        type: 'object',
+        properties: {
+          key_items: { type: 'array', items: { type: 'object', properties: { item: { type: 'string' }, location: { type: 'string' } }, required: ['item', 'location'], additionalProperties: false } },
+          summary: { type: 'string' },
+          steps: { type: 'array', items: { type: 'string' } },
+        },
+        required: ['key_items', 'summary', 'steps'],
+        additionalProperties: false,
+      },
+    },
+  },
+};
+
+/** The reply as a summary, or undefined when the server ignored the format (the reader then shows the text as it came). */
+export function parseSummary(reply: string): GuideSummary | undefined {
+  try {
+    const parsed = JSON.parse(reply) as Partial<GuideSummary>;
+    return Array.isArray(parsed.key_items) && typeof parsed.summary === 'string' && Array.isArray(parsed.steps) ? (parsed as GuideSummary) : undefined;
+  } catch { return undefined; }
+}
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", nbsp: ' ' };
 
@@ -68,7 +99,7 @@ export function sectionAt(doc: ViewDoc, pos: ReadingPosition, maxChars: number):
 /** The chat for a summary: the instruction as the system message, the section as the user's. */
 export function summaryMessages(prompt: string, gameTitle: string, section: GuideSection): ChatMessage[] {
   const where = section.title ? `, section "${section.title}"` : '';
-  const note = `The line ${READING_MARKER} shows where the player currently is.${section.trimmed ? ' The section was too long, so only the stretch around that line is included.' : ''}`;
+  const note = `The line ${READING_MARKER} shows where the user currently is.${section.trimmed ? ' The section was too long, so only the stretch around that line is included.' : ''}`;
   return [
     { role: 'system', content: prompt },
     { role: 'user', content: `Guide for ${gameTitle}${where}. ${note}\n\n${section.text}` },

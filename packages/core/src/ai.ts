@@ -8,19 +8,22 @@ export interface AiConfig {
 
 export interface ChatMessage { role: 'system' | 'user' | 'assistant'; content: string }
 
-export function chatRequest(cfg: AiConfig, messages: ChatMessage[], stream: boolean): { url: string; init: RequestInit } {
+/** Extra request fields, e.g. `response_format`. */
+export type ChatExtra = Record<string, unknown>;
+
+export function chatRequest(cfg: AiConfig, messages: ChatMessage[], stream: boolean, extra: ChatExtra = {}): { url: string; init: RequestInit } {
   return {
     url: `${cfg.baseUrl.replace(/\/+$/, '')}/chat/completions`,
     init: {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...(cfg.apiKey ? { authorization: `Bearer ${cfg.apiKey}` } : {}) },
-      body: JSON.stringify({ model: cfg.model, messages, stream }),
+      body: JSON.stringify({ model: cfg.model, messages, stream, ...extra }),
     },
   };
 }
 
-export async function chat(cfg: AiConfig, messages: ChatMessage[], fetchImpl: typeof fetch = fetch): Promise<string> {
-  const { url, init } = chatRequest(cfg, messages, false);
+export async function chat(cfg: AiConfig, messages: ChatMessage[], fetchImpl: typeof fetch = fetch, extra: ChatExtra = {}): Promise<string> {
+  const { url, init } = chatRequest(cfg, messages, false, extra);
   const res = await fetchImpl(url, init);
   if (!res.ok) throw new Error(`AI endpoint HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
   const j = (await res.json()) as { choices?: { message?: { content?: string } }[] };

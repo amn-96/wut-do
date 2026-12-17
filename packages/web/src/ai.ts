@@ -1,5 +1,5 @@
 import { CapacitorHttp, Capacitor } from '@capacitor/core';
-import { type AiConfig, type ChatMessage, chat } from '@game-guide-duo/core';
+import { type AiConfig, type ChatExtra, type ChatMessage, chat } from '@game-guide-duo/core';
 import type { Settings } from './settings';
 
 const LONG_MS = 5 * 60_000; // a local model can think for minutes; CapacitorHttp gives up after 10 s by default
@@ -17,10 +17,10 @@ export interface AiRequest { messages: ChatMessage[]; trimmed: boolean; at: Date
 /** The latest request, shown on the AI prompts page so it is clear what the model was given. */
 export let lastAiRequest: AiRequest | undefined;
 
-export async function ask(cfg: AiConfig, messages: ChatMessage[], trimmed: boolean): Promise<string> {
+export async function ask(cfg: AiConfig, messages: ChatMessage[], trimmed: boolean, extra?: ChatExtra): Promise<string> {
   const started = Date.now();
   lastAiRequest = { messages, trimmed, at: new Date() };
-  const reply = await chat(cfg, messages, Capacitor.isNativePlatform() ? nativeFetch : undefined);
+  const reply = await chat(cfg, messages, Capacitor.isNativePlatform() ? nativeFetch : undefined, extra);
   lastAiRequest.ms = Date.now() - started;
   return reply;
 }

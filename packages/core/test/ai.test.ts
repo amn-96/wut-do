@@ -10,6 +10,10 @@ describe('ai', () => {
     expect(url).toBe('http://localhost:11434/v1/chat/completions');
     expect((init.headers as Record<string, string>).authorization).toBeUndefined();
   });
+  it('merges extra fields such as response_format into the body', () => {
+    const { init } = chatRequest(cfg, [], false, { response_format: { type: 'json_object' } });
+    expect(JSON.parse(init.body as string).response_format).toEqual({ type: 'json_object' });
+  });
   it('sends bearer when key set', () => {
     const { init } = chatRequest({ ...cfg, apiKey: 'k' }, [], false);
     expect((init.headers as Record<string, string>).authorization).toBe('Bearer k');

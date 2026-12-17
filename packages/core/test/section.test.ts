@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { READING_MARKER, htmlToText, sectionAt, summaryMessages, toViewDoc } from '../src';
+import { READING_MARKER, htmlToText, parseSummary, sectionAt, summaryMessages, toViewDoc } from '../src';
 
 const textDoc = (lines: string[], toc: Array<{ title: string; line: number | null }>) => ({ ...toViewDoc({ kind: 'txt', text: lines.join('\n') }), toc: toc.map((e) => ({ ...e, level: 1 as const })) });
 const lines = Array.from({ length: 30 }, (_, i) => `line ${i}`);
@@ -55,5 +55,14 @@ describe('summaryMessages', () => {
     expect(user!.content).toContain('Zelda, section "Forest"');
     expect(user!.content).toContain('too long');
     expect(user!.content.endsWith('abc')).toBe(true);
+  });
+});
+
+describe('parseSummary', () => {
+  it('reads the enforced shape and refuses anything else', () => {
+    const ok = { key_items: [{ item: 'Bow', location: 'Big chest' }], summary: 'Beat it.', steps: ['Go left'] };
+    expect(parseSummary(JSON.stringify(ok))).toEqual(ok);
+    expect(parseSummary('1. Go left')).toBeUndefined();
+    expect(parseSummary('{"steps":[]}')).toBeUndefined();
   });
 });

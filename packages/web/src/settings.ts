@@ -1,4 +1,3 @@
-import { DEFAULT_SUMMARY_PROMPT } from '@game-guide-duo/core';
 import { Capacitor } from '@capacitor/core';
 import { useEffect, useState } from 'react';
 import type { PageMode } from './PagedReader';
@@ -16,8 +15,8 @@ export interface Settings {
   hideDeviceWarning: boolean;
   /** OpenAI-compatible endpoint. All three are required; servers that take no key accept any placeholder such as "noop". */
   ai: { baseUrl: string; apiKey: string; model: string };
-  /** The instruction a summary is asked against, editable in Settings for tuning. */
-  aiSummaryPrompt: string;
+  /** The instruction a summary is asked against, edited in Settings for tuning; null keeps the built-in one. */
+  aiSummaryPrompt: string | null;
   /** Most guide text a summary request carries, in characters (~4 per token); size it to the model's context window. */
   aiMaxChars: number;
   ra: { username: string; apiKey: string };
@@ -58,7 +57,7 @@ const DEFAULTS: Settings = {
   fetchMode: 'device',
   hideDeviceWarning: false,
   ai: { baseUrl: '', apiKey: '', model: '' },
-  aiSummaryPrompt: DEFAULT_SUMMARY_PROMPT,
+  aiSummaryPrompt: null,
   aiMaxChars: 24000,
   ra: { username: '', apiKey: '' },
   romm: { url: '', token: '', deviceId: '' },

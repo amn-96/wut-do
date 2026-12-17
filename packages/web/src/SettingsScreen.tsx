@@ -269,11 +269,11 @@ export function AiPromptsPane({ settings, setSettings, onBack }: { settings: Set
       <main className="screen settings">
         <Card title="Summary">
           <Field label="Instruction (system message)">
-            <textarea className="input prompt" value={settings.aiSummaryPrompt} onChange={(e) => set({ aiSummaryPrompt: e.target.value })} spellCheck={false} />
+            <textarea className="input prompt" value={settings.aiSummaryPrompt ?? DEFAULT_SUMMARY_PROMPT} onChange={(e) => set({ aiSummaryPrompt: e.target.value })} spellCheck={false} />
           </Field>
           <Field label="Most guide text sent (characters)"><Choice label="Most guide text sent" cols={CONTEXT_SIZES.length} value={String(settings.aiMaxChars)} onChange={(v) => set({ aiMaxChars: Number(v) })} options={CONTEXT_SIZES.map(([n, label]) => ({ id: String(n), label }))} /></Field>
           <div className="actions">
-            <button className="tonal" disabled={settings.aiSummaryPrompt === DEFAULT_SUMMARY_PROMPT} onClick={() => set({ aiSummaryPrompt: DEFAULT_SUMMARY_PROMPT })}><Icon name="restart_alt" />Reset prompt</button>
+            <button className="tonal" disabled={settings.aiSummaryPrompt === null} onClick={() => set({ aiSummaryPrompt: null })}><Icon name="restart_alt" />Reset prompt</button>
           </div>
         </Card>
         <Card title="Last request">
