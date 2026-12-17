@@ -27,7 +27,8 @@ services:
     mem_limit: ${HUB_MEM:-768m}
     memswap_limit: ${HUB_MEM:-768m}
     cpus: 1.5
-    pids_limit: 256
+    # Counts threads: idle Chromium plus Node already uses ~170, and Chromium aborts when it cannot start one.
+    pids_limit: 512
 
 secrets:
   hub_api_keys:
