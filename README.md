@@ -4,48 +4,56 @@
 
 <p align="center">A selfhost-friendly offline game guide reader for Android handhelds. For when you're stuck and the answer is in a 2004 text FAQ.</p>
 
-Inspired by Pixel Guide and Pocket Codex, WutDo retrieves walkthroughs from sites like GameFAQs, Neoseeker and Zelda Dungeon, and saves them for offline viewing at any time. Dual-screen or single-screen device friendly: it's built for landscape handhelds like the Retroid Pocket Duo and AYN Thor, with the game on one screen and the guide on the other. No account; your library lives on your device.
+WutDo retrieves walkthroughs from sites like GameFAQs, Neoseeker and Zelda Dungeon, and saves them for offline viewing at any time. Dual-screen or single-screen device friendly.
+
+Inspired by Pixel Guide and Pocket Codex.
 
 ## The twist?
 
-WutDo was built to be self-hosted, and to get past the limits other apps put on you.
+WutDo was built to be self-hosted, and get past functional limits that come with an app that *isn't* built this way. It currently supports the following integrations. 
 
 - **Your own WutDo Hub.** Every guide you scrape is saved on the hub, so you can (nearly) instantly send it to your other devices and keep your progress backed up.
-- **Your own AI models.** Connect any OpenAI-compatible endpoint, local models included, for guide summaries. RAG-powered questions about a guide's content are *coming soon*.
+- **Your own AI models.** Connect any OpenAI-compatible endpoint for guide summaries. Built for local AI. RAG-powered content retrieval (ask a question like "where do I find this item" and the LLM will tell you) is *coming soon*.
 - **Your own RomM server.** Get rich artwork and find guides for the games straight from your library.
 
 The app works fine on its own. In my opinion the parts I use most get unlocked by these personal integrations, and there will be more as I think of them.
 
-This is meant as a DIY-friendly alternative, not a competitor to the apps that inspired it.
+This is meant as a DIY-friendly alternative, not a competitor to the apps that inspired it. I've developed the app so far based what *I* wanted to do with it and what *I* host. If you find these things useful, great!
 
 ## Quickstart
 
-1. Install the app (see [Build the app](#build-the-app)) and open it. You don't need a hub, an account or any setup.
-2. Tap **Add Game**, search for a game, and pick a source. WutDo downloads the guide and saves it with its images.
-3. Tap the game on Home to read. Your place is remembered, and everything works offline.
+1. Install the app (see [Build the app](#build-the-app)) and open it.
+2. Tap **Add Game**, pick a source, and search for a game. The app will download it in the background. That's it!
+3. Go back to the main screen and tap the game to open the guide.
 
-On its own, the app fetches guides from the device, using a hidden WebView to get through Cloudflare. That's slower, and it can break when a site changes. A hub is more reliable because a server has more freedom to drive a headless browser. To add one, see [Hub quickstart](#hub-quickstart).
+On its own, the app fetches guides on-device, using a hidden WebView to get through Cloudflare. Be warned, it's a bit hacky, and it *may* break. So far so good in my testing on my RP Duo. 
+
+A hub is more reliable because a server has more freedom to drive a headless browser. To add one, see [Hub quickstart](#hub-quickstart).
+
+> [!WARNING]
+> **THIS APP IS IN BETA.** Expect unrefined UI, bugs, and things not working as you might expect. If you'd like to help me find issues and fix them (I can't test everything on my own!), please download it and feel free to file issues to your heart's content, providing logs if possible. Otherwise, download it knowing it's not going to be perfect (still file an issue if you hit a problem please).
 
 ## Features
 
 - **One-tap scraping.** Pick a game and a source and WutDo downloads the guide: no browsing to the website. It's more reliable with a hub, because the server can drive headless browsers.
 - **Offline library.** Guides are saved with their images, grouped by game with box art. Pin games, mark them finished, queue downloads in the background, and back up or restore everything as a file.
-- **A reader built for handhelds.** Text guides as the author wrote them, with the author's own contents list, or rewrapped to fit the screen. Find in the whole guide, bookmarks, and it remembers your place. Drag the scrollbar to jump between chapters.
-- **Easy on the eyes.** Paper, grey and OLED-black backgrounds, per-screen brightness, and chrome that hides when idle to spare OLED panels. Material You colors, light and dark.
-- **AI summaries** (optional): ask "where am I, what do I do next?" and get the key items and steps for the section you're reading. Summaries are saved per guide.
-- **RomM** (optional): browse your RomM library with box art and jump to its guides.
+- **A reader built for handhelds.** Text guides as the author wrote them, parsed into sections. I've added some quality of life features: custom brightness within the reader, drag the scrollbar to jump between chapters, add bookmarks, rewrap text to look neater, and of course, it remembers your position. 
+- **Easy on the eyes.** A UI that I hope is easy to use and stays out of the way.Paper, grey and OLED-black backgrounds, and a number of themes including Material You. A "low performance" mode for lower-end devices and OLED burn-in protection, natch.
+- **AI summaries** (optional): ask "where am I, what do I do next?" and get the key items and steps for the section you're reading. Every summary you ask for is saved for ~~your embarrassment at asking for help~~ posterity.
+- **WutDo Hub** Connect to your own "hub" server to unlock a data-hoarder approved scrape and cache server. Much more to come here.
+- **RomM** (optional): Link it to your RomM server and you can download guides just by picking a game from your library. The app will also scrape artwork from it.
 
 ## Hub features
 
-The hub is a small self-hosted server (one Docker container) that fetches with headless Chromium and keeps a copy of every guide it has seen.
+The hub is a small self-hosted server (one Docker container) that fetches guides with headless Chromium and caches a copy of everything it downloads. This means, if you have multiple devices, every time you pull a guide on one, you can download it to the other one, *fast*. Really fast. 
 
-<p align="center"><img src="docs/media/hub-cache-demo.gif" width="720" alt="The same Zelda Dungeon walkthrough downloaded twice at 3x speed, side by side: scraped from the site it takes 47.1 seconds, from the hub's ready-made copy 2.9 seconds"></p>
+<p align="center"><img src="docs/media/hub-cache-demo.gif" width="720" alt="The same Zelda Dungeon walkthrough downloaded twice (video at 3x speed). On the left, the app took 47.1 seconds to scrape from Zelda Dungeon. On the right, the hub delivered a ready-made copy in 2.9 seconds. 16x faster."></p>
 
-- **Ready-made copies.** After a device downloads a guide, the hub builds a ready-to-use copy. Your other devices unpack it instead of scraping, which is the 47 s against 3 s above, and the sites are only hit once.
+- **Ready-made copies.** After a device downloads a guide, the hub builds a ready-to-use copy. On some big guides like image-heavy examples from Zelda Dungeon, the hub can deliver you the goods 16x faster than scraping it. So, pull it down once and you'll always have it. Respectful to the site owners and faster for you!
 - **Available on the Hub.** Guides on the hub show on Home with a cloud badge. Tap one to get it, or upload a guide you've already saved.
 - **Gets past Cloudflare.** A real Chromium behind your own IP handles the sites that block plain requests.
 - **Fetch modes.** Auto uses the hub when it answers and offers to download on the device when it doesn't. On device and Server only never fall back.
-- **Devices and admin page.** Pair each device with a one-time code, so it gets its own key you can revoke. Open the hub in a browser to pre-cache guides, see cache size and manage devices.
+- **Devices and admin page.** Pair each device with a one-time code, so it gets its own key you can revoke. The hub has a very basic webUI and you can open it in a browser to manage devices and scrape settings and even pre-cache guides.
 - Hardened by default: read-only container, dropped capabilities, rate limits and an allowlist of hosts.
 
 ### Hub quickstart
@@ -60,10 +68,7 @@ docker compose up -d --build
 docker compose logs hub     # first start prints your admin key
 ```
 
-Then put it behind your reverse proxy and enter its URL and key in the app under Settings > Connections. [Hub guide](docs/HUB.md) covers the proxy, pairing devices and where to host it.
-
-> [!WARNING]
-> **THIS APP IS IN BETA.** Expect unrefined UI, bugs, and things not working as you might expect. If you'd like to help me find issues and fix them (I can't test everything!), please do download it. Otherwise, download it knowing it's not going to be perfect.
+Then put it behind your reverse proxy and enter its URL and key in the app under Settings > Connections. [Hub guide](docs/HUB.md) covers the proxy, pairing devices and where to host it. I'll set this up as an image soon.
 
 ## Currently implemented
 
@@ -113,15 +118,12 @@ Code layout: `packages/core` holds all the logic (providers, content layer, cach
 
 ## Docs
 
+A lot of the planning docs are AI-generated I have not cleaned these up yet. You've been warned. 
+
 - [Architecture](docs/ARCHITECTURE.md): providers, the content layer, fetching and Cloudflare findings.
 - [Design](docs/DESIGN.md): the visual system. [Guiding principles](docs/APP_GUIDING_PRINCIPLES.md): what the app is for.
 - [Hub](docs/HUB.md): running the self-hosted server. [Hub API](docs/BACKEND_API.md).
 - [Roadmap](docs/ROADMAP.md). [Test fixtures](docs/FIXTURES.md). [Branding](docs/branding/): the icon and its generator.
-
-## Being a good guest
-
-Guides belong to their authors and sites. WutDo loads one page at a time per site (images a few at a time), caches everything it
-downloads, and only fetches what you ask for. Please keep it that way.
 
 ## License
 
