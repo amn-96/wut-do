@@ -1,0 +1,67 @@
+name: Release APK
+
+on:
+  push:
+    branches: [main]
+    paths: [VERSION]
+
+jobs:
+  test:
+    runs-on: selfhost-runner
+    env:
+      npm_config_cache: /data/cache/npm
+    steps:
+      - uses: actions/checkout@v6
+      - uses: https://github.com/actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  release:
+    needs: test
+    runs-on: selfhost-runner
+    env:
+      npm_config_cache: /data/cache/npm
+      RUNNER_TOOL_CACHE: /data/cache/toolcache
+      GRADLE_USER_HOME: /data/cache/gradle
+      ANDROID_HOME: /data/cache/android-sdk
+      ANDROID_USER_HOME: /data/cache/android-user
+    steps:
+      - uses: actions/checkout@v6
+      - uses: https://github.com/actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: https://github.com/actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install Android SDK once
+        run: |
+          if [ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            mkdir -p "$ANDROID_HOME/cmdline-tools" && cd "$ANDROID_HOME/cmdline-tools"
+            curl -fsSL -o tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+            unzip -q tools.zip && mv cmdline-tools latest && rm tools.zip
+          fi
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-37" "build-tools;36.0.0"
+
+      - run: npm ci
+      - run: npm run android:apk -w @wutdo/web
+
+      - name: Publish release
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          version=$(cat VERSION)
+          apk="wutdo-v${version}.apk"
+          cp packages/web/android/app/build/outputs/apk/debug/app-debug.apk "$apk"
+          notes=$(awk -v v="$version" '/^## \[/ { on = index($0, "[" v "]") } on' CHANGELOG.md)
+          api="${{ github.server_url }}/api/v1/repos/${{ github.repository }}"
+          release_id=$(jq -n --arg v "v$version" --arg sha "${{ github.sha }}" --arg notes "$notes" \
+              '{tag_name: $v, target_commitish: $sha, name: $v, body: $notes, prerelease: ($v | startswith("v0."))}' |
+            curl -fsS -X POST -H "Authorization: token $RELEASE_TOKEN" -H "Content-Type: application/json" -d @- "$api/releases" |
+            jq -r .id)
+          curl -fsS -X POST -H "Authorization: token $RELEASE_TOKEN" -F "attachment=@$apk" "$api/releases/$release_id/assets?name=$apk"
