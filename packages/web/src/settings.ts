@@ -1,3 +1,4 @@
+import { DEFAULT_SUMMARY_PROMPT } from '@game-guide-duo/core';
 import { Capacitor } from '@capacitor/core';
 import { useEffect, useState } from 'react';
 import type { PageMode } from './PagedReader';
@@ -13,7 +14,12 @@ export interface Settings {
   fetchMode: 'device' | 'server';
   /** Skips the caveats popup when switching to on-device fetching. */
   hideDeviceWarning: boolean;
+  /** OpenAI-compatible endpoint. All three are required; servers that take no key accept any placeholder such as "noop". */
   ai: { baseUrl: string; apiKey: string; model: string };
+  /** The instruction a summary is asked against, editable in Settings for tuning. */
+  aiSummaryPrompt: string;
+  /** Most guide text a summary request carries, in characters (~4 per token); size it to the model's context window. */
+  aiMaxChars: number;
   ra: { username: string; apiKey: string };
   /** RomM server, its Bearer token (pasted or from pairing) and this install's id for RomM's device list. Never part of a backup. */
   romm: { url: string; token: string; deviceId: string };
@@ -38,6 +44,8 @@ export interface Settings {
   dimSec: number;
 }
 
+export const aiConfigured = (s: Settings) => !!(s.ai.baseUrl && s.ai.apiKey && s.ai.model);
+
 export const FONT_MIN = 10, FONT_MAX = 28;
 
 /** Reader default text size; also the size at which a plain-text guide's 80 columns fill the width. */
@@ -49,7 +57,9 @@ const DEFAULTS: Settings = {
   serverApiKey: '',
   fetchMode: 'device',
   hideDeviceWarning: false,
-  ai: { baseUrl: 'http://localhost:11434/v1', apiKey: '', model: 'llama3' },
+  ai: { baseUrl: '', apiKey: '', model: '' },
+  aiSummaryPrompt: DEFAULT_SUMMARY_PROMPT,
+  aiMaxChars: 24000,
   ra: { username: '', apiKey: '' },
   romm: { url: '', token: '', deviceId: '' },
   homeLayout: 'box',

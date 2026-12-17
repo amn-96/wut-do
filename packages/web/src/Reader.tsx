@@ -1,5 +1,6 @@
-import { type Bookmark, type ContentService, type SavedGuide, type ViewDoc } from '@game-guide-duo/core';
+import { type Bookmark, type ContentService, type GuideSection, type SavedGuide, type ViewDoc, sectionAt } from '@game-guide-duo/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AiSummary } from './AiSummary';
 import { wrap } from './FindBar';
 import { HtmlFrame, fracInFrame, scrollToFrac, scrollToInFrame } from './HtmlFrame';
 import { ImageReader } from './ImageReader';
@@ -7,11 +8,12 @@ import { PagedReader } from './PagedReader';
 import { type Chrome, ReaderBar } from './ReaderBar';
 import type { PanelProps } from './ReaderPanel';
 import { scrubbing } from './ScrubBar';
+import { aiConfig } from './ai';
 import { setScreenBrightness } from './brightness';
 import { TextReader } from './TextReader';
 import { focusMark, markAll } from './find';
 import { type Jump, type Position, useLocalUrls } from './position';
-import type { Settings } from './settings';
+import { type Settings, aiConfigured } from './settings';
 
 /** Bookmark name: the author's nearest contents heading for text, the page title for multi-page guides, else line/percent. */
 function labelFor(doc: ViewDoc, pos: Position): string {
@@ -46,7 +48,9 @@ export function Reader({ doc, saved, title, guideKey, service, settings, setSett
     kind: doc.kind, settings, set: (patch) => setSettings({ ...settings, ...patch }), bookmarks,
     onAddBookmark: () => addBookmark(here.current), onRemoveBookmark: removeBookmark, onJump: (pos) => setJump({ pos, n: Date.now() }),
   };
-  const chrome: Chrome = { title, onBack, mode: settings.readerBar, panel };
+  const [aiSection, setAiSection] = useState<GuideSection>();
+  const ai = aiConfigured(settings) && doc.kind !== 'image' ? () => setAiSection(sectionAt(doc, here.current, settings.aiMaxChars)!) : undefined;
+  const chrome: Chrome = { title, onBack, mode: settings.readerBar, panel, ai };
   return (
     <div className="reader">
       {doc.kind === 'text' ? (
@@ -58,6 +62,7 @@ export function Reader({ doc, saved, title, guideKey, service, settings, setSett
       ) : (
         <HtmlReader html={doc.html} local={local} css={doc.css} fontSize={settings.fontSize} initial={initial} onPosition={save} chrome={chrome} jump={jump} />
       )}
+      {aiSection && <AiSummary cfg={aiConfig(settings)} prompt={settings.aiSummaryPrompt} gameTitle={title} guideKey={guideKey} section={aiSection} onClose={() => setAiSection(undefined)} />}
     </div>
   );
 }

@@ -15,7 +15,8 @@ export interface FindProps { total: number; index: number; onQuery: (q: string) 
 export interface Pager { prev?: () => void; next?: () => void }
 
 /** What every reader shares: the title, how to leave, bar behavior, and what the options panel needs. */
-export interface Chrome { title: string; onBack: () => void; mode: Settings['readerBar']; panel: PanelProps }
+/** `ai` is absent when no AI endpoint is set up or the guide has no text. */
+export interface Chrome { title: string; onBack: () => void; mode: Settings['readerBar']; panel: PanelProps; ai?: () => void }
 
 /** A tap on the reading area toggles the bar. Frames report their own taps, since those never reach the document. */
 export const TAP_EVENT = 'reader-tap';
@@ -108,6 +109,7 @@ export function ReaderBar({ chrome, find, extras, chapters, pager }: { chrome: C
       )}
       {!finding && <span className="percent" ref={percent}>0%</span>}
       {find && <button className="icon-btn" onClick={() => (finding ? closeFind() : setFinding(true))} aria-label={finding ? 'Close find' : 'Find in guide'}><Icon name={finding ? 'close' : 'search'} /></button>}
+      {!finding && chrome.ai && <button className="icon-btn" onClick={chrome.ai} aria-label="Explain this part"><Icon name="auto_awesome" /></button>}
       {!finding && panel.kind !== 'image' && <button className="icon-btn" onClick={panel.onAddBookmark} aria-label="Bookmark here"><Icon name="bookmark_add" /></button>}
       {!finding && <button className={`icon-btn${panelOpen ? ' on' : ''}`} onClick={() => setPanelOpen(true)} aria-label="Reader options"><Icon name="view_sidebar" /></button>}
     </header>

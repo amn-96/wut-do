@@ -1,0 +1,25 @@
+import { CapacitorHttp, Capacitor } from '@capacitor/core';
+import { type AiConfig, type ChatMessage, chat } from '@game-guide-duo/core';
+import type { Settings } from './settings';
+
+const LONG_MS = 5 * 60_000; // a local model can think for minutes; CapacitorHttp gives up after 10 s by default
+
+/** A fetch for the app's WebView: the AI server sends no CORS headers (and may be plain http), so go through native HTTP. */
+const nativeFetch: typeof fetch = async (url, init) => {
+  const res = await CapacitorHttp.request({ url: String(url), method: init?.method, headers: init?.headers as Record<string, string>, data: JSON.parse(String(init?.body)), responseType: 'text', connectTimeout: LONG_MS, readTimeout: LONG_MS });
+  return new Response(String(res.data), { status: res.status });
+};
+
+export const aiConfig = (s: Settings): AiConfig => ({ baseUrl: s.ai.baseUrl, apiKey: s.ai.apiKey, model: s.ai.model });
+
+export interface AiRequest { messages: ChatMessage[]; trimmed: boolean; at: Date; ms?: number }
+/** The latest request, shown on the AI prompts page so it is clear what the model was given. */
+export let lastAiRequest: AiRequest | undefined;
+
+export async function ask(cfg: AiConfig, messages: ChatMessage[], trimmed: boolean): Promise<string> {
+  const started = Date.now();
+  lastAiRequest = { messages, trimmed, at: new Date() };
+  const reply = await chat(cfg, messages, Capacitor.isNativePlatform() ? nativeFetch : undefined);
+  lastAiRequest.ms = Date.now() - started;
+  return reply;
+}

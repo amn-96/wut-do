@@ -11,16 +11,16 @@ import { Reader } from './Reader';
 import { RommBrowser } from './RommBrowser';
 import { rommClient, rommConfigured, rommCoverArt } from './romm';
 import { Search } from './Search';
-import { ConnectionsPane, SettingsPane } from './SettingsScreen';
+import { AiPromptsPane, ConnectionsPane, SettingsPane } from './SettingsScreen';
 import { useSettings } from './settings';
 import { useApplyTheme } from './theme';
 import { transition } from './transition';
 import { TopBar } from './ui';
 
 interface Open { ref: GuideRef; doc: ViewDoc; saved?: SavedGuide }
-type View = 'home' | 'add' | 'settings' | 'connections' | 'romm';
+type View = 'home' | 'add' | 'settings' | 'connections' | 'aiPrompts' | 'romm';
 /** Screens that lie over home, which keeps its scroll position underneath. */
-const OVERLAYS: View[] = ['settings', 'connections', 'romm'];
+const OVERLAYS: View[] = ['settings', 'connections', 'aiPrompts', 'romm'];
 
 const tileArt = (ref: GuideRef) => document.querySelector(`[data-game="${CSS.escape(gameKey(ref))}"] .art`);
 
@@ -42,7 +42,7 @@ export function App() {
   /** Add Game opened from the RomM browser: back returns there, and the browser stays mounted underneath. */
   const [addFrom, setAddFrom] = useState<{ pid: ProviderId; query: string } | null>(null);
   const [rommOpen, setRommOpen] = useState(false);
-  const parent = (v: View): View => (v === 'connections' ? 'settings' : v === 'add' && addFrom ? 'romm' : 'home');
+  const parent = (v: View): View => (v === 'connections' || v === 'aiPrompts' ? 'settings' : v === 'add' && addFrom ? 'romm' : 'home');
 
   const go = (to: View) => {
     const show = () => {
@@ -79,7 +79,8 @@ export function App() {
         <Home service={service} active={view === 'home' && !open} shown={view !== 'add'} onOpenGuide={openGuide} onAdd={() => go('add')} onSettings={() => go('settings')} onRomm={romm && (() => go('romm'))} layout={settings.homeLayout} onLayout={(homeLayout) => setSettings((s) => ({ ...s, homeLayout }))} />
         {view === 'add' && <><TopBar title="Add Game" onBack={() => go(parent('add'))} /><Search service={service} onOpen={openGuide} initial={addFrom ?? undefined} /></>}
         {romm && rommOpen && <RommBrowser client={romm} shown={view === 'romm'} sources={service.sources()} onSearch={searchFromRomm} onClose={() => go('home')} />}
-        {view === 'settings' && <div className="overlay glass"><SettingsPane service={service} settings={settings} setSettings={setSettings} onBack={() => go('home')} onConnections={() => go('connections')} /></div>}
+        {view === 'settings' && <div className="overlay glass"><SettingsPane service={service} settings={settings} setSettings={setSettings} onBack={() => go('home')} onConnections={() => go('connections')} onAiPrompts={() => go('aiPrompts')} /></div>}
+        {view === 'aiPrompts' && <div className="overlay glass"><AiPromptsPane settings={settings} setSettings={setSettings} onBack={() => go('settings')} /></div>}
         {view === 'connections' && <div className="overlay glass"><ConnectionsPane settings={settings} setSettings={setSettings} onBack={() => go('settings')} /></div>}
       </div>
       <IdleDim seconds={settings.dimSec} />

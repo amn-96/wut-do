@@ -1,15 +1,16 @@
-import { type ContentService, pairWithHub } from '@game-guide-duo/core';
+import { type ContentService, DEFAULT_SUMMARY_PROMPT, chat, pairWithHub } from '@game-guide-duo/core';
 import { Capacitor } from '@capacitor/core';
 import { Browser } from '@capacitor/browser';
 import type { RommPairing } from '@game-guide-duo/core';
 import { type Dispatch, type ReactNode, type SetStateAction, useEffect, useRef, useState } from 'react';
 import { exportBackup, exportLog, importBackup } from './backupFile';
+import { aiConfig, ask, lastAiRequest } from './ai';
 import { fetchLog } from './deviceHttp';
 import { Icon } from './Icon';
 import { rommClient } from './romm';
 import { PALETTES, type PaletteId, swatch } from './palette';
 import { Sheet } from './Sheet';
-import { FONT_MAX, FONT_MIN, type Settings, normalizeServerUrl } from './settings';
+import { FONT_MAX, FONT_MIN, type Settings, aiConfigured, normalizeServerUrl } from './settings';
 import { useSystemAccent } from './theme';
 import { Choice, Field, READER_BGS, Select, Toggle, TopBar, fmt } from './ui';
 
@@ -34,7 +35,7 @@ function StorageMeter({ service, refresh }: { service: ContentService; refresh: 
     </>
   );
 }
-export function SettingsPane({ service, settings, setSettings, onBack, onConnections }: { service: ContentService; settings: Settings; setSettings: (s: Settings) => void; onBack: () => void; onConnections: () => void }) {
+export function SettingsPane({ service, settings, setSettings, onBack, onConnections, onAiPrompts }: { service: ContentService; settings: Settings; setSettings: (s: Settings) => void; onBack: () => void; onConnections: () => void; onAiPrompts: () => void }) {
   const [backupMsg, setBackupMsg] = useState('');
   const picker = useRef<HTMLInputElement>(null);
   const accent = useSystemAccent();
@@ -50,6 +51,7 @@ export function SettingsPane({ service, settings, setSettings, onBack, onConnect
   return (
     <>
       <TopBar title="Settings" onBack={onBack}>
+        <button className="icon-btn float glass" onClick={onAiPrompts} aria-label="AI prompts"><Icon name="auto_awesome" /></button>
         <button className="icon-btn float glass" onClick={() => exportLog(fetchLog)} aria-label="Export log"><Icon name="receipt_long" /></button>
         <button className="icon-btn float glass" onClick={onConnections} aria-label="Connections"><Icon name="dns" /></button>
       </TopBar>
@@ -106,7 +108,7 @@ const urlInput = (value: string, onChange: (v: string) => void) => (
   <input className="input" value={value} onChange={(e) => onChange(e.target.value)} onBlur={() => onChange(normalizeServerUrl(value))} inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
 );
 
-/** Servers the app talks to: the guide hub and RomM. A page of its own, since both are set once and forgotten. */
+/** Servers the app talks to: the guide hub, RomM and the AI endpoint. A page of its own, since both are set once and forgotten. */
 export function ConnectionsPane({ settings, setSettings, onBack }: { settings: Settings; setSettings: Dispatch<SetStateAction<Settings>>; onBack: () => void }) {
   return (
     <>
@@ -114,6 +116,7 @@ export function ConnectionsPane({ settings, setSettings, onBack }: { settings: S
       <main className="screen settings">
         <HubCard settings={settings} set={(patch) => setSettings((s) => ({ ...s, ...patch }))} />
         <RommCard settings={settings} set={(patch) => setSettings((s) => ({ ...s, romm: { ...s.romm, ...patch } }))} />
+        <AiCard settings={settings} set={(patch) => setSettings((s) => ({ ...s, ai: { ...s.ai, ...patch } }))} />
       </main>
     </>
   );
@@ -230,6 +233,59 @@ function RommCard({ settings, set }: { settings: Settings; set: (patch: Partial<
         </div>
       )}
     </Card>
+  );
+}
+
+function AiCard({ settings, set }: { settings: Settings; set: (patch: Partial<Settings['ai']>) => void }) {
+  const { baseUrl, apiKey, model } = settings.ai;
+  const [msg, setMsg] = useState('');
+  const [showKey, setShowKey] = useState(false);
+  const test = async () => {
+    setMsg('Testing...');
+    try { await ask(aiConfig(settings), [{ role: 'user', content: 'Reply with the single word OK.' }], false); setMsg('Connected.'); } catch (e) { setMsg((e as Error).message); }
+  };
+  return (
+    <Card title="Local AI">
+      <Field label="Server URL">{urlInput(baseUrl, (v) => set({ baseUrl: v }))}</Field>
+      <Field label="API key">{keyInput(apiKey, (v) => set({ apiKey: v }), showKey, () => setShowKey(!showKey))}</Field>
+      <Field label="Model name"><input className="input" value={model} onChange={(e) => set({ model: e.target.value.trim() })} autoCapitalize="off" autoCorrect="off" spellCheck={false} /></Field>
+      <p className="note">Any OpenAI-compatible server; the URL ends in /v1. The key can't be blank: use "noop" if your server doesn't check one.</p>
+      <div className="actions">
+        <button className="filled" disabled={!aiConfigured(settings)} onClick={test}><Icon name="network_check" />Test</button>
+        {msg && <span className="note" role="status">{msg}</span>}
+      </div>
+    </Card>
+  );
+}
+
+const CONTEXT_SIZES: Array<[number, string]> = [[12000, '12k'], [24000, '24k'], [48000, '48k'], [96000, '96k']];
+
+/** Debug page: edit the instruction summaries are asked against and see exactly what the last request carried. */
+export function AiPromptsPane({ settings, setSettings, onBack }: { settings: Settings; setSettings: Dispatch<SetStateAction<Settings>>; onBack: () => void }) {
+  const set = (patch: Partial<Settings>) => setSettings((s) => ({ ...s, ...patch }));
+  return (
+    <>
+      <TopBar title="AI prompts" onBack={onBack} />
+      <main className="screen settings">
+        <Card title="Summary">
+          <Field label="Instruction (system message)">
+            <textarea className="input prompt" value={settings.aiSummaryPrompt} onChange={(e) => set({ aiSummaryPrompt: e.target.value })} spellCheck={false} />
+          </Field>
+          <Field label="Most guide text sent (characters)"><Choice label="Most guide text sent" cols={CONTEXT_SIZES.length} value={String(settings.aiMaxChars)} onChange={(v) => set({ aiMaxChars: Number(v) })} options={CONTEXT_SIZES.map(([n, label]) => ({ id: String(n), label }))} /></Field>
+          <div className="actions">
+            <button className="tonal" disabled={settings.aiSummaryPrompt === DEFAULT_SUMMARY_PROMPT} onClick={() => set({ aiSummaryPrompt: DEFAULT_SUMMARY_PROMPT })}><Icon name="restart_alt" />Reset prompt</button>
+          </div>
+        </Card>
+        <Card title="Last request">
+          {lastAiRequest ? (
+            <>
+              <p className="row-meta">{lastAiRequest.at.toLocaleTimeString()} · {lastAiRequest.messages.reduce((n, m) => n + m.content.length, 0)} characters{lastAiRequest.trimmed ? ' · trimmed to fit' : ''}{lastAiRequest.ms !== undefined ? ` · ${(lastAiRequest.ms / 1000).toFixed(1)} s` : ' · no reply yet'}</p>
+              <details className="log"><summary>Messages sent</summary><pre className="note">{lastAiRequest.messages.map((m) => `[${m.role}]\n${m.content}`).join('\n\n')}</pre></details>
+            </>
+          ) : <p className="note">Nothing sent yet.</p>}
+        </Card>
+      </main>
+    </>
   );
 }
 

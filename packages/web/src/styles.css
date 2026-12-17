@@ -366,3 +366,6 @@ input[type="search"]::-webkit-search-cancel-button { display: none; }
 .menu button.on { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
 .menu button:active { background-image: linear-gradient(var(--state-press), var(--state-press)); }
 :root[data-perf="low"] .menu { border: 1px solid var(--edge); }
+textarea.input.prompt { height: 220px; padding: 10px 12px; font: 400 15px/1.4 var(--font-ui); resize: none; }
+.ai-working { display: flex; align-items: center; gap: var(--space-2); color: var(--text-dim); }
+.ai-reply { white-space: pre-wrap; user-select: text; font-size: 17px; line-height: 1.5; }
