@@ -1,4 +1,4 @@
-import type { Game, GuideRef } from '@guide-shelf/core';
+import type { Game, GuideRef } from '@game-guide-duo/core';
 import { useState } from 'react';
 import { Icon } from '../Icon';
 import { Empty, Notice, useGuard } from '../ui';

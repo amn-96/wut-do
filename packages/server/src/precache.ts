@@ -1,4 +1,4 @@
-import { DEFAULT_ASSET_LIMITS, type GuideProvider, type GuideRef, type ByteHttpClient, fetchAssets, imageUrls } from '@guide-shelf/core';
+import { DEFAULT_ASSET_LIMITS, type GuideProvider, type GuideRef, type ByteHttpClient, fetchAssets, imageUrls } from '@game-guide-duo/core';
 import type { Emit } from './upstream.js';
 
 export interface PrecacheJob {

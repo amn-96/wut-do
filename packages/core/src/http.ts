@@ -14,7 +14,7 @@ export class FetchHttpClient implements HttpClient {
   }
 }
 
-/** Routes through a guide-shelf server (the dev server or a paired hub) to dodge CORS and Cloudflare; `apiKey` is the hub's Bearer key. */
+/** Routes through a Game Guide Duo server (the dev server or a paired hub) to dodge CORS and Cloudflare; `apiKey` is the hub's Bearer key. */
 export class ProxyHttpClient implements HttpClient {
   fresh = false;
   constructor(private proxyBase: string, private apiKey = '') {}

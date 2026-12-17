@@ -73,7 +73,11 @@ describe('backup', () => {
   });
 
   it('rejects files that are not backups', () => {
-    expect(() => parseBackup('{"hello":1}')).toThrow('Not a Guide Shelf backup');
+    expect(() => parseBackup('{"hello":1}')).toThrow('Not a Game Guide Duo backup');
+  });
+
+  it('reads backups exported under the old Guide Shelf name', () => {
+    expect(parseBackup('{"format":"guide-shelf-backup","version":1,"games":[]}').games).toEqual([]);
   });
 
   it('merges into an existing game: unions guides and bookmarks, newest read state and newest copy win, flags are kept', async () => {

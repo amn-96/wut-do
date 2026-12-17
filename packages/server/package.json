@@ -1,5 +1,5 @@
 {
-  "name": "@guide-shelf/server",
+  "name": "@game-guide-duo/server",
   "version": "0.0.1",
   "type": "module",
   "scripts": {
@@ -9,7 +9,7 @@
     "keygen": "tsx src/index.ts keygen"
   },
   "dependencies": {
-    "@guide-shelf/core": "*",
+    "@game-guide-duo/core": "*",
     "@hono/node-server": "^2.1.11",
     "hono": "^4.13.23",
     "linkedom": "^0.18.15",

@@ -1,4 +1,4 @@
-import type { Bookmark, ViewDoc } from '@guide-shelf/core';
+import type { Bookmark, ViewDoc } from '@game-guide-duo/core';
 import { useState } from 'react';
 import { Icon } from './Icon';
 import type { PageMode } from './PagedReader';

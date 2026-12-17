@@ -15,6 +15,6 @@ const browser = createBrowser({ chromiumPath: config.chromiumPath, sandbox: conf
   // Read live, so PUT /settings takes effect without a restart.
   get idleMs() { return config.browserIdleMs; }, get imageConcurrency() { return config.browserImageConcurrency; } });
 const server = serve({ fetch: createApp(config, { browser: browser.fetcher, plain: safeGet }).fetch, port: config.port, hostname: config.host }, (address) =>
-  console.log(`guide-shelf hub on http://${address.address}:${address.port} (${config.apiKeys.length} key(s), sandbox ${config.chromiumSandbox ? 'on' : 'off'})`));
+  console.log(`game-guide-duo hub on http://${address.address}:${address.port} (${config.apiKeys.length} key(s), sandbox ${config.chromiumSandbox ? 'on' : 'off'})`));
 
 for (const signal of ['SIGTERM', 'SIGINT'] as const) process.on(signal, () => { server.close(); browser.close().finally(() => process.exit(0)); });

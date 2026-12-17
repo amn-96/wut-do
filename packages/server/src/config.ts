@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { BROWSER_HOSTS } from '@guide-shelf/core';
+import { BROWSER_HOSTS } from '@game-guide-duo/core';
 
 /** Minimum length of a key: 32 random bytes as base64url. */
 export const KEY_MIN_LENGTH = 43;
@@ -20,7 +20,7 @@ function loadKeys(env: NodeJS.ProcessEnv): string[] {
 export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
   return {
     port: int(env.PORT, 8787),
-    /** The built admin page: `npm run build:hub -w @guide-shelf/web`, which the image runs. */
+    /** The built admin page: `npm run build:hub -w @game-guide-duo/web`, which the image runs. */
     uiDir: env.UI_DIR ?? resolve(import.meta.dirname, '../../web/dist-hub'),
     host: env.HOST ?? '127.0.0.1',
     apiKeys: loadKeys(env),

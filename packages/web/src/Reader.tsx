@@ -1,4 +1,4 @@
-import { type Bookmark, type ContentService, type SavedGuide, type ViewDoc } from '@guide-shelf/core';
+import { type Bookmark, type ContentService, type SavedGuide, type ViewDoc } from '@game-guide-duo/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { wrap } from './FindBar';
 import { HtmlFrame, fracInFrame, scrollToFrac, scrollToInFrame } from './HtmlFrame';

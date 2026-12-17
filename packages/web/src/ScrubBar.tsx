@@ -1,4 +1,4 @@
-import { lastAtOrBefore } from '@guide-shelf/core';
+import { lastAtOrBefore } from '@game-guide-duo/core';
 import { type CSSProperties, useEffect, useRef } from 'react';
 import { setNativeScrollbar } from './scrollbar';
 import type { Settings } from './settings';

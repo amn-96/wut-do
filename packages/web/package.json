@@ -1,5 +1,5 @@
 {
-  "name": "@guide-shelf/web",
+  "name": "@game-guide-duo/web",
   "version": "0.0.1",
   "type": "module",
   "scripts": {
@@ -14,7 +14,7 @@
     "android": "npm run android:apk && adb -s ${ADB_SERIAL:-192.168.1.30:5555} install -r android/app/build/outputs/apk/debug/app-debug.apk"
   },
   "dependencies": {
-    "@guide-shelf/core": "*",
+    "@game-guide-duo/core": "*",
     "@capacitor/app": "^9.0.2",
     "@capacitor/browser": "^9.0.2",
     "@capacitor/core": "^9.2.0",

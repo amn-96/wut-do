@@ -1,4 +1,4 @@
-import type { SavedAsset } from '@guide-shelf/core';
+import type { SavedAsset } from '@game-guide-duo/core';
 
 const THUMB_HEIGHT_PX = 240; // a tile's art box is 106 CSS px high, 212 device px on the Duo
 

@@ -1,5 +1,5 @@
 import { CapacitorHttp, registerPlugin } from '@capacitor/core';
-import { BROWSER_HOSTS, BrowserFetcher, DEFAULT_UA, FallbackHttpClient, type BrowserDriver, type ByteHttpClient, type BytesResponse, type HttpResponse } from '@guide-shelf/core';
+import { BROWSER_HOSTS, BrowserFetcher, DEFAULT_UA, FallbackHttpClient, type BrowserDriver, type ByteHttpClient, type BytesResponse, type HttpResponse } from '@game-guide-duo/core';
 
 interface WebViewFetchPlugin {
   open(call: { host: string }): Promise<void>;

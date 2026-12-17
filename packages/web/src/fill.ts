@@ -1,4 +1,4 @@
-import { nextToFill } from '@guide-shelf/core';
+import { nextToFill } from '@game-guide-duo/core';
 import { animationDone } from './transition';
 
 /** Longest stretch of one background fill slice. Kept well under a 16 ms frame so a fling is never blocked. */

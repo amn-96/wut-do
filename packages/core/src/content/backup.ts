@@ -6,7 +6,7 @@ import { type Bookmark, type GameRecord, type ReadingPosition, type SavedGuide, 
  * RetroAchievements key) cannot leak into a backup.
  */
 export interface Backup {
-  format: 'guide-shelf-backup';
+  format: 'game-guide-duo-backup';
   version: 1;
   exportedAt: number;
   games: Array<{ game: GameRecord; content: Record<string, GuideContent> }>;
@@ -24,7 +24,8 @@ export const serializeBackup = (backup: Backup) => JSON.stringify(backup, (_k, v
 
 export function parseBackup(text: string): Backup {
   const backup = JSON.parse(text, (_k, v) => (v && typeof v === 'object' && B64 in v ? Uint8Array.from(atob(v[B64]), (c) => c.charCodeAt(0)) : v));
-  if (backup?.format !== 'guide-shelf-backup' || backup.version !== 1) throw new Error('Not a Guide Shelf backup file');
+  // Files exported before the rename say 'guide-shelf-backup'.
+  if (!['game-guide-duo-backup', 'guide-shelf-backup'].includes(backup?.format) || backup.version !== 1) throw new Error('Not a Game Guide Duo backup file');
   return backup;
 }
 

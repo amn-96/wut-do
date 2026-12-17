@@ -1,4 +1,4 @@
-import { type GameRecord, type GameStore, type GuideContent, type GuideStore, type LegacyData, gamesFromLegacy } from '@guide-shelf/core';
+import { type GameRecord, type GameStore, type GuideContent, type GuideStore, type LegacyData, gamesFromLegacy } from '@game-guide-duo/core';
 
 const DB = 'guide-shelf';
 const BODY = 'body';

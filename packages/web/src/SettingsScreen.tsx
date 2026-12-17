@@ -1,4 +1,4 @@
-import { type ContentService, pairWithHub } from '@guide-shelf/core';
+import { type ContentService, pairWithHub } from '@game-guide-duo/core';
 import { Capacitor } from '@capacitor/core';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { exportBackup, exportLog, importBackup } from './backupFile';

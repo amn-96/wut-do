@@ -8,7 +8,7 @@ Target: Android (Capacitor + React/CSS) on dual-screen retro handhelds (Retroid 
 
 Source: `~/Documents/romm_sync/src/webui_static/` (`styles.css`, `index.html`, `app.js`). Taken: structure, surface model, motion. Not taken: palette (it is RomM's), ambient halos, hero, brand mark.
 
-| Element | romm_sync pattern | Source | Guide Shelf use |
+| Element | romm_sync pattern | Source | Game Guide Duo use |
 |---|---|---|---|
 | Tokens | One `:root` block, dark overrides via `[data-theme]`; semantic names (`--surface`, `--hairline`, `--text-dim`, `--chip-bg`, `--shadow-card/raised`) with tints for state | `styles.css` L4-L70 | Same layering, but named after M3 roles so dynamic color can overwrite them (section 3) |
 | Surfaces | Translucent `--surface` + 1px hairline + `--radius: 14px`; big/repeated cards use opaque `--surface-flat` (no blur) | L5-8, L262-266 | Cards are flat tonal surfaces; hairline kept |

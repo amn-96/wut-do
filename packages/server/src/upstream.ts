@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import type { ByteHttpClient } from '@guide-shelf/core';
+import type { ByteHttpClient } from '@game-guide-duo/core';
 import { cacheKey, createCache, type CachedResponse } from './cache.js';
 import type { Config } from './config.js';
 import { HttpError, assertAllowed, safeGet } from './guard.js';

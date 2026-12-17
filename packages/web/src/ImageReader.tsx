@@ -1,4 +1,4 @@
-import type { GuideImage } from '@guide-shelf/core';
+import type { GuideImage } from '@game-guide-duo/core';
 import { useState } from 'react';
 import { type Chrome, ReaderBar } from './ReaderBar';
 

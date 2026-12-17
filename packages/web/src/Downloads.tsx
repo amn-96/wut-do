@@ -1,5 +1,5 @@
-import type { ContentService, GuideRef } from '@guide-shelf/core';
-import { guideKey } from '@guide-shelf/core';
+import type { ContentService, GuideRef } from '@game-guide-duo/core';
+import { guideKey } from '@game-guide-duo/core';
 import type { ReactNode } from 'react';
 import { Icon } from './Icon';
 import { Sheet } from './Sheet';

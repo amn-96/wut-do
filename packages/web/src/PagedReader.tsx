@@ -1,4 +1,4 @@
-import { type GuidePage, findPage, joinPages, pageAnchor, pageBody } from '@guide-shelf/core';
+import { type GuidePage, findPage, joinPages, pageAnchor, pageBody } from '@game-guide-duo/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { wrap } from './FindBar';
 import { type Chrome, ReaderBar } from './ReaderBar';

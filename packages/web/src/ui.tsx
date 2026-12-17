@@ -1,4 +1,4 @@
-import type { ContentService, DownloadState } from '@guide-shelf/core';
+import type { ContentService, DownloadState } from '@game-guide-duo/core';
 import { type ReactNode, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
