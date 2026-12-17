@@ -12,7 +12,8 @@
     "dev:web": "npm run dev -w @wutdo/web",
     "test": "npm run test -w @wutdo/core -w @wutdo/server",
     "typecheck": "tsc -b packages/core packages/server packages/web",
-    "android": "npm run android -w @wutdo/web"
+    "android": "npm run android -w @wutdo/web",
+    "stamp": "node packages/core/scripts/stamp.ts"
   },
   "devDependencies": {
     "ws": "^8.23.2"

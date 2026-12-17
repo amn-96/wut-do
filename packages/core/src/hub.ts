@@ -12,7 +12,15 @@ export async function pairWithHub(hubUrl: string, code: string, name: string): P
   return res.json();
 }
 
-export interface HubArchiveInfo { key: string; ref: GuideRef; /** Compressed size. */ bytes: number; uploadedAt: number }
+export interface HubArchiveInfo {
+  key: string;
+  ref: GuideRef;
+  /** Compressed size. */
+  bytes: number;
+  uploadedAt: number;
+  /** `PARSER_STAMPS` entry of the code that parsed it; an archive from other parser code is not used. */
+  parser?: string;
+}
 
 /** What the app needs from the hub's guide archives; `HubArchives` is the real one. */
 export interface HubArchiveSource {
@@ -20,7 +28,9 @@ export interface HubArchiveSource {
   /** Undefined when the hub has no archive for the guide. */
   info(key: string): Promise<HubArchiveInfo | undefined>;
   download(info: HubArchiveInfo, onProgress: (done: number, total: number) => void): Promise<Uint8Array<ArrayBuffer>>;
-  upload(ref: GuideRef, gz: Uint8Array<ArrayBuffer>): Promise<void>;
+  upload(ref: GuideRef, gz: Uint8Array<ArrayBuffer>, parser?: string): Promise<void>;
+  /** Asks the hub to archive a guide this device just fetched through its proxy (the hub reparses it from its cache). */
+  build(ref: GuideRef): Promise<void>;
 }
 
 /** A hub call that did not work, worded for the user: the text is the short reason ("timed out", "no connection", "key rejected"). */
@@ -63,7 +73,11 @@ export class HubArchives implements HubArchiveSource {
     return out;
   }
 
-  async upload(ref: GuideRef, gz: Uint8Array<ArrayBuffer>): Promise<void> {
-    await this.call('/archives', 300_000, { method: 'PUT', body: gz, headers: { 'x-archive-ref': encodeURIComponent(JSON.stringify(ref)) } });
+  async upload(ref: GuideRef, gz: Uint8Array<ArrayBuffer>, parser?: string): Promise<void> {
+    await this.call('/archives', 300_000, { method: 'PUT', body: gz, headers: { 'x-archive-ref': encodeURIComponent(JSON.stringify(ref)), ...(parser && { 'x-archive-parser': parser }) } });
+  }
+
+  async build(ref: GuideRef): Promise<void> {
+    await this.call('/archives/build', 5_000, { method: 'POST', body: JSON.stringify({ ref }), headers: { 'content-type': 'application/json' } });
   }
 }

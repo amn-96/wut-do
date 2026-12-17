@@ -12,6 +12,7 @@ export { NeoseekerProvider } from './providers/neoseeker';
 export { ZeldaDungeonProvider } from './providers/zeldadungeon';
 export * from './providers/retroachievements';
 export * from './providers/romm';
+export { PARSER_STAMPS } from './providers/stamps';
 export * from './content/store';
 export * from './content/service';
 export * from './content/assets';

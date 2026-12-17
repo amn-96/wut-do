@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { unpackArchive } from '@wutdo/core';
+import { ContentService, PARSER_STAMPS, createProviders, unpackArchive } from '@wutdo/core';
 import { createApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 
@@ -82,6 +82,45 @@ describe('hub precache', () => {
     expect(archived).toMatchObject({ provider: 'zeldadungeon', id: 'zelda-test-walkthrough' });
     expect(content.kind === 'pages' && content.pages).toHaveLength(3);
     expect(Object.keys(content.assets ?? {})).toHaveLength(2);
+  });
+});
+
+describe('archive build', () => {
+  const ref = { provider: 'zeldadungeon', id: 'zelda-test-walkthrough', gameId: 'zelda-test-walkthrough', title: 'Test Quest Walkthrough', format: 'html', url: `${ZD}/zelda-test-walkthrough/` } as const;
+  const build = (ask: ReturnType<typeof hub>['ask']) =>
+    ask('/archives/build', ADMIN, { method: 'POST', body: JSON.stringify({ ref }), headers: { 'content-type': 'application/json' } });
+  const settle = async (admin: ReturnType<typeof hub>['admin']) => {
+    type Job = { status: string; error?: string };
+    let job: Job | undefined;
+    do { await new Promise((resolve) => setTimeout(resolve, 50)); [job] = await admin<Job[]>('/hub/precache'); } while (job?.status === 'queued' || job?.status === 'running');
+    return job!;
+  };
+
+  it('archives a guide a device fetched through the proxy, from the cache alone', async () => {
+    const { ask, admin, upstream } = hub();
+    const proxied = (url: string, bytes = '') => ask(`/proxy?${bytes}url=${encodeURIComponent(url)}`, ADMIN);
+    const http = {
+      get: async (url: string) => { const res = await proxied(url); return { status: res.status, text: await res.text(), url }; },
+      getBytes: async (url: string) => { const res = await proxied(url, 'bytes=1&'); return { status: res.status, type: res.headers.get('content-type') ?? '', bytes: new Uint8Array(await res.arrayBuffer()) }; },
+    };
+    await new ContentService(createProviders(http), undefined, { http }).getGuide(ref);
+    const fetched = upstream.length;
+
+    expect((await build(ask)).status).toBe(202);
+    expect(await settle(admin)).toMatchObject({ status: 'done' });
+    expect(upstream).toHaveLength(fetched);
+    const info = await (await ask(`/archives/info?key=zeldadungeon:zelda-test-walkthrough`, ADMIN)).json();
+    expect(info.parser).toBe(PARSER_STAMPS.zeldadungeon);
+    const gz = new Uint8Array(await (await ask(`/archives/chunk?key=${info.key}&start=0&end=${info.bytes}`, ADMIN)).arrayBuffer());
+    expect(Object.keys((await unpackArchive(gz)).content.assets ?? {})).toHaveLength(2);
+  });
+
+  it('never asks the site for a guide that is not cached, and writes no archive', async () => {
+    const { ask, admin, upstream } = hub();
+    await build(ask);
+    expect(await settle(admin)).toMatchObject({ status: 'failed', error: expect.stringContaining('not cached') });
+    expect(upstream).toEqual([]);
+    expect((await ask(`/archives/info?key=zeldadungeon:zelda-test-walkthrough`, ADMIN)).status).toBe(404);
   });
 });
 

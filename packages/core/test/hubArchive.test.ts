@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ContentService, type GuideContent, type GuideProvider, type GuideRef, type HubArchiveInfo, type HubArchiveSource, HubError, guideKey, packArchive, unpackArchive } from '../src';
+import { ContentService, type GuideContent, type GuideProvider, type GuideRef, type HubArchiveInfo, type HubArchiveSource, HubError, PARSER_STAMPS, guideKey, packArchive, unpackArchive } from '../src';
 
 const ref: GuideRef = { provider: 'neoseeker', id: '1', gameId: 'g', gameTitle: 'Game', title: 'Walkthrough', format: 'html', url: 'https://x/g/faqs/1' };
 const guide: GuideContent = { kind: 'pages', pages: [{ title: 'One', url: 'https://x/1', html: '<p>one</p>' }, { title: 'Two', url: 'https://x/2', html: '<p>two</p>' }], assets: { 'https://x/a.png': { type: 'image/png', bytes: new Uint8Array([1, 2, 3]) } } };
@@ -13,6 +13,7 @@ function scraper() {
 /** A hub in memory that cuts its download into 4-byte chunks. */
 function fakeHub(online = true) {
   const files = new Map<string, { info: HubArchiveInfo; gz: Uint8Array<ArrayBuffer> }>();
+  const builds: string[] = [];
   const down = (): never => { throw new HubError('timed out'); };
   const hub: HubArchiveSource = {
     list: async () => (online ? [...files.values()].map((f) => f.info) : down()),
@@ -22,9 +23,10 @@ function fakeHub(online = true) {
       for (let at = 4; at < gz.length + 4; at += 4) onProgress(Math.min(at, gz.length), gz.length);
       return gz;
     },
-    async upload(r, gz) { files.set(guideKey(r), { info: { key: guideKey(r), ref: r, bytes: gz.length, uploadedAt: 1 }, gz }); },
+    async upload(r, gz, parser) { files.set(guideKey(r), { info: { key: guideKey(r), ref: r, bytes: gz.length, uploadedAt: 1, parser }, gz }); },
+    build: async (r) => { builds.push(guideKey(r)); },
   };
-  return { hub, files };
+  return { hub, files, builds };
 }
 
 describe('guide archives', () => {
@@ -52,7 +54,7 @@ describe('downloading through the hub', () => {
     await first.uploadToHub(guideKey(ref));
 
     const theirs = scraper();
-    const second = new ContentService([theirs.provider], undefined, { hub, hubFoundHoldMs: 0 });
+    const second = new ContentService([theirs.provider], undefined, { hub, hubFirst: true, hubFoundHoldMs: 0 });
     expect(await second.hubGuides()).toEqual([ref]);
     const phases: string[] = [];
     await second.getGuide(ref, { onProgress: (_d, _t, phase) => { if (phase && phases.at(-1) !== phase) phases.push(phase); } });
@@ -62,23 +64,55 @@ describe('downloading through the hub', () => {
     expect(await second.hubGuides()).toEqual([]);
   });
 
-  it('scrapes when the hub has no archive, and skips the hub on refresh', async () => {
-    const { hub, files } = fakeHub();
+  it('scrapes when the hub has no archive and asks the hub to build one, and skips the hub on refresh', async () => {
+    const { hub, files, builds } = fakeHub();
     const { provider, calls } = scraper();
-    const svc = new ContentService([provider], undefined, { hub, hubFoundHoldMs: 0 });
+    const svc = new ContentService([provider], undefined, { hub, hubFirst: true, hubFoundHoldMs: 0 });
     await svc.getGuide(ref);
     expect(calls.fetch).toBe(1);
-    await hub.upload(ref, await packArchive(ref, guide));
+    expect(builds).toEqual([guideKey(ref)]);
+    await hub.upload(ref, await packArchive(ref, guide), PARSER_STAMPS[ref.provider]);
     expect(files.size).toBe(1);
     await svc.getGuide(ref, { refresh: true });
     expect(calls.fetch).toBe(2);
+  });
+
+  it('on device mode scrapes without the hub; a guide picked from the hub list still comes from its archive', async () => {
+    const { hub, builds } = fakeHub();
+    await hub.upload(ref, await packArchive(ref, guide), PARSER_STAMPS[ref.provider]);
+    const { provider, calls } = scraper();
+    const svc = new ContentService([provider], undefined, { hub, hubFoundHoldMs: 0 });
+    expect(await svc.getGuide(ref)).not.toEqual(guide);
+    expect(calls.fetch).toBe(1);
+    await svc.removeSaved(guideKey(ref));
+    expect(await svc.getGuide(ref, { fromHub: true })).toEqual(guide);
+    expect(calls.fetch).toBe(1);
+    expect(builds).toEqual([]);
+  });
+
+  it('ignores an archive built by other parser code: hidden from the list, scraped instead', async () => {
+    const { hub } = fakeHub();
+    await hub.upload(ref, await packArchive(ref, guide), 'older-parser');
+    const { provider, calls } = scraper();
+    const svc = new ContentService([provider], undefined, { hub, hubFirst: true, hubFoundHoldMs: 0 });
+    expect(await svc.hubGuides()).toEqual([]);
+    await svc.getGuide(ref);
+    expect(calls.fetch).toBe(1);
+  });
+
+  it('fails the download when the hub is unreachable and there is no fallback (server mode)', async () => {
+    const { provider, calls } = scraper();
+    const svc = new ContentService([provider], undefined, { hub: fakeHub(false).hub, hubFirst: true });
+    await svc.enqueue(ref);
+    expect(calls.fetch).toBe(0);
+    expect(svc.downloads().failed).toMatchObject([{ error: 'timed out' }]);
   });
 
   it('asks before scraping when the hub is unreachable: yes scrapes, no ends quietly', async () => {
     const asked: string[] = [];
     for (const answer of [true, false]) {
       const { provider, calls } = scraper();
-      const svc = new ContentService([provider], undefined, { hub: fakeHub(false).hub, confirmHubFallback: async (reason) => { asked.push(reason); return answer; } });
+      const svc = new ContentService([provider], undefined, { hub: fakeHub(false).hub, hubFirst: true, confirmHubFallback: async (reason) => { asked.push(reason); return answer; } });
       await svc.enqueue(ref);
       expect(calls.fetch).toBe(answer ? 1 : 0);
       expect(svc.downloads().failed).toEqual([]);

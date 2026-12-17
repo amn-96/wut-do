@@ -68,16 +68,24 @@ export function createUpstream(config: Config, fetchers: Fetchers, emit: Emit) {
     return { response: response!, outcome };
   }
 
-  const http: ByteHttpClient = {
+  /** Any cached copy, however old; never contacts the site. */
+  async function cachedOnly(url: URL, bytes: boolean): Promise<CachedResponse> {
+    const cached = await cache.read(cacheKey(url.toString(), bytes));
+    if (!cached) throw new HttpError(504, `not cached: ${url}`);
+    return cached.response;
+  }
+
+  const client = (read: (url: URL, bytes: boolean) => Promise<CachedResponse>): ByteHttpClient => ({
     async get(url) {
-      const { response } = await get(new URL(url), false);
+      const response = await read(new URL(url), false);
       return { status: response.status, text: response.body.toString('utf8'), url: response.finalUrl ?? url };
     },
     async getBytes(url) {
-      const { response } = await get(new URL(url), true);
+      const response = await read(new URL(url), true);
       return { status: response.status, type: response.type, bytes: response.body };
     },
-  };
+  });
 
-  return { get, http, cache };
+  const http = client(async (url, bytes) => (await get(url, bytes)).response);
+  return { get, http, cachedHttp: client(cachedOnly), cache };
 }

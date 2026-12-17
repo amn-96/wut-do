@@ -1,6 +1,7 @@
 import type { ByteHttpClient, FetchGuideOptions, Game, GuideContent, GuideProvider, GuideRef, HttpClient, ProviderId, SavedAsset } from '../types';
 import { ProviderError } from '../types';
 import { type HubArchiveSource, HubError } from '../hub';
+import { PARSER_STAMPS } from '../providers/stamps';
 import { packArchive, unpackArchive } from './archive';
 import { type AssetLimits, DEFAULT_ASSET_LIMITS, fetchAssets, imageUrls, sizeImages } from './assets';
 import { type Backup, mergeGame } from './backup';
@@ -16,7 +17,8 @@ const byteLength = (c: GuideContent) =>
 
 /** Pages and images come from scraping; the `hub-` phases from a hub archive (`done`/`total` are bytes while downloading, compressed bytes while unpacking). */
 export type DownloadPhase = 'pages' | 'images' | 'hub-found' | 'hub-download' | 'hub-unpack';
-export type GuideOptions = { refresh?: boolean; signal?: AbortSignal; onProgress?: (done: number, total: number, phase?: DownloadPhase) => void };
+/** `fromHub`: look for the hub's archive even when `hubFirst` is off (the user picked the guide from the hub's list). */
+export type GuideOptions = { refresh?: boolean; fromHub?: boolean; signal?: AbortSignal; onProgress?: (done: number, total: number, phase?: DownloadPhase) => void };
 
 /** The user said no to downloading on-device after the hub could not be reached: ends the download without a failure to show. */
 class HubDeclined extends Error {}
@@ -26,7 +28,7 @@ export interface DownloadState {
   current?: { ref: GuideRef; done: number; total: number; phase?: DownloadPhase };
   queued: GuideRef[];
   /** Downloads that failed since last retried; `enqueue` the ref again to retry. */
-  failed: Array<{ ref: GuideRef; error: string; refresh?: boolean }>;
+  failed: Array<{ ref: GuideRef; error: string; refresh?: boolean; fromHub?: boolean }>;
 }
 
 export interface ContentServiceOptions {
@@ -40,9 +42,14 @@ export interface ContentServiceOptions {
   games?: GameStore;
   /** Preferred cover art (RomM): finds an image URL for the game, fetched with its own `http` (never the hub); tried before scraping and replaces scraped art. */
   coverArt?: CoverArtSource;
-  /** The hub's guide archives. When set, a download first looks for the guide there (not on `refresh`). */
+  /** The hub's guide archives: the hub's list, uploads, and `fromHub` downloads. */
   hub?: HubArchiveSource;
-  /** Asked when the hub cannot be reached during a download: true scrapes on-device instead, false ends the download. */
+  /**
+   * Fetching goes through the hub: a download first uses the hub's archive when it has one built by this parser code (not on
+   * `refresh`), and a guide scraped instead is handed to the hub to archive from its cache.
+   */
+  hubFirst?: boolean;
+  /** Asked when the hub cannot be reached during a download: true scrapes on-device instead, false ends the download. Unset, the download fails. */
   confirmHubFallback?: (reason: string) => Promise<boolean>;
   /** How long "Found on Hub" stays up before the download starts, so it can be read. */
   hubFoundHoldMs?: number;
@@ -72,6 +79,7 @@ export class ContentService {
   private artDone = new Set<string>();
   private coverArt?: CoverArtSource;
   private hub?: HubArchiveSource;
+  private hubFirst: boolean;
   private confirmHubFallback?: (reason: string) => Promise<boolean>;
   private hubFoundHoldMs: number;
   private hubArt = new Map<string, Promise<SavedAsset | undefined>>();
@@ -88,6 +96,7 @@ export class ContentService {
     this.gameStore = opts.games ?? new MemoryGameStore();
     this.coverArt = opts.coverArt;
     this.hub = opts.hub;
+    this.hubFirst = !!opts.hubFirst;
     this.confirmHubFallback = opts.confirmHubFallback;
     this.hubFoundHoldMs = opts.hubFoundHoldMs ?? 400;
   }
@@ -139,7 +148,7 @@ export class ContentService {
    * `refresh`. The promise settles when the job ends and never rejects: failures are in `downloads().failed`.
    * The queue is in memory only.
    */
-  enqueue(ref: GuideRef, opts: { refresh?: boolean } = {}): Promise<void> {
+  enqueue(ref: GuideRef, opts: { refresh?: boolean; fromHub?: boolean } = {}): Promise<void> {
     const key = guideKey(ref);
     let job = this.downloadJobs.get(key);
     if (!job) {
@@ -168,7 +177,7 @@ export class ContentService {
     this.setDownloads({ failed: this.downloadState.failed.filter((f) => guideKey(f.ref) !== guideKey(ref)) });
   }
 
-  private async runDownload(ref: GuideRef, key: string, opts: { refresh?: boolean }, signal: AbortSignal): Promise<void> {
+  private async runDownload(ref: GuideRef, key: string, opts: { refresh?: boolean; fromHub?: boolean }, signal: AbortSignal): Promise<void> {
     if (signal.aborted) return;
     const progress = (done: number, total: number, phase?: DownloadPhase) => {
       signal.throwIfAborted();
@@ -178,13 +187,13 @@ export class ContentService {
     progress(0, 0);
     let error: string | undefined;
     try {
-      await this.getGuide(ref, { refresh: opts.refresh, onProgress: progress, signal });
+      await this.getGuide(ref, { ...opts, onProgress: progress, signal });
     } catch (e) {
       if (!(e instanceof HubDeclined)) error = String((e as Error).message ?? e);
     }
     if (signal.aborted) return;
     this.downloadJobs.delete(key);
-    this.setDownloads({ current: undefined, failed: error ? [...this.downloadState.failed, { ref, error, refresh: opts.refresh }] : this.downloadState.failed });
+    this.setDownloads({ current: undefined, failed: error ? [...this.downloadState.failed, { ref, error, ...opts }] : this.downloadState.failed });
   }
 
   /** Current queue state; the same object until something changes (fits `useSyncExternalStore`). */
@@ -208,7 +217,7 @@ export class ContentService {
     const http = this.http;
     // Downloads run one at a time (the queue), so the flag only covers this guide's requests plus any search made meanwhile.
     if (http && opts.refresh) http.fresh = true;
-    let content = opts.refresh ? undefined : await this.fromHub(key, opts);
+    let content = opts.refresh ? undefined : await this.fromHub(ref, key, opts);
     let failedImages: string[] = [];
     try {
       if (!content) {
@@ -218,6 +227,7 @@ export class ContentService {
           ({ assets: content.assets, failed: failedImages } = await fetchAssets({ getBytes: (u) => http.getBytes!(u) }, urls, this.limits, (d, t) => opts.onProgress?.(d, t, 'images')));
           sizeImages(content);
         }
+        if (this.hubFirst) void this.hub?.build(ref).catch(() => {});
       }
     } finally {
       if (http) http.fresh = false;
@@ -226,24 +236,24 @@ export class ContentService {
     await this.store.put(key, content);
     await this.update(gameKey(ref), (game) => {
       const prev = game.guides.find((g) => g.key === key);
-      game.guides = [...game.guides.filter((g) => g !== prev), { bookmarks: [], ...prev, key, ref, savedAt: this.now(), bytes: byteLength(content), failedImages }];
+      game.guides = [...game.guides.filter((g) => g !== prev), { bookmarks: [], ...prev, key, ref, savedAt: this.now(), bytes: byteLength(content), failedImages, parser: PARSER_STAMPS[ref.provider] }];
     }, ref);
     void this.ensureArt(gameKey(ref));
     return content;
   }
 
-  /** The guide from the hub's archive: undefined when there is no hub or it has none (scrape instead). An unreachable hub asks `confirmHubFallback`. */
-  private async fromHub(key: string, opts: GuideOptions): Promise<GuideContent | undefined> {
-    if (!this.hub) return undefined;
+  /** The guide from the hub's archive: undefined when the hub is not asked or has no current archive (scrape instead). An unreachable hub asks `confirmHubFallback`. */
+  private async fromHub(ref: GuideRef, key: string, opts: GuideOptions): Promise<GuideContent | undefined> {
+    if (!this.hub || !(this.hubFirst || opts.fromHub)) return undefined;
     let info;
     try {
       info = await this.hub.info(key);
     } catch (e) {
-      if (!(e instanceof HubError)) throw e;
-      if (await this.confirmHubFallback?.(e.message)) return undefined;
+      if (!(e instanceof HubError) || !this.confirmHubFallback) throw e;
+      if (await this.confirmHubFallback(e.message)) return undefined;
       throw new HubDeclined();
     }
-    if (!info) return undefined;
+    if (!info || info.parser !== PARSER_STAMPS[ref.provider]) return undefined;
     opts.onProgress?.(0, 0, 'hub-found');
     await new Promise((resolve) => setTimeout(resolve, this.hubFoundHoldMs));
     opts.signal?.throwIfAborted();
@@ -254,13 +264,13 @@ export class ContentService {
   /** Sends a saved guide, images included, to the hub so other devices get it from there. */
   async uploadToHub(key: string): Promise<void> {
     const saved = (await this.savedGuide(key))!;
-    await this.hub!.upload(saved.ref, await packArchive(saved.ref, (await this.store.get(key))!));
+    await this.hub!.upload(saved.ref, await packArchive(saved.ref, (await this.store.get(key))!), saved.parser);
   }
 
-  /** Hub archives this device has not saved. Throws `HubError` with the reason when the hub cannot be reached. */
+  /** Hub archives this device has not saved and can use (built by its parser code). Throws `HubError` with the reason when the hub cannot be reached. */
   async hubGuides(): Promise<GuideRef[]> {
     const saved = new Set((await this.library()).map((g) => g.key));
-    return (await this.hub!.list()).filter((info) => !saved.has(info.key)).map((info) => info.ref);
+    return (await this.hub!.list()).filter((info) => !saved.has(info.key) && info.parser === PARSER_STAMPS[info.ref.provider]).map((info) => info.ref);
   }
 
   /** RomM cover for a game that is not saved here (a hub guide). Kept for the session, not saved. */

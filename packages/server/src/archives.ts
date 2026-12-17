@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { GuideRef } from '@wutdo/core';
 
 /** What the list shows for one archive; `bytes` is the compressed size and the unit chunks are cut from. */
-export interface ArchiveInfo { key: string; ref: GuideRef; bytes: number; uploadedAt: number }
+export interface ArchiveInfo { key: string; ref: GuideRef; bytes: number; uploadedAt: number; parser?: string }
 
 const hash = (key: string) => createHash('sha256').update(key).digest('hex');
 const GZIP_MAGIC = [0x1f, 0x8b];
@@ -17,13 +17,13 @@ export function createArchives(dir: string, now = Date.now) {
   const gzPath = (key: string) => join(dir, `${hash(key)}.gz`);
   const infoPath = (key: string) => join(dir, `${hash(key)}.json`);
 
-  async function put(ref: GuideRef, body: Buffer): Promise<ArchiveInfo | undefined> {
+  async function put(ref: GuideRef, body: Buffer, parser?: string): Promise<ArchiveInfo | undefined> {
     if (body[0] !== GZIP_MAGIC[0] || body[1] !== GZIP_MAGIC[1]) return undefined;
     const key = `${ref.provider}:${ref.id}`;
     await mkdir(dir, { recursive: true });
     await writeFile(`${gzPath(key)}.part`, body);
     await rename(`${gzPath(key)}.part`, gzPath(key));
-    const info: ArchiveInfo = { key, ref, bytes: body.length, uploadedAt: now() };
+    const info: ArchiveInfo = { key, ref, bytes: body.length, uploadedAt: now(), parser };
     await writeFile(`${infoPath(key)}.part`, JSON.stringify(info));
     await rename(`${infoPath(key)}.part`, infoPath(key));
     return info;

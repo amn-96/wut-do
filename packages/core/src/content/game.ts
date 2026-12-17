@@ -25,6 +25,8 @@ export interface SavedGuide {
   summaries?: SavedSummary[];
   /** Image URLs the last download could not save; `ContentService.retryImages` refetches just these. */
   failedImages?: string[];
+  /** `PARSER_STAMPS` entry of the code that parsed it, carried into its hub archive. */
+  parser?: string;
 }
 
 /** A saved AI summary of one part of a guide. `reply` is the model's answer as received; `linked` are its key items that appear word for word in the section, so the reader can link them to the guide. */

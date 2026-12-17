@@ -84,11 +84,15 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
   });
 
   const archives = createArchives(join(config.dataDir, 'archives'));
+  const providers = createProviders(upstream.http);
+  // listTtlMs 0: every search and listing goes through the disk cache, so purging it takes effect at once.
+  const content = new ContentService(providers, undefined, { listTtlMs: 0 });
+  const precache = createPrecache({ live: upstream.http, cached: upstream.cachedHttp }, archives, () => config.browserImageConcurrency, emit);
   const archiveKey = (c: Context) => c.req.query('key') ?? '';
 
   /**
-   * Guide archives: gzip files a device built from a guide it scraped itself and uploaded by hand. Any paired device may list, upload and
-   * download them. Downloads are cut into chunks by the caller (`start` inclusive, `end` exclusive) so a slow link makes steady progress.
+   * Guide archives: gzip files of parsed guides, uploaded by a device or built here by precache. Any paired device may list, upload and
+   * download them, and ask for one to be built. Downloads are cut into chunks by the caller (`start` inclusive, `end` exclusive) so a slow link makes steady progress.
    */
   api.get('/archives', async (c) => c.json(await archives.list()));
   api.get('/archives/info', async (c) => {
@@ -103,22 +107,27 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
     if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end <= start || end > info.bytes) return c.json({ error: 'bad range' }, 400);
     return new Response(new Uint8Array(await archives.chunk(info.key, start, end)), { headers: { 'content-type': 'application/octet-stream' } });
   });
-  /** PUT /archives  Body: the gzip; header `x-archive-ref`: the guide's GuideRef as URI-encoded JSON. Replaces an earlier upload of the same guide. */
+  /**
+   * PUT /archives  Body: the gzip; header `x-archive-ref`: the guide's GuideRef as URI-encoded JSON; optional `x-archive-parser`: the
+   * device's parser stamp. Replaces an earlier archive of the same guide.
+   */
   api.put('/archives', async (c) => {
     let ref: GuideRef;
     try { ref = JSON.parse(decodeURIComponent(c.req.header('x-archive-ref') ?? '')); } catch { return c.json({ error: 'x-archive-ref must be the guide ref as JSON' }, 400); }
     if (typeof ref?.provider !== 'string' || typeof ref?.id !== 'string') return c.json({ error: 'x-archive-ref needs provider and id' }, 400);
-    const info = await archives.put(ref, Buffer.from(await c.req.arrayBuffer()));
+    const info = await archives.put(ref, Buffer.from(await c.req.arrayBuffer()), c.req.header('x-archive-parser'));
     if (!info) return c.json({ error: 'body is not gzip' }, 400);
     emit('archive.put', { key: info.key, bytes: info.bytes });
     return c.json(info, 201);
   });
+  /** POST /archives/build {ref}  A device just fetched this guide through /proxy: archive it from the cache, without asking the site again. */
+  api.post('/archives/build', async (c) => {
+    const { ref } = await jsonBody<{ ref?: GuideRef }>(c);
+    if (!ref || !providers.some((known) => known.id === ref.provider)) return c.json({ error: 'ref with a known provider required' }, 400);
+    return c.json(precache.enqueue(ref, true), 202);
+  });
 
   api.use('/hub/*', admin);
-  const providers = createProviders(upstream.http);
-  // listTtlMs 0: every search and listing goes through the disk cache, so purging it takes effect at once.
-  const content = new ContentService(providers, undefined, { listTtlMs: 0 });
-  const precache = createPrecache(providers, upstream.http, archives, () => config.browserImageConcurrency, emit);
 
   /** GET /hub/search?q=  Games matching `q` on every provider; a provider that fails reports `error` and the others still answer. */
   api.get('/hub/search', async (c) => {
