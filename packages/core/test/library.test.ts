@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ContentService, MemoryGameStore, MemoryGuideStore, type GuideProvider, type GuideRef, type HttpClient, type LegacyData, resumeGuide, gamesFromLegacy, mergeGame, parseBackup, serializeBackup } from '../src';
+import { ContentService, MemoryGameStore, MemoryGuideStore, type GuideProvider, type GuideRef, type ByteHttpClient, type HttpClient, type LegacyData, resumeGuide, gamesFromLegacy, mergeGame, parseBackup, serializeBackup } from '../src';
 
 const ref = (id: string, gameId: string, gameTitle: string): GuideRef => ({ provider: 'neoseeker', id, gameId, gameTitle, title: `Guide ${id}`, format: 'txt', url: `https://x/${id}` });
 const provider: GuideProvider = {
@@ -117,7 +117,7 @@ describe('game art', () => {
     const withArt: GuideProvider = { ...provider, async fetchArtUrl() { calls.art++; return artUrl(); } };
     const http: HttpClient = { async get() { throw new Error('unused'); }, async getBytes() { calls.bytes++; return { status: 200, type: 'image/png; charset=x', bytes: png }; } };
     const games = new MemoryGameStore();
-    return { svc: new ContentService([withArt], new MemoryGuideStore(), { games, http, coverArt }), calls, games, http };
+    return { svc: new ContentService([withArt], new MemoryGuideStore(), { games, http, coverArt: coverArt && { find: coverArt, http: http as ByteHttpClient } }), calls, games, http };
   };
 
   it('is scraped and saved with the record when a game is first saved, once', async () => {
@@ -156,7 +156,7 @@ describe('game art', () => {
     expect((await svc.libraryGames())[0]!.art?.url).toBe('https://x/box.png');
 
     cover = 'https://romm/cover.png';
-    const again = new ContentService([], new MemoryGuideStore(), { games, http, coverArt: async () => cover }); // next app start
+    const again = new ContentService([], new MemoryGuideStore(), { games, http, coverArt: { find: async () => cover, http: http as ByteHttpClient } }); // next app start
     const [scraped] = await again.libraryGames();
     expect(again.wantsArt(scraped!)).toBe(true);
     expect(await again.ensureArt('neoseeker:ct')).toBe(true);
