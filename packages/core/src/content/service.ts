@@ -16,7 +16,7 @@ const byteLength = (c: GuideContent) =>
 
 /** Pages and images come from scraping; the `hub-` phases from a hub archive (`done`/`total` are bytes while downloading, compressed bytes while unpacking). */
 export type DownloadPhase = 'pages' | 'images' | 'hub-found' | 'hub-download' | 'hub-unpack';
-type GuideOptions = { refresh?: boolean; signal?: AbortSignal; onProgress?: (done: number, total: number, phase?: DownloadPhase) => void };
+export type GuideOptions = { refresh?: boolean; signal?: AbortSignal; onProgress?: (done: number, total: number, phase?: DownloadPhase) => void };
 
 /** The user said no to downloading on-device after the hub could not be reached: ends the download without a failure to show. */
 class HubDeclined extends Error {}
@@ -91,6 +91,8 @@ export class ContentService {
     this.confirmHubFallback = opts.confirmHubFallback;
     this.hubFoundHoldMs = opts.hubFoundHoldMs ?? 400;
   }
+
+  get hasHub() { return !!this.hub; }
 
   sources(): Array<{ id: ProviderId; name: string }> {
     return this.providers.map((p) => ({ id: p.id, name: p.name }));

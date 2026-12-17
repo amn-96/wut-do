@@ -1,4 +1,4 @@
-import { type ContentService, type GuideRef, type LibraryGame, type SavedGuide, matchesGame, resumeGuide } from '@wutdo/core';
+import { type ContentService, type GuideRef, HubError, type LibraryGame, type SavedGuide, type SavedAsset, gameKey, guideKey, matchesGame, resumeGuide } from '@wutdo/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Downloads } from './Downloads';
 import { GameMenu } from './GameMenu';
@@ -24,6 +24,21 @@ function GameTile({ game, artUrl, matching, onOpen, onMenu }: { game: LibraryGam
     </div>
   );
 }
+
+/** A guide the hub has and this device does not: tap downloads it from the hub. Art is RomM's, fetched on this device. */
+function HubTile({ guide, artUrl, onTap }: { guide: GuideRef; artUrl?: string; onTap: () => void }) {
+  return (
+    <div className={`tile${artUrl ? '' : ' blank'}`} data-game={gameKey(guide)}>
+      <button className="tile-main" onClick={onTap} aria-label={`Download ${guide.title} from the hub`}>
+        <span className="art">{artUrl ? <img src={artUrl} alt="" draggable={false} /> : <span className="name">{guide.gameTitle}</span>}</span>
+        <span className="meta"><b>{guide.gameTitle ?? guide.title}</b>{guide.platform && <small className="platform">{guide.platform}</small>}<small>{guide.title}</small></span>
+      </button>
+    </div>
+  );
+}
+
+/** A VPN that is off looks like a timeout or no connection, so say so; other failures are the hub answering. */
+const hubMessage = (e: unknown) => (e instanceof HubError ? (['timed out', 'no connection'].includes(e.message) ? `Can't reach the hub (${e.message}). Is your VPN on?` : `The hub said: ${e.message}.`) : String((e as Error).message ?? e));
 
 /**
  * Home: the offline games as a grid of art tiles (pinned first, then most recently read). Tap resumes the game's last guide;
@@ -60,6 +75,26 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
   const downloads = useDownloads(service);
   const downloading = downloads.current;
   useEffect(() => { if (active) reload(); }, [active, reload, downloading?.ref.id]);
+  const [hubGuides, setHubGuides] = useState<GuideRef[]>([]);
+  const [hubErr, setHubErr] = useState('');
+  const [hubArts, setHubArts] = useState<Record<string, SavedAsset>>({});
+  const loadHub = useCallback(() => {
+    if (!service.hasHub) return;
+    service.hubGuides().then((refs) => { setHubErr(''); setHubGuides(refs); }, (e) => { setHubGuides([]); setHubErr(hubMessage(e)); });
+  }, [service]);
+  useEffect(() => { if (active) loadHub(); }, [active, loadHub, downloading?.ref.id]);
+  useEffect(() => {
+    let stale = false;
+    (async () => {
+      for (const guide of hubGuides) {
+        const cover = await service.hubCover(guide);
+        if (stale) return;
+        if (cover) setHubArts((arts) => ({ ...arts, [gameKey(guide)]: cover }));
+      }
+    })();
+    return () => { stale = true; };
+  }, [hubGuides, service]);
+  const hubArtUrls = useLocalUrls(hubArts);
   const [matching, setMatching] = useState<string | null>(null);
   useEffect(() => {
     if (!active || !all) return;
@@ -133,6 +168,15 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
           <h2 className="section-title">Completed</h2>
           <div className={`grid ${layout}`}>
             {completed.map(tile)}
+          </div>
+        </section>
+      )}
+      {(hubGuides.length > 0 || hubErr) && (
+        <section aria-label="Available on the Hub">
+          <h2 className="section-title">Available on the Hub</h2>
+          <Notice err={hubErr} onRetry={loadHub} />
+          <div className={`grid ${layout}`}>
+            {hubGuides.map((g) => <HubTile key={guideKey(g)} guide={g} artUrl={hubArtUrls(gameKey(g))} onTap={() => void service.enqueue(g)} />)}
           </div>
         </section>
       )}

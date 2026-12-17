@@ -1,6 +1,6 @@
 import { App as AppPlugin } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
-import { ContentService, type FetchGuideOptions, type GuideRef, type ProviderId, ProxyHttpClient, type SavedGuide, type ViewDoc, createProviders, gameKey, guideKey } from '@wutdo/core';
+import { ContentService, type GuideOptions, type GuideRef, HubArchives, type ProviderId, ProxyHttpClient, type SavedGuide, type ViewDoc, createProviders, gameKey, guideKey } from '@wutdo/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { IdleDim, useBurnInShift } from './burnin';
@@ -38,7 +38,13 @@ export function App() {
     return Capacitor.isNativePlatform() && settings.fetchMode === 'device' ? createDeviceHttp(server) : new ProxyHttpClient(settings.serverUrl, settings.serverApiKey);
   }, [settings.serverUrl, settings.serverApiKey, settings.fetchMode]);
   const romm = useMemo(() => (rommConfigured(settings) ? rommClient(settings.romm.url, settings.romm.token) : undefined), [settings.romm.url, settings.romm.token]);
-  const service = useMemo(() => new ContentService(createProviders(http), new IndexedDbGuideStore(), { http, games: new IndexedDbGameStore(), coverArt: romm && rommCoverArt(romm) }), [http, romm]); // http also saves guide images
+  const service = useMemo(() => new ContentService(createProviders(http), new IndexedDbGuideStore(), {
+    http, // also saves guide images
+    games: new IndexedDbGameStore(),
+    coverArt: romm && rommCoverArt(romm),
+    hub: settings.serverUrl && settings.serverApiKey ? new HubArchives(settings.serverUrl, settings.serverApiKey) : undefined,
+    confirmHubFallback: async (reason) => confirm(`Hub is unreachable (${reason}). Download on-device?`),
+  }), [http, romm, settings.serverUrl, settings.serverApiKey]);
   /** Add Game opened from the RomM browser: back returns there, and the browser stays mounted underneath. */
   const [addFrom, setAddFrom] = useState<{ pid: ProviderId; query: string } | null>(null);
   const [rommOpen, setRommOpen] = useState(false);
@@ -63,7 +69,7 @@ export function App() {
     return () => { back.then((h) => h.remove()); };
   }, [subScreen, view, addFrom]);
 
-  const openGuide = async (ref: GuideRef, opts?: FetchGuideOptions) => {
+  const openGuide = async (ref: GuideRef, opts?: GuideOptions) => {
     const doc = await service.view(ref, opts);
     const saved = await service.savedGuide(guideKey(ref));
     returnY.current = window.scrollY;

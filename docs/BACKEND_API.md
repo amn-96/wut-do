@@ -39,6 +39,7 @@ healthcheck and uptime monitors; it reveals no version, config or dependency sta
 | `UI_DIR` | `packages/web/dist-hub` | the built admin page (see Admin page) |
 | `DATA_DIR` | `./data` (image: `/data`, a volume) | the cache lives in `<DATA_DIR>/cache` |
 | `CACHE_PAGE_TTL_HOURS`, `CACHE_IMAGE_TTL_HOURS` | 168, 2160 | how long a cached page / image (`bytes=1`) is served before it is refetched |
+| `MAX_ARCHIVE_BYTES` (256 MiB) | | largest guide archive a device may upload (compressed) |
 | `MAX_BODY_BYTES` (2 MiB), `MAX_RESPONSE_BYTES` (25 MiB), `FETCH_TIMEOUT_MS` (30000), `BROWSER_TIMEOUT_MS` (90000), `AI_TIMEOUT_MS` (120000) | | limits |
 | `RATE_PER_MIN`, `RATE_BURST`, `AUTH_FAILURES_PER_10_MIN` | 3000, 1000, 10 | |
 
@@ -62,6 +63,14 @@ Instead of copying a key by hand, an admin creates a short-lived code and the de
 - `GET /devices` (admin) returns `[{"id","name","pairedAt","lastSeenAt"}]` (epoch ms), never key material.
 - `DELETE /devices/:id` (admin) revokes the key immediately: `204`, or `404` for an unknown id.
 - Devices live in `<DATA_DIR>/devices.json` as SHA-256 key hashes. `lastSeenAt` is live in memory and written to disk at most once a minute per device.
+
+## Guide archives: GET /archives, GET /archives/info, GET /archives/chunk, PUT /archives
+Any key (device or admin). A device that scraped a guide itself can upload it (Game menu > Upload to hub); other devices then download it from the hub instead of scraping it page by page and image by image. The hub never parses an archive: it stores the bytes under `<DATA_DIR>/archives`.
+- The archive is the gzip of a JSON document (`format: "wutdo-guide-archive"`, `version: 1`, the `ref` and the guide's `content` with its images as base64), built by core's `packArchive`.
+- `PUT /archives`: body is the gzip; header `x-archive-ref` is the guide's `GuideRef` as URI-encoded JSON. `201` with the listing entry. `400` when the body is not gzip or the ref is missing, `413` over `MAX_ARCHIVE_BYTES`. Uploading the same guide again replaces it.
+- `GET /archives` returns `[{"key","ref","bytes","uploadedAt"}]`, newest first. `key` is `<provider>:<guide id>`, `bytes` the compressed size.
+- `GET /archives/info?key=` returns one entry, or `404`.
+- `GET /archives/chunk?key=&start=&end=` returns bytes `[start, end)` of the file (`400` for a bad range, `404` for an unknown key). The app asks for 1 MiB at a time so a slow link shows steady progress.
 
 ## GET /settings, PUT /settings
 Admin only. Hub tunables that take effect immediately, with no restart. `GET` returns the effective values; `PUT` takes a partial JSON object, validates it, applies it, saves it and returns the new effective values. Any invalid field (unknown name, non-integer, out of range) is `400 {"error":...}` and nothing is changed.
