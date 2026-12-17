@@ -7,7 +7,8 @@ const LONG_MS = 5 * 60_000; // a local model can think for minutes; CapacitorHtt
 /** A fetch for the app's WebView: the AI server sends no CORS headers (and may be plain http), so go through native HTTP. */
 const nativeFetch: typeof fetch = async (url, init) => {
   const res = await CapacitorHttp.request({ url: String(url), method: init?.method, headers: init?.headers as Record<string, string>, data: JSON.parse(String(init?.body)), responseType: 'text', connectTimeout: LONG_MS, readTimeout: LONG_MS });
-  return new Response(String(res.data), { status: res.status });
+  // Capacitor parses a JSON reply whatever responseType says.
+  return new Response(typeof res.data === 'string' ? res.data : JSON.stringify(res.data), { status: res.status });
 };
 
 export const aiConfig = (s: Settings): AiConfig => ({ baseUrl: s.ai.baseUrl, apiKey: s.ai.apiKey, model: s.ai.model });
