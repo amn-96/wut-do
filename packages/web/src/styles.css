@@ -374,3 +374,24 @@ textarea.input.prompt { height: 220px; padding: 10px 12px; font: 400 15px/1.4 va
 .ai-reply p { margin: 0; }
 .ai-reply ul, .ai-reply ol { margin: 0; padding-left: 1.4em; }
 .ai-reply li { margin-bottom: var(--space-1); }
+
+/* AI summary: tappable key items, the card list in the reader panel, and the minimized summary button. */
+.ai-items { list-style: none; padding: 0; }
+.ai-items li { display: flex; align-items: center; gap: var(--space-2); }
+.ai-items li > span { min-width: 0; }
+.ai-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: var(--radius-sm); background: var(--md-secondary-container); color: var(--md-on-secondary-container); font: 600 16px var(--font-ui); }
+.ai-chip .material-symbols-rounded { font-size: 18px; }
+.ai-chip:active { background: color-mix(in srgb, var(--md-secondary-container) 80%, var(--md-on-secondary-container)); }
+.summaries { list-style: none; display: grid; gap: var(--space-2); padding: 0; }
+.summary-card { position: relative; border-radius: var(--radius-lg); background: var(--md-surface-container-high); }
+.summary-card .open { display: grid; gap: 4px; width: 100%; padding: var(--space-3) 52px var(--space-3) var(--space-3); text-align: left; }
+.summary-card .open b { font: 600 16px/20px var(--font-ui); }
+.summary-card .open span { font-size: 15px; line-height: 20px; color: var(--md-on-surface-variant); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.summary-card .open small { color: var(--text-dim); }
+.summary-card .icon-btn { position: absolute; top: 2px; right: 2px; }
+.ai-fab { position: fixed; z-index: 20; width: 56px; height: 56px; bottom: calc(var(--float) * 2 + env(safe-area-inset-bottom)); display: grid; place-items: center; border-radius: 16px; background: var(--md-tertiary-container); color: var(--md-on-tertiary-container); box-shadow: var(--shadow); transition: opacity var(--dur-medium) var(--ease-standard); }
+.reader:has(.pager-bar) .ai-fab { bottom: calc(var(--bar-h) + 3 * var(--float) + env(safe-area-inset-bottom)); }
+.ai-fab.right { right: calc(var(--float) + 36px); }
+.ai-fab.left { left: calc(var(--float) + 36px); }
+.ai-fab.hidden { opacity: 0; pointer-events: none; }
+.ai-fab .material-symbols-rounded { font-size: 28px; }

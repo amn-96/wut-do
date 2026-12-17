@@ -56,11 +56,20 @@ export function PagedReader({ pages, local, css, fontSize, mode, setMode, initia
     if (p === page) scrollToInFrame(frame.current, focusMark(marks.current, k));
     else { pending.current = { page: p, hit: k }; setPage(p); }
   };
-  const onQuery = (q: string) => { setQuery(q); setHit(0); };
+  const nearSpot = useRef(false);
+  const onQuery = (q: string, near?: boolean) => { nearSpot.current = !!near; setQuery(q); setHit(0); };
+  /** The first match at or after the reader's page (pages mode) or the section in view (scroll mode); 0 for a search typed by hand. */
+  const firstHit = () => {
+    const near = nearSpot.current;
+    nearSpot.current = false;
+    if (!near) return 0;
+    if (mode === 'contents') return page === null ? 0 : counts.slice(0, page).reduce((a, b) => a + b, 0);
+    return Math.max(0, marks.current.findIndex((m) => Number(m.closest('[id^="gs-page-"]')?.id.slice('gs-page-'.length)) >= current));
+  };
   useEffect(() => {
-    if (mode === 'scroll') { fill.current?.finish().then(() => { setScrollTotal(remark()); if (marks.current.length) showHit(0); }); return; }
+    if (mode === 'scroll') { fill.current?.finish().then(() => { setScrollTotal(remark()); if (marks.current.length) showHit(firstHit()); }); return; }
     if (page !== null) remark();
-    if (total) showHit(0);
+    if (total) showHit(firstHit());
   }, [query]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const sectionEl = (i: number, hash?: string) => {

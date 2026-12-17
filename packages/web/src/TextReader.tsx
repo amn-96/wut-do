@@ -149,8 +149,15 @@ export function TextReader({ doc, fontSize, initial, reflow: initialReflow, onRe
     aim();
   };
   const step = (d: 1 | -1) => { const n = wrap(cur + d, matches.length); setCur(n); if (matches[n]) scrollToItem(matches[n]!.item); };
-  const onQuery = (q: string) => { setQuery(q); setCur(0); };
-  useEffect(() => { if (matches[0]) scrollToItem(matches[0].item); }, [matches]); // eslint-disable-line react-hooks/exhaustive-deps
+  const nearSpot = useRef(false);
+  const onQuery = (q: string, near?: boolean) => { nearSpot.current = !!near; setQuery(q); setCur(0); };
+  useEffect(() => {
+    if (!matches[0]) return;
+    const first = nearSpot.current ? Math.max(0, matches.findIndex((m) => m.item >= (topItem() ?? 0))) : 0;
+    nearSpot.current = false;
+    setCur(first);
+    scrollToItem(matches[first]!.item);
+  }, [matches]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Entries the author gave a line for, as ascending item indexes, with their place in the full contents list.
   const tocAt = useMemo(() => doc.toc.flatMap((e, k) => (e.line === null ? [] : [{ k, item: itemOfLine(e.line) }])), [doc, reflow]); // eslint-disable-line react-hooks/exhaustive-deps

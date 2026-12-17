@@ -1,4 +1,4 @@
-import { type Bookmark, DEFAULT_SUMMARY_PROMPT, type ContentService, type GuideSection, type SavedGuide, type ViewDoc, sectionAt } from '@game-guide-duo/core';
+import { type Bookmark, type ContentService, type SavedGuide, type ViewDoc } from '@game-guide-duo/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AiSummary } from './AiSummary';
 import { wrap } from './FindBar';
@@ -8,12 +8,12 @@ import { PagedReader } from './PagedReader';
 import { type Chrome, ReaderBar } from './ReaderBar';
 import type { PanelProps } from './ReaderPanel';
 import { scrubbing } from './ScrubBar';
-import { aiConfig } from './ai';
 import { setScreenBrightness } from './brightness';
 import { TextReader } from './TextReader';
 import { focusMark, markAll } from './find';
 import { type Jump, type Position, useLocalUrls } from './position';
 import { type Settings, aiConfigured } from './settings';
+import { useSummaries } from './summaries';
 
 /** Bookmark name: the author's nearest contents heading for text, the page title for multi-page guides, else line/percent. */
 function labelFor(doc: ViewDoc, pos: Position): string {
@@ -43,14 +43,20 @@ export function Reader({ doc, saved, title, guideKey, service, settings, setSett
   useEffect(() => { service.markRead(guideKey); service.bookmarks(guideKey).then(setBookmarks); }, [service, guideKey]);
   const addBookmark = async (pos: Position) => { await service.addBookmark(guideKey, { label: labelFor(doc, pos), pos }); setBookmarks(await service.bookmarks(guideKey)); };
   const removeBookmark = async (id: string) => { await service.removeBookmark(guideKey, id); setBookmarks(await service.bookmarks(guideKey)); };
+  const summaries = useSummaries({ service, guideKey, guideTitle: title, doc, settings, here });
   const local = useLocalUrls(doc.assets);
     const panel: PanelProps = {
     kind: doc.kind, settings, set: (patch) => setSettings({ ...settings, ...patch }), bookmarks,
     onAddBookmark: () => addBookmark(here.current), onRemoveBookmark: removeBookmark, onJump: (pos) => setJump({ pos, n: Date.now() }),
+    summaries: doc.kind === 'image' ? undefined : { saved: summaries.saved, onOpen: summaries.show, onRemove: summaries.remove },
   };
-  const [aiSection, setAiSection] = useState<GuideSection>();
-  const ai = aiConfigured(settings) && doc.kind !== 'image' ? () => setAiSection(sectionAt(doc, here.current, settings.aiMaxChars)!) : undefined;
-  const chrome: Chrome = { title, onBack, mode: settings.readerBar, panel, ai };
+  const [findReq, setFindReq] = useState<Chrome['findReq']>();
+  const aiOn = aiConfigured(settings) && doc.kind !== 'image';
+  const chrome: Chrome = {
+    title, onBack, mode: settings.readerBar, panel, findReq,
+    ai: aiOn ? summaries.start : undefined,
+    floating: summaries.current ? { shown: !summaries.open, working: summaries.current.status === 'working', onOpen: summaries.reopen } : undefined,
+  };
   return (
     <div className="reader">
       {doc.kind === 'text' ? (
@@ -62,7 +68,16 @@ export function Reader({ doc, saved, title, guideKey, service, settings, setSett
       ) : (
         <HtmlReader html={doc.html} local={local} css={doc.css} fontSize={settings.fontSize} initial={initial} onPosition={save} chrome={chrome} jump={jump} />
       )}
-      {aiSection && <AiSummary cfg={aiConfig(settings)} prompt={settings.aiSummaryPrompt ?? DEFAULT_SUMMARY_PROMPT} gameTitle={title} guideKey={guideKey} section={aiSection} onClose={() => setAiSection(undefined)} />}
+      {summaries.current && summaries.open && (
+        <AiSummary
+          summary={summaries.current}
+          fromFab={summaries.fromFab}
+          onFind={(item) => { summaries.minimize(); setFindReq({ q: item, n: Date.now() }); }}
+          onRegenerate={summaries.regenerate}
+          onMinimize={summaries.minimize}
+          onDismiss={summaries.dismiss}
+        />
+      )}
     </div>
   );
 }
@@ -75,12 +90,14 @@ function HtmlReader({ html, local, css, fontSize, initial, onPosition, chrome, j
   const [total, setTotal] = useState(0);
   const [cur, setCur] = useState(0);
   const show = (i: number) => { setCur(i); scrollToInFrame(frame.current, focusMark(marks.current, i)); };
-  const onQuery = (q: string) => {
+  const onQuery = (q: string, near?: boolean) => {
     const d = frame.current?.contentDocument;
     if (!d) return;
     marks.current = markAll(d, q);
     setTotal(marks.current.length);
-    if (marks.current.length) show(0); else setCur(0);
+    const reading = fracInFrame(frame.current);
+    const first = near ? Math.max(0, marks.current.findIndex((m) => m.getBoundingClientRect().top / (frame.current?.offsetHeight || 1) >= reading)) : 0;
+    if (marks.current.length) show(first); else setCur(0);
   };
   const onReady = () => {
     if (!restored.current && initial?.frac) scrollToFrac(frame.current, initial.frac);

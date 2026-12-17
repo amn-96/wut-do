@@ -9,14 +9,22 @@ import { type Chapters, ScrubBar, useMaxScroll } from './ScrubBar';
 import { motionOff } from './transition';
 import type { Settings } from './settings';
 
-export interface FindProps { total: number; index: number; onQuery: (q: string) => void; onStep: (delta: 1 | -1) => void }
+/** `near` asks for the first match at or after where the reader is, instead of the first in the guide. */
+export interface FindProps { total: number; index: number; onQuery: (q: string, near?: boolean) => void; onStep: (delta: 1 | -1) => void }
 
 /** Prev and next page (absent at either end) for guides read one page at a time; they flank the bottom bar's contents button. */
 export interface Pager { prev?: () => void; next?: () => void }
 
 /** What every reader shares: the title, how to leave, bar behavior, and what the options panel needs. */
-/** `ai` is absent when no AI endpoint is set up or the guide has no text. */
-export interface Chrome { title: string; onBack: () => void; mode: Settings['readerBar']; panel: PanelProps; ai?: () => void }
+/**
+ * `ai` is absent when no AI endpoint is set up or the guide has no text. `findReq` opens find with that text, near the reader's spot (a new `n`
+ * asks again). `floating` is the minimized summary: its button shows while `shown`.
+ */
+export interface Chrome {
+  title: string; onBack: () => void; mode: Settings['readerBar']; panel: PanelProps; ai?: () => void;
+  findReq?: { q: string; n: number };
+  floating?: { shown: boolean; working: boolean; onOpen: () => void };
+}
 
 /** A tap on the reading area toggles the bar. Frames report their own taps, since those never reach the document. */
 export const TAP_EVENT = 'reader-tap';
@@ -45,6 +53,8 @@ export function ReaderBar({ chrome, find, extras, chapters, pager }: { chrome: C
   const wokeAt = useRef(0);
   const idle = useIdle(chromeHideSec, () => { wokeAt.current = Date.now(); });
   const closeFind = () => { setFinding(false); find?.onQuery(''); };
+  const findReq = chrome.findReq;
+  useEffect(() => { if (findReq && find) { setFinding(true); setVisible(true); } }, [findReq]); // eslint-disable-line react-hooks/exhaustive-deps
   const closePanel = () => setPanelOpen(false);
   const contents = extras?.contents;
   const section = contents?.entries[contents.current]?.label;
@@ -104,7 +114,7 @@ export function ReaderBar({ chrome, find, extras, chapters, pager }: { chrome: C
     <>
     <header className={`reader-bar glass${visible && !idle ? '' : ' hidden'}`} inert={!visible || idle}>
       {!finding && <button className="icon-btn" onClick={onBack} aria-label="Back to home"><Icon name="arrow_back" /></button>}
-      {finding && find ? <FindBar {...find} /> : (
+      {finding && find ? <FindBar key={findReq?.n} {...find} initial={findReq?.q} /> : (
         <div className="title"><h1>{chrome.title}</h1>{section && <small>{section}</small>}</div>
       )}
       {!finding && <span className="percent" ref={percent}>0%</span>}
@@ -126,6 +136,11 @@ export function ReaderBar({ chrome, find, extras, chapters, pager }: { chrome: C
       <Sheet title="Contents" docked onClose={() => setDrawerOpen(false)}>
         {(close) => <ContentsList entries={contents.entries} current={contents.current} onPick={(i) => { contents.onPick(i); close(); }} />}
       </Sheet>
+    )}
+    {chrome.floating && (
+      <button className={`ai-fab ${panel.settings.scrollbarSide}${chrome.floating.shown && visible && !idle ? '' : ' hidden'}`} onClick={chrome.floating.onOpen} aria-label="Open summary" inert={!chrome.floating.shown || !visible || idle}>
+        {chrome.floating.working ? <span className="spinner" /> : <Icon name="summarize" />}
+      </button>
     )}
     <ReaderPanel {...extras} panel={panel} shown={panelOpen && !idle} onClose={closePanel} />
     </>

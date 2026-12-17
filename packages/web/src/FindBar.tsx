@@ -2,14 +2,15 @@ import { useEffect, useState } from 'react';
 import { Icon } from './Icon';
 
 /** Search box with match count and prev/next. Enter = next, Shift+Enter = previous. Debounced so big guides stay responsive. */
-export function FindBar({ total, index, onQuery, onStep }: { total: number; index: number; onQuery: (q: string) => void; onStep: (delta: 1 | -1) => void }) {
-  const [q, setQ] = useState('');
-  useEffect(() => { const t = setTimeout(() => onQuery(q), 200); return () => clearTimeout(t); }, [q]); // eslint-disable-line react-hooks/exhaustive-deps
+export function FindBar({ total, index, onQuery, onStep, initial }: { total: number; index: number; onQuery: (q: string, near?: boolean) => void; onStep: (delta: 1 | -1) => void; initial?: string }) {
+  const [q, setQ] = useState(initial ?? '');
+  // A search handed in (from a summary's key item) starts near the reader's spot; one the reader types starts at the top of the guide.
+  useEffect(() => { const t = setTimeout(() => onQuery(q, !!initial && q === initial), 200); return () => clearTimeout(t); }, [q]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <span className="find">
       <input
         type="search"
-        autoFocus
+        autoFocus={!initial}
         value={q}
         placeholder="Find in guide"
         aria-label="Find in guide"
