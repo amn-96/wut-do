@@ -2,7 +2,7 @@ import { App as AppPlugin } from '@capacitor/app';
 import { type ReactNode, type TouchEvent, useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
-import { motionOff } from './transition';
+import { motionOff, tokenMs } from './transition';
 
 const DISMISS_PX = 80;
 
@@ -51,7 +51,7 @@ export function Sheet({ title, onClose, onX, shrinkTo, growFrom, popup, docked, 
     if (closing.current) return;
     closing.current = true;
     const tokens = getComputedStyle(document.documentElement);
-    const timing = { duration: parseFloat(tokens.getPropertyValue('--dur-medium')), easing: tokens.getPropertyValue('--ease-standard').trim(), fill: 'forwards' } as const;
+    const timing = { duration: tokenMs('--dur-medium'), easing: tokens.getPropertyValue('--ease-standard').trim(), fill: 'forwards' } as const;
     sheet.current!.closest('.scrim')!.animate({ opacity: 0 }, { ...timing, pseudoElement: '::before' });
     const squeeze = morph ? toTarget() : undefined;
     const exit = squeeze ? sheet.current!.animate({ transform: ['none', squeeze], opacity: [1, 0] }, timing) : sheet.current!.animate({ translate: [`0 ${dy}px`, '0 100%'] }, timing);
@@ -62,7 +62,7 @@ export function Sheet({ title, onClose, onX, shrinkTo, growFrom, popup, docked, 
     if (!from) return;
     sheet.current!.style.animation = 'none';
     const tokens = getComputedStyle(document.documentElement);
-    sheet.current!.animate({ transform: [from, 'none'], opacity: [0, 1] }, { duration: parseFloat(tokens.getPropertyValue('--dur-long')), easing: tokens.getPropertyValue('--ease-emph-decel').trim() });
+    sheet.current!.animate({ transform: [from, 'none'], opacity: [0, 1] }, { duration: tokenMs('--dur-long'), easing: tokens.getPropertyValue('--ease-emph-decel').trim() });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const latestClose = useRef(close);
   latestClose.current = close;

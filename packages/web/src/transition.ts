@@ -38,3 +38,9 @@ export async function transition(nav: 'open' | 'close', update: () => void, tile
   running.finished.finally(() => delete root.dataset.nav);
   await running.updateCallbackDone;
 }
+
+/** A duration token in milliseconds. The production CSS minifier rewrites `220ms` as `.22s`, so the unit has to be read. */
+export const tokenMs = (name: string) => {
+  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return value.endsWith('ms') ? parseFloat(value) : parseFloat(value) * 1000;
+};

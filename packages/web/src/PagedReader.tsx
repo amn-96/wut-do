@@ -58,13 +58,19 @@ export function PagedReader({ pages, local, css, fontSize, mode, setMode, initia
   };
   const nearSpot = useRef(false);
   const onQuery = (q: string, near?: boolean) => { nearSpot.current = !!near; setQuery(q); setHit(0); };
-  /** The first match at or after the reader's page (pages mode) or the section in view (scroll mode); 0 for a search typed by hand. */
+  /** The first match at or after the reader's spot; 0 for a search typed by hand. */
   const firstHit = () => {
     const near = nearSpot.current;
     nearSpot.current = false;
     if (!near) return 0;
-    if (mode === 'contents') return page === null ? 0 : counts.slice(0, page).reduce((a, b) => a + b, 0);
-    return Math.max(0, marks.current.findIndex((m) => Number(m.closest('[id^="gs-page-"]')?.id.slice('gs-page-'.length)) >= current));
+    const reading = fracInFrame(frame.current);
+    const height = frame.current?.offsetHeight || 1;
+    const within = marks.current.findIndex((m) => m.getBoundingClientRect().top / height >= reading);
+    if (mode === 'scroll') return Math.max(0, within);
+    if (page === null) return 0;
+    const before = counts.slice(0, page).reduce((a, b) => a + b, 0);
+    const hit = within >= 0 ? before + within : before + counts[page]!;
+    return hit < total ? hit : 0;
   };
   useEffect(() => {
     if (mode === 'scroll') { fill.current?.finish().then(() => { setScrollTotal(remark()); if (marks.current.length) showHit(firstHit()); }); return; }
