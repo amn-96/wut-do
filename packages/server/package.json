@@ -1,6 +1,7 @@
 {
   "name": "@wutdo/server",
   "version": "0.0.1",
+  "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
     "dev": "CHROMIUM_SANDBOX=0 tsx watch src/index.ts",

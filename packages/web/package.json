@@ -1,6 +1,7 @@
 {
   "name": "@wutdo/web",
   "version": "0.0.1",
+  "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
     "icons": "node scripts/subset-icons.mjs",

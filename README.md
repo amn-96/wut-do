@@ -76,3 +76,7 @@ Code layout: `packages/core` holds all the logic (providers, content layer, cach
 
 Guides belong to their authors and sites. WutDo loads one page at a time per site (images a few at a time), caches everything it
 downloads, and only fetches what you ask for. Please keep it that way.
+
+## License
+
+[AGPL-3.0](LICENSE). If you run a modified hub for other people, offer them its source.
