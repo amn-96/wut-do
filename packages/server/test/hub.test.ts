@@ -10,13 +10,15 @@ import { HttpError, assertAllowed, isBlockedAddress, safeGet } from '../src/guar
 const KEY_A = 'A'.repeat(43);
 const KEY_B = 'B'.repeat(43);
 
-function hub(env: Record<string, string> = {}) {
+type FakeBrowser = Parameters<typeof createApp>[1]['browser'];
+
+function hub(env: Record<string, string> = {}, fake?: FakeBrowser) {
   const config = loadConfig({ API_KEYS: `${KEY_A},${KEY_B}`, DATA_DIR: mkdtempSync(join(tmpdir(), 'hub-')), TRUSTED_PROXY: '1', AI_ALLOW_BASE_URLS: 'http://ollama.lan:11434/v1', ...env });
   const calls: string[] = [];
   const lines: string[] = [];
   const browser = { get: async (url: string) => { calls.push(url); return { status: 200, text: '<html>guide</html>', url }; }, getBytes: async () => ({ status: 200, type: 'image/png', bytes: Buffer.from([1, 2]) }) };
   const plain = async () => ({ status: 200, type: 'image/png', body: Buffer.from([3]), url: 'u' });
-  const app = createApp(config, { browser, plain }, (line) => lines.push(line));
+  const app = createApp(config, { browser: fake ?? browser, plain }, (line) => lines.push(line));
   const ask = (path: string, key: string | undefined, init: RequestInit = {}, ip = '9.9.9.9') =>
     app.request(`/api/v1${path}`, { ...init, headers: { 'x-forwarded-for': ip, ...(key ? { authorization: `Bearer ${key}` } : {}), ...init.headers } });
   return { app, ask, calls, lines };
@@ -96,6 +98,16 @@ describe('proxy allowlist and SSRF', () => {
     const response = await ask(`/proxy?url=${encodeURIComponent('https://gamefaqs.gamespot.com/x')}`, KEY_A);
     expect([response.status, await response.text()]).toEqual([200, '<html>guide</html>']);
     expect(calls).toEqual(['https://gamefaqs.gamespot.com/x']);
+  });
+  it('retries once when Chromium died under the request', async () => {
+    let tries = 0;
+    const { ask, lines } = hub({}, {
+      get: async (url: string) => { if (++tries === 1) throw new Error('browserContext.newPage: Target page, context or browser has been closed'); return { status: 200, text: 'ok', url }; },
+      getBytes: async () => { throw new Error('not used'); },
+    });
+    const response = await ask(`/proxy?url=${encodeURIComponent('https://gamefaqs.gamespot.com/x')}`, KEY_A);
+    expect([response.status, await response.text(), tries]).toEqual([200, 'ok', 2]);
+    expect(lines.some((l) => l.includes('"event":"browser.retry"'))).toBe(true);
   });
   it('serves Zelda Dungeon pages and its same-host screenshots through the browser (images are plain http:// in the site HTML, so the client upgrades them)', async () => {
     const { ask, calls } = hub();

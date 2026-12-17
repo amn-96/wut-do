@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import type { ByteHttpClient } from '@wutdo/core';
+import { BROWSER_GONE } from './browser.js';
 import { cacheKey, createCache, type CachedResponse } from './cache.js';
 import type { Config } from './config.js';
 import { HttpError, assertAllowed, safeGet } from './guard.js';
@@ -18,6 +19,17 @@ export function createUpstream(config: Config, fetchers: Fetchers, emit: Emit) {
   const cache = createCache(join(config.dataDir, 'cache'));
   const inFlight = new Map<string, Promise<{ response: CachedResponse; stored: boolean }>>();
 
+  async function viaBrowser<T>(url: URL, work: () => Promise<T>): Promise<T> {
+    try {
+      return await withTimeout(work(), config.browserTimeoutMs);
+    } catch (e) {
+      // The browser layer has already dropped the dead Chromium, so this try launches a new one.
+      if (!BROWSER_GONE.test((e as Error).message)) throw e;
+      emit('browser.retry', { host: url.hostname, message: (e as Error).message });
+      return withTimeout(work(), config.browserTimeoutMs);
+    }
+  }
+
   async function fetchUpstream(url: URL, bytes: boolean): Promise<CachedResponse> {
     const began = Date.now();
     const via = config.browserHosts.includes(url.hostname) ? 'chromium' : 'plain';
@@ -26,10 +38,10 @@ export function createUpstream(config: Config, fetchers: Fetchers, emit: Emit) {
       const upstream = await fetchers.plain(url, config);
       response = { status: upstream.status, type: upstream.type, finalUrl: upstream.url, body: upstream.body };
     } else if (bytes) {
-      const image = await withTimeout(fetchers.browser.getBytes(url.toString()), config.browserTimeoutMs);
+      const image = await viaBrowser(url, () => fetchers.browser.getBytes(url.toString()));
       response = { status: image.status, type: image.type || 'application/octet-stream', body: Buffer.from(image.bytes) };
     } else {
-      const page = await withTimeout(fetchers.browser.get(url.toString()), config.browserTimeoutMs);
+      const page = await viaBrowser(url, () => fetchers.browser.get(url.toString()));
       response = { status: page.status, type: 'text/html; charset=utf-8', finalUrl: page.url, body: Buffer.from(page.text) };
     }
     emit('fetch.upstream', { host: url.hostname, via, status: response.status, ms: Date.now() - began, bytes: response.body.length });

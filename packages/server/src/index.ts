@@ -13,7 +13,8 @@ if (process.argv[2] === 'keygen') {
 const config = loadConfig();
 const browser = createBrowser({ chromiumPath: config.chromiumPath, sandbox: config.chromiumSandbox,
   // Read live, so PUT /settings takes effect without a restart.
-  get idleMs() { return config.browserIdleMs; }, get imageConcurrency() { return config.browserImageConcurrency; } });
+  get idleMs() { return config.browserIdleMs; }, get imageConcurrency() { return config.browserImageConcurrency; },
+  onCrash: () => console.log(JSON.stringify({ t: new Date().toISOString(), event: 'browser.crash' })) });
 const server = serve({ fetch: createApp(config, { browser: browser.fetcher, plain: safeGet }).fetch, port: config.port, hostname: config.host }, (address) =>
   console.log(`wutdo hub on http://${address.address}:${address.port} (${config.apiKeys.length} key(s), sandbox ${config.chromiumSandbox ? 'on' : 'off'})`));
 

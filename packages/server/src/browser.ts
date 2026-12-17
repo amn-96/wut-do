@@ -7,7 +7,10 @@ import { chromium, type BrowserContext, type Page } from 'playwright-core';
  */
 const UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36';
 
-export interface BrowserOptions { chromiumPath?: string; sandbox: boolean; idleMs: number; imageConcurrency: number }
+/** Playwright's errors when Chromium (or the tab) died under a call. */
+export const BROWSER_GONE = /has been closed|Target crashed/;
+
+export interface BrowserOptions { chromiumPath?: string; sandbox: boolean; idleMs: number; imageConcurrency: number; onCrash?: () => void }
 
 /**
  * Chromium starts on the first request and closes after `idleMs` without one (it is the one big memory user). Cookies survive the
@@ -20,7 +23,8 @@ export function createBrowser(options: BrowserOptions) {
   const pages = new Map<string, Promise<Page>>();
 
   function launch(): Promise<BrowserContext> {
-    context ??= (async () => {
+    if (context) return context;
+    const launching: Promise<BrowserContext> = (async () => {
       const browser = await chromium.launch({
         executablePath: options.chromiumPath,
         headless: true,
@@ -28,10 +32,28 @@ export function createBrowser(options: BrowserOptions) {
         chromiumSandbox: options.sandbox,
         args: ['--disable-blink-features=AutomationControlled', '--disable-dev-shm-usage', '--disable-gpu'],
       });
-      browser.on('disconnected', () => { context = undefined; pages.clear(); fetcher.reset(); });
+      // closeIdle and discard have already moved on from this browser; anything else is a crash.
+      browser.on('disconnected', () => { if (forget(launching)) options.onCrash?.(); });
       return browser.newContext({ userAgent: UA, locale: 'en-US', storageState: cookies });
     })();
-    return context;
+    context = launching;
+    return launching;
+  }
+
+  function forget(dead: Promise<BrowserContext>) {
+    if (context !== dead) return false;
+    context = undefined;
+    pages.clear();
+    fetcher.reset();
+    return true;
+  }
+
+  /** A call failed on a dead browser or tab: the next call opens a new one rather than waiting for 'disconnected'. */
+  async function discard(host: string) {
+    const current = context;
+    const alive = (await current?.catch(() => undefined))?.browser()?.isConnected();
+    if (current && !alive) { if (forget(current)) options.onCrash?.(); }
+    else pages.delete(host);
   }
 
   function page(host: string): Promise<Page> {
@@ -63,15 +85,22 @@ export function createBrowser(options: BrowserOptions) {
     await closing.browser()?.close();
   }
 
-  async function active<T>(work: () => Promise<T>): Promise<T> {
+  async function active<T>(host: string, work: () => Promise<T>): Promise<T> {
     clearTimeout(idleTimer);
-    try { return await work(); } finally { idleTimer = setTimeout(() => closeIdle().catch(() => {}), options.idleMs); }
+    try {
+      return await work();
+    } catch (e) {
+      if (BROWSER_GONE.test((e as Error).message)) await discard(host);
+      throw e;
+    } finally {
+      idleTimer = setTimeout(() => closeIdle().catch(() => {}), options.idleMs);
+    }
   }
 
   const driver: BrowserDriver = {
-    open: (host) => active(async () => { await page(host); }),
-    navigate: (host, url, referer) => active(async () => (await (await page(host)).goto(url, { waitUntil: 'domcontentloaded', timeout: 30_000, referer }))?.status() ?? 200),
-    evaluate: (host, script) => active(async () => (await page(host)).evaluate(script)),
+    open: (host) => active(host, async () => { await page(host); }),
+    navigate: (host, url, referer) => active(host, async () => (await (await page(host)).goto(url, { waitUntil: 'domcontentloaded', timeout: 30_000, referer }))?.status() ?? 200),
+    evaluate: (host, script) => active(host, async () => (await page(host)).evaluate(script)),
   };
   const fetcher = new BrowserFetcher(driver, { imageConcurrency: () => options.imageConcurrency });
 
