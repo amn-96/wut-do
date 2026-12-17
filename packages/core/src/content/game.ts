@@ -40,7 +40,11 @@ export interface GameRecord {
   /** The game's ids on each site it was found on. */
   sources: GameSource[];
   /** Cover art: where it came from and/or the saved image. Empty until art is scraped. */
-  art?: { url?: string; image?: SavedAsset; /** Small copy for grid tiles, so scrolling never decodes the full image. */ thumb?: SavedAsset };
+  art?: {
+    url?: string; image?: SavedAsset; /** Small copy for grid tiles, so scrolling never decodes the full image. */ thumb?: SavedAsset;
+    /** 'cover': from the preferred cover source (RomM), which scraping never replaces. Unset: scraped from a guide site. */
+    source?: 'cover';
+  };
   meta: { year?: string };
   guides: SavedGuide[];
   /** Key of the guide read last; resuming opens it at its `position`. */

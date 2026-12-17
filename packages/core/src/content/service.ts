@@ -29,6 +29,8 @@ export interface ContentServiceOptions {
   assetLimits?: Partial<AssetLimits>;
   /** Game records: saved guides, reading state, bookmarks, pins. */
   games?: GameStore;
+  /** Preferred cover art (RomM): an image URL for the game, tried before scraping and replacing scraped art. */
+  coverArt?: (game: GameRecord) => Promise<string | undefined>;
 }
 
 /**
@@ -47,6 +49,7 @@ export class ContentService {
   private games?: Promise<Map<string, GameRecord>>;
   private artJobs = new Map<string, Promise<boolean>>();
   private artTail: Promise<unknown> = Promise.resolve();
+  private coverArt?: (game: GameRecord) => Promise<string | undefined>;
   private downloadTail: Promise<unknown> = Promise.resolve();
   private downloadJobs = new Map<string, { done: Promise<void>; abort: AbortController }>();
   private downloadState: DownloadState = { queued: [], failed: [] };
@@ -58,6 +61,7 @@ export class ContentService {
     this.http = opts.http;
     this.limits = { ...DEFAULT_ASSET_LIMITS, ...opts.assetLimits };
     this.gameStore = opts.games ?? new MemoryGameStore();
+    this.coverArt = opts.coverArt;
   }
 
   sources(): Array<{ id: ProviderId; name: string }> {
@@ -211,9 +215,10 @@ export class ContentService {
   }
 
   /**
-   * Gives a game its cover art, scraped by the provider of one of its guides and saved with the record. Runs once per game per
-   * session, one game at a time (it costs a page request plus an image), and never throws: a game without art shows its name on a
-   * grey tile. Resolves true when art was added. Called when a game is first saved, and lazily for games saved before art existed.
+   * Gives a game its cover art and saves it with the record: the `coverArt` source's (RomM) when it has the game, replacing
+   * scraped art, else scraped by the provider of one of its guides. Runs once per game per session, one game at a time (it
+   * costs a page request plus an image), and never throws: a game without art shows its name on a grey tile. Resolves true when
+   * art was added. Called when a game is first saved, and lazily from home for games where `wantsArt` holds.
    */
   ensureArt(key: string): Promise<boolean> {
     let job = this.artJobs.get(key);
@@ -225,16 +230,29 @@ export class ContentService {
     return job;
   }
 
+  /** Whether `ensureArt` could still improve the game's art this session. */
+  wantsArt(game: GameRecord): boolean {
+    return !this.artJobs.has(game.key) && (!game.art?.image || (!!this.coverArt && game.art.source !== 'cover'));
+  }
+
   private async fetchArt(key: string): Promise<boolean> {
     const game = (await this.records()).get(key);
-    const ref = game?.guides.map((g) => g.ref).find((r) => this.provider(r.provider).fetchArtUrl);
-    if (!game || game.art?.image || !ref || !this.http?.getBytes) return false;
+    if (!game || !this.http?.getBytes) return false;
+    if (this.coverArt && game.art?.source !== 'cover') {
+      const url = await this.coverArt(game).catch(() => undefined);
+      if (url && await this.saveArt(key, url, 'cover')) return true;
+    }
+    const ref = game.guides.map((g) => g.ref).find((r) => this.provider(r.provider).fetchArtUrl);
+    if (game.art?.image || !ref) return false;
     const url = await this.provider(ref.provider).fetchArtUrl!(ref);
-    if (!url) return false;
-    const res = await this.http.getBytes(url);
+    return !!url && this.saveArt(key, url);
+  }
+
+  private async saveArt(key: string, url: string, source?: 'cover'): Promise<boolean> {
+    const res = await this.http!.getBytes!(url);
     const type = res.type.split(';')[0]!.trim().toLowerCase();
     if (res.status >= 400 || !type.startsWith('image/')) return false;
-    await this.update(key, (g) => { g.art = { url, image: { type, bytes: res.bytes } }; });
+    await this.update(key, (g) => { g.art = { url, image: { type, bytes: res.bytes }, ...(source && { source }) }; });
     return true;
   }
 

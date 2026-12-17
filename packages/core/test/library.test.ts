@@ -112,12 +112,12 @@ describe('backup', () => {
 
 describe('game art', () => {
   const png = Uint8Array.of(137, 80, 78, 71);
-  const setup = (artUrl: () => Promise<string | undefined>) => {
+  const setup = (artUrl: () => Promise<string | undefined>, coverArt?: () => Promise<string | undefined>) => {
     const calls = { art: 0, bytes: 0 };
     const withArt: GuideProvider = { ...provider, async fetchArtUrl() { calls.art++; return artUrl(); } };
     const http: HttpClient = { async get() { throw new Error('unused'); }, async getBytes() { calls.bytes++; return { status: 200, type: 'image/png; charset=x', bytes: png }; } };
     const games = new MemoryGameStore();
-    return { svc: new ContentService([withArt], new MemoryGuideStore(), { games, http }), calls };
+    return { svc: new ContentService([withArt], new MemoryGuideStore(), { games, http, coverArt }), calls, games, http };
   };
 
   it('is scraped and saved with the record when a game is first saved, once', async () => {
@@ -146,6 +146,23 @@ describe('game art', () => {
     await svc.removeGame('neoseeker:ct');
     expect(await svc.libraryGames()).toEqual([]);
     expect(await svc.isSaved(ref('1', 'ct', 'x'))).toBe(false);
+  });
+
+  it('prefers the cover source (RomM), replacing scraped art, and falls back to scraping when it has no match', async () => {
+    let cover: string | undefined;
+    const { svc, games, http } = setup(async () => 'https://x/box.png', async () => cover);
+    await svc.getGuide(ref('1', 'ct', 'Chrono Trigger'));
+    await svc.ensureArt('neoseeker:ct');
+    expect((await svc.libraryGames())[0]!.art?.url).toBe('https://x/box.png');
+
+    cover = 'https://romm/cover.png';
+    const again = new ContentService([], new MemoryGuideStore(), { games, http, coverArt: async () => cover }); // next app start
+    const [scraped] = await again.libraryGames();
+    expect(again.wantsArt(scraped!)).toBe(true);
+    expect(await again.ensureArt('neoseeker:ct')).toBe(true);
+    const [game] = await again.libraryGames();
+    expect(game!.art).toMatchObject({ url: 'https://romm/cover.png', source: 'cover' });
+    expect(again.wantsArt(game!)).toBe(false);
   });
 });
 
@@ -236,4 +253,5 @@ describe('download queue', () => {
     expect((await svc.library()).map((g) => g.key)).toEqual(['neoseeker:3']);
     expect(svc.downloads()).toMatchObject({ current: undefined, queued: [], failed: [] });
   });
+
 });
