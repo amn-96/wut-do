@@ -27,13 +27,46 @@ export interface BrowserFetcherOptions {
 const CHALLENGE = /Just a moment|Attention Required|Security check/i;
 const TITLE = /<title[^>]*>([^<]*)/i;
 const AUTO_CLEAR_MS = 15_000, USER_CLEAR_MS = 120_000, PAGE_LOAD_MS = 45_000, HOST_GAP_MS = 800;
+const BACKOFF_BASE_MS = 2_000, BACKOFF_MAX_MS = 60_000, THROTTLE_RETRIES = 2;
 
 const quoted = (url: string) => JSON.stringify(url);
 const pageScript = (url: string) => `fetch(${quoted(url)},{credentials:'include'}).then(r=>r.arrayBuffer().then(b=>({status:r.status,url:r.url,`
-  + `challenged:!!r.headers.get('cf-mitigated'),text:new TextDecoder((/charset=([^;]+)/i.exec(r.headers.get('content-type')||'')||[])[1]||'utf-8').decode(b)}))).catch(()=>({status:0}))`;
+  + `challenged:!!r.headers.get('cf-mitigated'),retryAfter:r.headers.get('retry-after'),text:new TextDecoder((/charset=([^;]+)/i.exec(r.headers.get('content-type')||'')||[])[1]||'utf-8').decode(b)}))).catch(()=>({status:0}))`;
 const bytesScript = (url: string) => `fetch(${quoted(url)},{credentials:'include'}).then(r=>r.blob().then(b=>new Promise(done=>{const f=new FileReader();`
-  + `f.onload=()=>done({status:r.status,type:b.type,base64:f.result.split(',')[1]||''});f.readAsDataURL(b)}))).catch(()=>({status:0}))`;
+  + `f.onload=()=>done({status:r.status,type:b.type,retryAfter:r.headers.get('retry-after'),base64:f.result.split(',')[1]||''});f.readAsDataURL(b)}))).catch(()=>({status:0}))`;
 const TITLE_SCRIPT = `document.readyState==='loading'?null:document.title`;
+
+/** Retry-After is seconds or an HTTP date. */
+const retryAfterMs = (header: string | null): number | undefined => {
+  if (!header) return undefined;
+  const ms = /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header) - Date.now();
+  return Number.isNaN(ms) ? undefined : Math.max(0, ms);
+};
+
+/** Per-host pause after a 429 or a block that will not clear: doubles with each consecutive one, and the site's Retry-After wins. */
+class Backoff {
+  private until = new Map<string, number>();
+  private strikes = new Map<string, number>();
+  private hinted = new Map<string, number>();
+
+  async wait(host: string) {
+    const ms = (this.until.get(host) ?? 0) - Date.now();
+    if (ms > 0) await sleep(ms);
+  }
+  hint(host: string, retryAfter: string | null | undefined) {
+    const ms = retryAfterMs(retryAfter ?? null);
+    if (ms !== undefined) this.hinted.set(host, ms);
+  }
+  hit(host: string): number {
+    const strikes = (this.strikes.get(host) ?? 0) + 1;
+    const ms = Math.min(this.hinted.get(host) ?? BACKOFF_BASE_MS * 2 ** (strikes - 1), BACKOFF_MAX_MS);
+    this.strikes.set(host, strikes);
+    this.hinted.delete(host);
+    this.until.set(host, Date.now() + ms);
+    return ms;
+  }
+  clear(host: string) { this.strikes.delete(host); this.hinted.delete(host); }
+}
 
 /** Runs exclusive work alone and shared work up to `limit` at a time, in arrival order. */
 class Lane {
@@ -68,6 +101,7 @@ export class BrowserFetcher implements HttpClient {
   private warmed = new Set<string>();
   private lastOk = new Map<string, string>();
   private lastEnd = new Map<string, number>();
+  private backoff = new Backoff();
 
   constructor(private driver: BrowserDriver, private options: BrowserFetcherOptions = {}) {}
 
@@ -77,20 +111,43 @@ export class BrowserFetcher implements HttpClient {
   get(url: string): Promise<HttpResponse> {
     const host = new URL(url).hostname;
     return this.lane(host).run(true, async () => {
-      await sleep(Math.max(0, HOST_GAP_MS - (Date.now() - (this.lastEnd.get(host) ?? 0))));
-      try { return await this.fetchPage(host, url); } finally { this.lastEnd.set(host, Date.now()); }
+      for (let retry = 0; ; retry++) {
+        await this.backoff.wait(host);
+        await sleep(Math.max(0, HOST_GAP_MS - (Date.now() - (this.lastEnd.get(host) ?? 0))));
+        let response: HttpResponse;
+        try { response = await this.fetchPage(host, url); } finally { this.lastEnd.set(host, Date.now()); }
+        if (!this.throttled(host, response.status) || response.status !== 429 || retry >= THROTTLE_RETRIES) return response;
+      }
     });
+  }
+
+  /** Records a 429 or 403 against the host's backoff (a success resets it); true if it was one. */
+  private throttled(host: string, status: number): boolean {
+    if (status !== 429 && status !== 403) { this.backoff.clear(host); return false; }
+    const pause = this.backoff.hit(host);
+    this.options.log?.(`throttled ${host} ${status}, pausing ${pause}ms`);
+    return true;
   }
 
   /** An HTML answer to an image request is a challenge, reported as 403. */
   async getBytes(url: string): Promise<BytesResponse> {
     const host = new URL(url).hostname;
     if (!this.warmed.has(host)) await this.lane(host).run(true, () => this.warm(host));
-    const reply = await this.lane(host).run(false, () => this.driver.evaluate<{ status: number; type: string; base64: string }>(host, bytesScript(url)));
+    const reply = await this.lane(host).run(false, async () => {
+      for (let retry = 0; ; retry++) {
+        await this.backoff.wait(host);
+        const attempt = await this.driver.evaluate<{ status: number; type: string; base64: string; retryAfter?: string | null }>(host, bytesScript(url));
+        this.backoff.hint(host, attempt.retryAfter);
+        if (attempt.status === 0) return { ...attempt, blocked: false };
+        const blocked = attempt.type.startsWith('text/html');
+        const status = blocked && attempt.status < 400 ? 403 : attempt.status;
+        if (!this.throttled(host, status) || status !== 429 || retry >= THROTTLE_RETRIES) return { ...attempt, status, blocked };
+      }
+    });
     if (reply.status === 0) throw new Error(`browser fetch failed: ${url}`);
-    if (reply.type.startsWith('text/html')) {
+    if (reply.blocked) {
       this.warmed.delete(host);
-      return { status: reply.status < 400 ? 403 : reply.status, type: reply.type, bytes: new Uint8Array() };
+      return { status: reply.status, type: reply.type, bytes: new Uint8Array() };
     }
     return { status: reply.status, type: reply.type, bytes: Uint8Array.from(atob(reply.base64), (char) => char.charCodeAt(0)) };
   }
@@ -118,7 +175,8 @@ export class BrowserFetcher implements HttpClient {
 
   /** Null if the answer was a challenge or the fetch failed, so the caller navigates instead. */
   private async fetchInPage(host: string, url: string): Promise<HttpResponse | null> {
-    const reply = await this.driver.evaluate<{ status: number; url: string; text: string; challenged: boolean }>(host, pageScript(url));
+    const reply = await this.driver.evaluate<{ status: number; url: string; text: string; challenged: boolean; retryAfter?: string | null }>(host, pageScript(url));
+    this.backoff.hint(host, reply.retryAfter);
     if (reply.status === 0 || reply.challenged || CHALLENGE.test(TITLE.exec(reply.text)?.[1] ?? '')) return null;
     return { status: reply.status, text: reply.text, url: reply.url };
   }
@@ -126,6 +184,7 @@ export class BrowserFetcher implements HttpClient {
   /** Loads the host's homepage once, like a real visit: a cold deep link gets challenged or a degraded page. */
   private async warm(host: string) {
     if (this.warmed.has(host)) return;
+    await this.backoff.wait(host);
     await this.driver.open(host);
     await this.load(host, `https://${host}/`);
     if (await this.challenged(host)) return;

@@ -122,4 +122,51 @@ describe('BrowserFetcher', () => {
     expect([...(await settle(fetcher.getBytes('https://site.test/a.png'))).bytes]).toEqual([7]);
     expect(calls.filter((call) => call === 'navigate https://site.test/')).toHaveLength(2);
   });
+
+  describe('backoff', () => {
+    const tick = async <T>(work: Promise<T>) => {
+      let done = false;
+      void work.then(() => { done = true; }, () => { done = true; });
+      while (!done) await vi.advanceTimersByTimeAsync(100);
+      return work;
+    };
+    const PNG = { status: 200, type: 'image/png', base64: btoa('\x07') };
+
+    it('retries a throttled page after the Retry-After the site sent', async () => {
+      const stamps: number[] = [];
+      const replies = [{ status: 429, url: URL_A, text: '', challenged: false, retryAfter: '5' }, { status: 200, url: URL_A, text: '<title>Guide</title>', challenged: false }];
+      const { driver } = fakeDriver({ pageReply: () => { stamps.push(Date.now()); return replies.shift() ?? replies[0]!; } });
+      const fetcher = new BrowserFetcher(driver, {});
+      await tick(fetcher.get(URL_A));
+      const response = await tick(fetcher.get(URL_A));
+      expect(response.status).toBe(200);
+      expect(stamps).toHaveLength(2);
+      expect(stamps[1]! - stamps[0]!).toBeGreaterThanOrEqual(5000);
+    });
+
+    it('gives up on images after two retries and doubles the pause on each consecutive throttle', async () => {
+      const stamps: number[] = [];
+      const { driver, calls } = fakeDriver({ bytesReply: () => { stamps.push(Date.now()); return { status: 429, type: 'text/html', base64: '' }; } });
+      const log: string[] = [];
+      const response = await tick(new BrowserFetcher(driver, { log: (line) => log.push(line) }).getBytes('https://site.test/a.png'));
+      expect(response.status).toBe(429);
+      expect(calls.filter((call) => call === 'image')).toHaveLength(3);
+      expect(stamps[1]! - stamps[0]!).toBeGreaterThanOrEqual(2000);
+      expect(stamps[2]! - stamps[1]!).toBeGreaterThanOrEqual(4000);
+      expect(log.filter((line) => line.startsWith('throttled'))).toHaveLength(3);
+    });
+
+    it('holds the next request to a host back after a block, and resets once one succeeds', async () => {
+      const stamps: number[] = [];
+      let blocked = true;
+      const { driver } = fakeDriver({ bytesReply: () => { stamps.push(Date.now()); return blocked ? { status: 200, type: 'text/html', base64: '' } : PNG; } });
+      const fetcher = new BrowserFetcher(driver, {});
+      expect((await tick(fetcher.getBytes('https://site.test/a.png'))).status).toBe(403);
+      blocked = false;
+      await tick(fetcher.getBytes('https://site.test/a.png'));
+      expect(stamps[1]! - stamps[0]!).toBeGreaterThanOrEqual(2000);
+      await tick(fetcher.getBytes('https://site.test/b.png'));
+      expect(stamps[2]! - stamps[1]!).toBeLessThan(2000);
+    });
+  });
 });
