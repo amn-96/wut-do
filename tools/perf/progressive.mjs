@@ -191,7 +191,7 @@ if (check) scenarios.splice(0, scenarios.length, 'large');
   out['mode switch scroll -> pages -> scroll'] = { sectionBefore: beforeMode.sec, pagesModeTitle: titleInPages, section9TopAfter: Math.round(await page.evaluate(() => __p.secTop('gs-page-9'))), pendingAfterSwitch: await page.evaluate(() => __p.pending()) };
 }
 
-const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/path/to/chrome', args: ['--enable-features=ViewTransition'] });
+const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--enable-features=ViewTransition'] });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const out = {};
 
