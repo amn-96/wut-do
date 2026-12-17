@@ -110,6 +110,8 @@ export interface FetchGuideOptions {
   onProgress?: (done: number, total: number, phase?: 'pages' | 'images') => void;
   /** Aborting it stops the download before anything is saved. */
   signal?: AbortSignal;
+  /** Multi-page guides await this after each page, before pausing for the next, so the caller can fetch that page's images in between. */
+  onPage?: (page: GuidePage) => Promise<void>;
 }
 
 export interface GuideProvider {

@@ -14,11 +14,12 @@ export function useGuard() {
 export const useDownloads = (service: ContentService) => useSyncExternalStore((cb) => service.subscribeDownloads(cb), () => service.downloads());
 /** Byte count for display. */
 export const fmt = (n: number) => (n > 2 ** 30 ? `${(n / 2 ** 30).toFixed(1)} GB` : n > 2 ** 20 ? `${(n / 2 ** 20).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
-export function progressLabel({ done, total, phase }: NonNullable<DownloadState['current']>) {
+export function progressLabel({ done, total, phase, images }: NonNullable<DownloadState['current']>) {
   if (phase === 'hub-found') return 'Found on Hub';
   if (phase === 'hub-download') return `Downloading ${fmt(done)} / ${fmt(total)}`;
   if (phase === 'hub-unpack') return `Unpacking ${Math.round((done / total) * 100)}%`;
-  return total ? `${phase === 'images' ? 'images' : 'page'} ${done}/${total}` : 'starting…';
+  if (!total) return 'starting…';
+  return phase === 'images' ? `images ${done}/${total}` : `page ${done}/${total}${images ? ` · images ${images.done}/${images.total}` : ''}`;
 }
 export const ProgressMeter = ({ done, total }: NonNullable<DownloadState['current']>) => (
   <div className="meter" role="progressbar" aria-valuenow={done} aria-valuemax={total}><div style={{ width: `${total ? (done / total) * 100 : 0}%` }} /></div>

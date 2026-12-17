@@ -138,8 +138,10 @@ export class GameFaqsProvider implements GuideProvider {
       // The table of contents links across pages with "?page=N#sectionM", which the reader cannot follow.
       body.querySelectorAll('script, style, iframe, form, .ftoc').forEach((n) => n.remove());
       absolutizeUrls(body, BASE);
-      pages.push({ title: `Page ${i + 1}`, url, html: body.innerHTML.trim() });
+      const page = { title: `Page ${i + 1}`, url, html: body.innerHTML.trim() };
+      pages.push(page);
       opts.onProgress?.(i + 1, total);
+      await opts.onPage?.(page);
     }
     return { kind: 'pages', pages };
   }

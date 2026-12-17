@@ -165,8 +165,10 @@ export class NeoseekerProvider implements GuideProvider {
       const doc = entry.url === rootUrl ? rootDoc : await fetchDocRetrying(this.http, this.id, entry.url, this.opts.retryDelaysMs ?? [10_000, 30_000]);
       const body = doc.querySelector('#wiki-content .mw-parser-output');
       if (!body) throw new ProviderError(this.id, 'parse', `no wiki body at ${entry.url}`);
-      pages.push({ ...entry, html: cleanMarkup(body, entry.url) });
+      const page = { ...entry, html: cleanMarkup(body, entry.url) };
+      pages.push(page);
       opts.onProgress?.(i + 1, toc.length);
+      await opts.onPage?.(page);
     }
     return { kind: 'pages', pages };
   }

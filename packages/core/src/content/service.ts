@@ -3,7 +3,7 @@ import { ProviderError } from '../types';
 import { type HubArchiveSource, HubError } from '../hub';
 import { PARSER_STAMPS } from '../providers/stamps';
 import { packArchive, unpackArchive } from './archive';
-import { type AssetLimits, DEFAULT_ASSET_LIMITS, fetchAssets, imageUrls, sizeImages } from './assets';
+import { type AssetLimits, DEFAULT_ASSET_LIMITS, fetchAssets, fetchGuideWithImages, sizeImages } from './assets';
 import { type Backup, mergeGame } from './backup';
 import { type Bookmark, type GameRecord, type GameStore, type LibraryGame, MemoryGameStore, type ReadingPosition, type SavedGuide, type SavedSummary, gameKey, groupLibrary, newGame } from './game';
 import { type GuideStore, MemoryGuideStore } from './store';
@@ -18,14 +18,20 @@ const byteLength = (c: GuideContent) =>
 /** Pages and images come from scraping; the `hub-` phases from a hub archive (`done`/`total` are bytes while downloading, compressed bytes while unpacking). */
 export type DownloadPhase = 'pages' | 'images' | 'hub-found' | 'hub-download' | 'hub-unpack';
 /** `fromHub`: look for the hub's archive even when `hubFirst` is off (the user picked the guide from the hub's list). */
-export type GuideOptions = { refresh?: boolean; fromHub?: boolean; signal?: AbortSignal; onProgress?: (done: number, total: number, phase?: DownloadPhase) => void };
+export type GuideOptions = {
+  refresh?: boolean;
+  fromHub?: boolean;
+  signal?: AbortSignal;
+  /** `images`: the current page's images while they load (multi-page guides). */
+  onProgress?: (done: number, total: number, phase?: DownloadPhase, images?: { done: number; total: number }) => void;
+};
 
 /** The user said no to downloading on-device after the hub could not be reached: ends the download without a failure to show. */
 class HubDeclined extends Error {}
 
 /** The download queue as the UI sees it. A new object each time it changes. */
 export interface DownloadState {
-  current?: { ref: GuideRef; done: number; total: number; phase?: DownloadPhase };
+  current?: { ref: GuideRef; done: number; total: number; phase?: DownloadPhase; images?: { done: number; total: number } };
   queued: GuideRef[];
   /** Downloads that failed since last retried; `enqueue` the ref again to retry. */
   failed: Array<{ ref: GuideRef; error: string; refresh?: boolean; fromHub?: boolean }>;
@@ -179,9 +185,9 @@ export class ContentService {
 
   private async runDownload(ref: GuideRef, key: string, opts: { refresh?: boolean; fromHub?: boolean }, signal: AbortSignal): Promise<void> {
     if (signal.aborted) return;
-    const progress = (done: number, total: number, phase?: DownloadPhase) => {
+    const progress = (done: number, total: number, phase?: DownloadPhase, images?: { done: number; total: number }) => {
       signal.throwIfAborted();
-      this.setDownloads({ current: { ref, done, total, phase } });
+      this.setDownloads({ current: { ref, done, total, phase, images } });
     };
     this.setDownloads({ queued: this.downloadState.queued.filter((r) => guideKey(r) !== key) });
     progress(0, 0);
@@ -222,12 +228,7 @@ export class ContentService {
     let failedImages: string[] = [];
     try {
       if (!content) {
-        content = await this.provider(ref.provider).fetchGuide(ref, { onProgress: opts.onProgress });
-        const urls = imageUrls(content);
-        if (urls.length && http?.getBytes) {
-          ({ assets: content.assets, failed: failedImages } = await fetchAssets({ getBytes: (u) => http.getBytes!(u) }, urls, this.limits, (d, t) => opts.onProgress?.(d, t, 'images')));
-          sizeImages(content);
-        }
+        ({ content, failed: failedImages } = await fetchGuideWithImages(this.provider(ref.provider), ref, http, this.limits, opts.onProgress, opts.signal));
         // Scraped on-device, the hub's cache lacks the guide and a build would scrape the whole site again.
         if (this.hubFirst && hubCopy !== 'on-device') void this.hub?.build(ref).catch(() => {});
       }

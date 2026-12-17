@@ -1,4 +1,4 @@
-import type { GuideContent, HttpClient, SavedAsset } from '../types';
+import type { GuideContent, GuideProvider, GuideRef, HttpClient, SavedAsset } from '../types';
 
 /** Absolute http(s) image URLs a guide shows, in order, de-duplicated. Provider HTML already has absolute URLs. */
 export function imageUrls(c: GuideContent): string[] {
@@ -56,6 +56,54 @@ export async function fetchAssets(
   };
   await Promise.all(Array.from({ length: Math.min(limits.concurrency, urls.length) }, worker));
   return { assets, failed };
+}
+
+export type GuideProgress = (done: number, total: number, phase?: 'pages' | 'images', images?: { done: number; total: number }) => void;
+
+/**
+ * Fetches a guide and saves its images. A multi-page guide gets each page's images right after that page, before the provider pauses
+ * for the next one, so a site sees page, its images, pause, next page. While a page's images load, progress stays on that page with
+ * `images` counting them. Other guides get their images afterwards (phase `images`). Without `getBytes` there are no images.
+ */
+export async function fetchGuideWithImages(
+  provider: GuideProvider,
+  ref: GuideRef,
+  http: HttpClient | undefined,
+  limits: AssetLimits,
+  onProgress?: GuideProgress,
+  signal?: AbortSignal,
+): Promise<{ content: GuideContent; failed: string[] }> {
+  const assets: Record<string, SavedAsset> = {};
+  const failed: string[] = [];
+  const seen = new Set<string>();
+  let used = 0;
+  let page: { done: number; total: number } | undefined;
+  const save = async (urls: string[]) => {
+    const fresh = urls.filter((url) => !seen.has(url));
+    fresh.forEach((url) => seen.add(url));
+    if (!fresh.length || !http?.getBytes) return;
+    const report = (done: number, total: number) => {
+      signal?.throwIfAborted();
+      if (page) onProgress?.(page.done, page.total, 'pages', { done, total });
+      else onProgress?.(done, total, 'images');
+    };
+    const got = await fetchAssets({ getBytes: (url) => http.getBytes!(url) }, fresh, limits, report, used);
+    Object.assign(assets, got.assets);
+    failed.push(...got.failed);
+    used += Object.values(got.assets).reduce((n, a) => n + a.bytes.length, 0);
+  };
+  const content = await provider.fetchGuide(ref, {
+    signal,
+    onProgress: (done, total) => { page = { done, total }; onProgress?.(done, total, 'pages'); },
+    onPage: (p) => save(imageUrls({ kind: 'pages', pages: [p] })),
+  });
+  page = undefined;
+  await save(imageUrls(content));
+  if (Object.keys(assets).length) {
+    content.assets = assets;
+    sizeImages(content);
+  }
+  return { content, failed };
 }
 
 /** Pixel size from an image header (PNG, GIF, JPEG, WebP); undefined for anything else. */

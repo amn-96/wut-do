@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ContentService, MemoryGameStore, type Game, type GuideProvider, type GuideRef, type HttpClient, guideKey, imageUrls, joinPages, localizeImages, nextToFill, toViewDoc } from '../src';
+import { ContentService, MemoryGameStore, type Game, type GuideProvider, type GuideRef, type HttpClient, ZeldaDungeonProvider, guideKey, imageUrls, joinPages, localizeImages, nextToFill, toViewDoc } from '../src';
 
 const game: Game = { provider: 'neoseeker', id: 'g', title: 'Game', url: 'https://x/g/' };
 const ref: GuideRef = { provider: 'neoseeker', id: '1', gameId: 'g', title: 'Walkthrough', format: 'txt', url: 'https://x/g/faqs/1-a.html' };
@@ -216,5 +216,30 @@ describe('progressive scroll-mode pages', () => {
     expect(nextToFill([false, false, true, false, false], 2)).toBe(3);
     expect(nextToFill([true, false, true], 2)).toBe(1);
     expect(nextToFill([true, true], 0)).toBe(-1);
+  });
+});
+
+describe('download order', () => {
+  it('fetches each page\'s images before the next page, and reports them under that page', async () => {
+    const ZD = 'https://www.zeldadungeon.net';
+    const pages: Record<string, string> = {
+      [`${ZD}/zelda-test-walkthrough/`]: `<div class="page-content"><p>Intro</p><ul><li><a href="${ZD}/zelda-test-walkthrough/one/">One</a></li><li><a href="${ZD}/zelda-test-walkthrough/two/">Two</a></li></ul></div>`,
+      [`${ZD}/zelda-test-walkthrough/one/`]: `<div class="page-content"><p>One</p><img src="${ZD}/a.png"></div>`,
+      [`${ZD}/zelda-test-walkthrough/two/`]: `<div class="page-content"><p>Two</p><img src="${ZD}/b.png"><img src="${ZD}/a.png"></div>`,
+    };
+    const requests: string[] = [];
+    const http = {
+      get: async (url: string) => { requests.push(url); return { status: 200, text: pages[url]!, url }; },
+      getBytes: async (url: string) => { requests.push(url); return { status: 200, type: 'image/png', bytes: new Uint8Array([1]) }; },
+    };
+    const svc = new ContentService([new ZeldaDungeonProvider(http, { pageDelayMs: 0 })], undefined, { http });
+    const steps: string[] = [];
+    const zdRef: GuideRef = { provider: 'zeldadungeon', id: 'zelda-test-walkthrough', gameId: 'zelda-test-walkthrough', title: 'Test Quest Walkthrough', format: 'html', url: `${ZD}/zelda-test-walkthrough/` };
+    const content = await svc.getGuide(zdRef, { onProgress: (done, total, phase, images) => steps.push(`${phase} ${done}/${total}${images ? ` img ${images.done}/${images.total}` : ''}`) });
+
+    // The cover-art lookup that follows a first save is not part of the download.
+    expect(requests.slice(0, 5).map((url) => url.slice(ZD.length))).toEqual(['/zelda-test-walkthrough/', '/zelda-test-walkthrough/one/', '/a.png', '/zelda-test-walkthrough/two/', '/b.png']);
+    expect(steps).toEqual(['pages 1/2', 'pages 1/2 img 1/1', 'pages 2/2', 'pages 2/2 img 1/1']);
+    expect(Object.keys(content.assets!)).toHaveLength(2);
   });
 });

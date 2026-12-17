@@ -1,4 +1,4 @@
-import { DEFAULT_ASSET_LIMITS, PARSER_STAMPS, type GuideRef, type ByteHttpClient, createProviders, fetchAssets, imageUrls, packArchive, sizeImages } from '@wutdo/core';
+import { DEFAULT_ASSET_LIMITS, PARSER_STAMPS, type GuideRef, type ByteHttpClient, createProviders, fetchGuideWithImages, imageUrls, packArchive } from '@wutdo/core';
 import type { createArchives } from './archives.js';
 import type { Emit } from './upstream.js';
 
@@ -33,14 +33,11 @@ export function createPrecache(clients: { live: ByteHttpClient; gaps: ByteHttpCl
     job.status = 'running';
     emit('precache.start', { provider: ref.provider, title: ref.title });
     try {
-      const guide = await providers.find((provider) => provider.id === ref.provider)!.fetchGuide(ref, { onProgress: (done, total, phase) => Object.assign(job, { done, total, phase }) });
+      const provider = providers.find((known) => known.id === ref.provider)!;
+      const { content: guide, failed } = await fetchGuideWithImages(provider, ref, http, { ...DEFAULT_ASSET_LIMITS, concurrency: concurrency() }, (done, total, phase) => Object.assign(job, { done, total, phase }));
       job.pages = guide.kind === 'pages' ? guide.pages.length : 1;
-      const urls = imageUrls(guide);
-      Object.assign(job, { phase: 'images', done: 0, total: urls.length });
-      const { assets, failed } = await fetchAssets(http, urls, { ...DEFAULT_ASSET_LIMITS, concurrency: concurrency() }, (done, total) => Object.assign(job, { done, total }));
-      if (urls.length) { guide.assets = assets; sizeImages(guide); }
       await archives.put(ref, Buffer.from(await packArchive(ref, guide)), PARSER_STAMPS[ref.provider]);
-      Object.assign(job, { failed, images: urls.length - failed.length, status: 'done' });
+      Object.assign(job, { failed, images: imageUrls(guide).length - failed.length, status: 'done' });
     } catch (e) {
       Object.assign(job, { status: 'failed', error: (e as Error).message });
     }
