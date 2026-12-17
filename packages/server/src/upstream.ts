@@ -36,8 +36,11 @@ export function createUpstream(config: Config, fetchers: Fetchers, emit: Emit) {
     return response;
   }
 
-  /** `fresh` skips the cached copy (a device re-downloading a guide) and stores the new answer. */
-  async function get(url: URL, bytes: boolean, fresh = false): Promise<{ response: CachedResponse; outcome: CacheOutcome }> {
+  /**
+   * `fresh` skips the cached copy (a device re-downloading a guide) and stores the new answer. `anyAge` keeps a cached copy past its TTL
+   * and fetches only what is not cached at all.
+   */
+  async function get(url: URL, bytes: boolean, fresh = false, anyAge = false): Promise<{ response: CachedResponse; outcome: CacheOutcome }> {
     assertAllowed(url, config.proxyAllowHosts);
     const key = cacheKey(url.toString(), bytes);
     const kind = bytes ? 'image' : 'page';
@@ -46,7 +49,7 @@ export function createUpstream(config: Config, fetchers: Fetchers, emit: Emit) {
     const cached = await cache.read(key);
     let response = cached?.response;
     let outcome: CacheOutcome = 'hit';
-    if (fresh || !cached || Date.now() - cached.storedAt >= ttlMs) {
+    if (fresh || !cached || (!anyAge && Date.now() - cached.storedAt >= ttlMs)) {
       let fetching = inFlight.get(key);
       if (!fetching) {
         fetching = fetchUpstream(url, bytes).then(async (fetched) => {
@@ -68,13 +71,6 @@ export function createUpstream(config: Config, fetchers: Fetchers, emit: Emit) {
     return { response: response!, outcome };
   }
 
-  /** Any cached copy, however old; never contacts the site. */
-  async function cachedOnly(url: URL, bytes: boolean): Promise<CachedResponse> {
-    const cached = await cache.read(cacheKey(url.toString(), bytes));
-    if (!cached) throw new HttpError(504, `not cached: ${url}`);
-    return cached.response;
-  }
-
   const client = (read: (url: URL, bytes: boolean) => Promise<CachedResponse>): ByteHttpClient => ({
     async get(url) {
       const response = await read(new URL(url), false);
@@ -87,5 +83,6 @@ export function createUpstream(config: Config, fetchers: Fetchers, emit: Emit) {
   });
 
   const http = client(async (url, bytes) => (await get(url, bytes)).response);
-  return { get, http, cachedHttp: client(cachedOnly), cache };
+  const gapHttp = client(async (url, bytes) => (await get(url, bytes, false, true)).response);
+  return { get, http, gapHttp, cache };
 }

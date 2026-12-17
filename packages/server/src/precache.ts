@@ -5,8 +5,8 @@ import type { Emit } from './upstream.js';
 export interface PrecacheJob {
   id: number;
   ref: GuideRef;
-  /** A device fetched the guide through the proxy: build the archive from the cache alone, never asking the site. */
-  cachedOnly: boolean;
+  /** A device fetched the guide through the proxy: use cached copies however old, and fetch only what is missing. */
+  fillGaps: boolean;
   status: 'queued' | 'running' | 'done' | 'failed';
   phase?: 'pages' | 'images';
   done: number;
@@ -22,14 +22,14 @@ export interface PrecacheJob {
  * Fetches guides and their images through the hub's cache, one guide at a time, in order, and saves each finished guide as an archive
  * for devices to download. Jobs are kept in memory since start.
  */
-export function createPrecache(clients: { live: ByteHttpClient; cached: ByteHttpClient }, archives: ReturnType<typeof createArchives>, concurrency: () => number, emit: Emit) {
-  const sources = { live: { http: clients.live, providers: createProviders(clients.live) }, cached: { http: clients.cached, providers: createProviders(clients.cached) } };
+export function createPrecache(clients: { live: ByteHttpClient; gaps: ByteHttpClient }, archives: ReturnType<typeof createArchives>, concurrency: () => number, emit: Emit) {
+  const sources = { live: { http: clients.live, providers: createProviders(clients.live) }, gaps: { http: clients.gaps, providers: createProviders(clients.gaps) } };
   const jobs: PrecacheJob[] = [];
   let tail: Promise<void> = Promise.resolve();
 
   async function run(job: PrecacheJob) {
     const { ref } = job;
-    const { http, providers } = job.cachedOnly ? sources.cached : sources.live;
+    const { http, providers } = job.fillGaps ? sources.gaps : sources.live;
     job.status = 'running';
     emit('precache.start', { provider: ref.provider, title: ref.title });
     try {
@@ -47,10 +47,10 @@ export function createPrecache(clients: { live: ByteHttpClient; cached: ByteHttp
     emit('precache.done', { provider: ref.provider, title: ref.title, pages: job.pages, images: job.images, failed: job.failed.length, error: job.error });
   }
 
-  function enqueue(ref: GuideRef, cachedOnly = false) {
+  function enqueue(ref: GuideRef, fillGaps = false) {
     const pending = jobs.find((job) => job.ref.provider === ref.provider && job.ref.id === ref.id && (job.status === 'queued' || job.status === 'running'));
     if (pending) return pending;
-    const job: PrecacheJob = { id: jobs.length + 1, ref, cachedOnly, status: 'queued', done: 0, total: 0, pages: 0, images: 0, failed: [] };
+    const job: PrecacheJob = { id: jobs.length + 1, ref, fillGaps, status: 'queued', done: 0, total: 0, pages: 0, images: 0, failed: [] };
     jobs.push(job);
     tail = tail.then(() => run(job));
     return job;

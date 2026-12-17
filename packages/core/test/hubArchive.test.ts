@@ -108,13 +108,15 @@ describe('downloading through the hub', () => {
     expect(svc.downloads().failed).toMatchObject([{ error: 'timed out' }]);
   });
 
-  it('asks before scraping when the hub is unreachable: yes scrapes, no ends quietly', async () => {
+  it('asks before scraping when the hub is unreachable: yes scrapes without asking the hub to build, no ends quietly', async () => {
     const asked: string[] = [];
     for (const answer of [true, false]) {
       const { provider, calls } = scraper();
-      const svc = new ContentService([provider], undefined, { hub: fakeHub(false).hub, hubFirst: true, confirmHubFallback: async (reason) => { asked.push(reason); return answer; } });
+      const { hub, builds } = fakeHub(false);
+      const svc = new ContentService([provider], undefined, { hub, hubFirst: true, confirmHubFallback: async (reason) => { asked.push(reason); return answer; } });
       await svc.enqueue(ref);
       expect(calls.fetch).toBe(answer ? 1 : 0);
+      expect(builds).toEqual([]);
       expect(svc.downloads().failed).toEqual([]);
     }
     expect(asked).toEqual(['timed out', 'timed out']);

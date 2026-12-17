@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ContentService, PARSER_STAMPS, createProviders, unpackArchive } from '@wutdo/core';
+import { DEFAULT_ASSET_LIMITS, PARSER_STAMPS, createProviders, fetchAssets, imageUrls, unpackArchive } from '@wutdo/core';
 import { createApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 
@@ -96,31 +96,46 @@ describe('archive build', () => {
     return job!;
   };
 
-  it('archives a guide a device fetched through the proxy, from the cache alone', async () => {
-    const { ask, admin, upstream } = hub();
+  /** Fetches through /proxy the way a device in Auto or Server only mode does. */
+  const device = (ask: ReturnType<typeof hub>['ask']) => {
     const proxied = (url: string, bytes = '') => ask(`/proxy?${bytes}url=${encodeURIComponent(url)}`, ADMIN);
-    const http = {
+    return {
       get: async (url: string) => { const res = await proxied(url); return { status: res.status, text: await res.text(), url }; },
       getBytes: async (url: string) => { const res = await proxied(url, 'bytes=1&'); return { status: res.status, type: res.headers.get('content-type') ?? '', bytes: new Uint8Array(await res.arrayBuffer()) }; },
     };
-    await new ContentService(createProviders(http), undefined, { http }).getGuide(ref);
+  };
+  const archived = async (ask: ReturnType<typeof hub>['ask']) => {
+    const info = await (await ask('/archives/info?key=zeldadungeon:zelda-test-walkthrough', ADMIN)).json();
+    const gz = new Uint8Array(await (await ask(`/archives/chunk?key=${info.key}&start=0&end=${info.bytes}`, ADMIN)).arrayBuffer());
+    return { info, content: (await unpackArchive(gz)).content };
+  };
+
+  it('archives a guide a device fetched through the proxy without asking the site again, even past the cache TTL', async () => {
+    const { ask, admin, upstream } = hub({ CACHE_PAGE_TTL_HOURS: '0', CACHE_IMAGE_TTL_HOURS: '0' });
+    const http = device(ask);
+    const guide = await createProviders(http).find((provider) => provider.id === 'zeldadungeon')!.fetchGuide(ref);
+    await fetchAssets(http, imageUrls(guide), DEFAULT_ASSET_LIMITS);
     const fetched = upstream.length;
 
     expect((await build(ask)).status).toBe(202);
     expect(await settle(admin)).toMatchObject({ status: 'done' });
-    expect(upstream).toHaveLength(fetched);
-    const info = await (await ask(`/archives/info?key=zeldadungeon:zelda-test-walkthrough`, ADMIN)).json();
+    expect(upstream.slice(fetched)).toEqual([`${ZD}/gone.png`]);
+    const { info, content } = await archived(ask);
     expect(info.parser).toBe(PARSER_STAMPS.zeldadungeon);
-    const gz = new Uint8Array(await (await ask(`/archives/chunk?key=${info.key}&start=0&end=${info.bytes}`, ADMIN)).arrayBuffer());
-    expect(Object.keys((await unpackArchive(gz)).content.assets ?? {})).toHaveLength(2);
+    expect(Object.keys(content.assets ?? {})).toHaveLength(2);
   });
 
-  it('never asks the site for a guide that is not cached, and writes no archive', async () => {
+  it('fetches only what the cache is missing', async () => {
     const { ask, admin, upstream } = hub();
+    const http = device(ask);
+    await http.get(`${ZD}/zelda-test-walkthrough/`);
+    await http.get(`${ZD}/zelda-test-walkthrough/one/`);
+    const fetched = upstream.length;
+
     await build(ask);
-    expect(await settle(admin)).toMatchObject({ status: 'failed', error: expect.stringContaining('not cached') });
-    expect(upstream).toEqual([]);
-    expect((await ask(`/archives/info?key=zeldadungeon:zelda-test-walkthrough`, ADMIN)).status).toBe(404);
+    expect(await settle(admin)).toMatchObject({ status: 'done' });
+    expect(upstream.slice(fetched).sort()).toEqual([`${ZD}/a.png`, `${ZD}/b.png`, `${ZD}/gone.png`, `${ZD}/zelda-test-walkthrough/two/`]);
+    expect((await archived(ask)).content).toMatchObject({ kind: 'pages', pages: { length: 3 } });
   });
 });
 

@@ -87,7 +87,7 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
   const providers = createProviders(upstream.http);
   // listTtlMs 0: every search and listing goes through the disk cache, so purging it takes effect at once.
   const content = new ContentService(providers, undefined, { listTtlMs: 0 });
-  const precache = createPrecache({ live: upstream.http, cached: upstream.cachedHttp }, archives, () => config.browserImageConcurrency, emit);
+  const precache = createPrecache({ live: upstream.http, gaps: upstream.gapHttp }, archives, () => config.browserImageConcurrency, emit);
   const archiveKey = (c: Context) => c.req.query('key') ?? '';
 
   /**
@@ -120,7 +120,7 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
     emit('archive.put', { key: info.key, bytes: info.bytes });
     return c.json(info, 201);
   });
-  /** POST /archives/build {ref}  A device just fetched this guide through /proxy: archive it from the cache, without asking the site again. */
+  /** POST /archives/build {ref}  A device just fetched this guide through /proxy: archive it from the cache, fetching only what is missing. */
   api.post('/archives/build', async (c) => {
     const { ref } = await jsonBody<{ ref?: GuideRef }>(c);
     if (!ref || !providers.some((known) => known.id === ref.provider)) return c.json({ error: 'ref with a known provider required' }, 400);

@@ -217,7 +217,8 @@ export class ContentService {
     const http = this.http;
     // Downloads run one at a time (the queue), so the flag only covers this guide's requests plus any search made meanwhile.
     if (http && opts.refresh) http.fresh = true;
-    let content = opts.refresh ? undefined : await this.fromHub(ref, key, opts);
+    const hubCopy = opts.refresh ? undefined : await this.fromHub(ref, key, opts);
+    let content = hubCopy === 'on-device' ? undefined : hubCopy;
     let failedImages: string[] = [];
     try {
       if (!content) {
@@ -227,7 +228,8 @@ export class ContentService {
           ({ assets: content.assets, failed: failedImages } = await fetchAssets({ getBytes: (u) => http.getBytes!(u) }, urls, this.limits, (d, t) => opts.onProgress?.(d, t, 'images')));
           sizeImages(content);
         }
-        if (this.hubFirst) void this.hub?.build(ref).catch(() => {});
+        // Scraped on-device, the hub's cache lacks the guide and a build would scrape the whole site again.
+        if (this.hubFirst && hubCopy !== 'on-device') void this.hub?.build(ref).catch(() => {});
       }
     } finally {
       if (http) http.fresh = false;
@@ -242,15 +244,18 @@ export class ContentService {
     return content;
   }
 
-  /** The guide from the hub's archive: undefined when the hub is not asked or has no current archive (scrape instead). An unreachable hub asks `confirmHubFallback`. */
-  private async fromHub(ref: GuideRef, key: string, opts: GuideOptions): Promise<GuideContent | undefined> {
+  /**
+   * The guide from the hub's archive: undefined when the hub is not asked or has no current archive (scrape instead). An unreachable
+   * hub asks `confirmHubFallback`; 'on-device' when the user agreed to scrape without it.
+   */
+  private async fromHub(ref: GuideRef, key: string, opts: GuideOptions): Promise<GuideContent | 'on-device' | undefined> {
     if (!this.hub || !(this.hubFirst || opts.fromHub)) return undefined;
     let info;
     try {
       info = await this.hub.info(key);
     } catch (e) {
       if (!(e instanceof HubError) || !this.confirmHubFallback) throw e;
-      if (await this.confirmHubFallback(e.message)) return undefined;
+      if (await this.confirmHubFallback(e.message)) return 'on-device';
       throw new HubDeclined();
     }
     if (!info || info.parser !== PARSER_STAMPS[ref.provider]) return undefined;

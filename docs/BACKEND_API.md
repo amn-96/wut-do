@@ -72,7 +72,7 @@ Any key (device or admin). Other devices download an archived guide in one go in
 - `GET /archives` returns `[{"key","ref","bytes","uploadedAt","parser"}]`, newest first. `key` is `<provider>:<guide id>`, `bytes` the compressed size.
 - `GET /archives/info?key=` returns one entry, or `404`.
 - `GET /archives/chunk?key=&start=&end=` returns bytes `[start, end)` of the file (`400` for a bad range, `404` for an unknown key). The app asks for 1 MiB at a time so a slow link shows steady progress.
-- `POST /archives/build {"ref"}`: `202` with the queued job (it shows in `GET /hub/precache`). The job parses the guide from the hub's cache only and never contacts the site: a page that is not cached fails the job and nothing is written; an uncached image is left out like any failed image. The app sends this after it fetched a guide through the hub in Auto or Server only mode.
+- `POST /archives/build {"ref"}`: `202` with the queued job (it shows in `GET /hub/precache`). The job parses the guide from the hub's cache, taking cached copies however old and fetching only what is not cached (evicted entries, images that failed before), so a guide the device just fetched through `/proxy` costs the site nothing. The app sends this after it fetched a guide through the hub in Auto or Server only mode, and not after the user chose to download on-device, since the hub would then have to scrape the whole guide again.
 
 ## GET /settings, PUT /settings
 Admin only. Hub tunables that take effect immediately, with no restart. `GET` returns the effective values; `PUT` takes a partial JSON object, validates it, applies it, saves it and returns the new effective values. Any invalid field (unknown name, non-integer, out of range) is `400 {"error":...}` and nothing is changed.
