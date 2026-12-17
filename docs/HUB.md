@@ -5,16 +5,19 @@ images for all your devices, and gets past Cloudflare when a device can't. API r
 
 ## Run it
 
-`packages/server` ships as a Docker image (`Dockerfile` and `compose.yaml` at the repo root): Debian slim, Node 24, system Chromium,
-non-root, read-only root filesystem.
+You need Docker with the compose plugin. The image builds from this repository (Debian slim, Node 24, system Chromium, non-root, read-only root filesystem), so clone it and start:
 
 ```sh
-docker compose build                            # from the repo root
-mkdir -p data secrets && (umask 177; docker run --rm guide-shelf-hub keygen > secrets/api_keys.txt)
-sudo chown 1000:1000 secrets/api_keys.txt       # owned by the container user (PUID, default 1000); skip if you are uid 1000
-cp .env.example .env                            # TRUSTED_PROXY=1 behind a reverse proxy, CORS_ORIGINS, host port, PUID/PGID
-docker compose up -d                            # listens on 127.0.0.1:8787 only
+git clone <this repo> wutdo && cd wutdo
+cp .env.example .env                  # optional settings; the defaults work
+mkdir -p data secrets                 # cache and keys; must be writable by PUID:PGID (default 1000)
+docker compose up -d --build          # listens on 127.0.0.1:8787 only
+docker compose logs hub               # the first start prints your admin key
 ```
+
+The admin key is stored in `secrets/api_keys.txt`. Add more keys there (one per line) or generate one with `docker compose run --rm hub keygen`.
+Behind a reverse proxy set `TRUSTED_PROXY=1` in `.env`; to reach the hub from other machines without one, set `HUB_BIND=0.0.0.0`.
+To update: `git pull && docker compose up -d --build`.
 
 Every endpoint needs `Authorization: Bearer <key>`. Fetches are limited to the guide and image hosts, and rate limits and failed-auth
 throttling are built in.
@@ -24,8 +27,8 @@ Raw upstream pages and images are cached in `./data` (mounted at `/data`; `DATA_
 
 ## Connect the app
 
-In the app, open Settings > Connections and set the hub URL and API key, or pair (below). Settings > Fetch mode picks between device
-first with hub fallback (default) and hub only.
+In the app, open Settings > Connections and set the hub URL and API key, or pair (below). Settings > Fetch mode picks Auto (the hub while it
+answers, otherwise offers the device), On device, or Server only.
 
 To add a device without copying the admin key, create a pairing code (valid 10 minutes, single use) and enter it under Pairing code:
 

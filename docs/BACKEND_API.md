@@ -6,8 +6,8 @@ healthcheck and uptime monitors; it reveals no version, config or dependency sta
 
 ## Auth
 - Keys are 32 random bytes as base64url (43 chars; shorter keys stop the server from starting). Generate one:
-  `docker run --rm guide-shelf-hub keygen` (or `openssl rand -base64 32 | tr '+/' '-_' | tr -d '='`).
-- `API_KEYS` (comma-separated) and/or `API_KEYS_FILE` (one key per line, `#` comments; use a Docker secret). Several keys may be valid
+  `docker compose run --rm hub keygen` (or `openssl rand -base64 32 | tr '+/' '-_' | tr -d '='`).
+- `API_KEYS` (comma-separated) and/or `API_KEYS_FILE` (one key per line, `#` comments; created with one key on first start if the file is missing). Several keys may be valid
   at once: add the new key, move clients over, then delete the old one and restart (revocation = removing the line).
 - Two roles. **Admin** keys come from `API_KEYS`/`API_KEYS_FILE` and may call everything. **Device** keys are issued by pairing (below) and may call only
   `/proxy`, `/health`, `/media/resolve` and `/ai/chat`; admin endpoints (`/pair/code`, `/devices`, `/cache`, `/settings`, `/hub/*`) answer `403 {"error":"admin key required"}`.
