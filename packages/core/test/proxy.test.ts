@@ -16,6 +16,11 @@ describe('ProxyHttpClient', () => {
     expect(seen[2]).toEqual({});
   });
 
+  it('says the hub cannot be reached instead of the browser\'s fetch error', async () => {
+    vi.stubGlobal('fetch', async () => { throw new TypeError('Failed to fetch'); });
+    await expect(new ProxyHttpClient('https://hub.test').get('https://a.test/')).rejects.toThrow("Can't reach the hub (no connection).");
+  });
+
   it('asks the hub for fresh copies only while re-downloading, and stops even when the re-download fails', async () => {
     const urls: string[] = [];
     vi.stubGlobal('fetch', async (url: string) => { urls.push(url); return new Response('x'); });

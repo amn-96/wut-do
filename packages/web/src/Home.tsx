@@ -82,7 +82,7 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
     if (!service.hasHub) return;
     service.hubGuides().then((refs) => { setHubErr(''); setHubGuides(refs); }, (e) => { setHubGuides([]); setHubErr(hubMessage(e)); });
   }, [service]);
-  useEffect(() => { if (active) loadHub(); }, [active, loadHub, downloading?.ref.id]);
+  useEffect(() => { if (active && all) loadHub(); }, [active, loadHub, all]);
   useEffect(() => {
     let stale = false;
     (async () => {

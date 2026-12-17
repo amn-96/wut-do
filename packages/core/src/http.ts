@@ -19,15 +19,16 @@ export class ProxyHttpClient implements HttpClient {
   fresh = false;
   constructor(private proxyBase: string, private apiKey = '') {}
   private get auth(): Record<string, string> { return this.apiKey ? { authorization: `Bearer ${this.apiKey}` } : {}; }
+  private call(query: string, headers: Record<string, string>): Promise<Response> {
+    return fetch(`${this.proxyBase}/api/v1/proxy?${this.fresh ? 'fresh=1&' : ''}${query}`, { headers }).catch(() => { throw new Error("Can't reach the hub (no connection)."); });
+  }
   async get(url: string, opts?: { headers?: Record<string, string> }): Promise<HttpResponse> {
-    const res = await fetch(`${this.proxyBase}/api/v1/proxy?${this.fresh ? 'fresh=1&' : ''}url=${encodeURIComponent(url)}`, {
-      headers: { ...opts?.headers, ...this.auth },
-    });
+    const res = await this.call(`url=${encodeURIComponent(url)}`, { ...opts?.headers, ...this.auth });
     return { status: res.status, text: await res.text(), url: res.headers.get('x-final-url') ?? url };
   }
   /** `bytes=1` makes the server return the raw body even for browser-fetched (Cloudflare) hosts. */
   async getBytes(url: string): Promise<BytesResponse> {
-    const res = await fetch(`${this.proxyBase}/api/v1/proxy?bytes=1&${this.fresh ? 'fresh=1&' : ''}url=${encodeURIComponent(url)}`, { headers: this.auth });
+    const res = await this.call(`bytes=1&url=${encodeURIComponent(url)}`, this.auth);
     return { status: res.status, type: res.headers.get('content-type') ?? '', bytes: new Uint8Array(await res.arrayBuffer()) };
   }
 }
