@@ -397,3 +397,5 @@ textarea.input.prompt { height: 220px; padding: 10px 12px; font: 400 15px/1.4 va
 .ai-fab .material-symbols-rounded { font-size: 28px; }
 .ai-reply .ai-items { padding: 0; }
 .ai-items li > b { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px; }
+:root[data-motion="reduce"] .ai-fab, :root[data-perf="low"] .ai-fab { transition: none; }
+@media (prefers-reduced-motion: reduce) { .ai-fab { transition: none; } }
