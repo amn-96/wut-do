@@ -89,9 +89,9 @@ function DeleteGame({ game, onCancel, onDelete }: { game: LibraryGame; onCancel:
   const [keep, setKeep] = useState(true);
   return (
     <Sheet popup title={`Delete ${game.title}?`} onClose={onCancel}>
-      <p className="note">Removes its {game.guides.length} saved guide(s) from this device. Kept progress comes back if you download a guide again.</p>
+      <p className="note">Removes {game.guides.length} saved guide(s).</p>
       <div className="menu-actions">
-        <label className="check"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />Keep progress (bookmarks, summaries etc.)</label>
+        <label className="check"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />Keep progress?</label>
         <button className="tonal" onClick={onCancel}>Cancel</button>
         <button className="filled danger" onClick={() => onDelete(keep)}>Delete</button>
       </div>
