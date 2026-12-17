@@ -54,7 +54,7 @@ the reader bar; text guides scale from the size at which 80 columns fit, HTML gu
 
 ## Data model
 One `GameRecord` per game (core/src/content/game.ts), keyed `<provider>:<gameId>`; small (no guide bodies), loaded whole, saved whole behind `GameStore`.
-- Identity: `title`, `platform`, `sources` (provider + game id per site). Slots for later phases: `art` (`url` and/or saved `image`), `meta` (`year`), `achievements`. Art is filled by scraping; the others are empty.
+- Identity: `title`, `platform`, `sources` (provider + game id per site). Slots for later phases: `art` (`url` and/or saved `image`, `thumb`, `source`), `meta` (`year`), `achievements`. Art comes from RomM when configured (`source: 'cover'`, never replaced by scraping), else is scraped; the others are empty.
 - `guides: SavedGuide[]`: `key` (`<provider>:<guide id>`), `ref`, `savedAt`, `bytes`, reading state (`lastReadAt`, `position`, `reflow`, `bookmarks`). Guide bodies (text/pages/images with saved assets)
   stay in `GuideStore` keyed by guide key, so the list never loads 400 KB bodies.
 - `lastGuide` (resume target), `pinned`, `finished`. A record outlives its last guide (pin/finished/art are kept); the Library only lists games with saved guides.
@@ -160,6 +160,17 @@ or a cold start still navigates. Ad frames refreshing themselves also cancel loa
 `docs/findings/2026-12-cloudflare.md`. "Server only" remains a fallback, not a requirement.
 
 YouTube offline download uses yt-dlp on the hub, or on device via `youtubedl-android` (~30-60 MB APK) if standalone matters. Streaming can use the embedded player with no yt-dlp.
+
+## RomM (`core/src/providers/romm`)
+Not a guide site: `RommClient` browses a user's RomM server (platforms, regular + smart collections, paged roms) and matches a home game by name for
+cover art. The app calls RomM directly with native HTTP (`web/src/romm.ts`, CapacitorHttp; RomM sends no CORS headers, so a plain browser build cannot
+call its API) and never through the hub, so the RomM token stays on the device. Covers under `/assets/romm/resources` are public.
+- Auth: a pasted API key, or RomM 5.5 device pairing (`/api/auth/device/init`, user approves the code in RomM's web UI, the app polls
+  `/api/auth/device/token`) for a read-only token (`roms.read`, `platforms.read`, `collections.read`). Stored in settings (localStorage), not in backups.
+- Art: `ContentService` takes a `coverArt` source (find + its own HTTP client). `ensureArt` tries it before scraping and it replaces scraped art; home
+  runs it once per game per session, one at a time, with a spinner on the tile. Match: RomM search for the title, then the shortest RomM name containing the
+  whole normalized title (RomM's search is unranked and also hits alternative names), else its first hit.
+- Browser (`web/src/RommBrowser.tsx`): Platforms / Collections, then games; picking one asks which source to search, then opens Add Game with that search run.
 
 ## Hub (`packages/server`, Docker app `guide-shelf-hub`)
 Debian trixie-slim + Node 24 + apt Chromium (~370 MB compressed, 1.38 GB unpacked). Deploy: README "Hub"; API, auth and env: BACKEND_API.md.

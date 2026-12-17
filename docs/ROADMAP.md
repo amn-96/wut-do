@@ -30,6 +30,8 @@ Update this file when an item is done or the order changes.
   (native plugin, window attribute only). OLED protection: reader chrome idle-hides, home header/FAB and a pinned panel drift, idle dim with
   a setting. Server URL field no longer capitalizes or autocorrects and lowercases the scheme.
 
+- Connections (Settings > server icon) is its own page: guide hub card and RomM card (URL, API key, Pair device, Test).
+
 ## Device testing (2026-12-14, Retroid Pocket Duo, web UI in Chrome over LAN)
 Target is landscape retro handhelds (AYN Thor, Retroid Pocket Duo): the guide on one screen at 4:3 or 16:9, not portrait phones.
 - 80-column text guides fit as authored on 16:9 and 4:3; scrolling is smooth.
@@ -92,7 +94,8 @@ Hand-rolled CSS stays for now.
    Cloudflare fetching stay WebViews in any framework.
 7. **Gamepad**: D-pad focus navigation app-wide, button glyphs, X/Y hotkeys, reader D-pad/L/R scroll. After the decision, since focus
    handling depends on the framework.
-8. **Integrations**: RomM (browse library to search, artwork), RetroAchievements per game; credentials in Keystore.
+8. **Integrations**: RomM MVP built 2026-12-16 (ARCHITECTURE.md "RomM"; device-tested through a LAN proxy: browse, art, search hand-off; pairing approval not yet tested end to end).
+   Next: RomM in unified search (no source picker), RetroAchievements per game, credentials in Keystore.
 9. **Polish**: dynamic color, motion, keep-screen-on, delete undo. YouTube walkthroughs.
 
 Deferred: right-stick scrolling of the bottom screen while a game runs on the top screen.
