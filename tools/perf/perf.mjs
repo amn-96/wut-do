@@ -3,7 +3,7 @@
 //   node tools/perf/perf.mjs <label> [--cpu 1,4,6] [--cold 3] [--only panel,scroll-rewrap] [--profile] [--trace]
 // --profile adds the top JS self-time functions (V8 sampling profile) of each scenario to the JSON; --trace adds the main thread's
 // biggest browser events (layout, style, paint, ...). --only measures just those scenarios (the others still run, unmeasured, so state stays consistent).
-// Needs adb on PATH, the device connected (ADB_SERIAL, default the Duo), the debug APK installed and saved guides on the device:
+// Needs adb on PATH, the device connected (ADB_SERIAL picks one if several are connected), the debug APK installed and saved guides on the device:
 // "Chrono Trigger" with a long text guide. Writes tools/perf/results/<label>.json and prints a table. See docs/findings/2026-12-perf.md.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -11,13 +11,13 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
 
-const SERIAL = process.env.ADB_SERIAL ?? '192.168.1.30:5555';
+const SERIAL = process.env.ADB_SERIAL;
 const PKG = 'io.github.amn_96.wutdo';
 const DISPLAY = 2;
 const PORT = 9223;
 const GAME = 'Chrono Trigger';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const adb = (...args) => execFileSync('adb', ['-s', SERIAL, ...args], { encoding: 'utf8', maxBuffer: 1 << 26 });
+const adb = (...args) => execFileSync('adb', [...(SERIAL ? ['-s', SERIAL] : []), ...args], { encoding: 'utf8', maxBuffer: 1 << 26 });
 const sh = (cmd) => adb('shell', cmd);
 
 const argv = process.argv.slice(2);
@@ -271,7 +271,7 @@ async function coldStart() {
 }
 
 const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
-const report = { label, device: SERIAL, date: new Date().toISOString(), cold: [], throttle: {} };
+const report = { label, device: SERIAL ?? 'default', date: new Date().toISOString(), cold: [], throttle: {} };
 
 console.error('cold start');
 for (let i = 0; i < coldRuns; i++) { report.cold.push(await coldStart()); console.error(' ', report.cold.at(-1)); }

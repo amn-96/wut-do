@@ -187,7 +187,7 @@ Debian trixie-slim + Node 24 + apt Chromium (~370 MB compressed, 1.38 GB unpacke
 and per IP plus a failed-auth throttle; `/proxy` only fetches https allowlisted hosts, plain fetches connect only to public addresses (SSRF, DNS rebinding) and re-check the allowlist on each of at most 3
 redirects; `/ai/chat` only to exact `AI_ALLOW_BASE_URLS`; logs never contain headers or bodies; unauthenticated requests 401, loopback and off-list URLs 403.
 
-**Deployment decision (2026-12-14): the hub runs on the home server, published through Pangolin** (VPS edge, WireGuard tunnel via Newt). Inbound requests arrive through the VPS; outbound fetches
+**Deployment decision (2026-12-14): the hub runs on a home server, published through Pangolin** (VPS edge, WireGuard tunnel via Newt). Inbound requests arrive through the VPS; outbound fetches
 leave from the home connection, which is what Cloudflare scores (a VPS-hosted hub cannot pass Neoseeker). Pangolin resource auth is off (the app cannot pass an SSO page), so the hub key is the only gate.
 Memory cap 1536 MB (`HUB_MEM`; the 768 MB default leaves too little headroom for a cold Neoseeker challenge; `memswap_limit` follows it). Pangolin health checks must use `GET /healthz` over http: the hub
 returns 404 on `/`, which marks the target unhealthy (503).

@@ -5,10 +5,10 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import WebSocket from 'ws';
 
-const SERIAL = process.env.ADB_SERIAL ?? '192.168.1.30:5555';
+const SERIAL = process.env.ADB_SERIAL;
 const PKG = process.env.PKG ?? 'io.github.amn_96.wutdo.scrape';
 const PORT = process.env.PORT ?? '9477';
-const adb = (...args) => { try { return execFileSync('adb', ['-s', SERIAL, ...args], { encoding: 'utf8', maxBuffer: 1 << 26 }); } catch { return ''; } };
+const adb = (...args) => { try { return execFileSync('adb', [...(SERIAL ? ['-s', SERIAL] : []), ...args], { encoding: 'utf8', maxBuffer: 1 << 26 }); } catch { return ''; } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const urls = readFileSync(process.argv[2], 'utf8').split('\n').filter(Boolean);
 const count = Number(process.argv[3] ?? urls.length);

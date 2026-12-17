@@ -52,7 +52,7 @@ export const DEFAULT_FONT = 17;
 
 const DEFAULTS: Settings = {
   // In a browser: the host the UI was served from, so it works from other LAN devices. In the app the page origin is the app itself.
-  serverUrl: Capacitor.isNativePlatform() ? 'http://192.168.1.20:8787' : `http://${location.hostname}:8787`,
+  serverUrl: Capacitor.isNativePlatform() ? '' : `http://${location.hostname}:8787`,
   serverApiKey: '',
   fetchMode: 'device',
   hideDeviceWarning: false,

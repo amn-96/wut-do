@@ -42,7 +42,7 @@ jobs:
           REMOTE_HOST: ${{ secrets.MAIN_HOST }}
           REMOTE_USER: ${{ secrets.DEPLOY_USER }}
           TARGET: ${{ secrets.MAIN_SERVE_PATH }}/guide-shelf-hub-app
-          EXCLUDE: "/node_modules/,/.git/,/.forgejo/,/.DS_Store,/.env,/secrets/,/data/"
+          EXCLUDE: "/node_modules/,/.git/,/.forgejo/,/.DS_Store,/.env,/secrets/,/data/,/DEPLOYMENT.md"
 
       - name: Build and restart container
         uses: https://github.com/appleboy/ssh-action@master

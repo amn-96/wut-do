@@ -10,6 +10,8 @@ packages/core/test/fixtures/
 packages/web/src/icons.woff2
 /secrets/
 /data/
+/DEPLOYMENT.md
+tools/perf/results/
 packages/server/secrets/
 packages/server/data/
 packages/server/.env

@@ -1,6 +1,6 @@
 #!/bin/sh
 # usage: run.sh <mode> <base-url-with-{i}> <n> [extra am args]; WAIT=seconds budget
-A="adb -s ${ADB_SERIAL:-192.168.1.30:5555}"
+A="adb ${ADB_SERIAL:+-s $ADB_SERIAL}"
 PKG=io.github.amn_96.wutdo.harness
 mode=$1; base=$2; n=$3; shift 3
 $A shell am force-stop $PKG; $A logcat -b all -c

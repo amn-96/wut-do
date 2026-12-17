@@ -60,13 +60,3 @@ Open the hub's own URL in a browser: enter an admin key once, then search games,
 (with purge), request metrics, paired devices (list, revoke, generate a pairing code) and the runtime settings. The page does not show
 guides. Develop it with `npm run dev:hub -w @wutdo/web` against `npm run dev:server` (the server serves the built copy from
 `packages/web/dist-hub`, `npm run build:hub -w @wutdo/web`).
-
-## This repo's deployment (home server behind Pangolin)
-
-- `.forgejo/workflows/cicd.yml`: on push to `main`, after typecheck, tests and a test image build, the repo is rsynced to
-  `/srv/wutdo-hub` (keeping `.env`, `secrets/` and `data/` there, with `PUID=1000`, `PGID=1002` for the deploy group) and
-  rebuilt with compose.
-- Publish the port on a LAN address Newt can reach (in `.env`: `HUB_BIND=192.168.1.10`, `HUB_PORT=8797`, `HUB_MEM=1536m`; not
-  `0.0.0.0`) and set `TRUSTED_PROXY=1`.
-- Create the Pangolin resource with its own authentication turned off: the app cannot pass an SSO page, so the hub key is the only gate
-  (use a long key from `keygen`). Home egress is what lets Neoseeker pass Cloudflare.
