@@ -39,6 +39,12 @@ describe('guide archives', () => {
     expect(steps.at(-1)).toBe(gz.length);
   });
 
+  it('keeps images as bytes when the hub packs them as Node Buffers', async () => {
+    const built: GuideContent = { ...guide, assets: { 'https://x/a.png': { type: 'image/png', bytes: Buffer.from([1, 2, 3]) } } };
+    const archive = await unpackArchive(await packArchive(ref, built));
+    expect(archive.content.assets?.['https://x/a.png']?.bytes).toEqual(new Uint8Array([1, 2, 3]));
+  });
+
   it('rejects something that is not a guide archive', async () => {
     const gz = new Uint8Array(await new Response(new Blob(['{"format":"nope"}']).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
     await expect(unpackArchive(gz)).rejects.toThrow('Not a WutDo guide archive');

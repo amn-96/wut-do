@@ -19,9 +19,18 @@ const toBase64 = (b: Uint8Array) => {
   return btoa(s);
 };
 
+const fromBase64 = (b64: string) => {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+};
+
 /** JSON with binary (guide images, art) embedded as base64. */
-export const toBinaryJson = (value: unknown) => JSON.stringify(value, (_k, v) => (v instanceof Uint8Array ? { [B64]: toBase64(v) } : v));
-export const fromBinaryJson = (text: string) => JSON.parse(text, (_k, v) => (v && typeof v === 'object' && B64 in v ? Uint8Array.from(atob(v[B64]), (c) => c.charCodeAt(0)) : v));
+export const toBinaryJson = (value: unknown) =>
+  // `v` is after toJSON, which turns a Node Buffer into a number array, so test the raw value.
+  JSON.stringify(value, function (this: Record<string, unknown>, k, v) { const raw = this[k]; return raw instanceof Uint8Array ? { [B64]: toBase64(raw) } : v; });
+export const fromBinaryJson = (text: string) => JSON.parse(text, (_k, v) => (v && typeof v === 'object' && B64 in v ? fromBase64(v[B64]) : v));
 
 export const serializeBackup = (backup: Backup) => toBinaryJson(backup);
 
