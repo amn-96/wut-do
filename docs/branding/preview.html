@@ -1,0 +1,44 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>WutDo icon concepts</title>
+<style>
+  body { margin: 0; font: 15px/1.4 system-ui, sans-serif; background: #ececf2; color: #1d1b26; }
+  h1 { margin: 0; padding: 28px 32px 8px; font: 900 34px "Arial Rounded MT Bold", system-ui; }
+  .concept { display: grid; grid-template-columns: 260px 1fr 1fr; gap: 24px; align-items: center; padding: 20px 32px; border-top: 1px solid #0001; }
+  .hero { width: 240px; height: 240px; border-radius: 26%; box-shadow: 0 10px 30px -8px #0006; }
+  .meta h2 { margin: 0 0 4px; font-size: 22px; }
+  .meta p { margin: 0 0 14px; color: #555; max-width: 46ch; }
+  .strip { display: flex; gap: 18px; align-items: end; padding: 16px 18px; border-radius: 18px; }
+  .strip.light { background: #f7f6fb; }
+  .strip.dark { background: #15141b; color: #eee; }
+  .strip figure { margin: 0; text-align: center; font-size: 11px; opacity: .85; }
+  .strip img { display: block; margin: 0 auto 4px; }
+  .sq { border-radius: 26%; } .ci { border-radius: 50%; }
+  .stack { display: flex; flex-direction: column; gap: 12px; }
+  .word { white-space: nowrap; font-size: 44px; line-height: 1; padding: 10px 0; }
+  .w1 { font: italic 900 44px Georgia, serif; color: #4a2a8a; } .w1 b { color: #f2a516; }
+  .dark .w1 { color: #c9b6ff; }
+  .w2 { font: 900 46px "Arial Rounded MT Bold", system-ui; color: #1f8f9b; letter-spacing: -1px; } .w2 b { color: #ff7aa8; }
+  .w3 { font: 900 46px "Arial Rounded MT Bold", system-ui; background: linear-gradient(0deg, #ff4a3d, #ffc23a); -webkit-background-clip: text; color: transparent; }
+  .w4 { font: 700 40px "Courier New", monospace; color: #2b1d3a; text-shadow: 3px 3px 0 #ffcf5a; letter-spacing: 2px; }
+  .dark .w4 { color: #ffcf5a; text-shadow: 3px 3px 0 #9a5f2e; }
+  .w5 { font: 900 46px "Arial Rounded MT Bold", system-ui; color: #fff; -webkit-text-stroke: 7px #2b1d3a; paint-order: stroke; } .w5 b { color: #4fd39a; }
+</style>
+<h1>WutDo — icon concepts</h1>
+<main id="list"></main>
+<script>
+const concepts = [
+  ['1-quest-mark', 'Quest Mark', 'The question mark is a sword: grip curls into the hook, gem pommel, and the dot is a flame. Most "brand-like" — reads as an emblem at any size.', '<span class="word w1">Wut<b>Do</b></span>'],
+  ['2-duo-buddy', 'Duo Buddy', 'A dual-screen handheld with a puzzled face on the top screen and a guide on the bottom. Literally the device it lives on. Mascot material.', '<span class="word w2">wut<b>do</b></span>'],
+  ['3-ember-wisp', 'Ember Wisp', 'A little flame spirit whose tip curls into a question mark. Cozy campfire guide vibes; strong silhouette on dark launchers.', '<span class="word w3">WutDo</span>'],
+  ['4-pixel-crossroads', 'Pixel Crossroads', 'Retro signpost at a forked path: one arrow says WUT, the other says DO!. Campfire at the side. The name is the joke.', '<span class="word w4">WUT DO!</span>'],
+  ['5-blob-hero', 'Blob Hero', 'A worried mochi blob next to a sword far too big for it. Sweat drop, raised brow, floating ?. Peak lighthearted.', '<span class="word w5">wut<b>do</b>?</span>'],
+];
+const strip = (file, cls, word = '') => `<div class="strip ${cls}">${[96, 64, 40].map(s => `<figure><img class="sq" src="${file}.svg" width="${s}" height="${s}">${s}</figure>`).join('')}<figure><img class="ci" src="${file}.svg" width="96" height="96">circle</figure>${word}</div>`;
+document.getElementById('list').innerHTML = concepts.map(([file, name, pitch, word]) => `
+  <section class="concept">
+    <img class="hero" src="${file}.svg">
+    <div class="meta"><h2>${name}</h2><p>${pitch}</p><div class="strip light">${word}</div></div>
+    <div class="stack">${strip(file, 'light')}${strip(file, 'dark', word)}</div>
+  </section>`).join('');
+</script>
