@@ -181,6 +181,9 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 .tile .badge-pin, .tile .badge-done { position: absolute; top: 6px; left: 6px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--md-primary); color: var(--md-on-primary); pointer-events: none; }
 .tile .badge-pin + .badge-done { left: 36px; }
 .tile .badge-pin .material-symbols-rounded, .tile .badge-done .material-symbols-rounded { font-size: 16px; }
+.tile .badge-hub { z-index: 1; position: absolute; right: 6px; bottom: 6px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--md-primary); color: var(--md-on-primary); pointer-events: none; }
+.tile .badge-hub .material-symbols-rounded { font-size: 16px; }
+.cards .tile .badge-hub { right: 14px; bottom: 14px; }
 .tile .art .badge-new, .chip.new { background: var(--md-tertiary, var(--md-primary)); color: var(--md-on-tertiary, var(--md-on-primary)); }
 .tile .art .badge-new { z-index: 1; position: absolute; left: 6px; bottom: 6px; padding: 0 8px; border-radius: var(--radius-full); font: 600 14px/22px var(--font-ui); }
 .fab.busy { max-width: calc(100vw - 2 * var(--space-4)); height: 66px; padding-bottom: 10px; text-align: left; }

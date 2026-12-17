@@ -64,7 +64,7 @@ const DEFAULTS: Settings = {
   aiMaxChars: 24000,
   ra: { username: '', apiKey: '' },
   romm: { url: '', token: '', deviceId: '' },
-  homeLayout: 'box',
+  homeLayout: 'cards',
   fontSize: DEFAULT_FONT,
   pageMode: 'contents',
   theme: 'system',

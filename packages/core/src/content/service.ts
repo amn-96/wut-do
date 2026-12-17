@@ -273,10 +273,14 @@ export class ContentService {
     await this.hub!.upload(saved.ref, await packArchive(saved.ref, (await this.store.get(key))!), saved.parser);
   }
 
-  /** Hub archives this device has not saved and can use (built by its parser code). Throws `HubError` with the reason when the hub cannot be reached. */
-  async hubGuides(): Promise<GuideRef[]> {
-    const saved = new Set((await this.library()).map((g) => g.key));
-    return (await this.hub!.list()).filter((info) => !saved.has(info.key) && info.parser === PARSER_STAMPS[info.ref.provider]).map((info) => info.ref);
+  /**
+   * The hub archives this device can use (built by its parser code): `notSaved` lists those it has not saved, `saved` holds the keys of
+   * those it has. Throws `HubError` with the reason when the hub cannot be reached.
+   */
+  async hubGuides(): Promise<{ notSaved: GuideRef[]; saved: Set<string> }> {
+    const local = new Set((await this.library()).map((g) => g.key));
+    const usable = (await this.hub!.list()).filter((info) => info.parser === PARSER_STAMPS[info.ref.provider]);
+    return { notSaved: usable.filter((info) => !local.has(info.key)).map((info) => info.ref), saved: new Set(usable.filter((info) => local.has(info.key)).map((info) => info.key)) };
   }
 
   /** RomM cover for a game that is not saved here (a hub guide). Kept for the session, not saved. */

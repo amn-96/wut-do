@@ -10,16 +10,19 @@ import { makeThumb } from './thumb';
 import { useStretch } from './stretch';
 import { Empty, Notice, ProgressMeter, fmt, progressLabel, useDownloads } from './ui';
 
-function GameTile({ game, artUrl, matching, onOpen, onMenu }: { game: LibraryGame; artUrl?: string; matching: boolean; onOpen: () => void; onMenu: () => void }) {
+/** `onHub`: one of its guides is also on the hub. Cards show that in the card's corner, the art-led layouts on the art. */
+function GameTile({ game, artUrl, matching, onHub, cards, onOpen, onMenu }: { game: LibraryGame; artUrl?: string; matching: boolean; onHub: boolean; cards: boolean; onOpen: () => void; onMenu: () => void }) {
   const n = game.guides.length;
+  const hub = onHub && <span className="badge-hub" title="On the hub"><Icon name="cloud" /></span>;
   return (
     <div className={`tile${artUrl ? '' : ' blank'}${game.finished ? ' finished' : ''}`} onContextMenu={(e) => { e.preventDefault(); onMenu(); }} data-game={game.key}>
       <button className="tile-main" onClick={onOpen} aria-label={`Open ${game.title}`}>
-        <span className="art">{game.guides.some((g) => !g.lastReadAt) && <span className="badge-new">New</span>}{artUrl ? <img src={artUrl} alt="" draggable={false} /> : <span className="name">{game.title}</span>}{matching && <span className="spinner art-busy" aria-label="Finding art" />}</span>
+        <span className="art">{game.guides.some((g) => !g.lastReadAt) && <span className="badge-new">New</span>}{artUrl ? <img src={artUrl} alt="" draggable={false} /> : <span className="name">{game.title}</span>}{matching && <span className="spinner art-busy" aria-label="Finding art" />}{!cards && hub}</span>
         <span className="meta"><b>{game.title}</b>{game.platform && <small className="platform">{game.platform}</small>}<small>{game.finished ? 'Finished' : `${n} guide${n === 1 ? '' : 's'}`}</small></span>
       </button>
       {game.pinned && <span className="badge-pin" title="Pinned"><Icon name="push_pin" /></span>}
       {game.finished && <span className="badge-done" title="Finished"><Icon name="check" /></span>}
+      {cards && hub}
       <button className="more" onClick={onMenu} aria-label={`${game.title} menu`}><Icon name="more_vert" /></button>
     </div>
   );
@@ -76,11 +79,12 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
   const downloading = downloads.current;
   useEffect(() => { if (active) reload(); }, [active, reload, downloading?.ref.id]);
   const [hubGuides, setHubGuides] = useState<GuideRef[]>([]);
+  const [hubSaved, setHubSaved] = useState<Set<string>>(new Set());
   const [hubErr, setHubErr] = useState('');
   const [hubArts, setHubArts] = useState<Record<string, SavedAsset>>({});
   const loadHub = useCallback(() => {
     if (!service.hasHub) return;
-    service.hubGuides().then((refs) => { setHubErr(''); setHubGuides(refs); }, (e) => { setHubGuides([]); setHubErr(hubMessage(e)); });
+    service.hubGuides().then(({ notSaved, saved }) => { setHubErr(''); setHubGuides(notSaved); setHubSaved(saved); }, (e) => { setHubGuides([]); setHubSaved(new Set()); setHubErr(hubMessage(e)); });
   }, [service]);
   useEffect(() => { if (active && all) loadHub(); }, [active, loadHub, all]);
   useEffect(() => {
@@ -128,7 +132,7 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
 
   const games = (all ?? []).filter((g) => matchesGame(g.title, filter));
   const completed = games.filter((g) => g.finished);
-  const tile = (g: LibraryGame) => <GameTile key={g.key} game={g} artUrl={artUrls(g.key)} matching={matching === g.key} onOpen={() => open(resumeGuide(g))} onMenu={() => setMenuKey(g.key)} />;
+  const tile = (g: LibraryGame) => <GameTile key={g.key} game={g} artUrl={artUrls(g.key)} matching={matching === g.key} onHub={g.guides.some((guide) => hubSaved.has(guide.key))} cards={layout === 'cards'} onOpen={() => open(resumeGuide(g))} onMenu={() => setMenuKey(g.key)} />;
   const guides = (all ?? []).flatMap((g) => g.guides);
   const menuGame = all?.find((g) => g.key === menuKey);
   const content = useRef<HTMLDivElement>(null);
