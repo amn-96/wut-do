@@ -199,7 +199,7 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 .menu-actions.icons > * { padding: 0 18px; }
 /* Hub upload and delete sit apart on the right, away from the on-device actions. */
 .menu-actions.icons > :is(.hub, .danger):not(.hub + .danger) { margin-left: auto; }
-.menu-actions .check { margin-right: auto; display: flex; align-items: center; gap: var(--space-2); color: var(--text-dim); }
+.menu-actions .check { margin-right: auto; display: flex; align-items: center; gap: var(--space-2); font-size: 16px; line-height: 20px; color: var(--text-dim); }
 .check input { width: 20px; height: 20px; accent-color: var(--accent); }
 .device-warning { display: flex; gap: var(--space-3); margin: 0 0 var(--space-4); }
 .device-warning .material-symbols-rounded { color: var(--warn); }
