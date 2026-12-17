@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, useState } from 'react';
 import { type ContentService, type GuideRef, type LibraryGame, type SavedGuide, guideKey } from '@wutdo/core';
 import { exportBackup } from './backupFile';
 import { Icon } from './Icon';
@@ -30,6 +30,17 @@ export function GameMenu({ game, service, onOpen, onChanged, onClose }: {
   const bookmarks = game.guides.flatMap((g) => g.bookmarks.map((b) => ({ guide: g, bookmark: b })));
   const retryImages = (g: SavedGuide) => act(() => service.retryImages(g.key));
   const size = game.guides.reduce((n, g) => n + g.bytes, 0);
+  const [upload, setUpload] = useState<'idle' | 'busy' | 'done'>('idle');
+  const uploadAll = () => act(async () => {
+    setUpload('busy');
+    try {
+      await Promise.all(game.guides.map((g) => service.uploadToHub(g.key)));
+      setUpload('done');
+    } catch (e) {
+      setUpload('idle');
+      throw e;
+    }
+  });
 
   return (
     <Sheet title={game.title} onClose={onClose}>
@@ -38,9 +49,10 @@ export function GameMenu({ game, service, onOpen, onChanged, onClose }: {
         <button className={`tonal${game.finished ? ' on' : ''}`} aria-pressed={game.finished} aria-label="Finished" title="Finished" onClick={() => act(() => service.setFinished(game.key, !game.finished))}><Icon name="check_circle" /></button>
         <button className="tonal" disabled={working} aria-label="Re-download" title="Re-download" onClick={redownload}><Icon name="refresh" /></button>
         <button className="tonal" aria-label="Export" title="Export" onClick={() => act(() => exportBackup(service, [game.key], game.title))}><Icon name="download" /></button>
-        {service.hasHub && <button className="tonal hub" aria-label="Upload to hub" title="Upload to hub" onClick={() => act(() => Promise.all(game.guides.map((g) => service.uploadToHub(g.key))))}><Icon name="cloud_upload" /></button>}
+        {service.hasHub && <button className="tonal hub" disabled={upload === 'busy'} aria-label="Upload to hub" title="Upload to hub" onClick={uploadAll}><Icon name="cloud_upload" /></button>}
         <button className="filled danger" aria-label="Delete" title="Delete" onClick={() => { if (confirm(`Delete ${game.title} and its ${game.guides.length} saved guide(s)?`)) act(() => service.removeGame(game.key), true); }}><Icon name="delete" /></button>
       </div>
+      {upload !== 'idle' && <p className="note" role="status">{upload === 'busy' ? `Uploading ${fmt(size)} to hub…` : 'Uploaded to hub.'}</p>}
       {downloads.current && mine(downloads.current.ref) && <p className="note" role="status">Re-downloading {downloads.current.ref.title}: {progressLabel(downloads.current)}</p>}
       <Notice err={err} />
       <h3>Guides <small>{fmt(size)}</small></h3>
