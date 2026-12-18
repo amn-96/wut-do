@@ -72,6 +72,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     /** Token buckets: sustained requests per minute and burst size, applied per key and per client IP. */
     ratePerMin: int(env.RATE_PER_MIN, 3000),
     rateBurst: int(env.RATE_BURST, 1000),
+    /** Dashboard login (library, reader, jobs): read-only, no admin. Login is off while HUB_PASSWORD is unset. */
+    hubUser: env.HUB_USER ?? '',
+    hubPassword: env.HUB_PASSWORD ?? '',
     /** Failed authentications allowed per IP in a 10 minute window before that IP gets 429. */
     authFailuresPer10Min: int(env.AUTH_FAILURES_PER_10_MIN, 10),
   };

@@ -70,7 +70,7 @@ describe('hub precache', () => {
         const ref = { provider: 'zeldadungeon', id, gameId: id, title: id, format: 'html', url: `${ZD}/${id}/` };
         await admin(path, { method: 'POST', body: JSON.stringify({ ref }), headers: { 'content-type': 'application/json' } });
       }
-      return (await admin<Array<{ status: string }>>('/hub/precache')).map((job) => job.status === 'queued' ? 'queued' : 'started');
+      return (await admin<Array<{ status: string }>>('/jobs')).map((job) => job.status === 'queued' ? 'queued' : 'started');
     };
     expect(await statuses({})).toEqual(['started', 'queued', 'queued']);
     expect(await statuses({ NUM_JOB_WORKERS: '2' })).toEqual(['started', 'started', 'queued']);
@@ -85,7 +85,7 @@ describe('hub precache', () => {
 
     type Job = { status: string; pages: number; images: number; failed: string[] };
     let job: Job | undefined;
-    do { await new Promise((resolve) => setTimeout(resolve, 100)); [job] = await admin<Job[]>('/hub/precache'); } while (job?.status !== 'done');
+    do { await new Promise((resolve) => setTimeout(resolve, 100)); [job] = await admin<Job[]>('/jobs'); } while (job?.status !== 'done');
     expect(job).toMatchObject({ pages: 3, images: 2, failed: [`${ZD}/gone.png`] });
     expect(events('precache.start')).toMatchObject([{ provider: 'zeldadungeon', title: 'Test Quest Walkthrough' }]);
     expect(events('precache.done')).toMatchObject([{ pages: 3, images: 2, failed: 1 }]);
@@ -114,7 +114,7 @@ describe('archive build', () => {
   const settle = async (admin: ReturnType<typeof hub>['admin']) => {
     type Job = { status: string; error?: string };
     let job: Job | undefined;
-    do { await new Promise((resolve) => setTimeout(resolve, 50)); [job] = await admin<Job[]>('/hub/precache'); } while (job?.status === 'queued' || job?.status === 'running');
+    do { await new Promise((resolve) => setTimeout(resolve, 50)); [job] = await admin<Job[]>('/jobs'); } while (job?.status === 'queued' || job?.status === 'running');
     return job!;
   };
 
@@ -166,7 +166,7 @@ describe('hub access', () => {
     const { ask, admin } = hub();
     const { code } = await admin<{ code: string }>('/pair/code', { method: 'POST' });
     const { key } = (await (await ask('/pair', undefined, { method: 'POST', body: JSON.stringify({ code, name: 'Duo' }), headers: { 'content-type': 'application/json' } })).json()) as { key: string };
-    for (const [path, init] of [['/hub/search?q=x', {}], ['/hub/guides', {}], ['/hub/precache', {}], ['/hub/precache', { method: 'POST', body: '{}' }], ['/hub/metrics', {}]] as const) {
+    for (const [path, init] of [['/hub/search?q=x', {}], ['/hub/guides', {}], ['/hub/precache', { method: 'POST', body: '{}' }], ['/hub/metrics', {}]] as const) {
       expect((await ask(path, key, init)).status, path).toBe(403);
     }
   });
@@ -177,9 +177,41 @@ describe('hub access', () => {
     writeFileSync(join(uiDir, 'hub.html'), '<title>hub page</title>');
     writeFileSync(join(uiDir, 'assets', 'hub.js'), 'console.log(1)');
     const { app } = hub({ UI_DIR: uiDir });
-    const page = await app.request('/');
-    expect([page.status, await page.text()]).toEqual([200, '<title>hub page</title>']);
+    for (const path of ['/', '/library', '/in-progress', '/admin', '/reader/gamefaqs/55027']) {
+      const page = await app.request(path);
+      expect([page.status, await page.text()], path).toEqual([200, '<title>hub page</title>']);
+    }
     expect((await app.request('/assets/hub.js')).status).toBe(200);
     expect((await app.request('/api/v1/hub/metrics', { headers: { 'x-forwarded-for': '9.9.9.9' } })).status).toBe(401);
+  });
+
+  it('a dashboard login reads archives and jobs, and nothing else', async () => {
+    const { ask } = hub({ HUB_USER: 'me', HUB_PASSWORD: 'pw' });
+    const json = { 'content-type': 'application/json' };
+    expect((await ask('/login', undefined, { method: 'POST', body: JSON.stringify({ user: 'me', password: 'nope' }), headers: json })).status).toBe(401);
+    const ok = await ask('/login', undefined, { method: 'POST', body: JSON.stringify({ user: 'me', password: 'pw' }), headers: json });
+    expect(ok.status).toBe(204);
+    const cookie = ok.headers.get('set-cookie')!.split(';')[0]!;
+    const asViewer = (path: string, init: RequestInit = {}) => ask(path, undefined, { ...init, headers: { cookie, ...init.headers } });
+    expect(await (await asViewer('/session')).json()).toEqual({ role: 'viewer' });
+    for (const path of ['/archives', '/jobs']) expect((await asViewer(path)).status, path).toBe(200);
+    for (const [path, init] of [['/hub/metrics', {}], ['/proxy?url=https://www.zeldadungeon.net/', {}], ['/devices', {}], ['/archives/build', { method: 'POST', body: '{}', headers: json }]] as const) {
+      expect((await asViewer(path, init)).status, path).toBe(403);
+    }
+    expect((await ask('/session', undefined, { headers: { cookie: `${cookie.split('=')[0]}=forged` } })).status).toBe(401);
+  });
+
+  it('login is off without HUB_PASSWORD', async () => {
+    expect((await hub().ask('/login', undefined, { method: 'POST', body: '{}', headers: { 'content-type': 'application/json' } })).status).toBe(501);
+  });
+
+  it('jobs name who asked: the device, or Hub', async () => {
+    const { ask, admin } = hub();
+    const { code } = await admin<{ code: string }>('/pair/code', { method: 'POST' });
+    const { key } = (await (await ask('/pair', undefined, { method: 'POST', body: JSON.stringify({ code, name: 'Duo' }), headers: { 'content-type': 'application/json' } })).json()) as { key: string };
+    const body = (id: string) => ({ method: 'POST', body: JSON.stringify({ ref: { provider: 'zeldadungeon', id, gameId: id, title: id, format: 'html', url: `${ZD}/${id}/` } }), headers: { 'content-type': 'application/json' } });
+    await ask('/archives/build', key, body('a'));
+    await admin('/hub/precache', body('b'));
+    expect((await admin<Array<{ source: string }>>('/jobs')).map((job) => job.source)).toEqual(['Duo', 'Hub']);
   });
 });

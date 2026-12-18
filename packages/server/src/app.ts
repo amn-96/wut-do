@@ -17,6 +17,7 @@ import { createSettings } from './settings.js';
 import { type Fetchers, createUpstream } from './upstream.js';
 
 const run = promisify(execFile);
+const HUB = 'Hub';
 
 const jsonBody = <T>(c: Context) => c.req.json<T>().catch(() => { throw new HttpError(400, 'invalid JSON body'); });
 
@@ -29,7 +30,7 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
   type Variables = AuthVariables & { cache?: string };
   const settings = createSettings(config);
   const devices = createDevices(config.dataDir);
-  const { ipGate, authenticate, admin, retune, failed } = guards(config, devices);
+  const { ipGate, authenticate, admin, login, logout, retune, failed } = guards(config, devices);
   const seen = new Set<string>();
   const api = new Hono<{ Variables: Variables }>();
   api.use('*', cors({ origin: (origin) => (config.corsOrigins.includes(origin) ? origin : null), allowHeaders: ['Authorization', 'Content-Type', 'x-archive-ref', 'x-archive-parser'], exposeHeaders: ['x-final-url'] }));
@@ -50,7 +51,21 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
     return c.json({ key: paired.key, deviceId: paired.device.id });
   });
 
+  /** POST /login {user, password}  Dashboard session cookie (HUB_USER / HUB_PASSWORD). A wrong pair counts as a failed auth. */
+  api.post('/login', async (c) => {
+    if (!config.hubPassword) return c.json({ error: 'login is not configured' }, 501);
+    const { user, password } = await jsonBody<{ user?: string; password?: string }>(c);
+    if (await login(c, String(user ?? ''), String(password ?? ''))) return c.body(null, 204);
+    failed(c);
+    return c.json({ error: 'wrong user or password' }, 401);
+  });
+  api.post('/logout', (c) => { logout(c); return c.body(null, 204); });
+
   api.use('*', authenticate);
+  // A dashboard session only reads: guide archives (the reader), the job list and its own role.
+  const VIEWER_GETS = ['/api/v1/session', '/api/v1/archives', '/api/v1/archives/info', '/api/v1/archives/chunk', '/api/v1/jobs'];
+  api.use('*', async (c, next) => (c.get('role') !== 'viewer' || (c.req.method === 'GET' && VIEWER_GETS.includes(c.req.path)) ? next() : c.json({ error: 'admin key required' }, 403)));
+  api.get('/session', (c) => c.json({ role: c.get('role') }));
   api.use('*', async (c, next) => {
     const device = c.get('device');
     if (device) {
@@ -89,7 +104,7 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
   const content = new ContentService(providers, undefined, { listTtlMs: 0 });
   const precache = createPrecache({ live: upstream.http, gaps: upstream.gapHttp }, archives, () => config.browserImageConcurrency, emit, config.jobWorkers);
   // A deploy that changes a parser stamp hides every older archive from devices; rebuild them from the cached pages.
-  void archives.list().then((infos) => infos.filter((info) => info.parser !== PARSER_STAMPS[info.ref.provider]).forEach((info) => precache.enqueue(info.ref, true)));
+  void archives.list().then((infos) => infos.filter((info) => info.parser !== PARSER_STAMPS[info.ref.provider]).forEach((info) => precache.enqueue(info.ref, HUB, true)));
   const archiveKey = (c: Context) => c.req.query('key') ?? '';
 
   /**
@@ -126,8 +141,11 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
   api.post('/archives/build', async (c) => {
     const { ref } = await jsonBody<{ ref?: GuideRef }>(c);
     if (!ref || !providers.some((known) => known.id === ref.provider)) return c.json({ error: 'ref with a known provider required' }, 400);
-    return c.json(precache.enqueue(ref, true), 202);
+    return c.json(precache.enqueue(ref, c.get('device')?.name ?? HUB, true), 202);
   });
+
+  /** GET /jobs  Pre-cache and archive-build jobs since start, oldest first, each with its `source` (device name or "Hub"). */
+  api.get('/jobs', (c) => c.json(precache.list()));
 
   api.use('/hub/*', admin);
 
@@ -151,9 +169,8 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
   api.post('/hub/precache', async (c) => {
     const { ref } = await jsonBody<{ ref?: GuideRef }>(c);
     if (!ref || !providers.some((known) => known.id === ref.provider)) return c.json({ error: 'ref with a known provider required' }, 400);
-    return c.json(precache.enqueue(ref), 202);
+    return c.json(precache.enqueue(ref, HUB), 202);
   });
-  api.get('/hub/precache', (c) => c.json(precache.list()));
   api.get('/hub/sources', (c) => c.json(content.sources()));
   api.get('/hub/metrics', (c) => c.json(metrics.snapshot()));
 
@@ -220,8 +237,8 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
   const app = new Hono<{ Variables: Variables }>();
   // Liveness only: no auth, no body, nothing about the deployment. For the container healthcheck and uptime monitors.
   app.get('/healthz', (c) => c.text('ok'));
-  // The admin page: static files, no auth (its data calls carry the key). Registered before the request log so loading it is not logged or counted.
-  app.get('/', serveStatic({ root: config.uiDir, path: 'hub.html' }));
+  // The hub's web pages: static files, no auth (their data calls carry the session or key). Registered before the request log so loading them is not logged or counted.
+  for (const page of ['/', '/library', '/in-progress', '/admin', '/reader/*']) app.get(page, serveStatic({ root: config.uiDir, path: 'hub.html' }));
   app.get('/assets/*', serveStatic({ root: config.uiDir }));
   app.use('*', async (c, next) => {
     const began = Date.now();

@@ -7,6 +7,8 @@ export interface PrecacheJob {
   ref: GuideRef;
   /** A device fetched the guide through the proxy: use cached copies however old, and fetch only what is missing. */
   fillGaps: boolean;
+  /** Who asked: the device's name, or "Hub" for pre-cache and parser-stamp rebuilds. */
+  source: string;
   status: 'queued' | 'running' | 'done' | 'failed';
   phase?: 'pages' | 'images';
   done: number;
@@ -44,10 +46,10 @@ export function createPrecache(clients: { live: ByteHttpClient; gaps: ByteHttpCl
     emit('precache.done', { provider: ref.provider, title: ref.title, pages: job.pages, images: job.images, failed: job.failed.length, error: job.error });
   }
 
-  function enqueue(ref: GuideRef, fillGaps = false) {
+  function enqueue(ref: GuideRef, source: string, fillGaps = false) {
     const pending = jobs.find((job) => job.ref.provider === ref.provider && job.ref.id === ref.id && (job.status === 'queued' || job.status === 'running'));
     if (pending) return pending;
-    const job: PrecacheJob = { id: jobs.length + 1, ref, fillGaps, status: 'queued', done: 0, total: 0, pages: 0, images: 0, failed: [] };
+    const job: PrecacheJob = { id: jobs.length + 1, ref, fillGaps, source, status: 'queued', done: 0, total: 0, pages: 0, images: 0, failed: [] };
     jobs.push(job);
     pump();
     return job;

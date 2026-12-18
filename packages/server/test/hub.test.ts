@@ -302,7 +302,7 @@ describe('archives', () => {
     await seeded.put(ref as GuideRef, gz, 'old-stamp');
     await seeded.put({ ...ref, id: '1' } as GuideRef, gz, PARSER_STAMPS.gamefaqs);
     const { ask } = hub({ DATA_DIR: dir });
-    await expect.poll(async () => (await (await ask('/hub/precache', KEY_A)).json()).map((job: { ref: { id: string } }) => job.ref.id)).toEqual(['55027']);
+    await expect.poll(async () => (await (await ask('/jobs', KEY_A)).json()).map((job: { ref: { id: string } }) => job.ref.id)).toEqual(['55027']);
   });
 
   it('needs a key', async () => {
