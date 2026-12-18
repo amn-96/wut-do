@@ -8,7 +8,11 @@ def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
 def appVersion = rootProject.file('../../../VERSION').text.trim()
-def (major, minor, patch) = appVersion.tokenize('.')*.toInteger()
+def versionMatch = appVersion =~ /^(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)\.(\d+))?$/
+if (!versionMatch.matches()) throw new GradleException("VERSION must be x.y.z or x.y.z-(alpha|beta|rc).n, got $appVersion")
+def (major, minor, patch) = (1..3).collect { versionMatch.group(it) as int }
+// A final outranks its pre-releases, which rank alpha < beta < rc, so each upgrade has a higher versionCode.
+def preSlot = versionMatch.group(4) ? ['alpha': 0, 'beta': 30, 'rc': 60][versionMatch.group(4)] + (versionMatch.group(5) as int) : 99
 
 android {
     namespace = "io.github.amn_96.wutdo"
@@ -16,7 +20,7 @@ android {
     defaultConfig {
         applicationId "io.github.amn_96.wutdo" + (project.findProperty('idSuffix') ?: '')
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode major * 10000 + minor * 100 + patch
+        versionCode major * 1000000 + minor * 10000 + patch * 100 + preSlot
         versionName appVersion
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {

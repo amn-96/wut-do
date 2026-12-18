@@ -2,6 +2,16 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release workflow uses the section matching `VERSION` as the release notes, so add the section in the same commit that bumps `VERSION`.
 
+## [0.1.1] - 2026-12-17
+
+### Changed
+- Blocked pages are skipped, saved as placeholders and refetched later; a hub 403 falls through to the device so its WebView can ask you to clear the challenge.
+- Hub: keys live in `./data` with the rest, `API_KEYS` works without a key file, the compose project and image are named `wutdo-hub`, hidden guides built by another app version are listed, and the app reads the paired device name from `/health`.
+- Releases are pre-releases only when the version has a suffix such as `-beta.1`.
+
+### Security
+- App backups are off, the share FileProvider exposes only the cache, and Settings warns when the hub URL is plain http outside your network.
+
 ## [0.1.0] - 2026-12-17
 
 First beta, built for landscape retro handhelds (Retroid Pocket Duo, AYN Thor).
