@@ -1,0 +1,28 @@
+# The published hub image, no clone needed. In an empty folder, next to this file: .env (copy .env.example) and seccomp-chromium.json
+# (from packages/server/), then: mkdir -p data && docker compose -f compose.hub.yaml up -d
+# Same settings as compose.yaml, which builds from source instead.
+name: wutdo-hub
+services:
+  hub:
+    image: ghcr.io/amn-96/wut-do-hub:${HUB_TAG:-latest}
+    restart: unless-stopped
+    user: "${PUID:-1000}:${PGID:-1000}"
+    env_file: [{ path: ./.env, required: false }]
+    environment:
+      API_KEYS_FILE: /data/api_keys.txt
+    ports: ["${HUB_BIND:-127.0.0.1}:${HUB_PORT:-8787}:8787"]
+    read_only: true
+    volumes: ["./data:/data"]
+    tmpfs: ["/tmp:size=256m,mode=1777"]
+    cap_drop: [ALL]
+    # Chromium's sandbox chroots inside its own user namespace; Docker's seccomp rules only allow chroot with this capability.
+    cap_add: [SYS_CHROOT]
+    security_opt:
+      - no-new-privileges:true
+      # Docker's default profile plus the user-namespace syscalls Chromium's sandbox needs.
+      - seccomp=./seccomp-chromium.json
+    mem_limit: ${HUB_MEM:-768m}
+    memswap_limit: ${HUB_MEM:-768m}
+    cpus: 1.5
+    # Counts threads: idle Chromium plus Node already uses ~170, and Chromium aborts when it cannot start one.
+    pids_limit: 512

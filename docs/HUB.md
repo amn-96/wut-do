@@ -5,20 +5,34 @@ images for all your devices, and fetches from sites that need a real browser whe
 
 ## Run it
 
-You need Docker with the compose plugin. The image builds from this repository (Debian slim, Node 24, system Chromium, non-root, read-only root filesystem), so clone it and start:
+You need Docker with the compose plugin. The image is Debian slim, Node 24 and system Chromium, running non-root on a read-only root filesystem, for amd64 and arm64.
+
+**Published image** (`ghcr.io/amn-96/wut-do-hub`, tagged with each release version, its major.minor and `latest`), no clone needed:
+
+```sh
+mkdir wutdo-hub && cd wutdo-hub
+raw=https://raw.githubusercontent.com/amn-96/wut-do/main
+curl -fsSLO $raw/compose.hub.yaml -O $raw/packages/server/seccomp-chromium.json -o .env $raw/.env.example
+mkdir -p data                         # cache, keys and paired devices; must be writable by PUID:PGID (default 1000)
+docker compose -f compose.hub.yaml up -d   # listens on 127.0.0.1:8787 only
+docker compose -f compose.hub.yaml logs hub   # the first start prints your admin key
+```
+
+Pin a version with `HUB_TAG=0.1.4` in `.env`. To update: `docker compose -f compose.hub.yaml pull && docker compose -f compose.hub.yaml up -d`.
+
+**From source** (`compose.yaml` builds the same image locally):
 
 ```sh
 git clone https://github.com/amn-96/wut-do.git wutdo && cd wutdo
-cp .env.example .env                  # optional settings; the defaults work
-mkdir -p data                         # cache, keys and paired devices; must be writable by PUID:PGID (default 1000)
-docker compose up -d --build          # listens on 127.0.0.1:8787 only
-docker compose logs hub               # the first start prints your admin key
+cp .env.example .env && mkdir -p data
+docker compose up -d --build
 ```
+
+To update: `git pull && docker compose up -d --build`.
 
 The admin key is stored in `data/api_keys.txt`. Add more keys there (one per line) or generate one with `docker compose run --rm hub keygen`.
 To choose your own key instead, set `API_KEYS=<key>` in `.env` (it appears in `docker inspect`, so the file is the tidier choice).
 Behind a reverse proxy set `TRUSTED_PROXY=1` in `.env`; to reach the hub from other machines without one, set `HUB_BIND=0.0.0.0`.
-To update: `git pull && docker compose up -d --build`.
 
 Every endpoint needs `Authorization: Bearer <key>`. Fetches are limited to the guide and image hosts, and rate limits and failed-auth
 throttling are built in.
