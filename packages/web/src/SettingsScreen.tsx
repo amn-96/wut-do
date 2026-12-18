@@ -182,32 +182,50 @@ function RommCard({ settings, set }: { settings: Settings; set: (patch: Partial<
   const { url, token } = settings.romm;
   const [msg, setMsg] = useState('');
   const [showKey, setShowKey] = useState(false);
-  const [code, setCode] = useState('');
+  const [pairing, setPairing] = useState(false);
 
   const test = async () => {
     setMsg('Testing...');
     try { setMsg(`Connected. ${(await rommClient(url, token).platforms()).length} platforms.`); } catch (e) { setMsg((e as Error).message); }
   };
-  const pair = async () => {
-    setMsg('Pairing...');
-    try { set({ token: await rommClient(url).exchangePairCode(code) }); setCode(''); setMsg('Paired.'); } catch (e) { setMsg((e as Error).message); }
-  };
 
   return (
     <Card title="RomM">
       <Field label="Server URL">{urlInput(url, (v) => set({ url: v }))}</Field>
-      <Field label="API key">{keyInput(token, (v) => set({ token: v }), showKey, () => setShowKey(!showKey))}</Field>
-      <Field label="Pairing code">
-        <div className="input with-btn">
-          <input value={code} onChange={(e) => setCode(e.target.value)} autoCapitalize="characters" autoCorrect="off" spellCheck={false} />
-          <button className="icon-btn" disabled={!url || !code.trim()} onClick={pair} aria-label="Pair"><Icon name="link" /></button>
-        </div>
-      </Field>
+      <div className="actions">
+        <button className="filled" disabled={!url} onClick={() => setPairing(true)}><Icon name="link" />Pair</button>
+      </div>
+      <Field label="API key (Alt.)">{keyInput(token, (v) => set({ token: v }), showKey, () => setShowKey(!showKey))}</Field>
       <div className="actions">
         <button className="tonal" disabled={!url || !token} onClick={test}><Icon name="network_check" />Test</button>
         {msg && <span className="note" role="status">{msg}</span>}
       </div>
+      {pairing && <RommPairDialog url={url} onClose={() => setPairing(false)} onPaired={(newToken) => { set({ token: newToken }); setMsg('Paired.'); setPairing(false); }} />}
     </Card>
+  );
+}
+
+function RommPairDialog({ url, onClose, onPaired }: { url: string; onClose: () => void; onPaired: (token: string) => void }) {
+  const [code, setCode] = useState('');
+  const [msg, setMsg] = useState('');
+  const pair = async () => {
+    setMsg('Pairing...');
+    try { onPaired(await rommClient(url).exchangePairCode(code)); } catch (e) { setMsg((e as Error).message); }
+  };
+  return (
+    <Sheet popup title="Pair with RomM" onClose={onClose}>
+      <ol className="pair-steps">
+        <li>In your RomM WebUI, navigate to Settings → Client API Tokens → Create. This app requires <code>roms.read</code>, <code>platforms.read</code>, and <code>collections.read</code>.</li>
+        <li>Continue and press "Pair Device" to get a code to input below.</li>
+      </ol>
+      <Field label="Pairing code">
+        <input className="input" value={code} onChange={(e) => setCode(e.target.value)} autoCapitalize="characters" autoCorrect="off" spellCheck={false} />
+      </Field>
+      {msg && <p className="note" role="status">{msg}</p>}
+      <div className="menu-actions pair-actions">
+        <button className="tonal on" disabled={!code.trim()} onClick={pair}><Icon name="link" />Pair</button>
+      </div>
+    </Sheet>
   );
 }
 
