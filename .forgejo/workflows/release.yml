@@ -77,7 +77,7 @@ jobs:
             jq -r .id)
           curl -fsS -X POST -H "Authorization: token $RELEASE_TOKEN" -F "attachment=@$apk" "$api/releases/$release_id/assets?name=$apk"
 
-          # The public repo's history is rewritten, so its commits differ from this one: tag its main, which tools/publish-github.sh must have pushed first.
+          # Tags GitHub's main, so push main to GitHub before running this workflow.
           if [ -n "$GH_RELEASE_TOKEN" ]; then
             gh_api="https://api.github.com/repos/$GH_REPO"
             gh_id=$(jq -n --arg v "v$version" --arg notes "$notes" \
