@@ -61,7 +61,7 @@ The hub is a small self-hosted server (one Docker container) that fetches guides
 You need Docker. The hub builds from this repository:
 
 ```sh
-git clone <this repo> wutdo && cd wutdo
+git clone https://github.com/amn-96/wut-do.git wutdo && cd wutdo
 cp .env.example .env
 mkdir -p data secrets
 docker compose up -d --build

@@ -8,7 +8,7 @@ images for all your devices, and gets past Cloudflare when a device can't. API r
 You need Docker with the compose plugin. The image builds from this repository (Debian slim, Node 24, system Chromium, non-root, read-only root filesystem), so clone it and start:
 
 ```sh
-git clone <this repo> wutdo && cd wutdo
+git clone https://github.com/amn-96/wut-do.git wutdo && cd wutdo
 cp .env.example .env                  # optional settings; the defaults work
 mkdir -p data secrets                 # cache and keys; must be writable by PUID:PGID (default 1000)
 docker compose up -d --build          # listens on 127.0.0.1:8787 only
