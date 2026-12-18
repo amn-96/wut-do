@@ -16,3 +16,5 @@ packages/server/secrets/
 packages/server/data/
 packages/server/.env
 packages/server/hub.env
+docs/mockups/
+docs/private/
