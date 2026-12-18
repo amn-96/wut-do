@@ -3,6 +3,7 @@
  * Talks to RomM directly, never through the hub, so the RomM token stays on the device. RomM sends no CORS headers, so the
  * transport must be native HTTP (CapacitorHttp) in the app.
  */
+import { rommSlugs } from './platforms';
 
 export interface RommRequest { method: 'GET' | 'POST'; url: string; headers: Record<string, string>; body?: unknown }
 /** `json` is the parsed body, or undefined when there was none. */
@@ -23,7 +24,7 @@ export class RommError extends Error {
   constructor(message: string, readonly status?: number) { super(message); }
 }
 
-interface RawRom { id: number; name: string | null; fs_name_no_tags: string; platform_display_name: string; path_cover_small: string | null; path_cover_large: string | null }
+interface RawRom { id: number; name: string | null; fs_name_no_tags: string; platform_display_name: string; platform_slug: string; path_cover_small: string | null; path_cover_large: string | null }
 interface RawCollection { id: number; name: string; rom_count: number; path_cover_small: string | null; path_covers_small: string[] }
 
 export class RommClient {
@@ -67,12 +68,21 @@ export class RommClient {
    * Worlds"); with none, the first hit.
    */
   async findRom(title: string): Promise<RommRom | undefined> {
-    const { items } = await this.call<{ items: RawRom[] }>('GET', '/api/roms', { ...LIST_PARAMS, search_term: title, limit: 20 });
+    const items = await this.search(title);
     const want = ` ${normalizeRommName(title)} `;
     const named = items.map((r) => ({ r, name: ` ${normalizeRommName(r.name ?? r.fs_name_no_tags)} ` }));
     const hit = named.filter((n) => n.name.includes(want)).sort((x, y) => x.name.length - y.name.length)[0]?.r ?? items[0];
     return hit && this.rom(hit);
   }
+
+  /** Whether the library holds this game: the exact name, on a platform the site's label maps to (any platform when the label is unknown). */
+  async owns(game: { title: string; platform?: string }): Promise<boolean> {
+    const slugs = rommSlugs(game.platform);
+    const want = normalizeRommName(game.title);
+    return (await this.search(game.title)).some((r) => normalizeRommName(r.name ?? r.fs_name_no_tags) === want && (!slugs.length || slugs.includes(r.platform_slug)));
+  }
+
+  private search = async (term: string) => (await this.call<{ items: RawRom[] }>('GET', '/api/roms', { ...LIST_PARAMS, search_term: term, limit: 20 })).items;
 
   private rom = (r: RawRom): RommRom => ({ id: r.id, name: r.name ?? r.fs_name_no_tags, platform: r.platform_display_name, coverSmallUrl: this.asset(r.path_cover_small), coverLargeUrl: this.asset(r.path_cover_large) });
 

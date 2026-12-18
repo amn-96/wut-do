@@ -4,11 +4,13 @@ import { Icon } from './Icon';
 import { Choice, Empty, Notice, progressLabel, useDownloads, useGuard } from './ui';
 
 /** `initial` (from the RomM browser) picks the source and runs the search on open. */
-interface Props { service: ContentService; onOpen: (ref: GuideRef) => Promise<void>; initial?: { pid: ProviderId; query: string } }
+interface Props { service: ContentService; onOpen: (ref: GuideRef) => Promise<void>; initial?: { pid: ProviderId; query: string };
+  /** Set when RomM is connected: marks results the library already holds. */
+  owns?: (game: Game) => Promise<boolean> }
 
 const meta = (g: GuideRef) => [g.platform, g.author, g.size, g.format, ...(g.badges ?? [])].filter(Boolean).join(' · ');
 
-export function Search({ service, onOpen, initial }: Props) {
+export function Search({ service, onOpen, initial, owns }: Props) {
   const sources = service.sources();
   const [pid, setPid] = useState<ProviderId>(initial?.pid ?? sources[0]!.id);
   const [q, setQ] = useState(initial?.query ?? '');
@@ -19,6 +21,7 @@ export function Search({ service, onOpen, initial }: Props) {
   const [saved, setSaved] = useState(new Set<string>());
   /** Picked games that have a single walkthrough, by game id: they download from the results list without opening their guides. */
   const [primaries, setPrimaries] = useState<Record<string, GuideRef>>({});
+  const [owned, setOwned] = useState(new Set<string>());
   const [busy, setBusy] = useState(false);
   const gamesScrollY = useRef(0);
   const downloads = useDownloads(service);
@@ -26,7 +29,11 @@ export function Search({ service, onOpen, initial }: Props) {
   const run = (fn: () => Promise<void>) => { setBusy(true); return guard(fn).finally(() => setBusy(false)); };
   useEffect(() => { service.libraryGames().then((all) => setSaved(new Set(all.flatMap((g) => g.guides.map((x) => x.key))))); }, [service, downloads.current?.ref.id, downloads.queued.length]);
 
-  const search = () => run(async () => { setGuides(null); setGame(null); setPrimaries({}); setGames(await service.searchGames(pid, q)); });
+  const markOwned = (found: Game[]) => {
+    setOwned(new Set());
+    found.forEach((g) => void owns?.(g).then((yes) => yes && setOwned((all) => new Set(all).add(g.id)), () => undefined));
+  };
+  const search = () => run(async () => { setGuides(null); setGame(null); setPrimaries({}); const found = await service.searchGames(pid, q); setGames(found); markOwned(found); });
   useEffect(() => { if (initial) void search(); }, []);
   const showGuides = async (g: Game) => {
     setGame(g);
@@ -97,6 +104,7 @@ export function Search({ service, onOpen, initial }: Props) {
                       <span className="row-title">{g.title}</span>
                       {primary && <span className="row-meta">{saved.has(guideKey(primary)) ? 'Saved · tap to open' : status(primary)}</span>}
                     </span>
+                    {owned.has(g.id) && <span className="chip ok"><Icon name="check" />In Library</span>}
                     {g.platform && <span className="chip">{g.platform}</span>}
                   </button>
                   {primary && <button className="tonal" disabled={busy} onClick={() => run(() => showGuides(g))}>More guides</button>}

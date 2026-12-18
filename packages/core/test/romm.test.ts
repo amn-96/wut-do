@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { type RommRequest, RommClient, normalizeRommName } from '../src';
 
-const rom = (id: number, name: string, platform = 'SNES') => ({
-  id, name, fs_name_no_tags: name, platform_display_name: platform,
+const rom = (id: number, name: string, platform = 'SNES', slug = platform.toLowerCase()) => ({
+  id, name, fs_name_no_tags: name, platform_display_name: platform, platform_slug: slug,
   path_cover_small: `/assets/romm/resources/roms/1/${id}/cover/small.png?ts=2026-12-12 22:11:08`, path_cover_large: null,
 });
 
@@ -33,6 +33,16 @@ describe('RomM client', () => {
     expect(await client.findRom('A Link to the Past')).toMatchObject({ id: 3 });
     expect(await client.findRom('Chrono')).toMatchObject({ id: 2 });
     expect(seen[0]!.headers).toEqual({ authorization: 'Bearer tok' });
+  });
+
+  it('owns a game only on its own platform, by exact name, and on any platform when the site label is unknown', async () => {
+    const { client } = fake({ '/api/roms': () => ({ json: { items: [rom(1, 'The Legend of Zelda: A Link to the Past', 'SNES', 'snes'), rom(2, 'Chrono Trigger', 'DS', 'nds')] } }) });
+    expect(await client.owns({ title: 'Legend of Zelda: A Link to the Past', platform: 'SNES' })).toBe(true);
+    expect(await client.owns({ title: 'The Legend of Zelda: A Link to the Past', platform: 'Game Boy Advance' })).toBe(false);
+    expect(await client.owns({ title: 'Chrono Trigger', platform: 'SNES' })).toBe(false);
+    expect(await client.owns({ title: 'Chrono Trigger', platform: 'Switch, DS' })).toBe(true);
+    expect(await client.owns({ title: 'Chrono Trigger', platform: 'Amiga' })).toBe(true);
+    expect(await client.owns({ title: 'Chrono' })).toBe(false);
   });
 
   it('lists non-empty platforms and collections with public asset URLs, and pages roms by scope', async () => {

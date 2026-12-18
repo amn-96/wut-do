@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release wo
 
 ## [0.1.2] - 2026-12-18
 
+### Added
+- Add Game search marks results already in your RomM library ("In Library"), matched by exact title and platform.
+
 ### Changed
 - RomM pairing now starts in RomM: create a token in Settings > Client API Tokens > Pair device and enter its code in the app. The old approve link lost its page behind OIDC logins.
 - Hub: archives built by older parser code are rebuilt from its cache at startup, so a parser update no longer hides them from devices.
