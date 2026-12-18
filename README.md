@@ -22,7 +22,7 @@ This is meant as a DIY-friendly alternative, not a competitor to the apps that i
 
 ## Quickstart
 
-1. Install the app (see [Build the app](#build-the-app)) and open it.
+1. Install the app (see [Install](#install)) and open it.
 2. Tap **Add Game**, pick a source, and search for a game. The app will download it in the background. That's it!
 3. Go back to the main screen and tap the game to open the guide.
 
@@ -84,9 +84,13 @@ Then put it behind your reverse proxy and enter its URL and key in the app under
 
 Not yet: gamepad navigation, RetroAchievements, YouTube walkthroughs, asking questions about a guide. See [the roadmap](docs/ROADMAP.md).
 
-## Build the app
+## Install
 
-Release APKs are coming; for now you build it yourself. You need Node (24 is what CI and the hub image use), JDK 21 and the Android SDK.
+Download the latest APK from the [releases page](https://github.com/amn-96/wut-do/releases) and install it. It needs Android 8.0 or newer and is tested on Android 16 (Retroid Pocket Duo).
+
+### Build it yourself
+
+You need Node (24 is what CI and the hub image use), JDK 21 and the Android SDK.
 
 ```sh
 npm install
