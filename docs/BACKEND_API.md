@@ -1,7 +1,7 @@
 # Server API (v1)
 
 Base: `https://<hub>/api/v1` (dev: `http://127.0.0.1:8787/api/v1`). Every endpoint needs `Authorization: Bearer <key>`
-except `POST /pair` (it takes a pairing code instead); the only other open paths are outside `/api/v1`: `GET /healthz`, which answers `200 ok` and nothing else, and the admin page's static files (`/`, `/assets/*`; see Admin page). It exists for the container
+except `POST /pair` (it takes a pairing code instead); the only other open paths are outside `/api/v1`: `GET /healthz`, which answers `200 ok` and nothing else, the hub web pages' static files (`/`, `/library`, `/in-progress`, `/admin`, `/reader/*`, `/assets/*`; see Hub web pages), and `POST /login` / `POST /logout`. It exists for the container
 healthcheck and uptime monitors; it reveals no version, config or dependency state.
 
 ## Auth
@@ -11,6 +11,7 @@ healthcheck and uptime monitors; it reveals no version, config or dependency sta
   at once: add the new key, move clients over, then delete the old one and restart (revocation = removing the line).
 - Two roles. **Admin** keys come from `API_KEYS`/`API_KEYS_FILE` and may call everything. **Device** keys are issued by pairing (below) and may call only
   `/proxy`, `/health`, `/media/resolve` and `/ai/chat`; admin endpoints (`/pair/code`, `/devices`, `/cache`, `/settings`, `/hub/*`) answer `403 {"error":"admin key required"}`.
+- **Viewer**: a dashboard session from `POST /login {"user","password"}` (`HUB_USER` / `HUB_PASSWORD`; `501` while `HUB_PASSWORD` is unset, `401` and a failed-auth count on a wrong pair). `204` sets an HttpOnly, SameSite=Strict signed cookie good for 30 days; changing the password ends every session. `POST /logout` clears it. A session may only `GET` `/session` (`{"role"}`), `/archives`, `/archives/info`, `/archives/chunk` and `/jobs`; everything else is `403`. A valid bearer key wins over the cookie.
 - Keys are SHA-256 hashed and compared with `timingSafeEqual` against every configured key. Wrong or missing: `401`.
 - Rate limits are token buckets per key and per client IP (`RATE_BURST` default 1000, refill `RATE_PER_MIN` default 3000; an image-heavy guide is hundreds of requests in seconds): `429` with
   `Retry-After`. An IP with more than `AUTH_FAILURES_PER_10_MIN` (10) failed keys gets `429` for everything until it refills.
@@ -37,7 +38,8 @@ healthcheck and uptime monitors; it reveals no version, config or dependency sta
 | `MEDIA_ALLOW_HOSTS` | YouTube hosts | `/media/resolve` |
 | `NUM_JOB_WORKERS` (1) | | Archive builds run at once (they read the cache, fetching only what was never stored); fresh pre-cache jobs still run one at a time |
 | `CHROMIUM_PATH`, `CHROMIUM_SANDBOX` (`0` = `--no-sandbox`), `BROWSER_IDLE_MS` (120000), `BROWSER_IMAGE_CONCURRENCY` (4) | | Chromium starts on demand and closes when idle; image fetches in flight per Cloudflare host |
-| `UI_DIR` | `packages/web/dist-hub` | the built admin page (see Admin page) |
+| `UI_DIR` | `packages/web/dist-hub` | the built hub web pages (see Hub web pages) |
+| `HUB_USER`, `HUB_PASSWORD` | unset (login off) | dashboard login (role viewer, see Auth) |
 | `DATA_DIR` | `./data` (image: `/data`, a volume) | the cache lives in `<DATA_DIR>/cache` |
 | `CACHE_PAGE_TTL_HOURS`, `CACHE_IMAGE_TTL_HOURS` | 168, 2160 | how long a cached page / image (`bytes=1`) is served before it is refetched |
 | `MAX_ARCHIVE_BYTES` (256 MiB) | | largest guide archive a device may upload (compressed) |
@@ -73,7 +75,7 @@ Any key (device or admin). Other devices download an archived guide in one go in
 - `GET /archives` returns `[{"key","ref","bytes","uploadedAt","parser"}]`, newest first. `key` is `<provider>:<guide id>`, `bytes` the compressed size.
 - `GET /archives/info?key=` returns one entry, or `404`.
 - `GET /archives/chunk?key=&start=&end=` returns bytes `[start, end)` of the file (`400` for a bad range, `404` for an unknown key). The app asks for 1 MiB at a time so a slow link shows steady progress.
-- `POST /archives/build {"ref"}`: `202` with the queued job (it shows in `GET /hub/precache`). The job parses the guide from the hub's cache, taking cached copies however old and fetching only what is not cached (evicted entries, images that failed before), so a guide the device just fetched through `/proxy` costs the site nothing. The app sends this after it fetched a guide through the hub in Auto or Server only mode, and not after the user chose to download on-device, since the hub would then have to scrape the whole guide again.
+- `POST /archives/build {"ref"}`: `202` with the queued job (it shows in `GET /jobs`). The job parses the guide from the hub's cache, taking cached copies however old and fetching only what is not cached (evicted entries, images that failed before), so a guide the device just fetched through `/proxy` costs the site nothing. The app sends this after it fetched a guide through the hub in Auto or Server only mode, and not after the user chose to download on-device, since the hub would then have to scrape the whole guide again.
 
 ## GET /settings, PUT /settings
 Admin only. Hub tunables that take effect immediately, with no restart. `GET` returns the effective values; `PUT` takes a partial JSON object, validates it, applies it, saves it and returns the new effective values. Any invalid field (unknown name, non-integer, out of range) is `400 {"error":...}` and nothing is changed.
@@ -90,16 +92,21 @@ Saved overrides live in `<DATA_DIR>/settings.json` and win over env, which wins 
 ## GET /cache, DELETE /cache
 Admin only. `GET` returns `{"entries":n,"bytes":n}` (body bytes on disk). `DELETE` removes every entry and returns the same shape (zeros).
 
-## Admin page and `/hub/*`
-`GET /` serves a small admin page (built from `packages/web/hub.html` + `src/hub/` with `npm run build:hub -w @wutdo/web`; the Docker image builds it). It is static, so it
-loads without a key; the key is asked for once and kept in the browser's localStorage, and every data call is a normal admin call. It does not read or render guides. It can search games, pre-cache guides,
-and shows cache size (with purge), metrics, paired devices (list, revoke, pairing code) and the runtime settings. Develop it with `npm run dev:hub -w @wutdo/web` (proxies `/api` to a hub on 8787).
+## Hub web pages and `/hub/*`
+One static page (built from `packages/web/hub.html` + `src/hub/` with `npm run build:hub -w @wutdo/web`; the Docker image builds it) served at several paths; it picks the view from the path. Every view needs a login (or a saved admin key):
+- `/`: dashboard, links to the others.
+- `/library`: guides archived on the hub, by game. Archives from older parser code show as rebuilding and do not open.
+- `/reader/<provider>/<id>` (id URL-encoded): the app's reader. The archive is downloaded and kept in the browser (IndexedDB, as on a device) with reading place and bookmarks; a copy already there is not refreshed when the hub rebuilds the archive.
+- `/in-progress`: every job, running and queued first, each with its source (device name or Hub).
+- `/admin`: asks for an admin key once (kept in localStorage; data calls are normal admin calls). Search games and pre-cache guides, cache size (with purge), metrics, paired devices (list, revoke, pairing code) and the runtime settings.
+
+Develop it with `npm run dev:hub -w @wutdo/web` (proxies `/api` to a hub on 8787).
 
 All `/hub/*` routes are admin only. The hub runs core's providers server-side, but their HTTP goes through the same allowlist, disk cache and coalescing as `/proxy`, so a search or pre-cache fills the cache that devices read.
 - `GET /hub/search?q=` returns `[{"provider","name","games":[Game],"error"?}]`, one entry per provider; a failing provider reports `error` and the others still answer. `400` without `q`.
 - `GET /hub/guides?provider=&gameId=&title=&url=` takes a game as returned by search and returns its `[GuideRef]`, best first. `400` when a parameter is missing or the provider is unknown.
 - `POST /hub/precache {"ref": GuideRef}` queues a guide: the provider fetches its pages, then every image is fetched as bytes, all through the cache. One guide runs at a time, the rest wait; a guide already queued or running returns its existing job. `202` with the job. `400` for an unknown provider.
-- `GET /hub/precache` returns every job since start: `[{"id","ref","status":"queued"|"running"|"done"|"failed","phase":"pages"|"images","done","total","pages","images","failed":[image urls],"error"?}]`. Providers' own page delays and the per-host serialization still apply.
+- `GET /jobs` (any role) returns every job since start: `[{"id","ref","fillGaps","source","status":"queued"|"running"|"done"|"failed","phase":"pages"|"images","done","total","pages","images","failed":[image urls],"error"?}]`. Providers' own page delays and the per-host serialization still apply.
 - `GET /hub/metrics` returns counters since the hub started (not persisted): `{"since","requestsByClient":{<device name | "admin <key label>" | "unauthenticated">:n},"cache":{"hit","stale","miss","bypass"},"cacheWrites":{"count","bytes"},"upstream":{<host>:{"fetches","bytes","byStatus":{<status>:n}}}}`. They are fed by the same events as the log.
 
 ## POST /media/resolve
