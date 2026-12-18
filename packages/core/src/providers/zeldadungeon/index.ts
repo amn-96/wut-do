@@ -1,7 +1,7 @@
 import type { ViewDoc } from '../../content/view';
 import { resolveUrl } from '../../html';
 import { type FetchGuideOptions, type Game, type GuideContent, type GuidePage, type GuideProvider, type GuideRef, type HttpClient, ProviderError } from '../../types';
-import { fetchDoc, fetchDocRetrying, sleep } from '../shared';
+import { fetchDoc, fetchPageOrSkip, sleep } from '../shared';
 import { ZD_CSS } from './style';
 
 const BASE = 'https://www.zeldadungeon.net';
@@ -25,8 +25,8 @@ export class ZeldaDungeonProvider implements GuideProvider {
   readonly id = 'zeldadungeon' as const;
   readonly name = 'Zelda Dungeon';
   private menu?: Promise<Game[]>;
-  /** `pageDelayMs`: pause between chapter requests. `retryDelaysMs`: backoff for a blocked chapter. */
-  constructor(private http: HttpClient, private opts: { pageDelayMs?: number; retryDelaysMs?: number[] } = {}) {}
+  /** `pageDelayMs`: pause between chapter requests. */
+  constructor(private http: HttpClient, private opts: { pageDelayMs?: number } = {}) {}
 
   async searchGames(query: string): Promise<Game[]> {
     const words = normalize(query).split(' ').filter(Boolean);
@@ -77,13 +77,16 @@ export class ZeldaDungeonProvider implements GuideProvider {
     await opts.onPage?.(pages[0]!);
     for (const [i, chapter] of chapters.entries()) {
       await sleep(this.opts.pageDelayMs ?? 500);
-      const doc = await fetchDocRetrying(this.http, this.id, chapter.url, this.opts.retryDelaysMs ?? [10_000, 30_000]);
-      const page = { title: chapter.title, url: chapter.url, html: cleanPage(doc, chapter.url, root) };
+      const page = await this.fetchPage(ref, chapter);
       pages.push(page);
       opts.onProgress?.(i + 1, chapters.length);
       await opts.onPage?.(page);
     }
     return { kind: 'pages', pages };
+  }
+
+  fetchPage(ref: GuideRef, { title, url }: Pick<GuidePage, 'title' | 'url'>): Promise<GuidePage> {
+    return fetchPageOrSkip(this.http, this.id, { title, url }, (doc) => ({ title, url, html: cleanPage(doc, url, rootPath(ref.url)) }));
   }
 }
 

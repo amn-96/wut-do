@@ -123,18 +123,24 @@ describe.skipIf(!HAVE_WIKI)('NeoseekerProvider wiki walkthroughs (real fixtures)
     for (const p of c.pages) expect(p.html).not.toMatch(/<script|<iframe|div-gpt-ad|<!--/);
   });
 
-  it('retries a page Cloudflare blocks mid-walkthrough, then gives up', async () => {
+  it('skips a page Cloudflare blocks mid-walkthrough, and fetchPage fills it in later', async () => {
     const ref = { provider: 'neoseeker' as const, id: 'castlevania-dawn-of-sorrow/walkthrough', gameId: dos.id, title: 't', format: 'html' as const, url: WT };
-    const flaky = (failures: number): HttpClient => {
-      let left = failures;
-      return { async get(url) {
-        if (url.endsWith('/Prelude') && left-- > 0) return { status: 403, text: '<title>Just a moment...</title>', url };
-        return { status: 200, text: fx(url === WT ? 'walkthrough.html' : 'walkthrough-page.html'), url };
-      } };
-    };
-    const opts = { pageDelayMs: 0, retryDelaysMs: [0, 0] };
-    expect((await new NeoseekerProvider(flaky(2), opts).fetchGuide(ref)).kind).toBe('pages');
-    await expect(new NeoseekerProvider(flaky(3), opts).fetchGuide(ref)).rejects.toMatchObject({ code: 'blocked' });
+    let blocked = true;
+    const http: HttpClient = { async get(url) {
+      if (url.endsWith('/Prelude') && blocked) return { status: 403, text: '<title>Just a moment...</title>', url };
+      return { status: 200, text: fx(url === WT ? 'walkthrough.html' : 'walkthrough-page.html'), url };
+    } };
+    const provider = new NeoseekerProvider(http, { pageDelayMs: 0 });
+    const guide = await provider.fetchGuide(ref);
+    if (guide.kind !== 'pages') throw new Error('expected pages');
+    const skipped = guide.pages.filter((p) => p.missing);
+    expect(skipped.map((p) => p.url)).toEqual([expect.stringMatching(/\/Prelude$/)]);
+    expect(guide.pages.length).toBeGreaterThan(1);
+    expect((await provider.fetchPage(ref, skipped[0]!)).missing).toBe(true);
+    blocked = false;
+    const filled = await provider.fetchPage(ref, skipped[0]!);
+    expect(filled).toMatchObject({ url: skipped[0]!.url, title: skipped[0]!.title });
+    expect(filled.missing).toBeUndefined();
   });
 });
 

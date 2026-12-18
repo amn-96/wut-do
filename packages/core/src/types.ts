@@ -76,6 +76,8 @@ export interface GuidePage {
   html: string;
   /** TOC heading the page sits under ("Walkthrough", "Appendices"). */
   group?: string;
+  /** A blocked page the user did not clear: saved as a placeholder so the rest downloads, refetched by `ContentService.retryPages`. */
+  missing?: true;
 }
 
 /** One image of an image guide (a map or chart). `url` is the full-size image. */
@@ -122,6 +124,8 @@ export interface GuideProvider {
   fetchGuide(ref: GuideRef, opts?: FetchGuideOptions): Promise<GuideContent>;
   /** Absolute URL of the game's box/cover art on the site's game page, for the game one of its guides belongs to. Sites without art omit this. */
   fetchArtUrl?(ref: GuideRef): Promise<string | undefined>;
+  /** Refetches one page of a multi-page guide, for pages a download skipped as blocked. Comes back `missing` if it is still blocked. */
+  fetchPage?(ref: GuideRef, page: GuidePage): Promise<GuidePage>;
   /** Display-time adjustments to a guide this provider produced (its stylesheet, cleanup of older saves). Saved content is never rewritten. */
   view?(doc: ViewDoc): ViewDoc;
 }

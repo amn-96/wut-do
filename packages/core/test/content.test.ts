@@ -159,6 +159,32 @@ describe('saved images', () => {
     expect(Object.keys((await budget.getGuide(ref)).assets ?? {})).toEqual(['https://img/a.png']);
   });
 
+  it('saves a guide with its blocked pages as placeholders, and retryPages refetches only those', async () => {
+    let blocked = true;
+    const refetched: string[] = [];
+    const page = (n: number) => ({ title: `P${n}`, url: `https://x/${n}`, html: `<p>${n}</p>` });
+    const pagesGuide: GuideProvider = {
+      ...fake().provider,
+      async fetchGuide() { return { kind: 'pages', pages: [page(1), { ...page(2), html: '', missing: true }, page(3)] }; },
+      async fetchPage(_ref, stub) {
+        refetched.push(stub.url);
+        return blocked ? { ...stub, missing: true } : { ...page(2), html: '<p>2</p><img src="https://img/a.png">' };
+      },
+    };
+    const svc = new ContentService([pagesGuide], undefined, { http: http() });
+    await svc.getGuide(ref);
+    expect((await svc.library())[0]!.missingPages).toBe(1);
+
+    expect(await svc.retryPages(guideKey(ref))).toBe(1);
+    blocked = false;
+    expect(await svc.retryPages(guideKey(ref))).toBe(0);
+    expect(refetched).toEqual(['https://x/2', 'https://x/2']);
+    const content = await svc.getGuide(ref);
+    expect(content.kind === 'pages' && content.pages.map((p) => p.html)).toEqual(['<p>1</p>', '<p>2</p><img src="https://img/a.png">', '<p>3</p>']);
+    expect(Object.keys(content.assets!)).toEqual(['https://img/a.png']);
+    expect((await svc.library())[0]!.missingPages).toBe(0);
+  });
+
   it('records images that failed to save and retries only those', async () => {
     const h = http(['https://img/a.png']);
     const svc = new ContentService([htmlGuide()], undefined, { http: h });

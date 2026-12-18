@@ -1,6 +1,6 @@
 import { parseHtml, resolveUrl } from '../../html';
 import { type FetchGuideOptions, type Game, type GuideContent, type GuidePage, type GuideProvider, type GuideRef, type HttpClient, ProviderError } from '../../types';
-import { absolutizeUrls, fetchDoc, fetchDocRetrying, fetchText, sleep } from '../shared';
+import { absolutizeUrls, fetchDoc, fetchPageOrSkip, fetchText, sleep } from '../shared';
 
 const BASE = 'https://www.neoseeker.com';
 
@@ -23,8 +23,8 @@ const BASE = 'https://www.neoseeker.com';
 export class NeoseekerProvider implements GuideProvider {
   readonly id = 'neoseeker' as const;
   readonly name = 'Neoseeker';
-  /** `pageDelayMs`: pause between walkthrough pages (one guide can be 25+ requests). `retryDelaysMs`: backoff for a blocked page. */
-  constructor(private http: HttpClient, private opts: { pageDelayMs?: number; retryDelaysMs?: number[] } = {}) {}
+  /** `pageDelayMs`: pause between walkthrough pages (one guide can be 25+ requests). */
+  constructor(private http: HttpClient, private opts: { pageDelayMs?: number } = {}) {}
 
   async searchGames(query: string): Promise<Game[]> {
     const url = `${BASE}/api_proxy/itemtitles/?keywords=${encodeURIComponent(query)}&type_filter%5B0%5D=Game&callback=display_products`;
@@ -143,7 +143,7 @@ export class NeoseekerProvider implements GuideProvider {
 
   async fetchGuide(ref: GuideRef, opts: FetchGuideOptions = {}): Promise<GuideContent> {
     if (ref.format === 'image') return { kind: 'image', images: [{ url: ref.url, title: ref.title }] }; // the image is the guide
-    if (/\/walkthrough$/.test(ref.url)) return this.fetchWalkthrough(ref.url, opts);
+    if (/\/walkthrough$/.test(ref.url)) return this.fetchWalkthrough(ref, opts);
     const doc = await fetchDoc(this.http, this.id, ref.url);
     const pre = doc.querySelector('#faqtxt pre');
     if (pre) return { kind: 'txt', text: pre.textContent ?? '' };
@@ -155,22 +155,30 @@ export class NeoseekerProvider implements GuideProvider {
     throw new ProviderError(this.id, 'parse', 'no #faqtxt <pre> or #markupfaq found');
   }
 
-  private async fetchWalkthrough(rootUrl: string, opts: FetchGuideOptions): Promise<GuideContent> {
+  private async fetchWalkthrough(ref: GuideRef, opts: FetchGuideOptions): Promise<GuideContent> {
+    const rootUrl = ref.url;
     const rootDoc = await fetchDoc(this.http, this.id, rootUrl);
     const toc = parseWikiToc(rootDoc, rootUrl);
     if (!toc.length) throw new ProviderError(this.id, 'parse', 'walkthrough has no .wiki-toc');
     const pages: GuidePage[] = [];
     for (const [i, entry] of toc.entries()) {
       if (i > 0) await sleep(this.opts.pageDelayMs ?? 1500);
-      const doc = entry.url === rootUrl ? rootDoc : await fetchDocRetrying(this.http, this.id, entry.url, this.opts.retryDelaysMs ?? [10_000, 30_000]);
-      const body = doc.querySelector('#wiki-content .mw-parser-output');
-      if (!body) throw new ProviderError(this.id, 'parse', `no wiki body at ${entry.url}`);
-      const page = { ...entry, html: cleanMarkup(body, entry.url) };
+      const page = entry.url === rootUrl ? this.wikiPage(rootDoc, entry) : await this.fetchPage(ref, entry);
       pages.push(page);
       opts.onProgress?.(i + 1, toc.length);
       await opts.onPage?.(page);
     }
     return { kind: 'pages', pages };
+  }
+
+  fetchPage(_ref: GuideRef, entry: Omit<GuidePage, 'html'>): Promise<GuidePage> {
+    return fetchPageOrSkip(this.http, this.id, entry, (doc) => this.wikiPage(doc, entry));
+  }
+
+  private wikiPage(doc: Document, { title, url, group }: Omit<GuidePage, 'html'>): GuidePage {
+    const body = doc.querySelector('#wiki-content .mw-parser-output');
+    if (!body) throw new ProviderError(this.id, 'parse', `no wiki body at ${url}`);
+    return { title, url, ...(group && { group }), html: cleanMarkup(body, url) };
   }
 }
 

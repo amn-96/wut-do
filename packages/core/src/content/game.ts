@@ -25,6 +25,8 @@ export interface SavedGuide {
   summaries?: SavedSummary[];
   /** Image URLs the last download could not save; `ContentService.retryImages` refetches just these. */
   failedImages?: string[];
+  /** Pages the last download skipped as blocked; `ContentService.retryPages` refetches just these. */
+  missingPages?: number;
   /** `PARSER_STAMPS` entry of the code that parsed it, carried into its hub archive. */
   parser?: string;
 }

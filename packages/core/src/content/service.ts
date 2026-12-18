@@ -1,9 +1,9 @@
-import type { ByteHttpClient, FetchGuideOptions, Game, GuideContent, GuideProvider, GuideRef, HttpClient, ProviderId, SavedAsset } from '../types';
+import type { ByteHttpClient, FetchGuideOptions, Game, GuideContent, GuidePage, GuideProvider, GuideRef, HttpClient, ProviderId, SavedAsset } from '../types';
 import { ProviderError } from '../types';
 import { type HubArchiveSource, HubError } from '../hub';
 import { PARSER_STAMPS } from '../providers/stamps';
 import { packArchive, unpackArchive } from './archive';
-import { type AssetLimits, DEFAULT_ASSET_LIMITS, fetchAssets, fetchGuideWithImages, sizeImages } from './assets';
+import { type AssetLimits, DEFAULT_ASSET_LIMITS, fetchAssets, fetchGuideWithImages, imageUrls, sizeImages } from './assets';
 import { type Backup, mergeGame } from './backup';
 import { type Bookmark, type GameRecord, type GuideNotes, type LibraryGame, MemoryRecordStore, type RecordStore, type ReadingPosition, type SavedGuide, type SavedSummary, gameKey, groupLibrary, newGame } from './game';
 import { type GuideStore, MemoryGuideStore } from './store';
@@ -11,6 +11,7 @@ import { type ViewDoc, toViewDoc } from './view';
 
 export const guideKey = (ref: Pick<GuideRef, 'provider' | 'id'>) => `${ref.provider}:${ref.id}`;
 
+const missingPages = (c: GuideContent) => (c.kind === 'pages' ? c.pages.filter((p) => p.missing).length : 0);
 const byteLength = (c: GuideContent) =>
   (c.kind === 'txt' ? c.text.length : c.kind === 'html' ? c.html.length : c.kind === 'pages' ? c.pages.reduce((n, p) => n + p.html.length, 0) : 0) +
   Object.values(c.assets ?? {}).reduce((n, a) => n + a.bytes.length, 0);
@@ -244,7 +245,7 @@ export class ContentService {
     const kept = (await this.find(key)) ? undefined : (await this.notes.all()).find((n) => n.key === key);
     await this.update(gameKey(ref), (game) => {
       const prev = game.guides.find((g) => g.key === key) ?? kept;
-      game.guides = [...game.guides.filter((g) => g !== prev), { bookmarks: [], ...prev, key, ref, savedAt: this.now(), bytes: byteLength(content), failedImages, parser: PARSER_STAMPS[ref.provider] }];
+      game.guides = [...game.guides.filter((g) => g !== prev), { bookmarks: [], ...prev, key, ref, savedAt: this.now(), bytes: byteLength(content), failedImages, missingPages: missingPages(content), parser: PARSER_STAMPS[ref.provider] }];
     }, ref);
     if (kept) await this.notes.remove(key);
     void this.ensureArt(gameKey(ref));
@@ -307,15 +308,41 @@ export class ContentService {
   /** Refetches only the images a saved guide failed to save, then updates its record. Resolves to how many are still missing. */
   async retryImages(key: string, onProgress?: (done: number, total: number) => void): Promise<number> {
     const content = (await this.store.get(key))!;
-    const http = this.http!;
-    const saved = Object.values(content.assets ?? {}).reduce((n, a) => n + a.bytes.length, 0);
-    const missing = (await this.savedGuide(key))!.failedImages ?? [];
-    const { assets, failed } = await fetchAssets({ getBytes: (u) => http.getBytes!(u) }, missing, this.limits, onProgress, saved);
-    content.assets = { ...content.assets, ...assets };
-    sizeImages(content);
+    const failed = await this.addAssets(content, (await this.savedGuide(key))!.failedImages ?? [], onProgress);
     await this.store.put(key, content);
     await this.updateGuide(key, (g) => { g.bytes = byteLength(content); g.failedImages = failed; });
     return failed.length;
+  }
+
+  /** Refetches only the pages a download skipped as blocked (the provider may ask the user to clear the challenge again). Resolves to how many are still missing. */
+  async retryPages(key: string, onProgress?: (done: number, total: number) => void): Promise<number> {
+    const saved = (await this.savedGuide(key))!;
+    const content = (await this.store.get(key))!;
+    if (content.kind !== 'pages') return 0;
+    const provider = this.provider(saved.ref.provider);
+    const stubs = content.pages.filter((p) => p.missing);
+    const recovered: GuidePage[] = [];
+    for (const [i, stub] of stubs.entries()) {
+      onProgress?.(i, stubs.length);
+      const page = await provider.fetchPage!(saved.ref, stub);
+      if (page.missing) continue;
+      content.pages[content.pages.indexOf(stub)] = page;
+      recovered.push(page);
+    }
+    const failed = await this.addAssets(content, imageUrls({ kind: 'pages', pages: recovered }));
+    await this.store.put(key, content);
+    await this.updateGuide(key, (g) => { g.bytes = byteLength(content); g.failedImages = [...(g.failedImages ?? []), ...failed]; g.missingPages = missingPages(content); });
+    return missingPages(content);
+  }
+
+  /** Saves `urls` into the guide's assets; resolves to the ones that failed. */
+  private async addAssets(content: GuideContent, urls: string[], onProgress?: (done: number, total: number) => void): Promise<string[]> {
+    const http = this.http!;
+    const used = Object.values(content.assets ?? {}).reduce((n, a) => n + a.bytes.length, 0);
+    const { assets, failed } = await fetchAssets({ getBytes: (u) => http.getBytes!(u) }, urls, this.limits, onProgress, used);
+    content.assets = { ...content.assets, ...assets };
+    sizeImages(content);
+    return failed;
   }
 
   /**

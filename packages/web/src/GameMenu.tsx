@@ -28,6 +28,7 @@ export function GameMenu({ game, service, onOpen, onChanged, onClose }: {
   const redownload = () => act(() => Promise.all(game.guides.map((g) => service.enqueue(g.ref, { refresh: true }))));
   const bookmarks = game.guides.flatMap((g) => g.bookmarks.map((b) => ({ guide: g, bookmark: b })));
   const retryImages = (g: SavedGuide) => act(() => service.retryImages(g.key));
+  const retryPages = (g: SavedGuide) => act(() => service.retryPages(g.key));
   const size = game.guides.reduce((n, g) => n + g.bytes, 0);
   const [upload, setUpload] = useState<'idle' | 'busy' | 'done'>('idle');
   const [deleting, setDeleting] = useState(false);
@@ -66,6 +67,7 @@ export function GameMenu({ game, service, onOpen, onChanged, onClose }: {
           {!g.lastReadAt && <span className="chip new">New</span>}
           {g.key === game.lastGuide && <span className="chip tint">Last read</span>}
         </button>
+        {!!g.missingPages && <button className="row" onClick={() => retryPages(g)}><Icon name="refresh" /><span className="row-main"><span className="row-title">Retry {g.missingPages} missing pages</span></span></button>}
         {!!g.failedImages?.length && <button className="row" onClick={() => retryImages(g)}><Icon name="refresh" /><span className="row-main"><span className="row-title">Retry {g.failedImages.length} missing images</span></span></button>}
         </Fragment>
       ))}

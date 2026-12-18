@@ -1,7 +1,7 @@
 import { parseHtml, resolveUrl } from '../../html';
 import type { ViewDoc } from '../../content/view';
 import { type FetchGuideOptions, type Game, type GuideContent, type GuidePage, type GuideProvider, type GuideRef, type HttpClient, ProviderError } from '../../types';
-import { absolutizeUrls, fetchDoc, fetchDocRetrying, fetchText, sleep } from '../shared';
+import { absolutizeUrls, fetchDoc, fetchPageOrSkip, fetchText, sleep } from '../shared';
 import { rankGames, scoreGuide } from './rank';
 
 const BASE = 'https://gamefaqs.gamespot.com';
@@ -23,8 +23,8 @@ th.ffaq, td.ffaq { border: 1px solid currentColor; padding: 0.25em 0.5em; text-a
 export class GameFaqsProvider implements GuideProvider {
   readonly id = 'gamefaqs' as const;
   readonly name = 'GameFAQs';
-  /** `pageDelayMs`: pause between pages of an HTML guide. `retryDelaysMs`: backoff for a blocked page. */
-  constructor(private http: HttpClient, private opts: { pageDelayMs?: number; retryDelaysMs?: number[] } = {}) {}
+  /** `pageDelayMs`: pause between pages of an HTML guide. */
+  constructor(private http: HttpClient, private opts: { pageDelayMs?: number } = {}) {}
 
   private page(url: string) {
     return fetchDoc(this.http, this.id, url);
@@ -131,19 +131,26 @@ export class GameFaqsProvider implements GuideProvider {
     const pages: GuidePage[] = [];
     for (let i = 0; i < total; i++) {
       if (i > 0) await sleep(this.opts.pageDelayMs ?? 1500);
-      const url = i === 0 ? ref.url : `${ref.url}?page=${i}`;
-      const doc = i === 0 ? firstDoc : await fetchDocRetrying(this.http, this.id, url, this.opts.retryDelaysMs ?? [10_000, 30_000]);
-      const body = doc.querySelector('#faqwrap');
-      if (!body) throw new ProviderError(this.id, 'parse', `no #faqwrap at ${url}`);
-      // The table of contents links across pages with "?page=N#sectionM", which the reader cannot follow.
-      body.querySelectorAll('script, style, iframe, form, .ftoc').forEach((n) => n.remove());
-      absolutizeUrls(body, BASE);
-      const page = { title: `Page ${i + 1}`, url, html: body.innerHTML.trim() };
+      const stub = { title: `Page ${i + 1}`, url: i === 0 ? ref.url : `${ref.url}?page=${i}` };
+      const page = i === 0 ? this.htmlPage(firstDoc, stub) : await this.fetchPage(ref, stub);
       pages.push(page);
       opts.onProgress?.(i + 1, total);
       await opts.onPage?.(page);
     }
     return { kind: 'pages', pages };
+  }
+
+  fetchPage(_ref: GuideRef, stub: { title: string; url: string }): Promise<GuidePage> {
+    return fetchPageOrSkip(this.http, this.id, stub, (doc) => this.htmlPage(doc, stub));
+  }
+
+  private htmlPage(doc: Document, { title, url }: { title: string; url: string }): GuidePage {
+    const body = doc.querySelector('#faqwrap');
+    if (!body) throw new ProviderError(this.id, 'parse', `no #faqwrap at ${url}`);
+    // The table of contents links across pages with "?page=N#sectionM", which the reader cannot follow.
+    body.querySelectorAll('script, style, iframe, form, .ftoc').forEach((n) => n.remove());
+    absolutizeUrls(body, BASE);
+    return { title, url, html: body.innerHTML.trim() };
   }
 
   view(doc: ViewDoc): ViewDoc {
