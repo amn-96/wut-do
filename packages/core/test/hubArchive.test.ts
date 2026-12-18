@@ -61,13 +61,13 @@ describe('downloading through the hub', () => {
 
     const theirs = scraper();
     const second = new ContentService([theirs.provider], undefined, { hub, hubFirst: true, hubFoundHoldMs: 0 });
-    expect(await second.hubGuides()).toEqual({ notSaved: [ref], saved: new Set() });
+    expect(await second.hubGuides()).toEqual({ notSaved: [ref], saved: new Set(), otherParser: 0 });
     const phases: string[] = [];
     await second.getGuide(ref, { onProgress: (_d, _t, phase) => { if (phase && phases.at(-1) !== phase) phases.push(phase); } });
     expect(phases).toEqual(['hub-found', 'hub-download', 'hub-unpack']);
     expect(theirs.calls.fetch).toBe(0);
     expect(await second.isSaved(ref)).toBe(true);
-    expect(await second.hubGuides()).toEqual({ notSaved: [], saved: new Set([guideKey(ref)]) });
+    expect(await second.hubGuides()).toEqual({ notSaved: [], saved: new Set([guideKey(ref)]), otherParser: 0 });
   });
 
   it('scrapes when the hub has no archive and asks the hub to build one, and skips the hub on refresh', async () => {
@@ -101,7 +101,7 @@ describe('downloading through the hub', () => {
     await hub.upload(ref, await packArchive(ref, guide), 'older-parser');
     const { provider, calls } = scraper();
     const svc = new ContentService([provider], undefined, { hub, hubFirst: true, hubFoundHoldMs: 0 });
-    expect((await svc.hubGuides()).notSaved).toEqual([]);
+    expect(await svc.hubGuides()).toMatchObject({ notSaved: [], otherParser: 1 });
     await svc.getGuide(ref);
     expect(calls.fetch).toBe(1);
   });

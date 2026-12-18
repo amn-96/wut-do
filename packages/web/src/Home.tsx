@@ -81,10 +81,11 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
   const [hubGuides, setHubGuides] = useState<GuideRef[]>([]);
   const [hubSaved, setHubSaved] = useState<Set<string>>(new Set());
   const [hubErr, setHubErr] = useState('');
+  const [hubOther, setHubOther] = useState(0);
   const [hubArts, setHubArts] = useState<Record<string, SavedAsset>>({});
   const loadHub = useCallback(() => {
     if (!service.hasHub) return;
-    service.hubGuides().then(({ notSaved, saved }) => { setHubErr(''); setHubGuides(notSaved); setHubSaved(saved); }, (e) => { setHubGuides([]); setHubSaved(new Set()); setHubErr(hubMessage(e)); });
+    service.hubGuides().then(({ notSaved, saved, otherParser }) => { setHubErr(''); setHubGuides(notSaved); setHubSaved(saved); setHubOther(otherParser); }, (e) => { setHubGuides([]); setHubSaved(new Set()); setHubErr(hubMessage(e)); });
   }, [service]);
   useEffect(() => { if (active && all) loadHub(); }, [active, loadHub, all]);
   useEffect(() => {
@@ -175,10 +176,11 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
           </div>
         </section>
       )}
-      {(hubGuides.length > 0 || hubErr) && (
+      {(hubGuides.length > 0 || hubErr || hubOther > 0) && (
         <section aria-label="Available on the Hub">
           <h2 className="section-title">Available on the Hub</h2>
           <Notice err={hubErr} onRetry={loadHub} />
+          {hubOther > 0 && <p className="note">{hubOther} hub {hubOther === 1 ? 'guide was' : 'guides were'} made by another app version and {hubOther === 1 ? 'is' : 'are'} hidden. Update the app on all devices.</p>}
           <div className={`grid ${layout}`}>
             {hubGuides.map((g) => <HubTile key={guideKey(g)} guide={g} artUrl={hubArtUrls(gameKey(g))} onTap={() => void service.enqueue(g, { fromHub: true })} />)}
           </div>

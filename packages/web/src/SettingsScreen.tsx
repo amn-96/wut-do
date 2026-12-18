@@ -139,10 +139,15 @@ function HubCard({ settings, set }: { settings: Settings; set: (patch: Partial<S
       setMsg((e as Error).message);
     }
   };
+  const health = () => fetch(`${normalizeServerUrl(settings.serverUrl)}/api/v1/health`, { headers: { authorization: `Bearer ${settings.serverApiKey}` } });
+  useEffect(() => {
+    if (!settings.serverUrl || !settings.serverApiKey) return;
+    health().then((res) => (res.ok ? res.json() : undefined)).then((body) => { if (body?.device) setDeviceName(body.device); }, () => {});
+  }, [settings.serverUrl, settings.serverApiKey]);
   const test = async () => {
     setMsg('Testing...');
     try {
-      const res = await fetch(`${normalizeServerUrl(settings.serverUrl)}/api/v1/health`, { headers: { authorization: `Bearer ${settings.serverApiKey}` } });
+      const res = await health();
       setMsg({ 200: 'Connected.', 401: 'Server reached, but the API key was rejected.', 429: 'Too many failed attempts from this network; wait 10 minutes.' }[res.status] ?? `Server answered ${res.status}.`);
     } catch {
       setMsg("Can't reach the server.");

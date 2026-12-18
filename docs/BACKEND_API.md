@@ -44,7 +44,7 @@ healthcheck and uptime monitors; it reveals no version, config or dependency sta
 | `RATE_PER_MIN`, `RATE_BURST`, `AUTH_FAILURES_PER_10_MIN` | 3000, 1000, 10 | |
 
 ## GET /health
-`200 {"ok":true,"ytdlp":"2025.01.01"|null,"ai":true|false}`. Authenticated; the app can use it to test a pairing.
+`200 {"ok":true,"ytdlp":"2025.01.01"|null,"ai":true|false,"device":"Duo"|null}`. Authenticated; the app uses it to test a pairing. `device` is the paired device's name (`null` for an admin key), which the app shows in Settings.
 
 ## GET /proxy?url=<https url>[&bytes=1]
 Allowlisted GET. `bytes=1` returns the raw response body (images): for Chromium hosts that is the network response, not the rendered DOM, and an

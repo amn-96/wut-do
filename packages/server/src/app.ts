@@ -63,7 +63,7 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
   api.get('/health', async (c) => {
     let ytdlp: string | null = null;
     try { ytdlp = (await run(config.ytDlpBin, ['--version'])).stdout.trim(); } catch { /* not installed */ }
-    return c.json({ ok: true, ytdlp, ai: config.aiBaseUrls.length > 0 });
+    return c.json({ ok: true, ytdlp, ai: config.aiBaseUrls.length > 0, device: c.get('device')?.name ?? null });
   });
 
   const upstream = createUpstream(config, fetchers, emit);

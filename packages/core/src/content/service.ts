@@ -282,12 +282,14 @@ export class ContentService {
 
   /**
    * The hub archives this device can use (built by its parser code): `notSaved` lists those it has not saved, `saved` holds the keys of
-   * those it has. Throws `HubError` with the reason when the hub cannot be reached.
+   * those it has; `otherParser` counts archives hidden because other parser code built them (another app version). Throws `HubError`
+   * with the reason when the hub cannot be reached.
    */
-  async hubGuides(): Promise<{ notSaved: GuideRef[]; saved: Set<string> }> {
+  async hubGuides(): Promise<{ notSaved: GuideRef[]; saved: Set<string>; otherParser: number }> {
     const local = new Set((await this.library()).map((g) => g.key));
-    const usable = (await this.hub!.list()).filter((info) => info.parser === PARSER_STAMPS[info.ref.provider]);
-    return { notSaved: usable.filter((info) => !local.has(info.key)).map((info) => info.ref), saved: new Set(usable.filter((info) => local.has(info.key)).map((info) => info.key)) };
+    const infos = await this.hub!.list();
+    const usable = infos.filter((info) => info.parser === PARSER_STAMPS[info.ref.provider]);
+    return { notSaved: usable.filter((info) => !local.has(info.key)).map((info) => info.ref), saved: new Set(usable.filter((info) => local.has(info.key)).map((info) => info.key)), otherParser: infos.length - usable.length };
   }
 
   /** RomM cover for a game that is not saved here (a hub guide). Kept for the session, not saved. */
