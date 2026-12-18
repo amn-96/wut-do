@@ -2,6 +2,18 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release workflow uses the section matching `VERSION` as the release notes, so add the section in the same commit that bumps `VERSION`.
 
+## [0.1.4] - 2026-12-18
+
+### Added
+- Hub web pages: login (`HUB_USER` / `HUB_PASSWORD`), dashboard, library of hub archives, the app's reader, an in-progress job list naming the device (or Hub) behind each job, and the admin page at `/admin`.
+- Hub web reader: AI summaries through the hub's own model (`OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_MODEL`).
+- Hub library: RomM cover art linking to the game in RomM (`ROMM_URL`, `ROMM_API_TOKEN`).
+- Reader: adjustable side margins (default 8px).
+- Hub Docker image for amd64 and arm64: `ghcr.io/amn-96/wut-do-hub`, with `compose.hub.yaml` to run it without a clone.
+
+### Changed
+- Hub: the job list moved from `GET /hub/precache` to `GET /jobs`.
+
 ## [0.1.3] - 2026-12-18
 
 ### Added
