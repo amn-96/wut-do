@@ -45,7 +45,7 @@ jobs:
           fi
           # not `yes | sdkmanager`: yes gets SIGPIPE when sdkmanager stops reading, and pipefail turns that into exit 141
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null < <(yes)
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-37" "build-tools;36.0.0"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-37.0" "build-tools;36.0.0"
 
       - run: npm ci
 
