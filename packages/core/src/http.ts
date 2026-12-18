@@ -63,7 +63,8 @@ export class FallbackHttpClient implements HttpClient {
 
 /**
  * Through the hub while it can be reached; when a call to it throws (no connection), on the device for the next `retryMs`, then the
- * hub again. An answer from the hub, even a failed one, is kept: only an unreachable hub moves work to the device.
+ * hub again. An answer from the hub is kept, even a failed one, except a 403: the hub's headless browser was challenged, and the
+ * device's WebView can ask the user to clear it. Only an unreachable hub marks it down.
  */
 export class HubFirstHttpClient implements HttpClient {
   private downUntil = 0;
@@ -81,10 +82,12 @@ export class HubFirstHttpClient implements HttpClient {
   get(url: string, opts?: { headers?: Record<string, string> }) { return this.run((client) => client.get(url, opts)); }
   getBytes(url: string) { return this.run((client) => client.getBytes(url)); }
 
-  private async run<T>(call: (client: ByteHttpClient) => Promise<T>): Promise<T> {
+  private async run<T extends { status: number }>(call: (client: ByteHttpClient) => Promise<T>): Promise<T> {
     if (this.now() >= this.downUntil) {
       try {
-        return await call(this.hub);
+        const answer = await call(this.hub);
+        if (answer.status !== 403) return answer;
+        this.log('hub blocked (403), on device for this request');
       } catch (e) {
         this.hubDown();
         this.log(`hub unreachable (${(e as Error).message}), on device for ${this.retryMs / 1000}s`);

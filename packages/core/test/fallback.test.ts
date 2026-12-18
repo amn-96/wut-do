@@ -44,7 +44,10 @@ describe('HubFirstHttpClient', () => {
     client.hubDown();
     expect((await client.get('https://a.test/')).text).toBe('device');
   });
-  it('keeps the hub answer even when it is a failure', async () => {
-    expect((await new HubFirstHttpClient(blocked, ok('device')).get('https://a.test/')).status).toBe(403);
+  it('keeps a failed hub answer, except a 403, which the device retries without marking the hub down', async () => {
+    expect((await new HubFirstHttpClient(notFound, ok('device')).get('https://a.test/')).status).toBe(404);
+    const client = new HubFirstHttpClient({ ...ok('hub'), get: blocked.get }, ok('device'));
+    expect((await client.get('https://a.test/')).text).toBe('device');
+    expect((await client.getBytes('https://a.test/')).bytes).toEqual(new Uint8Array([1]));
   });
 });
