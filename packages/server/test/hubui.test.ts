@@ -23,7 +23,7 @@ function hub(env: Record<string, string> = {}) {
     get: async (url: string) => { upstream.push(url); return { status: 200, text: PAGES[url] ?? '<html></html>', url }; },
     getBytes: async (url: string) => { upstream.push(url); return url.endsWith('gone.png') ? { status: 404, type: 'text/plain', bytes: Buffer.from('no') } : { status: 200, type: 'image/png', bytes: Buffer.from([1, 2, 3]) }; },
   };
-  const app = createApp(config, { browser, plain: async () => ({ status: 200, type: 'text/html', body: Buffer.from('<html></html>'), url: 'u' }) }, (line) => lines.push(line));
+  const app = createApp(config, { browser, plain: async (url: URL) => ({ status: (upstream.push(url.href), 200), type: 'text/html', body: Buffer.from('<html></html>'), url: 'u' }) }, (line) => lines.push(line));
   const ask = (path: string, key?: string, init: RequestInit = {}) =>
     app.request(`/api/v1${path}`, { ...init, headers: { 'x-forwarded-for': '9.9.9.9', ...(key ? { authorization: `Bearer ${key}` } : {}), ...init.headers } });
   const admin = async <T>(path: string, init?: RequestInit) => (await ask(path, ADMIN, init)).json() as Promise<T>;

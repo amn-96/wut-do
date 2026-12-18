@@ -1,6 +1,6 @@
 import type { ViewDoc } from './content/view';
 
-export type ProviderId = 'gamefaqs' | 'neoseeker' | 'zeldadungeon' | 'retroachievements' | 'youtube';
+export type ProviderId = 'gamefaqs' | 'neoseeker' | 'zeldadungeon' | 'pixelguides' | 'retroachievements' | 'youtube';
 
 export interface HttpResponse {
   status: number;

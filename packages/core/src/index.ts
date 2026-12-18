@@ -10,6 +10,7 @@ export * from './text/position';
 export { GameFaqsProvider } from './providers/gamefaqs';
 export { NeoseekerProvider } from './providers/neoseeker';
 export { ZeldaDungeonProvider } from './providers/zeldadungeon';
+export { PixelGuidesProvider } from './providers/pixelguides';
 export * from './providers/retroachievements';
 export * from './providers/romm';
 export { PARSER_STAMPS } from './providers/stamps';
@@ -26,10 +27,11 @@ import type { GuideProvider, HttpClient } from './types';
 import { GameFaqsProvider } from './providers/gamefaqs';
 import { NeoseekerProvider } from './providers/neoseeker';
 import { ZeldaDungeonProvider } from './providers/zeldadungeon';
+import { PixelGuidesProvider } from './providers/pixelguides';
 
 /** Registry of site folders. Add a new site here and nowhere else. */
 export function createProviders(http: HttpClient): GuideProvider[] {
-  return [new GameFaqsProvider(http), new NeoseekerProvider(http), new ZeldaDungeonProvider(http)];
+  return [new GameFaqsProvider(http), new NeoseekerProvider(http), new ZeldaDungeonProvider(http), new PixelGuidesProvider(http)];
 }
 export * from './browser';
 export * from './content/section';
