@@ -43,7 +43,8 @@ jobs:
             curl -fsSL -o tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
             unzip -q tools.zip && mv cmdline-tools latest && rm tools.zip
           fi
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          # not `yes | sdkmanager`: yes gets SIGPIPE when sdkmanager stops reading, and pipefail turns that into exit 141
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null < <(yes)
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-37" "build-tools;36.0.0"
 
       - run: npm ci
