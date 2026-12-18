@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { join } from 'node:path';
-import { ContentService, type GuideRef, createProviders } from '@wutdo/core';
+import { ContentService, type GuideRef, PARSER_STAMPS, createProviders } from '@wutdo/core';
 import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
@@ -88,6 +88,8 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
   // listTtlMs 0: every search and listing goes through the disk cache, so purging it takes effect at once.
   const content = new ContentService(providers, undefined, { listTtlMs: 0 });
   const precache = createPrecache({ live: upstream.http, gaps: upstream.gapHttp }, archives, () => config.browserImageConcurrency, emit);
+  // A deploy that changes a parser stamp hides every older archive from devices; rebuild them from the cached pages.
+  void archives.list().then((infos) => infos.filter((info) => info.parser !== PARSER_STAMPS[info.ref.provider]).forEach((info) => precache.enqueue(info.ref, true)));
   const archiveKey = (c: Context) => c.req.query('key') ?? '';
 
   /**

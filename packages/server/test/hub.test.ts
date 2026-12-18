@@ -3,7 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { RateLimiter } from '../src/auth.js';
+import { type GuideRef, PARSER_STAMPS } from '@wutdo/core';
 import { createApp } from '../src/app.js';
+import { createArchives } from '../src/archives.js';
 import { loadConfig } from '../src/config.js';
 import { HttpError, assertAllowed, isBlockedAddress, safeGet } from '../src/guard.js';
 
@@ -292,6 +294,15 @@ describe('archives', () => {
     expect((await put(ask)).status).toBe(201);
     expect((await ask('/archives/chunk?key=gamefaqs:55027&start=5&end=999', KEY_B)).status).toBe(400);
     expect((await put(ask, Buffer.concat([gz, Buffer.alloc(200)]))).status).toBe(413);
+  });
+
+  it('rebuilds archives from an older parser at startup, and leaves current ones', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'hub-'));
+    const seeded = createArchives(join(dir, 'archives'));
+    await seeded.put(ref as GuideRef, gz, 'old-stamp');
+    await seeded.put({ ...ref, id: '1' } as GuideRef, gz, PARSER_STAMPS.gamefaqs);
+    const { ask } = hub({ DATA_DIR: dir });
+    await expect.poll(async () => (await (await ask('/hub/precache', KEY_A)).json()).map((job: { ref: { id: string } }) => job.ref.id)).toEqual(['55027']);
   });
 
   it('needs a key', async () => {
