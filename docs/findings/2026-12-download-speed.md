@@ -13,7 +13,7 @@ Workloads: **ALttP walkthrough** = 14 pages, 719 images (~4 MB, small PNGs; not 
 - Images: core runs 4 workers, but `browser.ts` `serialize` queued every request per host and each image opened a fresh Chromium page (`goto`, `body()`, close).
   Confirmed: client-observed latency per image was ~260-290 ms with 4 in flight, i.e. 4 x ~66 ms of serialized server time. Effective concurrency 1.
 - Delivery: one HTTP request and one buffered response per resource (`ProxyHttpClient.get/getBytes`). Nothing is streamed or batched, and the hub never pushes.
-- Hub rate limit: 30 burst, 60 per minute, per key and per IP. Image-heavy guides blow through it. Not in the issue, but the biggest correctness problem found (below).
+- Hub rate limit: 30 burst, 60 per minute, per key and per IP. Image-heavy guides blow through it. The biggest correctness problem found (below).
 
 ## Before / after
 
@@ -60,7 +60,7 @@ cost of 8 is only site politeness, tunable with `BROWSER_IMAGE_CONCURRENCY`.
 | 0.5 s | 3 ALttP + 3 BotW full (16 pages) + 4 more ALttP (concurrency tests) | 0 |
 
 About 150 page loads at 0.5 s, about one chapter per second, across roughly 30 minutes with 30-60 s between runs; slowest page 1.2 s, none retried. That is what the delay is
-for (ARCHITECTURE records that ~30 requests in a few minutes re-triggered challenges earlier; not reproduced at this rate from this IP). Lowered the ZD default to 0.5 s. Not tried below 0.5 s.
+for (ARCHITECTURE records that ~30 requests in a few minutes re-triggered challenges earlier; not reproduced at this rate from this IP). The ZD default is 0.5 s; lower was not tried.
 Caveat: measured through the hub only. The on-device WebView fetcher uses the same delay and was not measured; check it on the Duo. Neoseeker's 1.5 s is untouched.
 
 ## What changed and why

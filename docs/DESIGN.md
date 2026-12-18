@@ -1,7 +1,5 @@
 # WutDo: UI design
 
-Visual reference: `docs/mockups/blend.html` (chosen 2026-12-14; `styles.html` keeps the three directions it came from). App name is a working title.
-
 Target: Android (Capacitor + React/CSS) on dual-screen retro handhelds (Retroid Pocket Duo: 1920x1080 top, 1280x960 bottom; AYN Thor). The guide lives on one landscape screen, 16:9 or 4:3, short height, controller plus touch. Portrait phones are not a target. Current stand-in UI: `packages/web/src` (`App.tsx`, `Home.tsx`, `Reader.tsx`, `ReaderPanel.tsx`, `TextReader.tsx`, `styles.css`).
 
 ## 1. What we take from romm_sync
@@ -68,7 +66,7 @@ Palettes (Settings > Color):
   surface tone 17), OLED Black (dark, chroma 0, surface tone 0 = `#000`).
 
 Theme: Light / Dark / System for Dynamic and pastels; the monochromes fix their own. Verified: every palette, light and dark, keeps
-text >= 4.5:1, including text on glass over pure white or black content (contrast table in the mockup).
+text >= 4.5:1, including text on glass over pure white or black content.
 
 ### 3.2 Shape, glass, elevation, type
 
@@ -179,7 +177,7 @@ Goal: ~95% of window height is reading area when the bar is hidden; >= 88% when 
 - Left to right: Back, title with the current section below it (ellipsis), reading percent, Find, Bookmark here, Options (`view_sidebar`).
 - Auto-hide (reader-mode style, default): the bar slides away as soon as you scroll down into the text; scroll up or any tap on the text toggles it, like a media player. A 2dp progress hairline (reading position) at the top edge shows while the chrome is awake. Pinned (do not auto-hide) while Find is open. Setting: "Reader bar: auto-hide / always show / hide".
 - Idle hide (OLED protection): after `chromeHideSec` (setting, default 10 s, Never allowed) without any input the header, the progress track and the panel hide, even without scrolling. Any input restores them; the touch that wakes them is not also a tap.
-- Scrub bar (`ScrubBar.tsx`, `docs/mockups/blend.html` reader scrub frame): a 28dp-wide touch strip on the edge opposite the options panel, with a 48dp thumb. It shows and hides with the bar and the idle hide (no timer of its own), except while held. Dragging anywhere on it scrolls; holding shows a bubble with the chapter name, "Chapter n of m" and the percent. Ticks mark the author's contents entries (text guides, and the page starts of a multi-page guide in scroll mode); other readers get the thumb and the percent only. A chapter start within 4px pulls the thumb onto it; there is no hard snap, so fine positioning inside a long chapter still works. Per move it only writes transforms and text from refs (no React state), and the readers' layout-reading position tracking waits until release.
+- Scrub bar (`ScrubBar.tsx`): a 28dp-wide touch strip on the edge opposite the options panel, with a 48dp thumb. It shows and hides with the bar and the idle hide (no timer of its own), except while held. Dragging anywhere on it scrolls; holding shows a bubble with the chapter name, "Chapter n of m" and the percent. Ticks mark the author's contents entries (text guides, and the page starts of a multi-page guide in scroll mode); other readers get the thumb and the percent only. A chapter start within 4px pulls the thumb onto it; there is no hard snap, so fine positioning inside a long chapter still works. Per move it only writes transforms and text from refs (no React state), and the readers' layout-reading position tracking waits until release.
 - On a controller (phase 4): L/R page up/down, D-pad up/down line-scroll, Y = find, X = options panel, Select = bookmark, Start = bar.
 - Position is saved as a source line (existing `Position {line}`), survives rewrap, text size and bar toggles.
 
