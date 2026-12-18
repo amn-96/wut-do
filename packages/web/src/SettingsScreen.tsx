@@ -293,7 +293,7 @@ function DeviceWarning({ onCancel, onAccept }: { onCancel: () => void; onAccept:
   const [hide, setHide] = useState(false);
   return (
     <Sheet popup title="On-device fetching" onClose={onCancel}>
-      <p className="device-warning"><Icon name="warning" /><span><b>WARNING!</b> On-device scraping works around some scraping blockers and Android issues. It's hacky and only tested on the Retroid Pocket Duo running Android 16 / WebView v133. This may behave weirdly, fail, or crash the app at any time. Hosting your own server hub is better supported. By proceeding, you accept these caveats to on-device scraping.</span></p>
+      <p className="device-warning"><Icon name="warning" /><span><b>Experimental.</b> Tested only on the Retroid Pocket Duo (Android 16, WebView 133) and may fail. A self-hosted hub is better supported.</span></p>
       <div className="menu-actions">
         <label className="check"><input type="checkbox" checked={hide} onChange={(e) => setHide(e.target.checked)} />Don't show again</label>
         <button className="tonal" onClick={onCancel}>Cancel</button>

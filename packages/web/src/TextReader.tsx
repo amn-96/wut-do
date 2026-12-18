@@ -110,7 +110,6 @@ export function TextReader({ doc, fontSize, initial, reflow: initialReflow, onRe
   const articleBox = useRef<HTMLElement>(null);
   const box = reflow ? articleBox : rawBox;
   // Rewrap and as-authored are both kept in the DOM once shown (the hidden one costs no layout or paint), so toggling back is a swap.
-  // Building the other tree ahead in idle time was tried: it does not shorten the first toggle, whose cost is the first style recalc and commit.
   const built = useRef(new Set<boolean>());
   built.current.add(reflow);
   const outer = useRef<HTMLDivElement>(null);

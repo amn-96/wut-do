@@ -34,7 +34,7 @@ jobs:
       - uses: actions/checkout@v6
 
       - name: Deploy files via SSH
-        uses: https://github.com/easingthemes/ssh-deploy@main
+        uses: https://github.com/easingthemes/ssh-deploy@35647dbb6c84e9f4c4ff546acffbfe40e5650576
         env:
           SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_PRIVATE_KEY }}
           ARGS: "-rlgoDzvc -i --delete"
@@ -45,7 +45,7 @@ jobs:
           EXCLUDE: "/node_modules/,/.git/,/.forgejo/,/.DS_Store,/.env,/secrets/,/data/,/DEPLOYMENT.md"
 
       - name: Build and restart container
-        uses: https://github.com/appleboy/ssh-action@master
+        uses: https://github.com/appleboy/ssh-action@c4f70287fc37c43b14b30b407224bbbc8e8c6327
         with:
           host: ${{ secrets.MAIN_HOST }}
           username: ${{ secrets.DEPLOY_USER }}

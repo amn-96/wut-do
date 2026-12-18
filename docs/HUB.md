@@ -1,7 +1,7 @@
 # Hub (self-hosted scraping server)
 
 The app fetches guides on the device. The hub is optional: a small server that fetches with headless Chromium, caches raw pages and
-images for all your devices, and gets past Cloudflare when a device can't. API reference and env vars: `docs/BACKEND_API.md`.
+images for all your devices, and fetches from sites that need a real browser when a device can't. API reference and env vars: `docs/BACKEND_API.md`.
 
 ## Run it
 
@@ -64,3 +64,7 @@ Open the hub's own URL in a browser: enter an admin key once, then search games,
 (with purge), request metrics, paired devices (list, revoke, generate a pairing code) and the runtime settings. The page does not show
 guides. Develop it with `npm run dev:hub -w @wutdo/web` against `npm run dev:server` (the server serves the built copy from
 `packages/web/dist-hub`, `npm run build:hub -w @wutdo/web`).
+
+## Responsible use
+
+The hub is for your own devices. Do not expose it to the public internet or share your keys: the guides it caches belong to their authors and sites, and pages are fetched at a deliberately low rate. Follow each site's terms of use, and use it for personal reading and offline backup, not redistribution.

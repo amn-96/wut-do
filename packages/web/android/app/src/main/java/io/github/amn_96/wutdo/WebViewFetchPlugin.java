@@ -130,8 +130,8 @@ public class WebViewFetchPlugin extends Plugin {
             }
 
             /**
-             * Only the site and Cloudflare's challenge host load. Ad frames refresh themselves, cancelling loads in flight, which trips
-             * the WebView 133 dangling-pointer abort during a long download even when the fetcher never navigates.
+             * Only the site and Cloudflare's challenge host load. Ad frames refresh themselves, and the cancelled loads abort WebView 133
+             * during long downloads.
              */
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
