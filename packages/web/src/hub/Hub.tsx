@@ -15,11 +15,11 @@ const PAGES = [
   { path: '/admin', title: 'Admin', icon: 'admin_panel_settings' },
 ];
 
-function Login({ onIn }: { onIn: () => void }) {
+function Login({ onIn }: { onIn: () => Promise<void> }) {
   const [user, setUser] = useState('');
   const [password, setPassword] = useState('');
   const { err, guard } = useGuard();
-  const submit = (e: FormEvent) => { e.preventDefault(); void guard(async () => { await api('/login', { method: 'POST', body: { user, password } }); onIn(); }); };
+  const submit = (e: FormEvent) => { e.preventDefault(); void guard(async () => { await api('/login', { method: 'POST', body: { user, password } }); await onIn(); }); };
   return (
     <main className="hub">
       <header className="hub-bar"><Icon name="wutdo_logo" /><h1>WutDo hub</h1></header>
@@ -38,16 +38,18 @@ function Login({ onIn }: { onIn: () => void }) {
 export function Hub() {
   const [settings, setSettings] = useSettings();
   useApplyTheme(settings);
-  const [signedIn, setSignedIn] = useState<boolean>();
-  useEffect(() => { api('/session').then(() => setSignedIn(true), () => setSignedIn(false)); }, []);
-  if (signedIn === undefined) return null;
-  if (!signedIn) return <Login onIn={() => setSignedIn(true)} />;
+  /** null: not signed in. `ai`: the hub has its own AI model (OPENAI_*). */
+  const [session, setSession] = useState<{ ai: boolean } | null>();
+  const load = () => api<{ ai: boolean }>('/session').then(setSession, () => setSession(null));
+  useEffect(() => { void load(); }, []);
+  if (session === undefined) return null;
+  if (!session) return <Login onIn={load} />;
 
   const [, page, provider, id] = location.pathname.split('/');
-  if (page === 'reader' && provider && id) return <HubReader provider={provider} id={decodeURIComponent(id)} settings={settings} setSettings={setSettings} />;
+  if (page === 'reader' && provider && id) return <HubReader provider={provider} id={decodeURIComponent(id)} settings={settings} setSettings={setSettings} hubAi={session.ai} />;
   const current = PAGES.find((known) => known.path === `/${page}`);
   if (!current) {
-    const logout = async () => { saveKey(''); await api('/logout', { method: 'POST' }); setSignedIn(false); };
+    const logout = async () => { saveKey(''); await api('/logout', { method: 'POST' }); setSession(null); };
     return (
       <main className="hub">
         <header className="hub-bar"><Icon name="wutdo_logo" /><h1>WutDo hub</h1><button className="text" onClick={logout}><Icon name="logout" />Log out</button></header>

@@ -11,7 +11,7 @@ healthcheck and uptime monitors; it reveals no version, config or dependency sta
   at once: add the new key, move clients over, then delete the old one and restart (revocation = removing the line).
 - Two roles. **Admin** keys come from `API_KEYS`/`API_KEYS_FILE` and may call everything. **Device** keys are issued by pairing (below) and may call only
   `/proxy`, `/health`, `/media/resolve` and `/ai/chat`; admin endpoints (`/pair/code`, `/devices`, `/cache`, `/settings`, `/hub/*`) answer `403 {"error":"admin key required"}`.
-- **Viewer**: a dashboard session from `POST /login {"user","password"}` (`HUB_USER` / `HUB_PASSWORD`; `501` while `HUB_PASSWORD` is unset, `401` and a failed-auth count on a wrong pair). `204` sets an HttpOnly, SameSite=Strict signed cookie good for 30 days; changing the password ends every session. `POST /logout` clears it. A session may only `GET` `/session` (`{"role"}`), `/archives`, `/archives/info`, `/archives/chunk` and `/jobs`; everything else is `403`. A valid bearer key wins over the cookie.
+- **Viewer**: a dashboard session from `POST /login {"user","password"}` (`HUB_USER` / `HUB_PASSWORD`; `501` while `HUB_PASSWORD` is unset, `401` and a failed-auth count on a wrong pair). `204` sets an HttpOnly, SameSite=Strict signed cookie good for 30 days; changing the password ends every session. `POST /logout` clears it. A session may only `GET` `/session` (`{"role","ai"}`, `ai` true when the hub has its own model), `/archives`, `/archives/info`, `/archives/chunk` and `/jobs`, and `POST /ai/hub/chat/completions`; everything else is `403`. A valid bearer key wins over the cookie.
 - Keys are SHA-256 hashed and compared with `timingSafeEqual` against every configured key. Wrong or missing: `401`.
 - Rate limits are token buckets per key and per client IP (`RATE_BURST` default 1000, refill `RATE_PER_MIN` default 3000; an image-heavy guide is hundreds of requests in seconds): `429` with
   `Retry-After`. An IP with more than `AUTH_FAILURES_PER_10_MIN` (10) failed keys gets `429` for everything until it refills.
@@ -40,6 +40,7 @@ healthcheck and uptime monitors; it reveals no version, config or dependency sta
 | `CHROMIUM_PATH`, `CHROMIUM_SANDBOX` (`0` = `--no-sandbox`), `BROWSER_IDLE_MS` (120000), `BROWSER_IMAGE_CONCURRENCY` (4) | | Chromium starts on demand and closes when idle; image fetches in flight per Cloudflare host |
 | `UI_DIR` | `packages/web/dist-hub` | the built hub web pages (see Hub web pages) |
 | `HUB_USER`, `HUB_PASSWORD` | unset (login off) | dashboard login (role viewer, see Auth) |
+| `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_MODEL` | unset (off) | the hub's own OpenAI-compatible model for the web reader's AI button; `POST /ai/hub/chat/completions` (any role) forwards an OpenAI chat body with this key and model. The key never reaches the browser |
 | `DATA_DIR` | `./data` (image: `/data`, a volume) | the cache lives in `<DATA_DIR>/cache` |
 | `CACHE_PAGE_TTL_HOURS`, `CACHE_IMAGE_TTL_HOURS` | 168, 2160 | how long a cached page / image (`bytes=1`) is served before it is refetched |
 | `MAX_ARCHIVE_BYTES` (256 MiB) | | largest guide archive a device may upload (compressed) |

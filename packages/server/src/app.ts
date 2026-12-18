@@ -62,10 +62,11 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
   api.post('/logout', (c) => { logout(c); return c.body(null, 204); });
 
   api.use('*', authenticate);
-  // A dashboard session only reads: guide archives (the reader), the job list and its own role.
+  // A dashboard session only reads (guide archives for the reader, the job list, its own role) and asks the hub's AI model.
   const VIEWER_GETS = ['/api/v1/session', '/api/v1/archives', '/api/v1/archives/info', '/api/v1/archives/chunk', '/api/v1/jobs'];
-  api.use('*', async (c, next) => (c.get('role') !== 'viewer' || (c.req.method === 'GET' && VIEWER_GETS.includes(c.req.path)) ? next() : c.json({ error: 'admin key required' }, 403)));
-  api.get('/session', (c) => c.json({ role: c.get('role') }));
+  api.use('*', async (c, next) => (c.get('role') !== 'viewer' || (c.req.method === 'GET' && VIEWER_GETS.includes(c.req.path)) || c.req.path === '/api/v1/ai/hub/chat/completions' ? next() : c.json({ error: 'admin key required' }, 403)));
+  const hubAi = !!(config.hubAi.baseUrl && config.hubAi.model);
+  api.get('/session', (c) => c.json({ role: c.get('role'), ai: hubAi }));
   api.use('*', async (c, next) => {
     const device = c.get('device');
     if (device) {
@@ -215,6 +216,16 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
     }
   });
 
+  const forwardChat = async (base: string, apiKey: string | undefined, chatBody: Record<string, unknown>) => {
+    const upstream = await fetch(`${base}/chat/completions`, {
+      method: 'POST',
+      redirect: 'error',
+      signal: AbortSignal.timeout(config.aiTimeoutMs),
+      headers: { 'content-type': 'application/json', ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) },
+      body: JSON.stringify(chatBody),
+    });
+    return new Response(upstream.body, { status: upstream.status, headers: { 'content-type': upstream.headers.get('content-type') ?? 'application/json' } });
+  };
   /**
    * POST /ai/chat  Optional passthrough so a browser can reach a self-hosted OpenAI-compatible endpoint without CORS setup.
    * Body: {baseUrl, apiKey?, ...openai chat body}. baseUrl must exactly match AI_ALLOW_BASE_URLS. The key is forwarded, never stored or logged.
@@ -224,14 +235,12 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
     const { baseUrl, apiKey, ...chatBody } = await jsonBody<{ baseUrl?: string; apiKey?: string } & Record<string, unknown>>(c);
     const base = baseUrl?.replace(/\/+$/, '') ?? '';
     if (!config.aiBaseUrls.includes(base)) return c.json({ error: 'baseUrl not allowed' }, 403);
-    const upstream = await fetch(`${base}/chat/completions`, {
-      method: 'POST',
-      redirect: 'error',
-      signal: AbortSignal.timeout(config.aiTimeoutMs),
-      headers: { 'content-type': 'application/json', ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) },
-      body: JSON.stringify(chatBody),
-    });
-    return new Response(upstream.body, { status: upstream.status, headers: { 'content-type': upstream.headers.get('content-type') ?? 'application/json' } });
+    return forwardChat(base, apiKey, chatBody);
+  });
+  /** POST /ai/hub/chat/completions  OpenAI chat body, answered by the hub's own model (OPENAI_*): its key and model are filled in here. For the web reader. */
+  api.post('/ai/hub/chat/completions', async (c) => {
+    if (!hubAi) return c.json({ error: 'hub AI is not configured' }, 501);
+    return forwardChat(config.hubAi.baseUrl, config.hubAi.apiKey, { ...(await jsonBody<Record<string, unknown>>(c)), model: config.hubAi.model });
   });
 
   const app = new Hono<{ Variables: Variables }>();

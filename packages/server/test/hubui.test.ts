@@ -193,7 +193,7 @@ describe('hub access', () => {
     expect(ok.status).toBe(204);
     const cookie = ok.headers.get('set-cookie')!.split(';')[0]!;
     const asViewer = (path: string, init: RequestInit = {}) => ask(path, undefined, { ...init, headers: { cookie, ...init.headers } });
-    expect(await (await asViewer('/session')).json()).toEqual({ role: 'viewer' });
+    expect(await (await asViewer('/session')).json()).toEqual({ role: 'viewer', ai: false });
     for (const path of ['/archives', '/jobs']) expect((await asViewer(path)).status, path).toBe(200);
     for (const [path, init] of [['/hub/metrics', {}], ['/proxy?url=https://www.zeldadungeon.net/', {}], ['/devices', {}], ['/archives/build', { method: 'POST', body: '{}', headers: json }]] as const) {
       expect((await asViewer(path, init)).status, path).toBe(403);
@@ -213,5 +213,26 @@ describe('hub access', () => {
     await ask('/archives/build', key, body('a'));
     await admin('/hub/precache', body('b'));
     expect((await admin<Array<{ source: string }>>('/jobs')).map((job) => job.source)).toEqual(['Duo', 'Hub']);
+  });
+
+  it('a login may ask the hub\'s own AI model, which gets the hub\'s key and model', async () => {
+    const seen: Array<{ url: string; auth: string | null; body: { model: string } }> = [];
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+      seen.push({ url, auth: new Headers(init.headers).get('authorization'), body: JSON.parse(String(init.body)) });
+      return new Response('{"choices":[]}', { headers: { 'content-type': 'application/json' } });
+    }) as typeof fetch;
+    try {
+      const { ask } = hub({ HUB_USER: 'me', HUB_PASSWORD: 'pw', OPENAI_BASE_URL: 'http://ai.test/v1/', OPENAI_API_KEY: 'sk-hub', OPENAI_MODEL: 'm1' });
+      const json = { 'content-type': 'application/json' };
+      const cookie = (await ask('/login', undefined, { method: 'POST', body: JSON.stringify({ user: 'me', password: 'pw' }), headers: json })).headers.get('set-cookie')!.split(';')[0]!;
+      expect(await (await ask('/session', undefined, { headers: { cookie } })).json()).toEqual({ role: 'viewer', ai: true });
+      const res = await ask('/ai/hub/chat/completions', undefined, { method: 'POST', body: JSON.stringify({ model: 'x', messages: [] }), headers: { cookie, ...json } });
+      expect(res.status).toBe(200);
+      expect(seen).toEqual([{ url: 'http://ai.test/v1/chat/completions', auth: 'Bearer sk-hub', body: { model: 'm1', messages: [] } }]);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+    expect((await hub().ask('/ai/hub/chat/completions', ADMIN, { method: 'POST', body: '{}', headers: { 'content-type': 'application/json' } })).status).toBe(501);
   });
 });

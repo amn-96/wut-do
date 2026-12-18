@@ -4,7 +4,7 @@ import { GAMES, IndexedDbGuideStore, IndexedDbRecordStore, NOTES } from '../idbS
 import { Reader } from '../Reader';
 import type { Settings } from '../settings';
 import { Notice, TopBar, useGuard } from '../ui';
-import { api } from './api';
+import { api, savedKey } from './api';
 
 // Providers only run their view hooks here: guides come from hub archives, never scraped in the browser (the Library links current archives only).
 const providers = createProviders(new FetchHttpClient());
@@ -18,9 +18,14 @@ const service = new ContentService(providers, new IndexedDbGuideStore(), {
   hubFirst: true,
 });
 
+/** The reader's AI settings point at the hub's own model; the endpoint fills in key and model, and the session cookie (or admin key) authorizes the call. */
+const hubAiSettings = { baseUrl: '/api/v1/ai/hub', model: 'hub' };
+
 const back = () => (history.length > 1 ? history.back() : location.assign('/library'));
 
-export function HubReader({ provider, id, settings, setSettings }: { provider: string; id: string; settings: Settings; setSettings: (s: Settings) => void }) {
+export function HubReader({ provider, id, settings, setSettings, hubAi }: { provider: string; id: string; settings: Settings; setSettings: (s: Settings) => void; hubAi: boolean }) {
+  const readerSettings = { ...settings, ai: hubAi ? { ...hubAiSettings, apiKey: savedKey() || 'session' } : { baseUrl: '', apiKey: '', model: '' } };
+  const keepAi = (next: Settings) => setSettings({ ...next, ai: settings.ai });
   const [open, setOpen] = useState<{ title: string; key: string; doc: ViewDoc; saved?: SavedGuide }>();
   const [percent, setPercent] = useState(0);
   const { err, guard, retry } = useGuard();
@@ -32,7 +37,7 @@ export function HubReader({ provider, id, settings, setSettings }: { provider: s
       setOpen({ title: info.ref.title, key: guideKey(info.ref), doc, saved: await service.savedGuide(guideKey(info.ref)) });
     });
   }, [provider, id]);
-  if (open) return <Reader service={service} doc={open.doc} saved={open.saved} title={open.title} guideKey={open.key} settings={settings} setSettings={setSettings} onBack={back} />;
+  if (open) return <Reader service={service} doc={open.doc} saved={open.saved} title={open.title} guideKey={open.key} settings={readerSettings} setSettings={keepAi} onBack={back} />;
   return (
     <main className="hub">
       <TopBar title="Opening guide" onBack={back} />

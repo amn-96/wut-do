@@ -47,6 +47,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     browserHosts: list(env.BROWSER_HOSTS, BROWSER_HOSTS.join(',')),
     /** Exact OpenAI-compatible base URLs /ai/chat may call (they may be on a private network, so the SSRF IP block does not apply). Empty = endpoint off. */
     aiBaseUrls: list(env.AI_ALLOW_BASE_URLS).map((url) => url.replace(/\/+$/, '')),
+    /** The hub's own AI model for its web reader (OpenAI-compatible). Its key never leaves the hub. All three unset = off. */
+    hubAi: { baseUrl: (env.OPENAI_BASE_URL ?? '').replace(/\/+$/, ''), apiKey: env.OPENAI_API_KEY ?? '', model: env.OPENAI_MODEL ?? '' },
     mediaAllowHosts: list(env.MEDIA_ALLOW_HOSTS, 'www.youtube.com,m.youtube.com,youtube.com,youtu.be'),
     chromiumPath: env.CHROMIUM_PATH || undefined,
     /** The Chromium sandbox needs user namespaces (a seccomp profile that allows them inside Docker). Set 0 to run with --no-sandbox. */
