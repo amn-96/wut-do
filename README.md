@@ -38,9 +38,9 @@ A hub is more reliable because a server has more freedom to drive a headless bro
 - **One-tap scraping.** Pick a game and a source and WutDo downloads the guide: no browsing to the website. It's more reliable with a hub, because the server can drive headless browsers.
 - **Offline library.** Guides are saved with their images, grouped by game with box art. Pin games, mark them finished, queue downloads in the background, and back up or restore everything as a file.
 - **A reader built for handhelds.** Text guides as the author wrote them, parsed into sections. I've added some quality of life features: custom brightness within the reader, drag the scrollbar to jump between chapters, add bookmarks, rewrap text to look neater, and of course, it remembers your position. 
-- **Easy on the eyes.** A UI that I hope is easy to use and stays out of the way.Paper, grey and OLED-black backgrounds, and a number of themes including Material You. A "low performance" mode for lower-end devices and OLED burn-in protection, natch.
+- **Easy on the eyes.** A UI that I hope is easy to use and stays out of the way. The reader has paper, grey and OLED-black backgrounds, and I've thrown in a number of themes including Material You. A "low performance" mode for lower-end devices and OLED burn-in protection, natch.
 - **AI summaries** (optional): Hit that stupid AI button and it'll look at where you are and figure out the key items to get and the steps to follow to complete the section of the game you're on. Every summary you ask for is saved for ~~your embarrassment at asking for help~~ posterity. API Keys are BYOB and this works with any OpenAI-compatible endpoint.
-- **WutDo Hub** Connect to your own "hub" server to unlock a data-hoarder approved scrape and cache server. I've got a few more ideas on what to do with this.
+- **WutDo Hub**: Connect to your own "hub" server to unlock a data-hoarder approved scrape and cache server. This is actually the first thing I designed when I started looking into my own spin on the offline guide apps because I really wanted a 'central server' type of thing for this content. I've got a few more ideas on what to do with this.
 - **RomM** (optional): Link it to your RomM server and you can download guides just by picking a game from your library. The app will also scrape artwork from it.
 
 Planned and ideas: 
@@ -144,6 +144,9 @@ This is obviously hella vibe coded. I am not a seasoned android app developer. I
 
 ### Project State and Plans
 This is currently in early beta stage, so I haven't spend the usual time I do to clean things up like with my other projects yet. Expect issues and some slop-docs (with the exception of this readme, which will always be handwritten.). More importantly, I've written this app to give me the features that I wanted out of other apps that they couldn't give me. It's functional -- I've been using this exclusively for the last week or so. I have a vision for where it's gonna go, and I am not going to guarantee that I can or will address everyone's wants and desires if this project were to pick up. Feel free to file an issue or discuss I'm happy to discuss (politely).
+
+### Testing and Verification
+The dev and performance target for this app is the Retroid Pocket Duo. I have a couple other android devices I'll test it on a little. Initial looks on the Odin 3 and RG476h (GammaOS) seem to have held up well. Testing will continue to primarily be on the Duo since that's my only dual screen. 
 
 ## License
 
