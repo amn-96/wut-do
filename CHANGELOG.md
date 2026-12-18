@@ -2,6 +2,15 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release workflow uses the section matching `VERSION` as the release notes, so add the section in the same commit that bumps `VERSION`.
 
+## [0.1.2] - 2026-12-18
+
+### Changed
+- RomM pairing now starts in RomM: create a token in Settings > Client API Tokens > Pair device and enter its code in the app. The old approve link lost its page behind OIDC logins.
+- Hub: archives built by older parser code are rebuilt from its cache at startup, so a parser update no longer hides them from devices.
+
+### Fixed
+- Potential fix for the launch image covering the screen when long-pressing a text box to paste an API key on some devices.
+
 ## [0.1.1] - 2026-12-17
 
 ### Changed
