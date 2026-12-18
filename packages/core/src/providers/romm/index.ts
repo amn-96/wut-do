@@ -1,5 +1,5 @@
 /**
- * RomM (self-hosted game library) client: browse platforms/collections, match a game by name for cover art, pair a device.
+ * RomM (self-hosted game library) client: browse platforms/collections, match a game by name for cover art, redeem a pairing code.
  * Talks to RomM directly, never through the hub, so the RomM token stays on the device. RomM sends no CORS headers, so the
  * transport must be native HTTP (CapacitorHttp) in the app.
  */
@@ -12,11 +12,6 @@ export interface RommPlatform { id: number; name: string; romCount: number; logo
 export interface RommCollection { id: number; name: string; romCount: number; smart: boolean; coverUrl?: string }
 export interface RommRom { id: number; name: string; platform: string; coverSmallUrl?: string; coverLargeUrl?: string }
 export type RommScope = { platformId: number } | { collectionId: number; smart: boolean };
-
-export interface RommPairing { deviceCode: string; userCode: string; approveUrl: string; intervalSec: number; expiresInSec: number }
-
-/** Read-only: browsing and covers need nothing else. */
-const PAIR_SCOPES = ['roms.read', 'platforms.read', 'collections.read'];
 
 const LIST_PARAMS = { with_char_index: 'false', with_rom_id_index: 'false', with_provider_metadata: 'false', order_by: 'name', order_dir: 'asc' };
 
@@ -81,22 +76,8 @@ export class RommClient {
 
   private rom = (r: RawRom): RommRom => ({ id: r.id, name: r.name ?? r.fs_name_no_tags, platform: r.platform_display_name, coverSmallUrl: this.asset(r.path_cover_small), coverLargeUrl: this.asset(r.path_cover_large) });
 
-  /** Starts RomM's device pairing: the user approves `userCode` at `approveUrl` in the RomM web UI while `pollPairing` waits. */
-  async startPairing(device: { id: string; name: string; platform: string }): Promise<RommPairing> {
-    const res = await this.call<{ device_code: string; user_code: string; verification_path_complete: string; interval: number; expires_in: number }>('POST', '/api/auth/device/init', {}, {
-      client_device_identifier: device.id, name: device.name, client: 'WutDo', platform: device.platform, requested_scopes: PAIR_SCOPES,
-    });
-    return { deviceCode: res.device_code, userCode: res.user_code, approveUrl: `${this.base}${res.verification_path_complete}`, intervalSec: res.interval, expiresInSec: res.expires_in };
-  }
-
-  /** The new token once approved, null while the user has not answered. Throws when denied or expired. */
-  async pollPairing(deviceCode: string): Promise<string | null> {
-    try {
-      return (await this.call<{ access_token: string }>('POST', '/api/auth/device/token', {}, { device_code: deviceCode })).access_token;
-    } catch (e) {
-      if (!(e instanceof RommError) || e.status !== 400) throw e;
-      if (/authorization_pending|slow_down/.test(e.message)) return null;
-      throw new RommError(/access_denied/.test(e.message) ? 'Pairing was denied in RomM' : 'Pairing code expired; start again', 400);
-    }
+  /** Redeems the code from RomM's Settings > Client API Tokens > Pair device dialog. The token's scopes were chosen there. */
+  async exchangePairCode(code: string): Promise<string> {
+    return (await this.call<{ raw_token: string }>('POST', '/api/client-tokens/exchange', {}, { code: code.replace(/[-\s]/g, '').toUpperCase() })).raw_token;
   }
 }

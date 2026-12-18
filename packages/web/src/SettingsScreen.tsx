@@ -1,7 +1,5 @@
 import { type ContentService, DEFAULT_SUMMARY_PROMPT, pairWithHub } from '@wutdo/core';
 import { Capacitor } from '@capacitor/core';
-import { Browser } from '@capacitor/browser';
-import type { RommPairing } from '@wutdo/core';
 import { type Dispatch, type ReactNode, type SetStateAction, useEffect, useRef, useState } from 'react';
 import { exportBackup, exportLog, importBackup } from './backupFile';
 import { aiConfig, ask, lastAiRequest } from './ai';
@@ -184,60 +182,31 @@ function RommCard({ settings, set }: { settings: Settings; set: (patch: Partial<
   const { url, token } = settings.romm;
   const [msg, setMsg] = useState('');
   const [showKey, setShowKey] = useState(false);
-  const [pairing, setPairing] = useState<RommPairing | null>(null);
-  const pairRun = useRef(0);
-  useEffect(() => () => { pairRun.current++; }, []);
+  const [code, setCode] = useState('');
 
   const test = async () => {
     setMsg('Testing...');
     try { setMsg(`Connected. ${(await rommClient(url, token).platforms()).length} platforms.`); } catch (e) { setMsg((e as Error).message); }
   };
   const pair = async () => {
-    const run = ++pairRun.current;
-    const deviceId = settings.romm.deviceId || crypto.randomUUID();
-    const client = rommClient(url);
-    setMsg('');
-    try {
-      const p = await client.startPairing({ id: deviceId, name: 'WutDo', platform: Capacitor.getPlatform() });
-      set({ deviceId });
-      setPairing(p);
-      const until = Date.now() + p.expiresInSec * 1000;
-      while (run === pairRun.current && Date.now() < until) {
-        await new Promise((r) => setTimeout(r, p.intervalSec * 1000));
-        if (run !== pairRun.current) return;
-        const newToken = await client.pollPairing(p.deviceCode);
-        if (newToken) { set({ token: newToken }); setMsg('Paired.'); return; }
-      }
-      if (run === pairRun.current) setMsg('Pairing code expired; start again.');
-    } catch (e) {
-      if (run === pairRun.current) setMsg((e as Error).message);
-    } finally {
-      if (run === pairRun.current) setPairing(null);
-    }
+    setMsg('Pairing...');
+    try { set({ token: await rommClient(url).exchangePairCode(code) }); setCode(''); setMsg('Paired.'); } catch (e) { setMsg((e as Error).message); }
   };
-  const cancel = () => { pairRun.current++; setPairing(null); };
 
   return (
     <Card title="RomM">
       <Field label="Server URL">{urlInput(url, (v) => set({ url: v }))}</Field>
       <Field label="API key">{keyInput(token, (v) => set({ token: v }), showKey, () => setShowKey(!showKey))}</Field>
-      {pairing ? (
-        <div className="pairing" role="status">
-          <span className="row-meta">Approve this code in RomM</span>
-          <b className="pair-code">{pairing.userCode}</b>
-          <span className="row-meta pair-url">{pairing.approveUrl}</span>
-          <div className="actions">
-            <button className="tonal" onClick={() => Browser.open({ url: pairing.approveUrl })}><Icon name="open_in_new" />Open RomM</button>
-            <button className="text" onClick={cancel}>Cancel</button>
-          </div>
+      <Field label="Pairing code">
+        <div className="input with-btn">
+          <input value={code} onChange={(e) => setCode(e.target.value)} autoCapitalize="characters" autoCorrect="off" spellCheck={false} />
+          <button className="icon-btn" disabled={!url || !code.trim()} onClick={pair} aria-label="Pair"><Icon name="link" /></button>
         </div>
-      ) : (
-        <div className="actions">
-          <button className="filled" disabled={!url} onClick={pair}><Icon name="link" />Pair device</button>
-          <button className="tonal" disabled={!url || !token} onClick={test}><Icon name="network_check" />Test</button>
-          {msg && <span className="note" role="status">{msg}</span>}
-        </div>
-      )}
+      </Field>
+      <div className="actions">
+        <button className="tonal" disabled={!url || !token} onClick={test}><Icon name="network_check" />Test</button>
+        {msg && <span className="note" role="status">{msg}</span>}
+      </div>
     </Card>
   );
 }

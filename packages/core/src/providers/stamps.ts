@@ -3,6 +3,6 @@ export const PARSER_STAMPS: Record<string, string> = {
   'gamefaqs': 'c3c58cf24afc',
   'neoseeker': '66cd4d2e402e',
   'retroachievements': '6b9e6734b78a',
-  'romm': '9f5572e2c639',
+  'romm': 'e9e44f2edf90',
   'zeldadungeon': '57c14bf986c4'
 };

@@ -167,8 +167,10 @@ YouTube offline download uses yt-dlp on the hub, or on device via `youtubedl-and
 Not a guide site: `RommClient` browses a user's RomM server (platforms, regular + smart collections, paged roms) and matches a home game by name for
 cover art. The app calls RomM directly with native HTTP (`web/src/romm.ts`, CapacitorHttp; RomM sends no CORS headers, so a plain browser build cannot
 call its API) and never through the hub, so the RomM token stays on the device. Covers under `/assets/romm/resources` are public.
-- Auth: a pasted API key, or RomM 5.5 device pairing (`/api/auth/device/init`, user approves the code in RomM's web UI, the app polls
-  `/api/auth/device/token`) for a read-only token (`roms.read`, `platforms.read`, `collections.read`). Stored in settings (localStorage), not in backups.
+- Auth: a pasted API key, or a pairing code from RomM's own Settings > Client API Tokens > Pair device dialog (`POST /api/client-tokens/exchange`,
+  anonymous, code single-use for 60 s, 5 tries per minute per IP). The token keeps the scopes picked in that dialog; the app needs `roms.read`,
+  `platforms.read`, `collections.read`. RomM's device flow (`/api/auth/device/init`) is not used: its approve page drops the return path when login is OIDC.
+  Stored in settings (localStorage), not in backups.
 - Art: `ContentService` takes a `coverArt` source (find + its own HTTP client). `ensureArt` tries it before scraping and it replaces scraped art; home
   runs it once per game per session, one at a time, with a spinner on the tile. Match: RomM search for the title, then the shortest RomM name containing the
   whole normalized title (RomM's search is unranked and also hits alternative names), else its first hit.

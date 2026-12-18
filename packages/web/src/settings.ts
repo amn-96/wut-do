@@ -23,7 +23,7 @@ export interface Settings {
   /** Most guide text a summary request carries, in characters (~4 per token); size it to the model's context window. */
   aiMaxChars: number;
   /** RomM server, its Bearer token (pasted or from pairing) and this install's id for RomM's device list. Never part of a backup. */
-  romm: { url: string; token: string; deviceId: string };
+  romm: { url: string; token: string };
   /** Home grid: 4:3 tiles, 2:3 box-art tiles, or horizontal cards with a 2:3 thumbnail. */
   homeLayout: HomeLayout;
   fontSize: number;
@@ -61,7 +61,7 @@ const DEFAULTS: Settings = {
   ai: { baseUrl: '', apiKey: '', model: '' },
   aiSummaryPrompt: null,
   aiMaxChars: 24000,
-  romm: { url: '', token: '', deviceId: '' },
+  romm: { url: '', token: '' },
   homeLayout: 'cards',
   fontSize: DEFAULT_FONT,
   pageMode: 'contents',

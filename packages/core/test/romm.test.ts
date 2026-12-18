@@ -53,19 +53,15 @@ describe('RomM client', () => {
     expect([params.get('smart_collection_id'), params.get('offset'), params.get('collection_id')]).toEqual(['9', '60', null]);
   });
 
-  it('pairs: pending polls give null, approval gives the token, denial throws', async () => {
-    let answer: { status: number; json: unknown } = { status: 400, json: { detail: 'authorization_pending' } };
-    const { client, seen } = fake({
-      '/api/auth/device/init': () => ({ json: { device_code: 'dc', user_code: 'ABCD-1234', verification_path_complete: '/pair/device?user_code=ABCD-1234', interval: 5, expires_in: 600 } }),
-      '/api/auth/device/token': () => answer,
-    });
-    expect(await client.startPairing({ id: 'dev-1', name: 'Duo', platform: 'android' })).toEqual({ deviceCode: 'dc', userCode: 'ABCD-1234', approveUrl: 'https://romm.lan/pair/device?user_code=ABCD-1234', intervalSec: 5, expiresInSec: 600 });
-    expect(seen[0]).toMatchObject({ method: 'POST', body: { client_device_identifier: 'dev-1', requested_scopes: ['roms.read', 'platforms.read', 'collections.read'] } });
-    expect(await client.pollPairing('dc')).toBeNull();
-    answer = { status: 200, json: { access_token: 'rmm_new' } };
-    expect(await client.pollPairing('dc')).toBe('rmm_new');
-    answer = { status: 400, json: { detail: 'access_denied' } };
-    await expect(client.pollPairing('dc')).rejects.toThrow('denied');
+  it('redeems a pairing code typed with a dash and lowercase', async () => {
+    const { client, seen } = fake({ '/api/client-tokens/exchange': () => ({ json: { raw_token: 'rmm_new' } }) });
+    expect(await client.exchangePairCode(' 8y99-qs2z ')).toBe('rmm_new');
+    expect(seen[0]).toMatchObject({ method: 'POST', url: 'https://romm.lan/api/client-tokens/exchange', body: { code: '8Y99QS2Z' } });
+  });
+
+  it('reports an expired pairing code with RomM\'s own message', async () => {
+    const { client } = fake({ '/api/client-tokens/exchange': () => ({ status: 404, json: { detail: 'Invalid or expired pairing code' } }) });
+    await expect(client.exchangePairCode('8Y99QS2Z')).rejects.toThrow('Invalid or expired pairing code');
   });
 
   it('reports a rejected key', async () => {
@@ -74,7 +70,7 @@ describe('RomM client', () => {
   });
 
   it('reports a login page in front of RomM instead of crashing on it', async () => {
-    const { client } = fake({ '/api/auth/device/init': () => ({ json: undefined }) });
-    await expect(client.startPairing({ id: 'd', name: 'Duo', platform: 'android' })).rejects.toThrow('answered with a web page');
+    const { client } = fake({ '/api/client-tokens/exchange': () => ({ json: undefined }) });
+    await expect(client.exchangePairCode('8Y99QS2Z')).rejects.toThrow('answered with a web page');
   });
 });
