@@ -11,14 +11,14 @@ import { useStretch } from './stretch';
 import { Empty, Notice, ProgressMeter, fmt, progressLabel, useDownloads } from './ui';
 
 /** `onHub`: one of its guides is also on the hub. Cards show that in the card's corner, the art-led layouts on the art. */
-function GameTile({ game, artUrl, matching, onHub, cards, onOpen, onMenu }: { game: LibraryGame; artUrl?: string; matching: boolean; onHub: boolean; cards: boolean; onOpen: () => void; onMenu: () => void }) {
-  const n = game.guides.length;
+/** `sources`: the guide sites of the game's guides, so two copies of a game from different sites tell apart. */
+function GameTile({ game, sources, artUrl, matching, onHub, cards, onOpen, onMenu }: { game: LibraryGame; sources: string; artUrl?: string; matching: boolean; onHub: boolean; cards: boolean; onOpen: () => void; onMenu: () => void }) {
   const hub = onHub && <span className="badge-hub" title="On the hub"><Icon name="cloud" /></span>;
   return (
     <div className={`tile${artUrl ? '' : ' blank'}${game.finished ? ' finished' : ''}`} onContextMenu={(e) => { e.preventDefault(); onMenu(); }} data-game={game.key}>
       <button className="tile-main" onClick={onOpen} aria-label={`Open ${game.title}`}>
         <span className="art">{game.guides.some((g) => !g.lastReadAt) && <span className="badge-new">New</span>}{artUrl ? <img src={artUrl} alt="" draggable={false} /> : <span className="name">{game.title}</span>}{matching && <span className="spinner art-busy" aria-label="Finding art" />}{!cards && hub}</span>
-        <span className="meta"><b>{game.title}</b>{game.platform && <small className="platform">{game.platform}</small>}<small>{game.finished ? 'Finished' : `${n} guide${n === 1 ? '' : 's'}`}</small></span>
+        <span className="meta"><b>{game.title}</b>{game.platform && <small className="platform">{game.platform}</small>}<small>{game.finished ? 'Finished' : sources}</small></span>
       </button>
       {game.pinned && <span className="badge-pin" title="Pinned"><Icon name="push_pin" /></span>}
       {game.finished && <span className="badge-done" title="Finished"><Icon name="check" /></span>}
@@ -29,12 +29,12 @@ function GameTile({ game, artUrl, matching, onHub, cards, onOpen, onMenu }: { ga
 }
 
 /** A guide the hub has and this device does not: tap downloads it from the hub. Art is RomM's, fetched on this device. */
-function HubTile({ guide, artUrl, onTap }: { guide: GuideRef; artUrl?: string; onTap: () => void }) {
+function HubTile({ guide, sourceName, artUrl, onTap }: { guide: GuideRef; sourceName: (id: string) => string; artUrl?: string; onTap: () => void }) {
   return (
     <div className={`tile${artUrl ? '' : ' blank'}`} data-game={gameKey(guide)}>
       <button className="tile-main" onClick={onTap} aria-label={`Download ${guide.title} from the hub`}>
         <span className="art">{artUrl ? <img src={artUrl} alt="" draggable={false} /> : <span className="name">{guide.gameTitle}</span>}</span>
-        <span className="meta"><b>{guide.gameTitle ?? guide.title}</b>{guide.platform && <small className="platform">{guide.platform}</small>}<small>{guide.title}</small></span>
+        <span className="meta"><b>{guide.gameTitle ?? guide.title}</b>{guide.platform && <small className="platform">{guide.platform}</small>}<small>{guide.title}</small><small>{sourceName(guide.provider)}</small></span>
       </button>
     </div>
   );
@@ -133,8 +133,9 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
 
   const games = (all ?? []).filter((g) => matchesGame(g.title, filter));
   const completed = games.filter((g) => g.finished);
-  const tile = (g: LibraryGame) => <GameTile key={g.key} game={g} artUrl={artUrls(g.key)} matching={matching === g.key} onHub={g.guides.some((guide) => hubSaved.has(guide.key))} cards={layout === 'cards'} onOpen={() => open(resumeGuide(g))} onMenu={() => setMenuKey(g.key)} />;
+  const tile = (g: LibraryGame) => <GameTile key={g.key} game={g} sources={[...new Set(g.guides.map((guide) => sourceName(guide.ref.provider)))].join(' · ')} artUrl={artUrls(g.key)} matching={matching === g.key} onHub={g.guides.some((guide) => hubSaved.has(guide.key))} cards={layout === 'cards'} onOpen={() => open(resumeGuide(g))} onMenu={() => setMenuKey(g.key)} />;
   const guides = (all ?? []).flatMap((g) => g.guides);
+  const sourceName = (id: string) => service.sources().find((source) => source.id === id)?.name ?? id;
   const menuGame = all?.find((g) => g.key === menuKey);
   const content = useRef<HTMLDivElement>(null);
   useStretch(content, active && !menuGame && !showDownloads);
@@ -182,7 +183,7 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
           <Notice err={hubErr} onRetry={loadHub} />
           {hubOther > 0 && <p className="note">{hubOther} hub {hubOther === 1 ? 'guide was' : 'guides were'} made by another app version and {hubOther === 1 ? 'is' : 'are'} hidden. Update the app on all devices.</p>}
           <div className={`grid ${layout}`}>
-            {hubGuides.map((g) => <HubTile key={guideKey(g)} guide={g} artUrl={hubArtUrls(gameKey(g))} onTap={() => void service.enqueue(g, { fromHub: true })} />)}
+            {hubGuides.map((g) => <HubTile key={guideKey(g)} guide={g} sourceName={sourceName} artUrl={hubArtUrls(gameKey(g))} onTap={() => void service.enqueue(g, { fromHub: true })} />)}
           </div>
         </section>
       )}

@@ -62,7 +62,7 @@ export function GameMenu({ game, service, onOpen, onChanged, onClose }: {
         <button className="row" onClick={() => onOpen(g)}>
           <span className="row-main">
             <span className="row-title">{g.ref.title}</span>
-            <span className="row-meta">{[g.ref.author, fmt(g.bytes), g.lastReadAt ? `read ${day(g.lastReadAt)}` : `saved ${day(g.savedAt)}`].filter(Boolean).join(' · ')}</span>
+            <span className="row-meta">{[service.sources().find((source) => source.id === g.ref.provider)?.name, g.ref.author, fmt(g.bytes), g.lastReadAt ? `read ${day(g.lastReadAt)}` : `saved ${day(g.savedAt)}`].filter(Boolean).join(' · ')}</span>
           </span>
           {!g.lastReadAt && <span className="chip new">New</span>}
           {g.key === game.lastGuide && <span className="chip tint">Last read</span>}
