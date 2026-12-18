@@ -175,6 +175,10 @@ call its API) and never through the hub, so the RomM token stays on the device. 
   runs it once per game per session, one at a time, with a spinner on the tile. Match: RomM search for the title, then the shortest RomM name containing the
   whole normalized title (RomM's search is unranked and also hits alternative names), else its first hit.
 - Browser (`web/src/RommBrowser.tsx`): Platforms / Collections, then games; picking one asks which source to search, then opens Add Game with that search run.
+- Add Game (`web/src/Search.tsx`): with RomM connected there is no source picker. A typed search always goes to the RomM library first; tapping a
+  game asks which guide site to search (`SourceSheet`), then runs that site's search with the RomM name, ranking results on the game's platform first
+  and marking ones the library holds ("In Library"). The next typed search goes back to RomM. Without RomM, a Source dropdown picks the site before
+  searching; RomM is never offered as a source itself.
 
 ## Hub (`packages/server`, Docker app `wutdo-hub`)
 Debian trixie-slim + Node 24 + apt Chromium (~370 MB compressed, 1.38 GB unpacked). Deploy: README "Hub"; API, auth and env: BACKEND_API.md.

@@ -5,6 +5,7 @@ import { exportBackup, exportLog, importBackup } from './backupFile';
 import { aiConfig, ask, lastAiRequest } from './ai';
 import { fetchLog } from './deviceHttp';
 import { Icon } from './Icon';
+import appVersion from '../../../VERSION?raw';
 import { rommClient } from './romm';
 import { PALETTES, type PaletteId, swatch } from './palette';
 import { Sheet } from './Sheet';
@@ -90,6 +91,7 @@ export function SettingsPane({ service, settings, setSettings, onBack, onConnect
           <input ref={picker} type="file" accept=".json,application/json" hidden onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) backup(async () => `Imported ${await importBackup(service, file)} game(s).`); }} />
           {backupMsg && <p className="note" role="status">{backupMsg}</p>}
         </Card>
+        <p className="note"><i>Version {appVersion.trim()}</i></p>
       </main>
     </>
   );

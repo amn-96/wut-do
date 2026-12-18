@@ -2,7 +2,7 @@ import { type ContentService, type Game, type GuideRef, type ProviderId, type Ro
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from './Icon';
 import { SourceSheet, Thumb } from './RommParts';
-import { Choice, Empty, Notice, progressLabel, useDownloads, useGuard } from './ui';
+import { Empty, Notice, Select, progressLabel, useDownloads, useGuard } from './ui';
 
 /** `initial` (from the RomM browser) picks the source and runs the search on open. */
 interface Props { service: ContentService; onOpen: (ref: GuideRef) => Promise<void>; initial?: { pid: ProviderId; query: string };
@@ -14,7 +14,7 @@ const meta = (g: GuideRef) => [g.platform, g.author, g.size, g.format, ...(g.bad
 
 export function Search({ service, onOpen, initial, library }: Props) {
   const sources = service.sources();
-  const [pid, setPid] = useState<ProviderId | typeof LIBRARY>(initial?.pid ?? (library ? LIBRARY : sources[0]!.id));
+  const [pid, setPid] = useState<ProviderId>(initial?.pid ?? sources[0]!.id);
   const [q, setQ] = useState(initial?.query ?? '');
   const [games, setGames] = useState<Game[]>([]);
   const [game, setGame] = useState<Game | null>(null);
@@ -38,7 +38,8 @@ export function Search({ service, onOpen, initial, library }: Props) {
     found.forEach((g) => void library?.owns(g).then((yes) => yes && setOwned((all) => new Set(all).add(g.id)), () => undefined));
   };
   /** `platformSlug` (a picked library game's) lists the site results for that platform first; other labels stay below it. */
-  const search = (source = pid, query = q, platformSlug?: string) => run(async () => {
+  /** With RomM connected a typed search always goes to the library first; a picked game then searches its chosen site. */
+  const search = (source: ProviderId | typeof LIBRARY = library ? LIBRARY : pid, query = q, platformSlug?: string) => run(async () => {
     setGuides(null); setGame(null); setPrimaries({});
     if (source === LIBRARY) { setGames([]); setRoms(await library!.searchRoms(query)); return; }
     setRoms([]);
@@ -46,7 +47,7 @@ export function Search({ service, onOpen, initial, library }: Props) {
     setGames(found);
     markOwned(found);
   });
-  useEffect(() => { if (initial) void search(); }, []);
+  useEffect(() => { if (initial) void search(initial.pid); }, []);
   const showGuides = async (g: Game) => {
     setGame(g);
     const all = await service.listGuides(g);
@@ -77,7 +78,6 @@ export function Search({ service, onOpen, initial, library }: Props) {
     return failure ? `failed: ${failure.error} (tap to retry)` : meta(g);
   };
 
-  const tabs = [...(library ? [{ id: LIBRARY, label: 'Library' }] : []), ...sources.map((s) => ({ id: s.id as string, label: s.name }))] as Array<{ id: ProviderId | typeof LIBRARY; label: string }>;
   const maps = guides?.filter((g) => g.format === 'image') ?? [];
   const text = guides?.filter((g) => g.format !== 'image') ?? [];
   const guideRow = (g: GuideRef, pick = false, ranked = false) => (
@@ -94,7 +94,7 @@ export function Search({ service, onOpen, initial, library }: Props) {
   return (
     <main className={`screen search${guides ? ' has-guides' : ''}`}>
       <form className="search-bar" onSubmit={(e) => { e.preventDefault(); (document.activeElement as HTMLElement).blur(); void search(); }}>
-        <Choice label="Source" value={pid} cols={tabs.length} options={tabs} onChange={setPid} />
+        {!library && <Select label="Source" value={pid} options={sources.map((s) => ({ id: s.id, label: s.name }))} onChange={setPid} />}
         <div className="field">
           <Icon name="search" />
           <input autoFocus={!initial} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search games" aria-label="Search games" />
@@ -104,7 +104,7 @@ export function Search({ service, onOpen, initial, library }: Props) {
       </form>
       <Notice err={err} onRetry={retry} />
       {busy && !games.length && !roms.length && <div className="skeleton" aria-busy="true">{[0, 1, 2, 3].map((i) => <div key={i} />)}<small>First request to a site can take 10s+</small></div>}
-      {!busy && !err && !games.length && !roms.length && <Empty icon="search" title="Find a guide">Pick a source and search for a game.</Empty>}
+      {!busy && !err && !games.length && !roms.length && <Empty icon="search" title="Find a guide">{library ? 'Search your library, then pick a site.' : 'Pick a source and search for a game.'}</Empty>}
       {roms.length > 0 && (
         <section aria-label="Library">
           {roms.map((r) => (
