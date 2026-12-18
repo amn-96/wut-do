@@ -2,7 +2,7 @@ import { App as AppPlugin } from '@capacitor/app';
 import type { ProviderId, RommClient, RommCollection, RommPlatform, RommRom, RommScope } from '@wutdo/core';
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from './Icon';
-import { Sheet } from './Sheet';
+import { SourceSheet, Thumb } from './RommParts';
 import { Empty, Notice, TopBar, useGuard } from './ui';
 
 type Level =
@@ -16,11 +16,6 @@ const title = (l: Level) => (l.kind === 'root' ? 'RomM' : l.kind === 'platforms'
 const PAGE = 60;
 
 interface Lists { platforms?: RommPlatform[]; collections?: RommCollection[]; roms?: { items: RommRom[]; total: number } }
-
-function Thumb({ src, icon, fit }: { src?: string; icon: string; fit?: 'contain' }) {
-  const [failed, setFailed] = useState(false);
-  return <span className={`thumb${fit ? ` ${fit}` : ''}`}>{src && !failed ? <img src={src} alt="" loading="lazy" draggable={false} onError={() => setFailed(true)} /> : <Icon name={icon} />}</span>;
-}
 
 const Row = ({ thumb, name, meta, chevron, onClick }: { thumb: ReactNode; name: string; meta?: string; chevron?: boolean; onClick: () => void }) => (
   <button className="row romm-row" onClick={onClick}>
@@ -117,15 +112,7 @@ export function RommBrowser({ client, shown, sources, onSearch, onClose }: {
         {current.roms?.items.length === 0 && <Empty icon="videogame_asset" title="No games" />}
         {canLoadMore && <div ref={sentinel} className="skeleton" aria-busy="true"><div /></div>}
       </main>
-      {picked && (
-        <Sheet title={`Find guides for ${picked.name}`} onClose={() => setPicked(null)}>
-          {sources.map((s) => (
-            <button key={s.id} className="row" onClick={() => { setPicked(null); onSearch(s.id, picked.name); }}>
-              <span className="row-main"><span className="row-title">{s.name}</span></span><Icon name="search" />
-            </button>
-          ))}
-        </Sheet>
-      )}
+      {picked && <SourceSheet rom={picked} sources={sources} onClose={() => setPicked(null)} onPick={(pid) => { setPicked(null); onSearch(pid, picked.name); }} />}
     </div>
   );
 }

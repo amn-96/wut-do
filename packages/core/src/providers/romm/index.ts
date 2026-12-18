@@ -82,7 +82,12 @@ export class RommClient {
     return (await this.search(game.title)).some((r) => normalizeRommName(r.name ?? r.fs_name_no_tags) === want && (!slugs.length || slugs.includes(r.platform_slug)));
   }
 
-  private search = async (term: string) => (await this.call<{ items: RawRom[] }>('GET', '/api/roms', { ...LIST_PARAMS, search_term: term, limit: 20 })).items;
+  /** Library games matching the name, for the Add Game list. */
+  async searchRoms(term: string): Promise<RommRom[]> {
+    return (await this.search(term, 40)).map(this.rom);
+  }
+
+  private search = async (term: string, limit = 20) => (await this.call<{ items: RawRom[] }>('GET', '/api/roms', { ...LIST_PARAMS, search_term: term, limit })).items;
 
   private rom = (r: RawRom): RommRom => ({ id: r.id, name: r.name ?? r.fs_name_no_tags, platform: r.platform_display_name, coverSmallUrl: this.asset(r.path_cover_small), coverLargeUrl: this.asset(r.path_cover_large) });
 

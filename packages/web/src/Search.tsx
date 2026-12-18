@@ -1,18 +1,20 @@
-import { type ContentService, type Game, type GuideRef, type ProviderId, guideKey } from '@wutdo/core';
+import { type ContentService, type Game, type GuideRef, type ProviderId, type RommClient, type RommRom, guideKey } from '@wutdo/core';
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from './Icon';
+import { SourceSheet, Thumb } from './RommParts';
 import { Choice, Empty, Notice, progressLabel, useDownloads, useGuard } from './ui';
 
 /** `initial` (from the RomM browser) picks the source and runs the search on open. */
 interface Props { service: ContentService; onOpen: (ref: GuideRef) => Promise<void>; initial?: { pid: ProviderId; query: string };
-  /** Set when RomM is connected: marks results the library already holds. */
-  owns?: (game: Game) => Promise<boolean> }
+  /** Set when RomM is connected: searched first, with cover art, and marks site results the library already holds. */
+  library?: RommClient }
 
+const LIBRARY = 'library';
 const meta = (g: GuideRef) => [g.platform, g.author, g.size, g.format, ...(g.badges ?? [])].filter(Boolean).join(' · ');
 
-export function Search({ service, onOpen, initial, owns }: Props) {
+export function Search({ service, onOpen, initial, library }: Props) {
   const sources = service.sources();
-  const [pid, setPid] = useState<ProviderId>(initial?.pid ?? sources[0]!.id);
+  const [pid, setPid] = useState<ProviderId | typeof LIBRARY>(initial?.pid ?? (library ? LIBRARY : sources[0]!.id));
   const [q, setQ] = useState(initial?.query ?? '');
   const [games, setGames] = useState<Game[]>([]);
   const [game, setGame] = useState<Game | null>(null);
@@ -21,6 +23,8 @@ export function Search({ service, onOpen, initial, owns }: Props) {
   const [saved, setSaved] = useState(new Set<string>());
   /** Picked games that have a single walkthrough, by game id: they download from the results list without opening their guides. */
   const [primaries, setPrimaries] = useState<Record<string, GuideRef>>({});
+  const [roms, setRoms] = useState<RommRom[]>([]);
+  const [picked, setPicked] = useState<RommRom | null>(null);
   const [owned, setOwned] = useState(new Set<string>());
   const [busy, setBusy] = useState(false);
   const gamesScrollY = useRef(0);
@@ -31,9 +35,16 @@ export function Search({ service, onOpen, initial, owns }: Props) {
 
   const markOwned = (found: Game[]) => {
     setOwned(new Set());
-    found.forEach((g) => void owns?.(g).then((yes) => yes && setOwned((all) => new Set(all).add(g.id)), () => undefined));
+    found.forEach((g) => void library?.owns(g).then((yes) => yes && setOwned((all) => new Set(all).add(g.id)), () => undefined));
   };
-  const search = () => run(async () => { setGuides(null); setGame(null); setPrimaries({}); const found = await service.searchGames(pid, q); setGames(found); markOwned(found); });
+  const search = (source = pid, query = q) => run(async () => {
+    setGuides(null); setGame(null); setPrimaries({});
+    if (source === LIBRARY) { setGames([]); setRoms(await library!.searchRoms(query)); return; }
+    setRoms([]);
+    const found = await service.searchGames(source, query);
+    setGames(found);
+    markOwned(found);
+  });
   useEffect(() => { if (initial) void search(); }, []);
   const showGuides = async (g: Game) => {
     setGame(g);
@@ -65,6 +76,7 @@ export function Search({ service, onOpen, initial, owns }: Props) {
     return failure ? `failed: ${failure.error} (tap to retry)` : meta(g);
   };
 
+  const tabs = [...(library ? [{ id: LIBRARY, label: 'Library' }] : []), ...sources.map((s) => ({ id: s.id as string, label: s.name }))] as Array<{ id: ProviderId | typeof LIBRARY; label: string }>;
   const maps = guides?.filter((g) => g.format === 'image') ?? [];
   const text = guides?.filter((g) => g.format !== 'image') ?? [];
   const guideRow = (g: GuideRef, pick = false, ranked = false) => (
@@ -80,8 +92,8 @@ export function Search({ service, onOpen, initial, owns }: Props) {
 
   return (
     <main className={`screen search${guides ? ' has-guides' : ''}`}>
-      <form className="search-bar" onSubmit={(e) => { e.preventDefault(); (document.activeElement as HTMLElement).blur(); search(); }}>
-        <Choice label="Source" value={pid} cols={sources.length} options={sources.map((s) => ({ id: s.id, label: s.name }))} onChange={setPid} />
+      <form className="search-bar" onSubmit={(e) => { e.preventDefault(); (document.activeElement as HTMLElement).blur(); void search(); }}>
+        <Choice label="Source" value={pid} cols={tabs.length} options={tabs} onChange={setPid} />
         <div className="field">
           <Icon name="search" />
           <input autoFocus={!initial} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search games" aria-label="Search games" />
@@ -90,8 +102,19 @@ export function Search({ service, onOpen, initial, owns }: Props) {
         </div>
       </form>
       <Notice err={err} onRetry={retry} />
-      {busy && !games.length && <div className="skeleton" aria-busy="true">{[0, 1, 2, 3].map((i) => <div key={i} />)}<small>First request to a site can take 10s+</small></div>}
-      {!busy && !err && !games.length && <Empty icon="search" title="Find a guide">Pick a source and search for a game.</Empty>}
+      {busy && !games.length && !roms.length && <div className="skeleton" aria-busy="true">{[0, 1, 2, 3].map((i) => <div key={i} />)}<small>First request to a site can take 10s+</small></div>}
+      {!busy && !err && !games.length && !roms.length && <Empty icon="search" title="Find a guide">Pick a source and search for a game.</Empty>}
+      {roms.length > 0 && (
+        <section aria-label="Library">
+          {roms.map((r) => (
+            <button key={r.id} className="row romm-row" disabled={busy} onClick={() => setPicked(r)}>
+              <Thumb src={r.coverSmallUrl} icon="videogame_asset" />
+              <span className="row-main"><span className="row-title">{r.name}</span><span className="row-meta">{r.platform}</span></span>
+            </button>
+          ))}
+        </section>
+      )}
+      {picked && <SourceSheet rom={picked} sources={sources} onClose={() => setPicked(null)} onPick={(source) => { setPicked(null); setPid(source); setQ(picked.name); void search(source, picked.name); }} />}
       <div className="panes">
         {games.length > 0 && (
           <section className="games-pane" aria-label="Games">

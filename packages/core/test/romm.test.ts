@@ -45,6 +45,12 @@ describe('RomM client', () => {
     expect(await client.owns({ title: 'Chrono' })).toBe(false);
   });
 
+  it('searches the library by name with covers, asking for up to 40 games', async () => {
+    const { client, seen } = fake({ '/api/roms': () => ({ json: { items: [rom(7, 'Chrono Trigger', 'SNES')] } }) });
+    expect(await client.searchRoms('chrono')).toEqual([expect.objectContaining({ id: 7, name: 'Chrono Trigger', platform: 'SNES', coverSmallUrl: expect.stringContaining('/cover/small.png') })]);
+    expect(new URL(seen[0]!.url).searchParams.get('limit')).toBe('40');
+  });
+
   it('lists non-empty platforms and collections with public asset URLs, and pages roms by scope', async () => {
     const { client, seen } = fake({
       '/api/platforms': () => ({ json: [{ id: 2, slug: 'snes', display_name: 'SNES', rom_count: 5 }, { id: 1, slug: 'gb', display_name: 'Game Boy', rom_count: 0 }] }),
