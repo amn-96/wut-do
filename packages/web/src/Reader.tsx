@@ -58,7 +58,7 @@ export function Reader({ doc, saved, title, guideKey, service, settings, setSett
     floating: summaries.current ? { shown: !summaries.open, working: summaries.current.status === 'working', onOpen: summaries.reopen } : undefined,
   };
   return (
-    <div className="reader">
+    <div className="reader" style={{ paddingInline: settings.readerMargin }}>
       {doc.kind === 'text' ? (
         <TextReader doc={doc} fontSize={settings.fontSize} initial={initial} reflow={saved?.reflow ?? false} onReflow={(on) => service.setReflow(guideKey, on)} onPosition={save} chrome={chrome} jump={jump} />
       ) : doc.kind === 'pages' ? (

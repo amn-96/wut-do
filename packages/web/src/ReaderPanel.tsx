@@ -4,7 +4,7 @@ import { Icon } from './Icon';
 import type { PageMode } from './PagedReader';
 import type { ContentsEntry } from './Sheet';
 import type { Position } from './position';
-import { FONT_MAX, FONT_MIN, type Settings } from './settings';
+import { FONT_MAX, FONT_MIN, MARGIN_MAX, MARGIN_STEP, type Settings } from './settings';
 import { Choice, Field, READER_BGS, Select, Switch } from './ui';
 
 /** What the reader owns: settings it can change and the bookmarks of the open guide. */
@@ -75,6 +75,15 @@ export function ReaderPanel({ panel, rewrap, pageMode, shown, onClose }: PanelEx
                 </Field>
                 {rewrap && <Field label="Rewrap"><div className="switch-cell"><Switch label="Rewrap text" checked={rewrap.on} onChange={rewrap.toggle} /></div></Field>}
               </div>
+            )}
+            {kind !== 'image' && (
+              <Field label="Margins">
+                <div className="stepper">
+                  <button className="step" onClick={() => set({ readerMargin: Math.max(0, settings.readerMargin - MARGIN_STEP) })} disabled={settings.readerMargin <= 0} aria-label="Narrower margins">−</button>
+                  <span className="value"><Icon name="wutdo_margins" />{settings.readerMargin}<small>px</small></span>
+                  <button className="step" onClick={() => set({ readerMargin: Math.min(MARGIN_MAX, settings.readerMargin + MARGIN_STEP) })} disabled={settings.readerMargin >= MARGIN_MAX} aria-label="Wider margins">+</button>
+                </div>
+              </Field>
             )}
             {pageMode && <Field label="Page mode"><Choice label="Page mode" cols={2} value={pageMode.value} onChange={pageMode.set} options={[{ id: 'contents', label: 'Pages' }, { id: 'scroll', label: 'Scroll' }]} /></Field>}
           </>

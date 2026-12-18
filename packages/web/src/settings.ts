@@ -27,6 +27,8 @@ export interface Settings {
   /** Home grid: 4:3 tiles, 2:3 box-art tiles, or horizontal cards with a 2:3 thumbnail. */
   homeLayout: HomeLayout;
   fontSize: number;
+  /** Reader side margin in px, so text clears the screen edge on devices without a black bezel. */
+  readerMargin: number;
   /** Multi-page guides: one page at a time from a contents list, or all pages as one scroll. */
   pageMode: PageMode;
   theme: 'dark' | 'light' | 'system';
@@ -48,6 +50,7 @@ export interface Settings {
 export const aiConfigured = (s: Settings) => !!(s.ai.baseUrl && s.ai.apiKey && s.ai.model);
 
 export const FONT_MIN = 10, FONT_MAX = 28;
+export const MARGIN_MAX = 48, MARGIN_STEP = 4;
 
 /** Reader default text size; also the size at which a plain-text guide's 80 columns fill the width. */
 export const DEFAULT_FONT = 17;
@@ -64,6 +67,7 @@ const DEFAULTS: Settings = {
   romm: { url: '', token: '' },
   homeLayout: 'cards',
   fontSize: DEFAULT_FONT,
+  readerMargin: 8,
   pageMode: 'contents',
   theme: 'system',
   palette: 'dynamic',

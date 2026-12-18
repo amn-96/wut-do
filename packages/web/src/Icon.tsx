@@ -5,6 +5,8 @@ const STROKE = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLin
 /** WutDo's own glyphs on the Material Symbols 24px grid (sources in docs/branding). */
 const CUSTOM: Record<string, SVGProps<SVGPathElement>> = {
   wutdo_logo: { fill: 'currentColor', shapeRendering: 'crispEdges', d: 'M11 3h2v19h-2zM3 6h8v4H3zM2 7h1v2H2zM13 13h8v4h-8zM21 14h1v2h-1z' },
+  /** Reader margins: edge lines with arrows pointing in. */
+  wutdo_margins: { ...STROKE, d: 'M3 4v16M21 4v16M6 12h5M9 10l2 2-2 2M18 12h-5M15 10l-2 2 2 2' },
   wutdo_signpost: { ...STROKE, d: 'M12 3v18M8.5 21h7M12 5H6.5L4 7.5 6.5 10H12M12 13h5.5l2.5 2.5-2.5 2.5H12' },
 };
 
