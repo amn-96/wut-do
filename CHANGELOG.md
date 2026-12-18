@@ -2,6 +2,19 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release workflow uses the section matching `VERSION` as the release notes, so add the section in the same commit that bumps `VERSION`.
 
+## [0.1.3] - 2026-12-18
+
+### Added
+- Pixel Guides provider (pixelguides.org): illustrated walkthroughs for NES, SNES, Mega Drive, Game Boy and PC games. Each game is one guide: an introduction, then its chapters and its reference pages (bosses, items, maps) as two contents groups.
+- Settings shows the app version at the bottom.
+- Hub: choose which providers a search covers; each guide row shows its pre-cache progress.
+
+### Changed
+- Add Game picks its source from a dropdown. With RomM connected there is no source picker: searches go to the library and a tapped game picks its guide site; Library is no longer a source option.
+- Site results for a library game list its platform's matches first.
+- RomM pairing opens a dialog with the steps and the code box; the API key is the alternative.
+- Hub: archive rebuilds and device-requested builds are listed under Archive builds, apart from pre-cache jobs started on the hub page.
+
 ## [0.1.2] - 2026-12-18
 
 ### Added
