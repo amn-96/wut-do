@@ -10,7 +10,7 @@ Inspired by Pixel Guide and Pocket Codex.
 
 ## The twist?
 
-WutDo was built to be self-hosted, and get past functional limits that come with an app that *isn't* built this way. It currently supports the following integrations. 
+WutDo was built to be self-hosted, and enable some features I personally wanted. It currently supports the following integrations. 
 
 - **Your own WutDo Hub.** Every guide you scrape is saved on the hub, so you can (nearly) instantly send it to your other devices and keep your progress backed up.
 - **Your own AI models.** Connect any OpenAI-compatible endpoint for guide summaries. Built for local AI. RAG-powered content retrieval (ask a question like "where do I find this item" and the LLM will tell you) is *coming soon*.
@@ -18,7 +18,7 @@ WutDo was built to be self-hosted, and get past functional limits that come with
 
 The app works fine on its own. In my opinion the parts I use most get unlocked by these personal integrations, and there will be more as I think of them.
 
-This is meant as a DIY-friendly alternative, not a competitor to the apps that inspired it. I've developed the app so far based what *I* wanted to do with it and what *I* host. If you find these things useful, great!
+This is meant as a DIY-friendly alternative offline reader. I've developed the app so far based what *I* wanted to do with it and what *I* host. If you find these things useful, great!
 
 ## Quickstart
 
@@ -81,7 +81,7 @@ Then put it behind your reverse proxy and enter its URL and key in the app under
 
 - **Guide sources**
   - GameFAQs: ranked game search, top guide picks, text guides, maps.
-  - Neoseeker: text and HTML guides, map galleries, multi-page wiki walkthroughs.
+  - Neoseeker: text and HTML guides, map galleries, multi-page wiki walkthroughs (might be slow).
   - Zelda Dungeon: walkthroughs with their images.
   - RomM: your own library, with box art.
 - **Reader:** author's contents list, rewrap, find, bookmarks, remembered position, text size, scrollbar chapter jumping, image lightbox, three backgrounds, per-screen brightness, OLED burn-in protection.
