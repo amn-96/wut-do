@@ -35,6 +35,7 @@ healthcheck and uptime monitors; it reveals no version, config or dependency sta
 | `PROXY_ALLOW_HOSTS`, `BROWSER_HOSTS` | the guide/image hosts | `/proxy` allowlist; the Cloudflare subset fetched with Chromium |
 | `AI_ALLOW_BASE_URLS` | empty (endpoint off) | exact base URLs `/ai/chat` may call |
 | `MEDIA_ALLOW_HOSTS` | YouTube hosts | `/media/resolve` |
+| `NUM_JOB_WORKERS` (1) | | Archive builds run at once (they read the cache, fetching only what was never stored); fresh pre-cache jobs still run one at a time |
 | `CHROMIUM_PATH`, `CHROMIUM_SANDBOX` (`0` = `--no-sandbox`), `BROWSER_IDLE_MS` (120000), `BROWSER_IMAGE_CONCURRENCY` (4) | | Chromium starts on demand and closes when idle; image fetches in flight per Cloudflare host |
 | `UI_DIR` | `packages/web/dist-hub` | the built admin page (see Admin page) |
 | `DATA_DIR` | `./data` (image: `/data`, a volume) | the cache lives in `<DATA_DIR>/cache` |

@@ -8,17 +8,18 @@ const SOURCES_KEY = 'hubSources';
 const sameGuide = (a: GuideRef, b: GuideRef) => a.provider === b.provider && a.id === b.id;
 const meta = (guide: GuideRef) => [guide.author, guide.section, guide.size, guide.format, ...(guide.badges ?? [])].filter(Boolean).join(' · ');
 
-const jobLabel = (job: PrecacheJob) =>
-  job.status === 'queued' ? 'queued'
+/** `ahead`: queued jobs (of either list) that run before this one. */
+const jobLabel = (job: PrecacheJob, ahead = 0) =>
+  job.status === 'queued' ? `queued${ahead ? `, ${ahead} ahead` : ''}`
   : job.status === 'running' ? `${job.phase === 'images' ? 'images' : 'pages'} ${job.done}/${job.total}`
   : job.status === 'failed' ? `failed: ${job.error}`
   : `${job.pages} page(s), ${job.images} image(s)${job.failed.length ? `, ${job.failed.length} failed` : ''}`;
 
-const jobRow = (job: PrecacheJob) => (
+const jobRow = (job: PrecacheJob, ahead: number) => (
   <div key={job.id} className="row">
     <span className="row-main">
       <span className="row-title">{job.ref.gameTitle ?? job.ref.title}{job.ref.gameTitle ? ` - ${job.ref.title}` : ''}</span>
-      <span className="row-meta">{jobLabel(job)}</span>
+      <span className="row-meta">{jobLabel(job, ahead)}</span>
       {job.status === 'running' && <span className="meter"><div style={{ width: `${job.total ? (100 * job.done) / job.total : 0}%` }} /></span>}
     </span>
     <span className={`chip${job.status === 'done' ? ' ok' : job.status === 'failed' ? ' tint' : ''}`}>{job.status}</span>
@@ -38,6 +39,9 @@ export function Browse() {
   const picked = sources.value?.filter((s) => !off.has(s.id)).map((s) => s.id) ?? [];
   /** Device fetches and parser-stamp rebuilds also run as jobs; they are listed apart from the ones started here. */
   const [mine, builds] = [jobs.value?.filter((job) => !job.fillGaps) ?? [], jobs.value?.filter((job) => job.fillGaps) ?? []];
+  const queued = jobs.value?.filter((job) => job.status === 'queued') ?? [];
+  const runningCount = jobs.value?.filter((job) => job.status === 'running').length ?? 0;
+  const ahead = (job: PrecacheJob) => queued.filter((other) => other.id < job.id).length;
   const jobFor = (guide: GuideRef) => mine.findLast((job) => sameGuide(job.ref, guide));
   const { err, guard, retry } = useGuard();
   const run = (work: () => Promise<void>) => { setBusy(true); return guard(work).finally(() => setBusy(false)); };
@@ -84,7 +88,7 @@ export function Browse() {
             const active = job?.status === 'queued' || job?.status === 'running';
             return (
               <div key={guide.id} className="row">
-                <span className="row-main"><span className="row-title">{guide.title}</span><span className="row-meta">{job ? jobLabel(job) : meta(guide)}</span></span>
+                <span className="row-main"><span className="row-title">{guide.title}</span><span className="row-meta">{job ? jobLabel(job, ahead(job)) : meta(guide)}</span></span>
                 <button className="tonal" disabled={active} onClick={() => precache(guide)}><Icon name={active ? 'hourglass_empty' : 'download'} />{active ? job.status : 'Pre-cache'}</button>
               </div>
             );
@@ -93,12 +97,13 @@ export function Browse() {
         </div>
       </div>
       <Notice err={jobs.error} />
+      {(runningCount > 0 || queued.length > 0) && <p className="row-meta" role="status">{runningCount} running, {queued.length} queued</p>}
       {!!mine.length && <h3>Pre-cache jobs</h3>}
-      {mine.toReversed().map(jobRow)}
+      {mine.toReversed().map((job) => jobRow(job, ahead(job)))}
       {!!builds.length && (
         <details>
           <summary>Archive builds ({builds.filter((job) => job.status === 'queued' || job.status === 'running').length} pending, {builds.length} total)</summary>
-          {builds.toReversed().map(jobRow)}
+          {builds.toReversed().map((job) => jobRow(job, ahead(job)))}
         </details>
       )}
     </section>

@@ -63,6 +63,20 @@ describe('hub search', () => {
 });
 
 describe('hub precache', () => {
+  it('runs up to NUM_JOB_WORKERS archive builds at once, the rest wait in order; fresh pre-caches stay one at a time', async () => {
+    const statuses = async (env: Record<string, string>, path = '/archives/build') => {
+      const { admin } = hub(env);
+      for (const id of ['a', 'b', 'c']) {
+        const ref = { provider: 'zeldadungeon', id, gameId: id, title: id, format: 'html', url: `${ZD}/${id}/` };
+        await admin(path, { method: 'POST', body: JSON.stringify({ ref }), headers: { 'content-type': 'application/json' } });
+      }
+      return (await admin<Array<{ status: string }>>('/hub/precache')).map((job) => job.status === 'queued' ? 'queued' : 'started');
+    };
+    expect(await statuses({})).toEqual(['started', 'queued', 'queued']);
+    expect(await statuses({ NUM_JOB_WORKERS: '2' })).toEqual(['started', 'started', 'queued']);
+    expect(await statuses({ NUM_JOB_WORKERS: '2' }, '/hub/precache')).toEqual(['started', 'queued', 'queued']);
+  });
+
   it('fetches the guide pages and every image into the cache and reports failures', async () => {
     const { admin, ask, upstream, events } = hub();
     const ref = { provider: 'zeldadungeon', id: 'zelda-test-walkthrough', gameId: 'zelda-test-walkthrough', title: 'Test Quest Walkthrough', format: 'html', url: `${ZD}/zelda-test-walkthrough/` };

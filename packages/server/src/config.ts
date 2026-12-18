@@ -55,6 +55,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     browserIdleMs: int(env.BROWSER_IDLE_MS, 120_000),
     /** Image fetches in flight at once per Cloudflare host (page loads stay one at a time). */
     browserImageConcurrency: int(env.BROWSER_IMAGE_CONCURRENCY, 4),
+    /** Archive-build jobs (cache reads) run at once; fresh pre-cache jobs, which scrape, still run one at a time. */
+    jobWorkers: int(env.NUM_JOB_WORKERS, 1),
     /** Disk cache of raw upstream responses lives in `<dataDir>/cache`. */
     dataDir: env.DATA_DIR ?? './data',
     cachePageTtlHours: int(env.CACHE_PAGE_TTL_HOURS, 168),

@@ -19,13 +19,13 @@ export interface PrecacheJob {
 }
 
 /**
- * Fetches guides and their images through the hub's cache, one guide at a time, in order, and saves each finished guide as an archive
+ * Fetches guides and their images through the hub's cache, up to `workers` guides at a time, in queue order, and saves each finished guide as an archive
  * for devices to download. Jobs are kept in memory since start.
  */
-export function createPrecache(clients: { live: ByteHttpClient; gaps: ByteHttpClient }, archives: ReturnType<typeof createArchives>, concurrency: () => number, emit: Emit) {
+export function createPrecache(clients: { live: ByteHttpClient; gaps: ByteHttpClient }, archives: ReturnType<typeof createArchives>, concurrency: () => number, emit: Emit, workers = 1) {
   const sources = { live: { http: clients.live, providers: createProviders(clients.live) }, gaps: { http: clients.gaps, providers: createProviders(clients.gaps) } };
   const jobs: PrecacheJob[] = [];
-  let tail: Promise<void> = Promise.resolve();
+  let running = 0;
 
   async function run(job: PrecacheJob) {
     const { ref } = job;
@@ -49,8 +49,20 @@ export function createPrecache(clients: { live: ByteHttpClient; gaps: ByteHttpCl
     if (pending) return pending;
     const job: PrecacheJob = { id: jobs.length + 1, ref, fillGaps, status: 'queued', done: 0, total: 0, pages: 0, images: 0, failed: [] };
     jobs.push(job);
-    tail = tail.then(() => run(job));
+    pump();
     return job;
+  }
+
+  /**
+   * Starts queued jobs in order up to `workers`. Gap-fill jobs read the cache and fetch only what was never stored, so they may overlap;
+   * a fresh pre-cache scrapes the site and runs only while no other fresh one does (plain-fetch hosts have no per-host limit).
+   */
+  function pump() {
+    const startable = (job: PrecacheJob) => job.status === 'queued' && (job.fillGaps || !jobs.some((other) => !other.fillGaps && other.status === 'running'));
+    for (let job = jobs.find(startable); job && running < workers; job = jobs.find(startable)) {
+      running++;
+      void run(job).finally(() => { running--; pump(); });
+    }
   }
 
   return { enqueue, list: () => jobs };
