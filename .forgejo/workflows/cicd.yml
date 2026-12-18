@@ -24,7 +24,7 @@ jobs:
     runs-on: selfhost-runner
     steps:
       - uses: actions/checkout@v6
-      - run: docker build -t guide-shelf-hub:test .
+      - run: docker build -t wutdo-hub:test .
 
   deploy-hub:
     needs: [test, docker-build-test]

@@ -120,6 +120,8 @@ homepage `#menu-games` entries (`/<game>-walkthrough/`, interactive maps dropped
 **AI**: any OpenAI-compatible `/chat/completions`. `summarizeGuide` map-reduces guides larger than `chunkChars`. The browser needs the endpoint to allow CORS or goes through the hub `/ai/chat`; Android calls it directly.
 
 ## Fetching
+The request flow (hub, device fallback, challenge prompt, skipped pages and their retry) is in `docs/SCRAPING.md`.
+
 GameFAQs, Neoseeker and Zelda Dungeon sit behind a Cloudflare managed challenge. Verified findings (tables in `docs/findings/2026-12-cloudflare.md`):
 - `curl` / Node `fetch` get 403. Headless Chromium with the default `HeadlessChrome` UA sticks on "Just a moment"; a normal mobile UA with `AutomationControlled` off passes in ~3-6 s.
 - A `cf_clearance` cookie copied from a passing browser into `curl` (same UA) still 403s: it is bound to the browser's TLS fingerprint. So the downloader must be a real browser engine.
@@ -172,7 +174,7 @@ call its API) and never through the hub, so the RomM token stays on the device. 
   whole normalized title (RomM's search is unranked and also hits alternative names), else its first hit.
 - Browser (`web/src/RommBrowser.tsx`): Platforms / Collections, then games; picking one asks which source to search, then opens Add Game with that search run.
 
-## Hub (`packages/server`, Docker app `guide-shelf-hub`)
+## Hub (`packages/server`, Docker app `wutdo-hub`)
 Debian trixie-slim + Node 24 + apt Chromium (~370 MB compressed, 1.38 GB unpacked). Deploy: README "Hub"; API, auth and env: BACKEND_API.md.
 - **Debian, not Alpine.** Alpine was not smaller (448 MB / 1.58 GB with `chromium` and `font-noto`), and with the Chromium sandbox on its renderer is killed by seccomp-bpf (`pwritev2`, which musl issues), forcing
   `--no-sandbox`. Not the Playwright image: it bundles three browsers plus the toolchain; the hub needs one Chromium driven over CDP by `playwright-core`.

@@ -3,11 +3,11 @@
 # Keys: ./data/api_keys.txt, one per line. Created with one admin key on first start if missing (shown by `docker compose logs hub`),
 # or set API_KEYS in .env to choose your own.
 # Keys, cache and paired devices: ./data, which must exist before the first start and be writable by PUID:PGID.
-name: guide-shelf-hub
+name: wutdo-hub
 services:
   hub:
     build: .
-    image: guide-shelf-hub
+    image: wutdo-hub
     restart: unless-stopped
     user: "${PUID:-1000}:${PGID:-1000}"
     env_file: [{ path: ./.env, required: false }]
