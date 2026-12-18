@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { join } from 'node:path';
-import { ContentService, type GuideRef, PARSER_STAMPS, createProviders } from '@wutdo/core';
+import { ContentService, type GuideRef, PARSER_STAMPS, RommClient, type RommRom, type RommTransport, createProviders } from '@wutdo/core';
 import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
@@ -18,6 +18,12 @@ import { type Fetchers, createUpstream } from './upstream.js';
 
 const run = promisify(execFile);
 const HUB = 'Hub';
+
+const rommTransport: RommTransport = async ({ method, url, headers, body }) => {
+  const res = await fetch(url, { method, headers: body ? { ...headers, 'content-type': 'application/json' } : headers, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(10_000) });
+  const text = await res.text();
+  try { return { status: res.status, json: text ? JSON.parse(text) : undefined }; } catch { return { status: res.status, json: undefined }; }
+};
 
 const jsonBody = <T>(c: Context) => c.req.json<T>().catch(() => { throw new HttpError(400, 'invalid JSON body'); });
 
@@ -63,10 +69,21 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
 
   api.use('*', authenticate);
   // A dashboard session only reads (guide archives for the reader, the job list, its own role) and asks the hub's AI model.
-  const VIEWER_GETS = ['/api/v1/session', '/api/v1/archives', '/api/v1/archives/info', '/api/v1/archives/chunk', '/api/v1/jobs'];
+  const VIEWER_GETS = ['/api/v1/session', '/api/v1/archives', '/api/v1/archives/info', '/api/v1/archives/chunk', '/api/v1/jobs', '/api/v1/romm/match'];
   api.use('*', async (c, next) => (c.get('role') !== 'viewer' || (c.req.method === 'GET' && VIEWER_GETS.includes(c.req.path)) || c.req.path === '/api/v1/ai/hub/chat/completions' ? next() : c.json({ error: 'admin key required' }, 403)));
   const hubAi = !!(config.hubAi.baseUrl && config.hubAi.model);
-  api.get('/session', (c) => c.json({ role: c.get('role'), ai: hubAi }));
+  const romm = config.romm.url ? new RommClient(rommTransport, config.romm.url, config.romm.token) : undefined;
+  api.get('/session', (c) => c.json({ role: c.get('role'), ai: hubAi, romm: !!romm }));
+  const rommMatches = new Map<string, Promise<RommRom | undefined>>();
+  /** GET /romm/match?title=  The RomM game for a title (core's name matching): `{name, coverUrl?, url}`, `404` when none, `501` without ROMM_URL. */
+  api.get('/romm/match', async (c) => {
+    const title = c.req.query('title')?.trim();
+    if (!romm) return c.json({ error: 'RomM is not configured' }, 501);
+    if (!title) return c.json({ error: 'title required' }, 400);
+    if (!rommMatches.has(title)) rommMatches.set(title, romm.findRom(title).catch((e) => { rommMatches.delete(title); throw e; }));
+    const rom = await rommMatches.get(title);
+    return rom ? c.json({ name: rom.name, coverUrl: rom.coverSmallUrl, url: `${romm.base}/rom/${rom.id}` }) : c.json({ error: 'not in RomM' }, 404);
+  });
   api.use('*', async (c, next) => {
     const device = c.get('device');
     if (device) {

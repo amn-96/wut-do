@@ -11,7 +11,7 @@ healthcheck and uptime monitors; it reveals no version, config or dependency sta
   at once: add the new key, move clients over, then delete the old one and restart (revocation = removing the line).
 - Two roles. **Admin** keys come from `API_KEYS`/`API_KEYS_FILE` and may call everything. **Device** keys are issued by pairing (below) and may call only
   `/proxy`, `/health`, `/media/resolve` and `/ai/chat`; admin endpoints (`/pair/code`, `/devices`, `/cache`, `/settings`, `/hub/*`) answer `403 {"error":"admin key required"}`.
-- **Viewer**: a dashboard session from `POST /login {"user","password"}` (`HUB_USER` / `HUB_PASSWORD`; `501` while `HUB_PASSWORD` is unset, `401` and a failed-auth count on a wrong pair). `204` sets an HttpOnly, SameSite=Strict signed cookie good for 30 days; changing the password ends every session. `POST /logout` clears it. A session may only `GET` `/session` (`{"role","ai"}`, `ai` true when the hub has its own model), `/archives`, `/archives/info`, `/archives/chunk` and `/jobs`, and `POST /ai/hub/chat/completions`; everything else is `403`. A valid bearer key wins over the cookie.
+- **Viewer**: a dashboard session from `POST /login {"user","password"}` (`HUB_USER` / `HUB_PASSWORD`; `501` while `HUB_PASSWORD` is unset, `401` and a failed-auth count on a wrong pair). `204` sets an HttpOnly, SameSite=Strict signed cookie good for 30 days; changing the password ends every session. `POST /logout` clears it. A session may only `GET` `/session` (`{"role","ai"}`, `ai` true when the hub has its own model), `/archives`, `/archives/info`, `/archives/chunk`, `/jobs` and `/romm/match`, and `POST /ai/hub/chat/completions`; everything else is `403`. A valid bearer key wins over the cookie.
 - Keys are SHA-256 hashed and compared with `timingSafeEqual` against every configured key. Wrong or missing: `401`.
 - Rate limits are token buckets per key and per client IP (`RATE_BURST` default 1000, refill `RATE_PER_MIN` default 3000; an image-heavy guide is hundreds of requests in seconds): `429` with
   `Retry-After`. An IP with more than `AUTH_FAILURES_PER_10_MIN` (10) failed keys gets `429` for everything until it refills.
@@ -41,6 +41,7 @@ healthcheck and uptime monitors; it reveals no version, config or dependency sta
 | `UI_DIR` | `packages/web/dist-hub` | the built hub web pages (see Hub web pages) |
 | `HUB_USER`, `HUB_PASSWORD` | unset (login off) | dashboard login (role viewer, see Auth) |
 | `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_MODEL` | unset (off) | the hub's own OpenAI-compatible model for the web reader's AI button; `POST /ai/hub/chat/completions` (any role) forwards an OpenAI chat body with this key and model. The key never reaches the browser |
+| `ROMM_URL`, `ROMM_API_TOKEN` | unset (off) | RomM library for the web library: `GET /romm/match?title=` (any role) returns `{name, coverUrl?, url}` (the game's RomM page) or `404`; the token stays on the hub, covers load straight from RomM (they are public) |
 | `DATA_DIR` | `./data` (image: `/data`, a volume) | the cache lives in `<DATA_DIR>/cache` |
 | `CACHE_PAGE_TTL_HOURS`, `CACHE_IMAGE_TTL_HOURS` | 168, 2160 | how long a cached page / image (`bytes=1`) is served before it is refetched |
 | `MAX_ARCHIVE_BYTES` (256 MiB) | | largest guide archive a device may upload (compressed) |
@@ -96,7 +97,7 @@ Admin only. `GET` returns `{"entries":n,"bytes":n}` (body bytes on disk). `DELET
 ## Hub web pages and `/hub/*`
 One static page (built from `packages/web/hub.html` + `src/hub/` with `npm run build:hub -w @wutdo/web`; the Docker image builds it) served at several paths; it picks the view from the path. Every view needs a login (or a saved admin key):
 - `/`: dashboard, links to the others.
-- `/library`: guides archived on the hub, by game. Archives from older parser code show as rebuilding and do not open.
+- `/library`: guides archived on the hub, by game, each with its RomM cover linking to the game in RomM (when `ROMM_URL` is set). Archives from older parser code show as rebuilding and do not open.
 - `/reader/<provider>/<id>` (id URL-encoded): the app's reader. The archive is downloaded and kept in the browser (IndexedDB, as on a device) with reading place and bookmarks; a copy already there is not refreshed when the hub rebuilds the archive.
 - `/in-progress`: every job, running and queued first, each with its source (device name or Hub).
 - `/admin`: asks for an admin key once (kept in localStorage; data calls are normal admin calls). Search games and pre-cache guides, cache size (with purge), metrics, paired devices (list, revoke, pairing code) and the runtime settings.

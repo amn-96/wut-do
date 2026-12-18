@@ -39,8 +39,8 @@ export function Hub() {
   const [settings, setSettings] = useSettings();
   useApplyTheme(settings);
   /** null: not signed in. `ai`: the hub has its own AI model (OPENAI_*). */
-  const [session, setSession] = useState<{ ai: boolean } | null>();
-  const load = () => api<{ ai: boolean }>('/session').then(setSession, () => setSession(null));
+  const [session, setSession] = useState<{ ai: boolean; romm: boolean } | null>();
+  const load = () => api<{ ai: boolean; romm: boolean }>('/session').then(setSession, () => setSession(null));
   useEffect(() => { void load(); }, []);
   if (session === undefined) return null;
   if (!session) return <Login onIn={load} />;
@@ -62,7 +62,7 @@ export function Hub() {
   return (
     <main className="hub">
       <TopBar title={current.title} onBack={() => location.assign('/')} />
-      {page === 'library' ? <Library /> : page === 'in-progress' ? <Jobs /> : <Admin />}
+      {page === 'library' ? <Library romm={session.romm} /> : page === 'in-progress' ? <Jobs /> : <Admin />}
     </main>
   );
 }

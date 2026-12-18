@@ -193,7 +193,7 @@ describe('hub access', () => {
     expect(ok.status).toBe(204);
     const cookie = ok.headers.get('set-cookie')!.split(';')[0]!;
     const asViewer = (path: string, init: RequestInit = {}) => ask(path, undefined, { ...init, headers: { cookie, ...init.headers } });
-    expect(await (await asViewer('/session')).json()).toEqual({ role: 'viewer', ai: false });
+    expect(await (await asViewer('/session')).json()).toEqual({ role: 'viewer', ai: false, romm: false });
     for (const path of ['/archives', '/jobs']) expect((await asViewer(path)).status, path).toBe(200);
     for (const [path, init] of [['/hub/metrics', {}], ['/proxy?url=https://www.zeldadungeon.net/', {}], ['/devices', {}], ['/archives/build', { method: 'POST', body: '{}', headers: json }]] as const) {
       expect((await asViewer(path, init)).status, path).toBe(403);
@@ -226,7 +226,7 @@ describe('hub access', () => {
       const { ask } = hub({ HUB_USER: 'me', HUB_PASSWORD: 'pw', OPENAI_BASE_URL: 'http://ai.test/v1/', OPENAI_API_KEY: 'sk-hub', OPENAI_MODEL: 'm1' });
       const json = { 'content-type': 'application/json' };
       const cookie = (await ask('/login', undefined, { method: 'POST', body: JSON.stringify({ user: 'me', password: 'pw' }), headers: json })).headers.get('set-cookie')!.split(';')[0]!;
-      expect(await (await ask('/session', undefined, { headers: { cookie } })).json()).toEqual({ role: 'viewer', ai: true });
+      expect(await (await ask('/session', undefined, { headers: { cookie } })).json()).toEqual({ role: 'viewer', ai: true, romm: false });
       const res = await ask('/ai/hub/chat/completions', undefined, { method: 'POST', body: JSON.stringify({ model: 'x', messages: [] }), headers: { cookie, ...json } });
       expect(res.status).toBe(200);
       expect(seen).toEqual([{ url: 'http://ai.test/v1/chat/completions', auth: 'Bearer sk-hub', body: { model: 'm1', messages: [] } }]);
@@ -234,5 +234,24 @@ describe('hub access', () => {
       globalThis.fetch = realFetch;
     }
     expect((await hub().ask('/ai/hub/chat/completions', ADMIN, { method: 'POST', body: '{}', headers: { 'content-type': 'application/json' } })).status).toBe(501);
+  });
+
+  it('matches a game title in RomM with the hub\'s token, and links its page', async () => {
+    const asked: Array<{ url: string; auth: string | null }> = [];
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+      asked.push({ url, auth: new Headers(init.headers).get('authorization') });
+      return new Response(JSON.stringify({ items: [{ id: 7, name: 'Chrono Trigger', fs_name_no_tags: 'Chrono Trigger', platform_display_name: 'SNES', platform_slug: 'snes', path_cover_small: '/assets/ct.png' }] }));
+    }) as typeof fetch;
+    try {
+      const { admin } = hub({ ROMM_URL: 'http://romm.test/', ROMM_API_TOKEN: 'rt' });
+      expect(await admin('/romm/match?title=Chrono%20Trigger')).toEqual({ name: 'Chrono Trigger', coverUrl: 'http://romm.test/assets/ct.png', url: 'http://romm.test/rom/7' });
+      await admin('/romm/match?title=Chrono%20Trigger');
+      expect(asked).toHaveLength(1);
+      expect(asked[0]!.auth).toBe('Bearer rt');
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+    expect((await hub().ask('/romm/match?title=x', ADMIN)).status).toBe(501);
   });
 });

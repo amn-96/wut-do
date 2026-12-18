@@ -49,6 +49,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     aiBaseUrls: list(env.AI_ALLOW_BASE_URLS).map((url) => url.replace(/\/+$/, '')),
     /** The hub's own AI model for its web reader (OpenAI-compatible). Its key never leaves the hub. All three unset = off. */
     hubAi: { baseUrl: (env.OPENAI_BASE_URL ?? '').replace(/\/+$/, ''), apiKey: env.OPENAI_API_KEY ?? '', model: env.OPENAI_MODEL ?? '' },
+    /** RomM library for the web library's cover art and links; the token stays on the hub (covers are public). Unset = off. */
+    romm: { url: env.ROMM_URL ?? '', token: env.ROMM_API_TOKEN ?? '' },
     mediaAllowHosts: list(env.MEDIA_ALLOW_HOSTS, 'www.youtube.com,m.youtube.com,youtube.com,youtu.be'),
     chromiumPath: env.CHROMIUM_PATH || undefined,
     /** The Chromium sandbox needs user namespaces (a seccomp profile that allows them inside Docker). Set 0 to run with --no-sandbox. */
