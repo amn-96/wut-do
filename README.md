@@ -26,7 +26,7 @@ This is meant as a DIY-friendly alternative, not a competitor to the apps that i
 2. Tap **Add Game**, pick a source, and search for a game. The app will download it in the background. That's it!
 3. Go back to the main screen and tap the game to open the guide.
 
-On its own, the app fetches guides on-device, using a hidden WebView to get through Cloudflare. Be warned, it's a bit hacky, and it *may* break. So far so good in my testing on my RP Duo. 
+On its own, the app fetches guides on-device, using a hidden WebView for the sites that need a real browser. Be warned, it's a bit hacky, and it *may* break. So far so good in my testing on my RP Duo. 
 
 A hub is more reliable because a server has more freedom to drive a headless browser. To add one, see [Hub quickstart](#hub-quickstart).
 
@@ -58,7 +58,7 @@ The hub is a small self-hosted app (one Docker container) that fetches guides wi
 
 - **Ready-made copies.** After a device downloads a guide, the hub builds a ready-to-use copy. On some big guides like image-heavy examples from Zelda Dungeon, the hub can deliver you the goods 16x faster than scraping it. So, pull it down once and you'll always have it. Respectful to the site owners and faster for you!
 - **Available on the Hub.** Guides on the hub show on Home with a cloud badge. Tap one to get it, or upload a guide you've already saved. Think of this like a very basic cloud sync. 
-- **Gets past Cloudflare.** A real Chromium behind your own IP handles the sites that block plain requests 
+- **Handles browser-only sites.** A real Chromium behind your own IP handles the sites that block plain requests 
 - **Fetch modes.** Auto, Server, and Device. Auto mode currently uses the hub when it answers and can fallback to the device. It'll normally work in tandem with the webview hax on the android app-side to get you trouble-free one-tap guide downloads (I've tested this on cloudflare challenges on Zelda Dungeon and it worked well). 
 - **Devices and admin page.** Pair each device with a one-time code, so it gets its own key (revokable from the hub). The hub has a very basic webUI and you can open it in a browser to manage devices and scrape settings and even pre-cache guides.
 - Hardened by default: read-only container, dropped capabilities, rate limits and an allowlist of hosts.

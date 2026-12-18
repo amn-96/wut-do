@@ -10,7 +10,7 @@ import { Icon } from './Icon';
 import { rommClient } from './romm';
 import { PALETTES, type PaletteId, swatch } from './palette';
 import { Sheet } from './Sheet';
-import { FONT_MAX, FONT_MIN, type Settings, aiConfigured, normalizeServerUrl } from './settings';
+import { FONT_MAX, FONT_MIN, type Settings, aiConfigured, isExposedHttp, normalizeServerUrl } from './settings';
 import { useSystemAccent } from './theme';
 import { Choice, Field, READER_BGS, Select, Toggle, TopBar, fmt } from './ui';
 
@@ -151,6 +151,7 @@ function HubCard({ settings, set }: { settings: Settings; set: (patch: Partial<S
   return (
     <Card title="Guide hub">
         <Field label="Server URL">{urlInput(settings.serverUrl, (serverUrl) => set({ serverUrl }))}</Field>
+        {isExposedHttp(settings.serverUrl) && <p className="note" role="alert">Plain http outside your network sends the API key unencrypted. Use https.</p>}
         <Field label="API key">{keyInput(settings.serverApiKey, (serverApiKey) => set({ serverApiKey }), showKey, () => setShowKey(!showKey))}</Field>
         <Field label="Pairing code">
           <div className="input with-btn">

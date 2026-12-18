@@ -78,6 +78,14 @@ const DEFAULTS: Settings = {
 };
 
 /** Phone keyboards capitalize the first letter ("Https://..."); URL schemes are case-insensitive but only lowercase reads right. */
+const PRIVATE_HOST = /^(localhost|\[::1\]|127(\.\d+){3}|10(\.\d+){3}|192\.168(\.\d+){2}|172\.(1[6-9]|2\d|3[01])(\.\d+){2}|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])(\.\d+){2}|.+\.(local|lan|ts\.net))$/i;
+
+/** Plain http to a host outside the LAN or a VPN sends the API key unencrypted. */
+export const isExposedHttp = (url: string) => {
+  const match = /^http:\/\/(\[[^\]]+\]|[^/:?#]+)/i.exec(url.trim());
+  return !!match && !PRIVATE_HOST.test(match[1]!);
+};
+
 export const normalizeServerUrl = (url: string) => url.trim().replace(/^[a-z][a-z0-9+.-]*(?=:\/\/)/i, (scheme) => scheme.toLowerCase());
 
 const KEY = 'wutdo.settings';
