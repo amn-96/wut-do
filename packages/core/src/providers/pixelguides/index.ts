@@ -11,7 +11,7 @@ const BASE = 'https://pixelguides.org';
  * content API. `/llms.txt` is the site's own index: `### <console>` headings, then one `- [Title](url): <Console> · <year>; ...`
  * line per game (chapters indented below it), so it is the game list.
  * - A game hub lists its chapters as `#sections a.chapter` and its reference pages (bosses, items, maps) as `#reference a.refcard`;
- *   its own prose is `.hub-prose`.
+ *   its own prose is `.hub-prose`. All of it is one guide: the hub prose, then the chapters and reference pages as two contents groups.
  * - Every chapter and reference page has its body in `article.content`, ending in a prev/next `.guide-nav` and a `.guide-links` list.
  */
 export class PixelGuidesProvider implements GuideProvider {
@@ -32,12 +32,7 @@ export class PixelGuidesProvider implements GuideProvider {
   }
 
   async listGuides(game: Game): Promise<GuideRef[]> {
-    const doc = await fetchDoc(this.http, this.id, game.url);
-    const base = { provider: this.id, gameId: game.id, format: 'html' as const, platform: game.platform };
-    return [
-      { ...base, id: game.id, title: `${game.title} Walkthrough`, section: 'Walkthrough', primary: true, url: game.url },
-      ...links(doc, '#reference a.refcard').map(({ title, url }) => ({ ...base, id: new URL(url).pathname.replace(/^\/|\/$/g, ''), title, section: 'Reference', url })),
-    ];
+    return [{ provider: this.id, gameId: game.id, id: game.id, title: `${game.title} Walkthrough`, platform: game.platform, section: 'Walkthrough', primary: true, format: 'html', url: game.url }];
   }
 
   view(doc: ViewDoc): ViewDoc {
@@ -51,8 +46,7 @@ export class PixelGuidesProvider implements GuideProvider {
 
   async fetchGuide(ref: GuideRef, opts: FetchGuideOptions = {}): Promise<GuideContent> {
     const doc = await fetchDoc(this.http, this.id, ref.url);
-    if (ref.id !== ref.gameId) return { kind: 'html', html: clean(doc, 'article.content', ref.url), baseUrl: ref.url };
-    const chapters = links(doc, '#sections a.chapter');
+    const chapters = [...links(doc, '#sections a.chapter', 'Walkthrough'), ...links(doc, '#reference a.refcard', 'Reference')];
     const pages: GuidePage[] = [{ title: 'Introduction', url: ref.url, html: clean(doc, '.hub-prose', ref.url) }];
     await opts.onPage?.(pages[0]!);
     for (const [i, chapter] of chapters.entries()) {
@@ -65,8 +59,8 @@ export class PixelGuidesProvider implements GuideProvider {
     return { kind: 'pages', pages };
   }
 
-  fetchPage(_ref: GuideRef, { title, url }: Pick<GuidePage, 'title' | 'url'>): Promise<GuidePage> {
-    return fetchPageOrSkip(this.http, this.id, { title, url }, (doc) => ({ title, url, html: clean(doc, 'article.content', url) }));
+  fetchPage(_ref: GuideRef, { title, url, group }: Pick<GuidePage, 'title' | 'url' | 'group'>): Promise<GuidePage> {
+    return fetchPageOrSkip(this.http, this.id, { title, url, group }, (doc) => ({ title, url, group, html: clean(doc, 'article.content', url) }));
   }
 }
 
@@ -83,8 +77,9 @@ export function parseGames(llms: string): Game[] {
 }
 
 /** The hub's cards: each card's `aria-label` (chapters) or `.rc-t` text (reference) is its title. */
-function links(doc: Document, selector: string): Array<{ title: string; url: string }> {
+function links(doc: Document, selector: string, group: string): Array<{ title: string; url: string; group: string }> {
   return Array.from(doc.querySelectorAll(selector), (a) => ({
+    group,
     title: (a.getAttribute('aria-label') ?? a.querySelector('.rc-t')?.textContent ?? a.textContent ?? '').trim(),
     url: resolveUrl(a.getAttribute('href')!, BASE),
   }));

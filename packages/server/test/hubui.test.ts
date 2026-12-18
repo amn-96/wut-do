@@ -47,6 +47,14 @@ describe('hub search', () => {
     expect(metrics.upstream['www.zeldadungeon.net']).toMatchObject({ fetches: 1, byStatus: { 200: 1 } });
   });
 
+  it('searches only the providers asked for, and lists them all', async () => {
+    const { admin, upstream } = hub();
+    const hits = await admin<Array<{ provider: string }>>('/hub/search?q=test&providers=zeldadungeon');
+    expect(hits.map((hit) => hit.provider)).toEqual(['zeldadungeon']);
+    expect(upstream.every((url) => url.startsWith(ZD))).toBe(true);
+    expect((await admin<Array<{ id: string }>>('/hub/sources')).map((s) => s.id)).toContain('pixelguides');
+  });
+
   it('lists a game\'s guides', async () => {
     const { admin } = hub();
     const params = new URLSearchParams({ provider: 'zeldadungeon', gameId: 'zelda-test-walkthrough', title: 'Test Quest', url: `${ZD}/zelda-test-walkthrough/` });

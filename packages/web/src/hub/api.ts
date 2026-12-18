@@ -27,7 +27,7 @@ export function usePoll<T>(path: string, everyMs = 5000) {
 }
 
 export interface SearchHit { provider: GuideRef['provider']; name: string; games: Game[]; error?: string }
-export interface PrecacheJob { id: number; ref: GuideRef; status: 'queued' | 'running' | 'done' | 'failed'; phase?: 'pages' | 'images'; done: number; total: number; pages: number; images: number; failed: string[]; error?: string }
+export interface PrecacheJob { id: number; ref: GuideRef; fillGaps: boolean; status: 'queued' | 'running' | 'done' | 'failed'; phase?: 'pages' | 'images'; done: number; total: number; pages: number; images: number; failed: string[]; error?: string }
 export interface Metrics {
   since: string;
   requestsByClient: Record<string, number>;

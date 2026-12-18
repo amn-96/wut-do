@@ -4,6 +4,8 @@ import { Icon } from '../Icon';
 import { Empty, Notice, useGuard } from '../ui';
 import { type PrecacheJob, type SearchHit, api, usePoll } from './api';
 
+const SOURCES_KEY = 'hubSources';
+const sameGuide = (a: GuideRef, b: GuideRef) => a.provider === b.provider && a.id === b.id;
 const meta = (guide: GuideRef) => [guide.author, guide.section, guide.size, guide.format, ...(guide.badges ?? [])].filter(Boolean).join(' · ');
 
 const jobLabel = (job: PrecacheJob) =>
@@ -12,6 +14,17 @@ const jobLabel = (job: PrecacheJob) =>
   : job.status === 'failed' ? `failed: ${job.error}`
   : `${job.pages} page(s), ${job.images} image(s)${job.failed.length ? `, ${job.failed.length} failed` : ''}`;
 
+const jobRow = (job: PrecacheJob) => (
+  <div key={job.id} className="row">
+    <span className="row-main">
+      <span className="row-title">{job.ref.gameTitle ?? job.ref.title}{job.ref.gameTitle ? ` - ${job.ref.title}` : ''}</span>
+      <span className="row-meta">{jobLabel(job)}</span>
+      {job.status === 'running' && <span className="meter"><div style={{ width: `${job.total ? (100 * job.done) / job.total : 0}%` }} /></span>}
+    </span>
+    <span className={`chip${job.status === 'done' ? ' ok' : job.status === 'failed' ? ' tint' : ''}`}>{job.status}</span>
+  </div>
+);
+
 export function Browse() {
   const [query, setQuery] = useState('');
   const [hits, setHits] = useState<SearchHit[] | null>(null);
@@ -19,10 +32,17 @@ export function Browse() {
   const [guides, setGuides] = useState<GuideRef[]>();
   const [busy, setBusy] = useState(false);
   const jobs = usePoll<PrecacheJob[]>('/hub/precache', 2000);
+  const sources = usePoll<Array<{ id: string; name: string }>>('/hub/sources', 600_000);
+  const [off, setOff] = useState(new Set<string>(JSON.parse(localStorage.getItem(SOURCES_KEY) ?? '[]')));
+  const toggle = (id: string) => { const next = new Set(off); if (!next.delete(id)) next.add(id); localStorage.setItem(SOURCES_KEY, JSON.stringify([...next])); setOff(next); };
+  const picked = sources.value?.filter((s) => !off.has(s.id)).map((s) => s.id) ?? [];
+  /** Device fetches and parser-stamp rebuilds also run as jobs; they are listed apart from the ones started here. */
+  const [mine, builds] = [jobs.value?.filter((job) => !job.fillGaps) ?? [], jobs.value?.filter((job) => job.fillGaps) ?? []];
+  const jobFor = (guide: GuideRef) => mine.findLast((job) => sameGuide(job.ref, guide));
   const { err, guard, retry } = useGuard();
   const run = (work: () => Promise<void>) => { setBusy(true); return guard(work).finally(() => setBusy(false)); };
 
-  const search = () => run(async () => { setGame(undefined); setGuides(undefined); setHits(await api<SearchHit[]>(`/hub/search?q=${encodeURIComponent(query)}`)); });
+  const search = () => run(async () => { setGame(undefined); setGuides(undefined); setHits(await api<SearchHit[]>(`/hub/search?${new URLSearchParams({ q: query, providers: picked.join(',') })}`)); });
   const open = (picked: Game) => run(async () => {
     setGame(picked);
     setGuides(undefined);
@@ -35,8 +55,11 @@ export function Browse() {
       <h2>Search and pre-cache</h2>
       <form className="actions" onSubmit={(e) => { e.preventDefault(); void search(); }}>
         <label className="field"><Icon name="search" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Game title" /></label>
-        <button className="filled" disabled={busy || !query.trim()}>Search</button>
+        <button className="filled" disabled={busy || !query.trim() || !picked.length}>Search</button>
       </form>
+      <div className="actions">
+        {sources.value?.map((s) => <label key={s.id} className="check"><input type="checkbox" checked={!off.has(s.id)} onChange={() => toggle(s.id)} />{s.name}</label>)}
+      </div>
       <Notice err={err} onRetry={retry} />
       <div className="hub-panes">
         <div>
@@ -56,27 +79,28 @@ export function Browse() {
         </div>
         <div>
           {game && <h3>{game.title}</h3>}
-          {guides?.map((guide) => (
-            <div key={guide.id} className="row">
-              <span className="row-main"><span className="row-title">{guide.title}</span><span className="row-meta">{meta(guide)}</span></span>
-              <button className="tonal" onClick={() => precache(guide)}><Icon name="download" />Pre-cache</button>
-            </div>
-          ))}
+          {guides?.map((guide) => {
+            const job = jobFor(guide);
+            const active = job?.status === 'queued' || job?.status === 'running';
+            return (
+              <div key={guide.id} className="row">
+                <span className="row-main"><span className="row-title">{guide.title}</span><span className="row-meta">{job ? jobLabel(job) : meta(guide)}</span></span>
+                <button className="tonal" disabled={active} onClick={() => precache(guide)}><Icon name={active ? 'hourglass_empty' : 'download'} />{active ? job.status : 'Pre-cache'}</button>
+              </div>
+            );
+          })}
           {guides && !guides.length && <Empty icon="menu_book" title="No guides" />}
         </div>
       </div>
-      {!!jobs.value?.length && <h3>Pre-cache jobs</h3>}
       <Notice err={jobs.error} />
-      {jobs.value?.toReversed().map((job) => (
-        <div key={job.id} className="row">
-          <span className="row-main">
-            <span className="row-title">{job.ref.gameTitle ?? job.ref.title}{job.ref.gameTitle ? ` - ${job.ref.title}` : ''}</span>
-            <span className="row-meta">{jobLabel(job)}</span>
-            {job.status === 'running' && <span className="meter"><div style={{ width: `${job.total ? (100 * job.done) / job.total : 0}%` }} /></span>}
-          </span>
-          <span className={`chip${job.status === 'done' ? ' ok' : job.status === 'failed' ? ' tint' : ''}`}>{job.status}</span>
-        </div>
-      ))}
+      {!!mine.length && <h3>Pre-cache jobs</h3>}
+      {mine.toReversed().map(jobRow)}
+      {!!builds.length && (
+        <details>
+          <summary>Archive builds ({builds.filter((job) => job.status === 'queued' || job.status === 'running').length} pending, {builds.length} total)</summary>
+          {builds.toReversed().map(jobRow)}
+        </details>
+      )}
     </section>
   );
 }

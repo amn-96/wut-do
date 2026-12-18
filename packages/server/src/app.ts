@@ -131,11 +131,12 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
 
   api.use('/hub/*', admin);
 
-  /** GET /hub/search?q=  Games matching `q` on every provider; a provider that fails reports `error` and the others still answer. */
+  /** GET /hub/search?q=&providers=a,b  Games matching `q` on the listed providers (default all); a provider that fails reports `error` and the others still answer. */
   api.get('/hub/search', async (c) => {
     const query = c.req.query('q')?.trim();
     if (!query) return c.json({ error: 'q required' }, 400);
-    return c.json(await Promise.all(content.sources().map(({ id, name }) =>
+    const only = c.req.query('providers')?.split(',');
+    return c.json(await Promise.all(content.sources().filter(({ id }) => !only || only.includes(id)).map(({ id, name }) =>
       content.searchGames(id, query).then((games) => ({ provider: id, name, games }), (e: Error) => ({ provider: id, name, games: [], error: e.message })))));
   });
 
@@ -153,6 +154,7 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
     return c.json(precache.enqueue(ref), 202);
   });
   api.get('/hub/precache', (c) => c.json(precache.list()));
+  api.get('/hub/sources', (c) => c.json(content.sources()));
   api.get('/hub/metrics', (c) => c.json(metrics.snapshot()));
 
   api.get('/cache', admin, async (c) => c.json(await upstream.cache.stats()));

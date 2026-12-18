@@ -2,7 +2,7 @@
 export const PARSER_STAMPS: Record<string, string> = {
   'gamefaqs': '7cad5433a238',
   'neoseeker': '114807edf975',
-  'pixelguides': '5fdac120d698',
+  'pixelguides': 'baac97d0ab27',
   'retroachievements': 'e35c2c1446c2',
   'romm': '4e240ab7e21b',
   'zeldadungeon': '7463d97f8791'
