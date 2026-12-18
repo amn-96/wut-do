@@ -39,21 +39,28 @@ A hub is more reliable because a server has more freedom to drive a headless bro
 - **Offline library.** Guides are saved with their images, grouped by game with box art. Pin games, mark them finished, queue downloads in the background, and back up or restore everything as a file.
 - **A reader built for handhelds.** Text guides as the author wrote them, parsed into sections. I've added some quality of life features: custom brightness within the reader, drag the scrollbar to jump between chapters, add bookmarks, rewrap text to look neater, and of course, it remembers your position. 
 - **Easy on the eyes.** A UI that I hope is easy to use and stays out of the way.Paper, grey and OLED-black backgrounds, and a number of themes including Material You. A "low performance" mode for lower-end devices and OLED burn-in protection, natch.
-- **AI summaries** (optional): ask "where am I, what do I do next?" and get the key items and steps for the section you're reading. Every summary you ask for is saved for ~~your embarrassment at asking for help~~ posterity.
-- **WutDo Hub** Connect to your own "hub" server to unlock a data-hoarder approved scrape and cache server. Much more to come here.
+- **AI summaries** (optional): Hit that stupid AI button and it'll look at where you are and figure out the key items to get and the steps to follow to complete the section of the game you're on. Every summary you ask for is saved for ~~your embarrassment at asking for help~~ posterity. API Keys are BYOB and this works with any OpenAI-compatible endpoint.
+- **WutDo Hub** Connect to your own "hub" server to unlock a data-hoarder approved scrape and cache server. I've got a few more ideas on what to do with this.
 - **RomM** (optional): Link it to your RomM server and you can download guides just by picking a game from your library. The app will also scrape artwork from it.
+
+Planned and ideas: 
+- RetroAchievements integration (achievements dropped in-line where they can be achieved? maybe?)
+- The hub can also double as a reader for devices that can't use the android app (is that useful?). the webUI needs work in general.
+- (needs the hub) backups and progress tracking for picking up where you left off across devices
+- more guide sources?
+- launcher integrations? For example, use Cocoon to launch a game on the bottom screen and this app will then launch that game's guide on the top screen if you have it.
 
 ## Hub features
 
-The hub is a small self-hosted server (one Docker container) that fetches guides with headless Chromium and caches a copy of everything it downloads. This means, if you have multiple devices, every time you pull a guide on one, you can download it to the other one, *fast*. Really fast. 
+The hub is a small self-hosted app (one Docker container) that fetches guides with headless Chromium and caches a copy of everything it downloads. This means, if you have multiple devices, every time you pull a guide on one, you can download it to the other one, *fast*. Really fast. 
 
 <p align="center"><img src="docs/media/hub-cache-demo.gif" width="720" alt="The same Zelda Dungeon walkthrough downloaded twice (video at 3x speed). On the left, the app took 47.1 seconds to scrape from Zelda Dungeon. On the right, the hub delivered a ready-made copy in 2.9 seconds. 16x faster."></p>
 
 - **Ready-made copies.** After a device downloads a guide, the hub builds a ready-to-use copy. On some big guides like image-heavy examples from Zelda Dungeon, the hub can deliver you the goods 16x faster than scraping it. So, pull it down once and you'll always have it. Respectful to the site owners and faster for you!
-- **Available on the Hub.** Guides on the hub show on Home with a cloud badge. Tap one to get it, or upload a guide you've already saved.
-- **Gets past Cloudflare.** A real Chromium behind your own IP handles the sites that block plain requests.
-- **Fetch modes.** Auto uses the hub when it answers and offers to download on the device when it doesn't. On device and Server only never fall back.
-- **Devices and admin page.** Pair each device with a one-time code, so it gets its own key you can revoke. The hub has a very basic webUI and you can open it in a browser to manage devices and scrape settings and even pre-cache guides.
+- **Available on the Hub.** Guides on the hub show on Home with a cloud badge. Tap one to get it, or upload a guide you've already saved. Think of this like a very basic cloud sync. 
+- **Gets past Cloudflare.** A real Chromium behind your own IP handles the sites that block plain requests 
+- **Fetch modes.** Auto, Server, and Device. Auto mode currently uses the hub when it answers and can fallback to the device. It'll normally work in tandem with the webview hax on the android app-side to get you trouble-free one-tap guide downloads (I've tested this on cloudflare challenges on Zelda Dungeon and it worked well). 
+- **Devices and admin page.** Pair each device with a one-time code, so it gets its own key (revokable from the hub). The hub has a very basic webUI and you can open it in a browser to manage devices and scrape settings and even pre-cache guides.
 - Hardened by default: read-only container, dropped capabilities, rate limits and an allowlist of hosts.
 
 ### Hub quickstart
@@ -128,6 +135,15 @@ A lot of the planning docs are AI-generated I have not cleaned these up yet. You
 - [Design](docs/DESIGN.md): the visual system. [Guiding principles](docs/APP_GUIDING_PRINCIPLES.md): what the app is for.
 - [Hub](docs/HUB.md): running the self-hosted server. [Hub API](docs/BACKEND_API.md).
 - [Roadmap](docs/ROADMAP.md). [Test fixtures](docs/FIXTURES.md). [Branding](docs/branding/): the icon and its generator.
+
+## Disclosures
+
+### AI
+
+This is obviously hella vibe coded. I am not a seasoned android app developer. I do a lot of python coding for work (physics simulation) so I know the fundamentals but not this language or area of expertise. I did learn a lot about web scraping spinning this up.
+
+### Project State and Plans
+This is currently in early beta stage, so I haven't spend the usual time I do to clean things up like with my other projects yet. Expect issues and some slop-docs (with the exception of this readme, which will always be handwritten.). More importantly, I've written this app to give me the features that I wanted out of other apps that they couldn't give me. It's functional -- I've been using this exclusively for the last week or so. I have a vision for where it's gonna go, and I am not going to guarantee that I can or will address everyone's wants and desires if this project were to pick up. Feel free to file an issue or discuss I'm happy to discuss (politely).
 
 ## License
 
