@@ -63,7 +63,7 @@ You need Docker. The hub builds from this repository:
 ```sh
 git clone https://github.com/amn-96/wut-do.git wutdo && cd wutdo
 cp .env.example .env
-mkdir -p data secrets
+mkdir -p data
 docker compose up -d --build
 docker compose logs hub     # first start prints your admin key
 ```

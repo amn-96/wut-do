@@ -1,7 +1,8 @@
-# From the repo root: mkdir -p data secrets && docker compose up -d --build
+# From the repo root: mkdir -p data && docker compose up -d --build
 # Settings: ./.env (copy .env.example), used both for interpolation below and as the container's env.
-# Keys: ./secrets/api_keys.txt, one per line. Created with one admin key on first start if missing (shown by `docker compose logs hub`).
-# Cache and paired devices: ./data. Both folders must exist before the first start and be writable by PUID:PGID.
+# Keys: ./data/api_keys.txt, one per line. Created with one admin key on first start if missing (shown by `docker compose logs hub`),
+# or set API_KEYS in .env to choose your own.
+# Keys, cache and paired devices: ./data, which must exist before the first start and be writable by PUID:PGID.
 name: guide-shelf-hub
 services:
   hub:
@@ -11,10 +12,10 @@ services:
     user: "${PUID:-1000}:${PGID:-1000}"
     env_file: [{ path: ./.env, required: false }]
     environment:
-      API_KEYS_FILE: /secrets/api_keys.txt
+      API_KEYS_FILE: /data/api_keys.txt
     ports: ["${HUB_BIND:-127.0.0.1}:${HUB_PORT:-8787}:8787"]
     read_only: true
-    volumes: ["./data:/data", "./secrets:/secrets"]
+    volumes: ["./data:/data"]
     tmpfs: ["/tmp:size=256m,mode=1777"]
     cap_drop: [ALL]
     # Chromium's sandbox chroots inside its own user namespace; Docker's seccomp rules only allow chroot with this capability.

@@ -10,12 +10,13 @@ You need Docker with the compose plugin. The image builds from this repository (
 ```sh
 git clone https://github.com/amn-96/wut-do.git wutdo && cd wutdo
 cp .env.example .env                  # optional settings; the defaults work
-mkdir -p data secrets                 # cache and keys; must be writable by PUID:PGID (default 1000)
+mkdir -p data                         # cache, keys and paired devices; must be writable by PUID:PGID (default 1000)
 docker compose up -d --build          # listens on 127.0.0.1:8787 only
 docker compose logs hub               # the first start prints your admin key
 ```
 
-The admin key is stored in `secrets/api_keys.txt`. Add more keys there (one per line) or generate one with `docker compose run --rm hub keygen`.
+The admin key is stored in `data/api_keys.txt`. Add more keys there (one per line) or generate one with `docker compose run --rm hub keygen`.
+To choose your own key instead, set `API_KEYS=<key>` in `.env` (it appears in `docker inspect`, so the file is the tidier choice).
 Behind a reverse proxy set `TRUSTED_PROXY=1` in `.env`; to reach the hub from other machines without one, set `HUB_BIND=0.0.0.0`.
 To update: `git pull && docker compose up -d --build`.
 
