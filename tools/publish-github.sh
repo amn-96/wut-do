@@ -8,7 +8,8 @@
 #   check-patterns.txt grep -E patterns that must not appear in the rewritten history
 # The rewrite is deterministic, so each run reproduces the published commits and only appends new ones; the push is a
 # plain fast-forward and fails rather than overwrite if the rules changed.
-# Usage: PUBLISH_RULES=<dir> PUBLISH_REMOTE=<url> tools/publish-github.sh [--dry-run]
+# --force replaces the remote's main, but only if it still is the commit it had when the run started (after Forgejo history was reworded).
+# Usage: PUBLISH_RULES=<dir> PUBLISH_REMOTE=<url> tools/publish-github.sh [--dry-run | --force]
 set -euo pipefail
 : "${PUBLISH_RULES:?set PUBLISH_RULES}" "${PUBLISH_REMOTE:?set PUBLISH_REMOTE}"
 
@@ -33,4 +34,8 @@ fi
 
 echo "rewritten main: $(git rev-parse --short HEAD), $(git rev-list --count HEAD) commits, no check-pattern matches"
 [ "${1:-}" = --dry-run ] && exit 0
-git push "$PUBLISH_REMOTE" main:main
+if [ "${1:-}" = --force ]; then
+  git push --force-with-lease="main:$(git ls-remote "$PUBLISH_REMOTE" refs/heads/main | cut -f1)" "$PUBLISH_REMOTE" main:main
+else
+  git push "$PUBLISH_REMOTE" main:main
+fi
