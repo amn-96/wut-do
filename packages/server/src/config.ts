@@ -19,7 +19,7 @@ function createKeyFile(path: string) {
 
 function loadKeys(env: NodeJS.ProcessEnv): string[] {
   if (env.API_KEYS_FILE && !env.API_KEYS && !existsSync(env.API_KEYS_FILE)) createKeyFile(env.API_KEYS_FILE);
-  const fromFile = env.API_KEYS_FILE ? readFileSync(env.API_KEYS_FILE, 'utf8').split('\n').filter((line) => line.trim() && !line.startsWith('#')) : [];
+  const fromFile = env.API_KEYS_FILE && existsSync(env.API_KEYS_FILE) ? readFileSync(env.API_KEYS_FILE, 'utf8').split('\n').filter((line) => line.trim() && !line.startsWith('#')) : [];
   const keys = [...list(env.API_KEYS), ...fromFile.map((line) => line.trim())];
   if (!keys.length) throw new Error('No API keys: set API_KEYS or API_KEYS_FILE (generate one with `keygen`)');
   const weak = keys.find((key) => key.length < KEY_MIN_LENGTH);

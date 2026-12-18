@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -37,6 +37,12 @@ describe('config', () => {
     expect(readFileSync(file, 'utf8').trim()).toBe(first[0]);
     expect(statSync(file).mode & 0o777).toBe(0o600);
     expect(loadConfig({ API_KEYS_FILE: file }).apiKeys).toEqual(first);
+  });
+
+  it('uses API_KEYS alone when the key file is absent, without creating one', () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'hub-')), 'api_keys.txt');
+    expect(loadConfig({ API_KEYS: KEY_A, API_KEYS_FILE: file }).apiKeys).toEqual([KEY_A]);
+    expect(existsSync(file)).toBe(false);
   });
 });
 
