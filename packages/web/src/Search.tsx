@@ -1,4 +1,4 @@
-import { type ContentService, type Game, type GuideRef, type ProviderId, type RommClient, type RommRom, guideKey } from '@wutdo/core';
+import { type ContentService, type Game, type GuideRef, type ProviderId, type RommClient, type RommRom, guideKey, rommSlugs } from '@wutdo/core';
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from './Icon';
 import { SourceSheet, Thumb } from './RommParts';
@@ -37,11 +37,12 @@ export function Search({ service, onOpen, initial, library }: Props) {
     setOwned(new Set());
     found.forEach((g) => void library?.owns(g).then((yes) => yes && setOwned((all) => new Set(all).add(g.id)), () => undefined));
   };
-  const search = (source = pid, query = q) => run(async () => {
+  /** `platformSlug` (a picked library game's) lists the site results for that platform first; other labels stay below it. */
+  const search = (source = pid, query = q, platformSlug?: string) => run(async () => {
     setGuides(null); setGame(null); setPrimaries({});
     if (source === LIBRARY) { setGames([]); setRoms(await library!.searchRoms(query)); return; }
     setRoms([]);
-    const found = await service.searchGames(source, query);
+    const found = (await service.searchGames(source, query)).sort((a, b) => Number(rommSlugs(b.platform).includes(platformSlug!)) - Number(rommSlugs(a.platform).includes(platformSlug!)));
     setGames(found);
     markOwned(found);
   });
@@ -114,7 +115,7 @@ export function Search({ service, onOpen, initial, library }: Props) {
           ))}
         </section>
       )}
-      {picked && <SourceSheet rom={picked} sources={sources} onClose={() => setPicked(null)} onPick={(source) => { setPicked(null); setPid(source); setQ(picked.name); void search(source, picked.name); }} />}
+      {picked && <SourceSheet rom={picked} sources={sources} onClose={() => setPicked(null)} onPick={(source) => { setPicked(null); setPid(source); setQ(picked.name); void search(source, picked.name, picked.platformSlug); }} />}
       <div className="panes">
         {games.length > 0 && (
           <section className="games-pane" aria-label="Games">

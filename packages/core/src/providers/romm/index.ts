@@ -5,13 +5,15 @@
  */
 import { rommSlugs } from './platforms';
 
+export { rommSlugs };
+
 export interface RommRequest { method: 'GET' | 'POST'; url: string; headers: Record<string, string>; body?: unknown }
 /** `json` is the parsed body, or undefined when there was none. */
 export type RommTransport = (req: RommRequest) => Promise<{ status: number; json: unknown }>;
 
 export interface RommPlatform { id: number; name: string; romCount: number; logoUrl: string }
 export interface RommCollection { id: number; name: string; romCount: number; smart: boolean; coverUrl?: string }
-export interface RommRom { id: number; name: string; platform: string; coverSmallUrl?: string; coverLargeUrl?: string }
+export interface RommRom { id: number; name: string; platform: string; platformSlug: string; coverSmallUrl?: string; coverLargeUrl?: string }
 export type RommScope = { platformId: number } | { collectionId: number; smart: boolean };
 
 const LIST_PARAMS = { with_char_index: 'false', with_rom_id_index: 'false', with_provider_metadata: 'false', order_by: 'name', order_dir: 'asc' };
@@ -89,7 +91,7 @@ export class RommClient {
 
   private search = async (term: string, limit = 20) => (await this.call<{ items: RawRom[] }>('GET', '/api/roms', { ...LIST_PARAMS, search_term: term, limit })).items;
 
-  private rom = (r: RawRom): RommRom => ({ id: r.id, name: r.name ?? r.fs_name_no_tags, platform: r.platform_display_name, coverSmallUrl: this.asset(r.path_cover_small), coverLargeUrl: this.asset(r.path_cover_large) });
+  private rom = (r: RawRom): RommRom => ({ id: r.id, name: r.name ?? r.fs_name_no_tags, platform: r.platform_display_name, platformSlug: r.platform_slug, coverSmallUrl: this.asset(r.path_cover_small), coverLargeUrl: this.asset(r.path_cover_large) });
 
   /** Redeems the code from RomM's Settings > Client API Tokens > Pair device dialog. The token's scopes were chosen there. */
   async exchangePairCode(code: string): Promise<string> {
