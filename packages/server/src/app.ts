@@ -13,6 +13,7 @@ import { createDevices } from './devices.js';
 import { HttpError, assertAllowed } from './guard.js';
 import { createMetrics } from './metrics.js';
 import { createPrecache } from './precache.js';
+import { WEB_STORES, createWebState } from './webstate.js';
 import { createSettings } from './settings.js';
 import { type Fetchers, createUpstream } from './upstream.js';
 
@@ -68,9 +69,28 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
   api.post('/logout', (c) => { logout(c); return c.body(null, 204); });
 
   api.use('*', authenticate);
-  // A dashboard session only reads (guide archives for the reader, the job list, its own role) and asks the hub's AI model.
+  // A dashboard session only reads (guide archives for the reader, the job list, its own role), asks the hub's AI model and keeps the web reader's state.
   const VIEWER_GETS = ['/api/v1/session', '/api/v1/archives', '/api/v1/archives/info', '/api/v1/archives/chunk', '/api/v1/jobs', '/api/v1/romm/match'];
-  api.use('*', async (c, next) => (c.get('role') !== 'viewer' || (c.req.method === 'GET' && VIEWER_GETS.includes(c.req.path)) || c.req.path === '/api/v1/ai/hub/chat/completions' ? next() : c.json({ error: 'admin key required' }, 403)));
+  const viewerMay = (method: string, path: string) => (method === 'GET' && VIEWER_GETS.includes(path)) || path === '/api/v1/ai/hub/chat/completions' || path.startsWith('/api/v1/webstate/');
+  api.use('*', async (c, next) => (c.get('role') !== 'viewer' || viewerMay(c.req.method, c.req.path) ? next() : c.json({ error: 'admin key required' }, 403)));
+  const webState = createWebState(config.dataDir);
+  const webStore = (name: string) => WEB_STORES.find((known) => known === name);
+  /** GET /webstate/{games|notes}: the web reader's records. PUT /webstate/{store} (a record with `key`) saves one, DELETE /webstate/{store}/{key} drops one. */
+  api.get('/webstate/:store', (c) => { const store = webStore(c.req.param('store')); return store ? c.json(webState.all(store)) : c.notFound(); });
+  api.put('/webstate/:store', async (c) => {
+    const store = webStore(c.req.param('store'));
+    const record = await c.req.json<{ key?: unknown }>().catch(() => undefined);
+    if (!store) return c.notFound();
+    if (typeof record?.key !== 'string') return c.json({ error: 'record needs a key' }, 400);
+    await webState.put(store, record as { key: string });
+    return c.body(null, 204);
+  });
+  api.delete('/webstate/:store/:key', async (c) => {
+    const store = webStore(c.req.param('store'));
+    if (!store) return c.notFound();
+    await webState.remove(store, c.req.param('key'));
+    return c.body(null, 204);
+  });
   const hubAi = !!(config.hubAi.baseUrl && config.hubAi.model);
   const romm = config.romm.url ? new RommClient(rommTransport, config.romm.url, config.romm.token) : undefined;
   api.get('/session', (c) => c.json({ role: c.get('role'), ai: hubAi, romm: !!romm }));

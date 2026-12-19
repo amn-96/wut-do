@@ -1,19 +1,19 @@
 import { ContentService, FetchHttpClient, type HubArchiveInfo, HubArchives, type SavedGuide, type ViewDoc, createProviders, guideKey } from '@wutdo/core';
 import { useEffect, useState } from 'react';
-import { GAMES, IndexedDbGuideStore, IndexedDbRecordStore, NOTES } from '../idbStore';
+import { IndexedDbGuideStore } from '../idbStore';
 import { Reader } from '../Reader';
 import type { Settings } from '../settings';
 import { Notice, TopBar, useGuard } from '../ui';
-import { api, savedKey } from './api';
+import { HubRecordStore, api, savedKey } from './api';
 
 // Providers only run their view hooks here: guides come from hub archives, never scraped in the browser (the Library links current archives only).
 const providers = createProviders(new FetchHttpClient());
 export const providerNames: Record<string, string> = Object.fromEntries(providers.map((provider) => [provider.id, provider.name]));
 
-/** Same storage as the app, so a guide opened once is kept in this browser with its place and bookmarks. Same-origin calls carry the session cookie. */
+/** The app's records (place, bookmarks, summaries) are kept on the hub; guide bodies are cached in this browser. Same-origin calls carry the session cookie. */
 const service = new ContentService(providers, new IndexedDbGuideStore(), {
-  games: new IndexedDbRecordStore(GAMES),
-  notes: new IndexedDbRecordStore(NOTES),
+  games: new HubRecordStore('games'),
+  notes: new HubRecordStore('notes'),
   hub: new HubArchives('', ''),
   hubFirst: true,
 });

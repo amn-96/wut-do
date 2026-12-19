@@ -37,3 +37,12 @@ export interface Metrics {
 }
 export interface Device { id: string; name: string; pairedAt: number; lastSeenAt: number }
 export interface Tunables { cachePageTtlHours: number; cacheImageTtlHours: number; browserImageConcurrency: number; browserIdleMs: number; ratePerMin: number; rateBurst: number }
+
+/** A `RecordStore` kept on the hub (`/webstate/{store}`), so the web reader's games and notes live there and not in one browser. */
+export class HubRecordStore<T extends { key: string }> {
+  constructor(private store: 'games' | 'notes') {}
+  all() { return api<T[]>(`/webstate/${this.store}`); }
+  // Saved images (cover art) stay out: the hub keeps state, not media, and the reader never shows them.
+  put(record: T) { return api(`/webstate/${this.store}`, { method: 'PUT', body: JSON.parse(JSON.stringify(record, (_, value) => (value?.bytes instanceof Uint8Array ? undefined : value))) }); }
+  remove(key: string) { return api(`/webstate/${this.store}/${encodeURIComponent(key)}`, { method: 'DELETE' }); }
+}

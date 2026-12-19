@@ -201,6 +201,26 @@ describe('hub access', () => {
     expect((await ask('/session', undefined, { headers: { cookie: `${cookie.split('=')[0]}=forged` } })).status).toBe(401);
   });
 
+  it('a login keeps the web reader\'s records on the hub, across restarts', async () => {
+    const env = { HUB_USER: 'me', HUB_PASSWORD: 'pw', DATA_DIR: mkdtempSync(join(tmpdir(), 'hub-')) };
+    const json = { 'content-type': 'application/json' };
+    const signIn = async (ask: ReturnType<typeof hub>['ask']) => {
+      const cookie = (await ask('/login', undefined, { method: 'POST', body: JSON.stringify({ user: 'me', password: 'pw' }), headers: json })).headers.get('set-cookie')!.split(';')[0]!;
+      return (path: string, init: RequestInit = {}) => ask(path, undefined, { ...init, headers: { cookie, ...json, ...init.headers } });
+    };
+    const before = await signIn(hub(env).ask);
+    const game = { key: 'zeldadungeon:test', guides: [{ key: 'g1', position: { line: 42 }, bookmarks: [{ id: 'b', label: 'Boss' }] }] };
+    expect((await before('/webstate/games', { method: 'PUT', body: JSON.stringify(game) })).status).toBe(204);
+    expect((await before('/webstate/notes', { method: 'PUT', body: JSON.stringify({ key: 'gone' }) })).status).toBe(204);
+    expect((await before('/webstate/notes/gone', { method: 'DELETE' })).status).toBe(204);
+    expect((await before('/webstate/games', { method: 'PUT', body: '{}' })).status).toBe(400);
+    expect((await before('/webstate/devices')).status).toBe(404);
+
+    const after = await signIn(hub(env).ask);
+    expect(await (await after('/webstate/games')).json()).toEqual([game]);
+    expect(await (await after('/webstate/notes')).json()).toEqual([]);
+  });
+
   it('login is off without HUB_PASSWORD', async () => {
     expect((await hub().ask('/login', undefined, { method: 'POST', body: '{}', headers: { 'content-type': 'application/json' } })).status).toBe(501);
   });
