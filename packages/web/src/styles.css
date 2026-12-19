@@ -133,7 +133,7 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 .panes { margin-top: var(--space-3); }
 .game-row { position: relative; }
 .game-row .row { padding-right: 52px; }
-.game-row .more { position: absolute; top: 50%; right: 4px; transform: translateY(calc(-50% - 4px)); }
+.game-row .more { position: absolute; top: 0; bottom: 8px; right: 4px; margin: auto 0; }
 .only-narrow { margin-left: calc(var(--space-4) * -1); }
 @media (max-width: 839px) { .has-guides .games-pane { display: none; } }
 @media (min-width: 840px) { .panes { display: grid; grid-template-columns: 2fr 3fr; gap: var(--space-4); align-items: start; } .only-narrow { display: none; } .search h2 { margin-top: 0; } }
