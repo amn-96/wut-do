@@ -10,6 +10,7 @@ COPY packages/server/package.json packages/server/
 RUN npm ci -w @wutdo/web --ignore-scripts
 COPY packages/core/src packages/core/src
 COPY packages/web/scripts packages/web/scripts
+COPY packages/web/public-hub packages/web/public-hub
 COPY packages/web/src packages/web/src
 RUN npm run build:hub -w @wutdo/web
 RUN rm -rf node_modules && npm ci --omit=dev -w @wutdo/server --ignore-scripts

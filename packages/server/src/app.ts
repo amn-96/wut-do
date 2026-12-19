@@ -286,6 +286,7 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
   // The hub's web pages: static files, no auth (their data calls carry the session or key). Registered before the request log so loading them is not logged or counted.
   for (const page of ['/', '/library', '/in-progress', '/admin', '/reader/*']) app.get(page, serveStatic({ root: config.uiDir, path: 'hub.html' }));
   app.get('/assets/*', serveStatic({ root: config.uiDir }));
+  for (const file of ['favicon.svg', 'favicon.ico', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest']) app.get(`/${file}`, serveStatic({ root: config.uiDir, path: file }));
   app.use('*', async (c, next) => {
     const began = Date.now();
     await next();
