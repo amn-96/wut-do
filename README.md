@@ -12,8 +12,10 @@ Inspired by Pixel Guide and Pocket Codex.
 
 WutDo was built to be self-hosted, and enable some features I personally wanted. It currently supports the following integrations. 
 
-- **Your own WutDo Hub.** Every guide you scrape is saved on the hub, so you can (nearly) instantly send it to your other devices and keep your progress backed up.
-- **Your own AI models.** Connect any OpenAI-compatible endpoint for guide summaries. Built for local AI. RAG-powered content retrieval (ask a question like "where do I find this item" and the LLM will tell you) is *coming soon*.
+- **WutDo Hub.** Runs on your own server and works with your device for a seamless download experience. Every guide you scrape is cached on the hub, so you can (nearly) instantly send it to your other devices without hammering guide sites,keep your progress backed up, and view your offline content cross-platform. 
+
+- **Local AI models.** Connect any OpenAI-compatible endpoint for guide summaries. Features are designed to work with smaller local AI models (primarily tested: Gemma 4 12B, Qwen3.6-35B-A3B). RAG-powered content retrieval (ask a question like "where do I find this item" and the LLM will tell you) is *coming soon*.
+
 - **Your own RomM server.** Get rich artwork and find guides for the games straight from your library.
 
 The app works fine on its own. In my opinion the parts I use most get unlocked by these personal integrations, and there will be more as I think of them.
@@ -26,7 +28,7 @@ This is meant as a DIY-friendly alternative offline reader. I've developed the a
 2. Tap **Add Game**, pick a source, and search for a game. The app will download it in the background. That's it!
 3. Go back to the main screen and tap the game to open the guide.
 
-On its own, the app fetches guides on-device, using a hidden WebView for the sites that need a real browser. Be warned, it's a bit hacky, and it *may* break. So far so good in my testing on my RP Duo. 
+On its own, the app fetches guides on-device, using a hidden WebView for the sites that need a real browser. Be warned, it's a bit hacky, and it *may* break. So far so good in my testing on my three android devices.
 
 A hub is more reliable because a server has more freedom to drive a headless browser. To add one, see [Hub quickstart](#hub-quickstart).
 
@@ -35,19 +37,18 @@ A hub is more reliable because a server has more freedom to drive a headless bro
 
 ## Features
 
-- **One-tap scraping.** Pick a game and a source and WutDo downloads the guide: no browsing to the website. It's more reliable with a hub, because the server can drive headless browsers.
+- **One-tap scraping.** Pick a game and a source and WutDo downloads the guide. It just works™️, no browsing to the website yourself. It's more reliable with a hub, because the server can drive headless browsers and the retrieval process can failover between your device and the server.
 - **Offline library.** Guides are saved with their images, grouped by game with box art. Pin games, mark them finished, queue downloads in the background, and back up or restore everything as a file.
 - **A reader built for handhelds.** Text guides as the author wrote them, parsed into sections. I've added some quality of life features: custom brightness within the reader, drag the scrollbar to jump between chapters, add bookmarks, rewrap text to look neater, and of course, it remembers your position. 
 - **Easy on the eyes.** A UI that I hope is easy to use and stays out of the way. The reader has paper, grey and OLED-black backgrounds, and I've thrown in a number of themes including Material You. A "low performance" mode for lower-end devices and OLED burn-in protection, natch.
 - **AI summaries** (optional): Hit that stupid AI button and it'll look at where you are and figure out the key items to get and the steps to follow to complete the section of the game you're on. Every summary you ask for is saved for ~~your embarrassment at asking for help~~ posterity. API Keys are BYOB and this works with any OpenAI-compatible endpoint.
 - **WutDo Hub**: Connect to your own "hub" server to unlock a data-hoarder approved scrape and cache server. This is actually the first thing I designed when I started looking into my own spin on the offline guide apps because I really wanted a 'central server' type of thing for this content. I've got a few more ideas on what to do with this.
-- **RomM** (optional): Link it to your RomM server and you can download guides just by picking a game from your library. The app will also scrape artwork from it.
+- **RomM** (optional): Link it to your RomM server and you can download guides just by picking a game from your library. The app will also scrape artwork from RomM (sorry no ScreenScraper or other sources yet!).
 
 Planned and ideas: 
-- RetroAchievements integration (achievements dropped in-line where they can be achieved? maybe?)
-- The hub can also double as a reader for devices that can't use the android app (is that useful?). the webUI needs work in general.
+- RetroAchievements integration (+ achievements dropped in the guide near where they can be completed? maybe?)
 - (needs the hub) backups and progress tracking for picking up where you left off across devices
-- more guide sources?
+- more guide sources? (active WIP)
 - launcher integrations? For example, use Cocoon to launch a game on the bottom screen and this app will then launch that game's guide on the top screen if you have it.
 
 ## Hub features
@@ -143,7 +144,7 @@ A lot of the planning docs are AI-generated I have not cleaned these up yet. You
 This is obviously hella vibe coded. I am not a seasoned android app developer. I do a lot of python coding for work (physics simulation) so I know the fundamentals but not this language or area of expertise. I did learn a lot about web scraping spinning this up.
 
 ### Project State and Plans
-This is currently in early beta stage, so I haven't spend the usual time I do to clean things up like with my other projects yet. Expect issues and some slop-docs (with the exception of this readme, which will always be handwritten.). More importantly, I've written this app to give me the features that I wanted out of other apps that they couldn't give me. It's functional -- I've been using this exclusively for the last week or so. I have a vision for where it's gonna go, and I am not going to guarantee that I can or will address everyone's wants and desires if this project were to pick up. Feel free to file an issue or discuss I'm happy to discuss (politely).
+This is currently in early beta stage, so I haven't spend the usual time I do to clean things up like with my other projects yet. Expect issues and some slop-docs (with the exception of this readme, which will always be handwritten.). More importantly, I've written this app to give me the features that I wanted out of other apps that they couldn't give me. It's functional -- I've been using this exclusively for the last week or so and I have a vision for where it's gonna go.
 
 ### Testing and Verification
 The dev and performance target for this app is the Retroid Pocket Duo. I have a couple other android devices I'll test it on a little. Initial looks on the Odin 3 and RG476h (GammaOS) seem to have held up well. Testing will continue to primarily be on the Duo since that's my only dual screen. 
