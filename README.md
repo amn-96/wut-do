@@ -8,6 +8,15 @@ WutDo retrieves walkthroughs from sites like GameFAQs, Neoseeker and Zelda Dunge
 
 Inspired by Pixel Guide and Pocket Codex.
 
+<p align="center">
+  <img src="docs/media/home_screen_dark.png" width="45%" alt="WutDo library in dark theme, showing guide cards with box art">
+  <img src="docs/media/home_screen_light.png" width="45%" alt="WutDo library in light theme, showing guide cards with box art">
+</p>
+
+<p align="center">
+  <img src="docs/media/ex_zeldaswitch_duo.png" width="80%" alt="Guide reader on a dual-screen handheld: game on top screen, walkthrough chapter on bottom screen">
+</p>
+
 ## The twist?
 
 WutDo was built to be self-hosted, and enable some features I personally wanted. It currently supports the following integrations. 
