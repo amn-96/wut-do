@@ -1,7 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { useEffect, useState } from 'react';
 import type { PageMode } from './PagedReader';
-import type { PaletteId } from './palette';
+import { FALLBACK_SEED, type PaletteId } from './palette';
 
 export type HomeLayout = 'wide' | 'box' | 'cards';
 
@@ -33,6 +33,8 @@ export interface Settings {
   pageMode: PageMode;
   theme: 'dark' | 'light' | 'system';
   palette: PaletteId;
+  /** Seed of the Custom palette, `#rrggbb`. */
+  customColor: string;
   /** Drops blur, translucency and shadows. */
   lowPerf: boolean;
   readerTheme: 'paper' | 'grey' | 'oled';
@@ -71,6 +73,7 @@ const DEFAULTS: Settings = {
   pageMode: 'contents',
   theme: 'system',
   palette: 'dynamic',
+  customColor: FALLBACK_SEED,
   lowPerf: false,
   readerTheme: 'grey',
   readerBar: 'auto',

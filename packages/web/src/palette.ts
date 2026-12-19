@@ -2,13 +2,14 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { TonalPalette, argbFromHex, hexFromArgb, themeFromSourceColor } from '@material/material-color-utilities';
 
 type Tones = Record<(typeof ROLE_TONES)[number][0], number>;
-interface Palette { name: string; group: 'dynamic' | 'pastel' | 'mono'; seed?: string; hue?: number; chroma?: number; fixed?: 'light' | 'dark'; tones?: Partial<Tones> }
+interface Palette { name: string; group: 'dynamic' | 'pastel' | 'mono' | 'custom'; seed?: string; hue?: number; chroma?: number; fixed?: 'light' | 'dark'; tones?: Partial<Tones> }
 
-/** Used for Material You when the system has no accent to give (web, Android < 12). */
-const FALLBACK_SEED = '#2a7f8f';
+/** Used for Material You when the system has no accent to give (web, Android < 12), and as the first custom color. */
+export const FALLBACK_SEED = '#2a7f8f';
 
 export const PALETTES = {
   dynamic: { name: 'Material You', group: 'dynamic' },
+  custom: { name: 'Custom', group: 'custom' },
   sage: { name: 'Sage', group: 'pastel', seed: '#7fa38a' },
   lavender: { name: 'Lavender', group: 'pastel', seed: '#a79bd6' },
   sky: { name: 'Sky', group: 'pastel', seed: '#7aaee0' },
@@ -28,6 +29,9 @@ const ROLE_TONES = [
   ['surface', 98, 6], ['lowest', 100, 4], ['low', 96, 10], ['c', 94, 12], ['high', 92, 17], ['highest', 90, 22],
   ['onSurface', 10, 90], ['onSurfaceVariant', 30, 80], ['outline', 50, 60], ['outlineVariant', 80, 30],
 ] as const;
+
+/** The seed of a palette that has none of its own: the custom color, or the system accent for Material You. */
+export const seedOf = (id: PaletteId, customColor: string, accent: string | null) => (id === 'custom' ? customColor : accent);
 
 const palettesOf = (p: Palette, systemSeed: string | null) => {
   if (p.hue !== undefined) { const t = TonalPalette.fromHueAndChroma(p.hue, p.chroma!); return { primary: t, secondary: t, tertiary: t, neutral: t, neutralVariant: t }; }

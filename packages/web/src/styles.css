@@ -406,3 +406,12 @@ textarea.input.prompt { height: 220px; padding: 10px 12px; font: 400 15px/1.4 va
 :root[data-motion="reduce"] .ai-fab, :root[data-perf="low"] .ai-fab { transition: none; }
 @media (prefers-reduced-motion: reduce) { .ai-fab { transition: none; } }
 .stepper .value .material-symbols-rounded { vertical-align: -5px; margin-right: 6px; color: var(--md-on-surface-variant); }
+
+/* Custom color picker */
+.color-picker { display: flex; flex-direction: column; gap: var(--space-2); }
+.color-picker .field { flex: none; }
+.color-picker .field input { font-family: var(--font-mono); text-transform: lowercase; }
+.color-dot { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--md-outline); }
+.color-channel { display: flex; align-items: center; gap: var(--space-3); min-height: 44px; font: 600 16px/22px var(--font-ui); color: var(--text-dim); }
+.color-channel input { flex: 1; accent-color: var(--md-primary); }
+.color-channel .value { width: 3ch; text-align: right; font-variant-numeric: tabular-nums; }

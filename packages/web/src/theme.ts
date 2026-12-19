@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { isDark, roleVars, systemAccent } from './palette';
+import { isDark, roleVars, seedOf, systemAccent } from './palette';
 import type { Settings } from './settings';
 
 /** Mirrors the theme-related settings onto <html>: generated M3 role variables, and attributes that theme.css keys on. */
-export function useApplyTheme({ theme, palette, readerTheme, reduceMotion, lowPerf }: Settings) {
+export function useApplyTheme({ theme, palette, customColor, readerTheme, reduceMotion, lowPerf }: Settings) {
   const root = document.documentElement;
   const accent = useSystemAccent();
   const [systemDark, setSystemDark] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches);
@@ -16,8 +16,8 @@ export function useApplyTheme({ theme, palette, readerTheme, reduceMotion, lowPe
   useEffect(() => {
     const dark = isDark(palette, theme, systemDark);
     root.dataset.theme = dark ? 'dark' : 'light';
-    for (const [k, v] of Object.entries(roleVars(palette, dark, accent))) root.style.setProperty(k, v);
-  }, [root, theme, palette, systemDark, accent]);
+    for (const [k, v] of Object.entries(roleVars(palette, dark, seedOf(palette, customColor, accent)))) root.style.setProperty(k, v);
+  }, [root, theme, palette, customColor, systemDark, accent]);
   useEffect(() => { root.dataset.reader = readerTheme; }, [root, readerTheme]);
   useEffect(() => { root.dataset.motion = reduceMotion ? 'reduce' : ''; }, [root, reduceMotion]);
   useEffect(() => { root.dataset.perf = lowPerf ? 'low' : ''; }, [root, lowPerf]);

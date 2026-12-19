@@ -7,10 +7,9 @@ import { fetchLog } from './deviceHttp';
 import { Icon } from './Icon';
 import appVersion from '../../../VERSION?raw';
 import { rommClient } from './romm';
-import { PALETTES, type PaletteId, swatch } from './palette';
+import { AppearanceFields } from './Appearance';
 import { Sheet } from './Sheet';
 import { FONT_MAX, FONT_MIN, type Settings, aiConfigured, isExposedHttp, normalizeServerUrl } from './settings';
-import { useSystemAccent } from './theme';
 import { Choice, Field, READER_BGS, Select, Toggle, TopBar, fmt } from './ui';
 
 const Card = ({ title, children }: { title: string; children: ReactNode }) => <section className="card"><h2>{title}</h2>{children}</section>;
@@ -37,12 +36,8 @@ function StorageMeter({ service, refresh }: { service: ContentService; refresh: 
 export function SettingsPane({ service, settings, setSettings, onBack, onConnections, onAiPrompts }: { service: ContentService; settings: Settings; setSettings: (s: Settings) => void; onBack: () => void; onConnections: () => void; onAiPrompts: () => void }) {
   const [backupMsg, setBackupMsg] = useState('');
   const picker = useRef<HTMLInputElement>(null);
-  const accent = useSystemAccent();
   const set = (patch: Partial<Settings>) => setSettings({ ...settings, ...patch });
   const backup = async (fn: () => Promise<string>) => { try { setBackupMsg(await fn()); } catch (e) { setBackupMsg(`Failed: ${(e as Error).message}`); } };
-  // The current palette first, then the rest in their groups' order.
-  const palettes = (Object.keys(PALETTES) as PaletteId[]).sort((a, b) => Number(b === settings.palette) - Number(a === settings.palette)).map((id) => ({ id, label: PALETTES[id].name, swatch: swatch(id, accent) }));
-  const fixedMode = 'fixed' in PALETTES[settings.palette];
   const seconds = (key: 'chromeHideSec' | 'dimSec', label: string, choices: Array<[number, string]>) => (
     <Field label={label}><Choice label={label} cols={choices.length} value={String(settings[key])} onChange={(v) => set({ [key]: Number(v) })} options={choices.map(([n, text]) => ({ id: String(n), label: text }))} /></Field>
   );
@@ -56,10 +51,7 @@ export function SettingsPane({ service, settings, setSettings, onBack, onConnect
       </TopBar>
       <main className="screen settings">
         <Card title="Appearance">
-          <Field label="Theme">
-            <div className={fixedMode ? 'disabled' : ''}><Choice label="Theme" cols={3} value={fixedMode ? ('' as Settings['theme']) : settings.theme} onChange={(theme) => set({ theme })} options={[{ id: 'light', label: 'Light', icon: 'light_mode' }, { id: 'dark', label: 'Dark', icon: 'dark_mode' }, { id: 'system', label: 'System', icon: 'brightness_auto' }]} /></div>
-          </Field>
-          <Field label="Color"><Select label="Color" value={settings.palette} onChange={(palette) => set({ palette })} options={palettes} /></Field>
+          <AppearanceFields settings={settings} set={set} />
         </Card>
         <Card title="Performance">
           <Toggle label="Low Performance Mode" checked={settings.lowPerf} onChange={(lowPerf) => set({ lowPerf })} />
