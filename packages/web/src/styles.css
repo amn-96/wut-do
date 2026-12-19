@@ -356,7 +356,7 @@ input[type="search"]::-webkit-search-cancel-button { display: none; }
 :root { --nav-spring: linear(0, 0.022, 0.08, 0.159, 0.251, 0.348, 0.445, 0.536, 0.621, 0.697, 0.763, 0.821, 0.869, 0.908, 0.94, 0.965, 0.985, 0.999, 1.009, 1.016, 1.02, 1.022, 1.023, 1.022, 1.021, 1.019, 1.017, 1.015, 1.012, 1.01, 1.008, 1.007, 1.005, 1.004, 1.003, 1.002, 1.001, 1.001, 1, 1, 1); }
 ::view-transition-old(root), ::view-transition-new(root) { mix-blend-mode: normal; animation: none; transform-origin: 0 0; }
 :root[data-nav="open"]::view-transition-new(root) { animation: grow 461ms var(--nav-spring) both; }
-:root[data-nav="close"]::view-transition-old(root) { z-index: 1; animation: shrink var(--dur-medium) var(--ease-standard) both; }
+:root[data-nav="close"]::view-transition-old(root) { z-index: 1; animation: shrink var(--dur-long) var(--ease-emph-decel) both; }
 @keyframes grow { from { opacity: .4; border-radius: 80px; transform: var(--nav-from, translate(6vw, 6vh) scale(.88)); } }
 @keyframes shrink { to { opacity: 0; border-radius: 80px; transform: var(--nav-from, translate(6vw, 6vh) scale(.88)); } }
 
