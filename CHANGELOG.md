@@ -2,6 +2,20 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release workflow uses the section matching `VERSION` as the release notes, so add the section in the same commit that bumps `VERSION`.
 
+## [0.1.5] - 2026-12-18
+
+### Added
+- Custom color theme: pick any color by hex code or RGB sliders (Settings > Appearance > Color > Custom).
+- Hub web UI: appearance settings (light/dark, presets, custom color) from the dashboard.
+- Hub web reader: reading place, bookmarks and summaries are kept on the hub (`DATA_DIR/webstate.json`) instead of in the browser.
+- Home and game menu show each guide's source (GameFAQs, Pixel Guides, ...).
+- Debug builds install beside the release app as "WutDo Debug".
+
+### Changed
+- Lists use filled, floating cards instead of outlined rows.
+- Add Game: tapping a game with a main walkthrough downloads it and returns home; its other guides are behind the row's menu or a long-press.
+- Screen close animation is slower (320ms).
+
 ## [0.1.4] - 2026-12-18
 
 ### Added
