@@ -6,13 +6,15 @@ import { Empty, Notice, Select, progressLabel, useDownloads, useGuard } from './
 
 /** `initial` (from the RomM browser) picks the source and runs the search on open. */
 interface Props { service: ContentService; onOpen: (ref: GuideRef) => Promise<void>; initial?: { pid: ProviderId; query: string };
+  /** A game's walkthrough started downloading: the screen can close, home's FAB shows the progress. */
+  onQueued: () => void;
   /** Set when RomM is connected: searched first, with cover art, and marks site results the library already holds. */
   library?: RommClient }
 
 const LIBRARY = 'library';
 const meta = (g: GuideRef) => [g.platform, g.author, g.size, g.format, ...(g.badges ?? [])].filter(Boolean).join(' · ');
 
-export function Search({ service, onOpen, initial, library }: Props) {
+export function Search({ service, onOpen, initial, library, onQueued }: Props) {
   const sources = service.sources();
   const [pid, setPid] = useState<ProviderId>(initial?.pid ?? sources[0]!.id);
   const [q, setQ] = useState(initial?.query ?? '');
@@ -21,8 +23,6 @@ export function Search({ service, onOpen, initial, library }: Props) {
   const [guides, setGuides] = useState<GuideRef[] | null>(null);
   const [top, setTop] = useState<GuideRef[]>([]);
   const [saved, setSaved] = useState(new Set<string>());
-  /** Picked games that have a single walkthrough, by game id: they download from the results list without opening their guides. */
-  const [primaries, setPrimaries] = useState<Record<string, GuideRef>>({});
   const [roms, setRoms] = useState<RommRom[]>([]);
   const [picked, setPicked] = useState<RommRom | null>(null);
   const [owned, setOwned] = useState(new Set<string>());
@@ -40,7 +40,7 @@ export function Search({ service, onOpen, initial, library }: Props) {
   /** `platformSlug` (a picked library game's) lists the site results for that platform first; other labels stay below it. */
   /** With RomM connected a typed search always goes to the library first; a picked game then searches its chosen site. */
   const search = (source: ProviderId | typeof LIBRARY = library ? LIBRARY : pid, query = q, platformSlug?: string) => run(async () => {
-    setGuides(null); setGame(null); setPrimaries({});
+    setGuides(null); setGame(null);
     if (source === LIBRARY) { setGames([]); setRoms(await library!.searchRoms(query)); return; }
     setRoms([]);
     const found = (await service.searchGames(source, query)).sort((a, b) => Number(rommSlugs(b.platform).includes(platformSlug!)) - Number(rommSlugs(a.platform).includes(platformSlug!)));
@@ -58,18 +58,14 @@ export function Search({ service, onOpen, initial, library }: Props) {
   };
   const backToGames = () => { setGuides(null); requestAnimationFrame(() => window.scrollTo(0, gamesScrollY.current)); };
   const tap = (g: GuideRef) => (saved.has(guideKey(g)) ? run(() => onOpen(g)) : void service.enqueue(g));
-  const pick = (g: Game) => {
-    const known = primaries[g.id];
-    if (known) return tap(known);
-    return run(async () => {
-      const primary = (await service.listGuides(g)).find((x) => x.primary);
-      if (!primary) return showGuides(g);
-      setGame(null);
-      setGuides(null);
-      setPrimaries((all) => ({ ...all, [g.id]: primary }));
-      if (!saved.has(guideKey(primary))) void service.enqueue(primary);
-    });
-  };
+  /** A game with a single walkthrough opens or downloads it directly; its other guides are behind the row's menu. */
+  const pick = (g: Game) => run(async () => {
+    const primary = (await service.listGuides(g)).find((x) => x.primary);
+    if (!primary) return showGuides(g);
+    if (saved.has(guideKey(primary))) return onOpen(primary);
+    void service.enqueue(primary);
+    onQueued();
+  });
   const status = (g: GuideRef) => {
     const key = guideKey(g);
     if (downloads.current && guideKey(downloads.current.ref) === key) return progressLabel(downloads.current);
@@ -119,22 +115,16 @@ export function Search({ service, onOpen, initial, library }: Props) {
       <div className="panes">
         {games.length > 0 && (
           <section className="games-pane" aria-label="Games">
-            {games.map((g) => {
-              const primary = primaries[g.id];
-              return (
-                <div key={g.id} className="game-row">
-                  <button className="row" aria-current={game?.id === g.id ? 'true' : undefined} disabled={busy} onClick={() => pick(g)}>
-                    <span className="row-main">
-                      <span className="row-title">{g.title}</span>
-                      {primary && <span className="row-meta">{saved.has(guideKey(primary)) ? 'Saved · tap to open' : status(primary)}</span>}
-                    </span>
-                    {owned.has(g.id) && <span className="chip ok"><Icon name="check" />In Library</span>}
-                    {g.platform && <span className="chip">{g.platform}</span>}
-                  </button>
-                  {primary && <button className="tonal" disabled={busy} onClick={() => run(() => showGuides(g))}>More guides</button>}
-                </div>
-              );
-            })}
+            {games.map((g) => (
+              <div key={g.id} className="game-row" onContextMenu={(e) => { e.preventDefault(); if (!busy) void run(() => showGuides(g)); }}>
+                <button className="row" aria-current={game?.id === g.id ? 'true' : undefined} disabled={busy} onClick={() => pick(g)}>
+                  <span className="row-main"><span className="row-title">{g.title}</span></span>
+                  {owned.has(g.id) && <span className="chip ok"><Icon name="check" />In Library</span>}
+                  {g.platform && <span className="chip">{g.platform}</span>}
+                </button>
+                <button className="icon-btn more" disabled={busy} onClick={() => run(() => showGuides(g))} aria-label={`${g.title} guides`}><Icon name="more_vert" /></button>
+              </div>
+            ))}
           </section>
         )}
         {guides && (

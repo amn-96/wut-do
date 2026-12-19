@@ -58,14 +58,15 @@ export function App() {
   const [rommOpen, setRommOpen] = useState(false);
   const parent = (v: View): View => (v === 'connections' || v === 'aiPrompts' ? 'settings' : v === 'add' && addFrom ? 'romm' : 'home');
 
-  const go = (to: View) => {
+  /** `tile` is what the screen shrinks into when it closes. */
+  const go = (to: View, tile?: () => Element | null) => {
     const show = () => {
       setView(to);
       if (to === 'romm') setRommOpen(true);
       if (to === 'home') { setRommOpen(false); setAddFrom(null); }
       if (to === 'add' || view === 'add') window.scrollTo(0, 0);
     };
-    if (OVERLAYS.includes(to) || OVERLAYS.includes(view)) transition(to === parent(view) ? 'close' : 'open', show);
+    if (tile || OVERLAYS.includes(to) || OVERLAYS.includes(view)) transition(to === parent(view) || to === 'home' ? 'close' : 'open', show, tile);
     else show();
   };
   const searchFromRomm = (pid: ProviderId, query: string) => { setAddFrom({ pid, query }); go('add'); };
@@ -91,7 +92,7 @@ export function App() {
       {open && <Reader service={service} doc={open.doc} saved={open.saved} title={open.ref.title} guideKey={guideKey(open.ref)} settings={settings} setSettings={setSettings} onBack={closeGuide} />}
       <div className="shell" hidden={!!open}>
         <Home service={service} active={view === 'home' && !open} shown={view !== 'add'} onOpenGuide={openGuide} onAdd={() => go('add')} onSettings={() => go('settings')} onRomm={romm && (() => go('romm'))} layout={settings.homeLayout} onLayout={(homeLayout) => setSettings((s) => ({ ...s, homeLayout }))} />
-        {view === 'add' && <><TopBar title="Add Game" onBack={() => go(parent('add'))} /><Search service={service} onOpen={openGuide} initial={addFrom ?? undefined} library={romm} /></>}
+        {view === 'add' && <><TopBar title="Add Game" onBack={() => go(parent('add'))} /><Search service={service} onOpen={openGuide} initial={addFrom ?? undefined} library={romm} onQueued={() => go('home', () => document.querySelector('.fab'))} /></>}
         {romm && rommOpen && <RommBrowser client={romm} shown={view === 'romm'} sources={service.sources()} onSearch={searchFromRomm} onClose={() => go('home')} />}
         {view === 'settings' && <div className="overlay glass"><SettingsPane service={service} settings={settings} setSettings={setSettings} onBack={() => go('home')} onConnections={() => go('connections')} onAiPrompts={() => go('aiPrompts')} /></div>}
         {view === 'aiPrompts' && <div className="overlay glass"><AiPromptsPane settings={settings} setSettings={setSettings} onBack={() => go('settings')} /></div>}
