@@ -18,4 +18,12 @@ Modified for WutDo, <YYYY-MM-DD>: <summary>
 
 | WutDo file | Adapted from | What changed |
 |---|---|---|
-| _(none yet: see `docs/OVERLAY_PLAN.md`)_ | | |
+| `overlay/FoldController.java` | `FoldController.kt` | Java port of the state machine and its invariants. Dropped `overlayReturns`, handle look, `enterOverlay`, `closeApp`, `unfoldToOtherScreen`, persistence; a listener replaces the StateFlows; closing the panel is unconditional so a parked panel returns the shared WebView. |
+| `overlay/FoldPlatform.java` | `FoldPlatform.kt` | Same seam with plain-int display ids and a boolean `bringAppToFront`; handle look and `closeApp` removed. |
+| `overlay/AndroidFoldPlatform.java` | `AndroidFoldPlatform.kt` | Kept per-display window context, density-sized handle, `moveTaskToBack`, `launchDisplayId` relaunch, `otherDisplayId`, `moveToDisplay` rollback, handle raise. Dropped clock/battery, icon theming, pixel font, haptics, size/alpha settings, wake receiver, persistence. Panel hosts the reparented WebView. |
+| `overlay/HandleView.java` | `FoldTabView.kt` | Reduced to a draggable circle with a code-drawn glyph; tap, hold, drag. |
+| `overlay/PanelHost.java` | `guide/FoldGuidePanelHost.kt` | Kept window params, park/unpark, memory and 10-minute release, focus toggling and keyboard-on-focus. Compose root replaced by a FrameLayout holding the Capacitor WebView, which returns to the activity on release. |
+| `overlay/OverlayService.java` | `services/OverlayNetworkService.kt` | Java port; same foreground-in-`onCreate` and `specialUse` type. |
+| `overlay/FoldControllerTest.java` (test) | `FoldControllerTest.kt` | Scenarios re-written against the trimmed controller and a recording fake platform. |
+
+`overlay/OverlayPlugin.java`, `src/overlay.ts`, `src/back.ts` and `src/OverlayUi.tsx` are WutDo's own.
