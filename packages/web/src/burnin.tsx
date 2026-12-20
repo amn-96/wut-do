@@ -30,13 +30,14 @@ const ORBIT = [[0, 0], [3, 2], [-2, 3], [-3, -2], [2, -3]] as const;
 export function useBurnInShift() {
   useEffect(() => {
     let step = 0;
+    // Scoped to the drifting elements: inherited properties set on :root restyle the whole document, ~40 ms on a long text guide.
+    const sheet = document.head.appendChild(document.createElement('style'));
     const apply = () => {
       const [x, y] = ORBIT[step++ % ORBIT.length]!;
-      document.documentElement.style.setProperty('--shift-x', `${x}px`);
-      document.documentElement.style.setProperty('--shift-y', `${y}px`);
+      sheet.textContent = `.drift, .app-bar > * { --shift-x: ${x}px; --shift-y: ${y}px; }`;
     };
     const timer = setInterval(apply, 60_000);
-    return () => clearInterval(timer);
+    return () => { clearInterval(timer); sheet.remove(); };
   }, []);
 }
 
