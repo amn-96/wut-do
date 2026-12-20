@@ -75,14 +75,12 @@ public final class FoldController {
     }
 
     /**
-     * Brings the app back on the built-in display, leaving overlay mode before asking so the resume that follows reads as a return. The
-     * handle stays up until {@link #onActivityResumed}, so a relaunch that does not land strands nothing.
+     * Brings the app back on the display the overlay is on, leaving overlay mode before asking so the resume that follows reads as a return.
+     * The handle stays up until {@link #onActivityResumed}, so a relaunch that does not land strands nothing.
      */
     public void unfold() {
         if (!folded) return;
         overlayMode = false;
-        int main = platform.mainDisplayId();
-        if (main != FoldPlatform.NO_DISPLAY) foldedDisplayId = main;
         closePanel();
         returnAppToFront();
     }

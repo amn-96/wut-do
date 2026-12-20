@@ -22,14 +22,12 @@ public class FoldControllerTest {
         boolean appAlreadyInFront = false;
         boolean panelShows = true;
         boolean moveSucceeds = true;
-        int mainDisplay = 0;
         List<Integer> displays = Arrays.asList(0, 4);
         final List<String> calls = new ArrayList<>();
         int handleDisplay = -1;
         int frontDisplay = -1;
         int movedTo = -1;
 
-        @Override public int mainDisplayId() { return mainDisplay; }
         @Override public boolean canDrawOverlays() { return overlaysAllowed; }
         @Override public boolean showHandle(int displayId, float xFraction, float yFraction) {
             calls.add("showHandle");
@@ -209,18 +207,18 @@ public class FoldControllerTest {
     }
 
     @Test
-    public void unfoldReturnsToTheBuiltInDisplayWhateverScreenTheHandleIsOn() {
-        controller.fold(4, 0.5f, 0.5f);
-        controller.unfold();
-        assertEquals(0, platform.frontDisplay);
-    }
-
-    @Test
-    public void unfoldWithoutAKnownMainDisplayReturnsWhereTheHandleIs() {
-        platform.mainDisplay = FoldPlatform.NO_DISPLAY;
+    public void unfoldReturnsOnTheDisplayTheOverlayIsOn() {
         controller.fold(4, 0.5f, 0.5f);
         controller.unfold();
         assertEquals(4, platform.frontDisplay);
+    }
+
+    @Test
+    public void unfoldAfterASwapReturnsOnTheSwappedToDisplay() {
+        controller.fold(0, 0.5f, 0.5f);
+        assertTrue(controller.swapGuidePanelDisplay());
+        controller.unfold();
+        assertEquals(platform.otherDisplayId(0), platform.frontDisplay);
     }
 
     @Test
@@ -326,14 +324,6 @@ public class FoldControllerTest {
         foldAndClear();
         assertFalse(controller.swapGuidePanelDisplay());
         assertTrue(platform.calls.isEmpty());
-    }
-
-    @Test
-    public void aSwappedFoldStillReturnsTheAppToTheBuiltInDisplay() {
-        foldAndClear();
-        controller.swapGuidePanelDisplay();
-        controller.unfold();
-        assertEquals(0, platform.frontDisplay);
     }
 
     @Test

@@ -82,12 +82,6 @@ final class AndroidFoldPlatform implements FoldPlatform {
     }
 
     @Override
-    public int mainDisplayId() {
-        Display main = context.getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY);
-        return main != null && main.isValid() ? main.getDisplayId() : NO_DISPLAY;
-    }
-
-    @Override
     public boolean canDrawOverlays() {
         return Settings.canDrawOverlays(context);
     }

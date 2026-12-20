@@ -1,5 +1,6 @@
 import { App as AppPlugin } from '@capacitor/app';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
 import { canDrawOverlays, fold, hasOtherDisplay, overlaySupported, parkPanel, requestOverlayPermission, swapAppDisplay, swapPanelDisplay, unfold, usePanelOpen } from './overlay';
 import { Sheet } from './Sheet';
@@ -24,15 +25,19 @@ export function FoldButton() {
     return () => { resumed.then((handle) => handle.remove()); };
   }, [asking]);
 
-  if (!overlaySupported || panelOpen) return null;
+  if (!overlaySupported) return null;
+  if (panelOpen) return <PanelMenu />;
   const press = () => {
     held.current = false;
-    timer.current = window.setTimeout(async () => {
-      held.current = true;
-      if (await hasOtherDisplay()) void swapAppDisplay();
-    }, HOLD_MS);
+    timer.current = window.setTimeout(() => { held.current = true; }, HOLD_MS);
   };
-  const release = () => clearTimeout(timer.current);
+  // The swap waits for the release: moving displays mid-press leaves the button stuck in its pressed look.
+  const release = async (e: React.PointerEvent<HTMLButtonElement>) => {
+    clearTimeout(timer.current);
+    if (!held.current || e.type !== 'pointerup') return;
+    e.currentTarget.blur();
+    if (await hasOtherDisplay()) void swapAppDisplay();
+  };
   const tap = async () => {
     if (held.current) return;
     if ((await fold()) === 'PERMISSION_MISSING') setAsking(true);
@@ -53,20 +58,26 @@ export function FoldButton() {
   );
 }
 
-/** Shown while the app is the overlay panel: back to the app, to the other screen, or down to the handle. */
-export function PanelBar() {
-  const panelOpen = usePanelOpen();
+/** Stands in for the fold button while the app is the overlay panel: a small menu to return to the app, swap screens, or fold to the handle. */
+function PanelMenu() {
+  const button = useRef<HTMLButtonElement>(null);
+  const [at, setAt] = useState<DOMRect | null>(null);
   const [other, setOther] = useState(false);
-  useEffect(() => {
-    document.body.classList.toggle('panel-mode', panelOpen);
-    if (panelOpen) void hasOtherDisplay().then(setOther);
-  }, [panelOpen]);
-  if (!panelOpen) return null;
+  useEffect(() => { void hasOtherDisplay().then(setOther); }, []);
+  const pick = (action: () => unknown) => () => { setAt(null); void action(); };
   return (
-    <div className="panel-bar">
-      <button className="tonal" onClick={unfold}><Icon name="open_in_full" />App</button>
-      {other && <button className="tonal" onClick={swapPanelDisplay}><Icon name="swap_horiz" />Swap</button>}
-      <button className="tonal" onClick={parkPanel}><Icon name="minimize" />Fold</button>
-    </div>
+    <>
+      <button ref={button} className={`icon-btn${at ? ' on' : ''}`} onClick={() => setAt(button.current!.getBoundingClientRect())} aria-label="Overlay options"><Icon name="more_vert" /></button>
+      {at && createPortal(
+        <div className="menu-scrim" onClick={() => setAt(null)}>
+          <ul className="menu" style={{ top: at.bottom + 4, right: innerWidth - at.right }} onClick={(e) => e.stopPropagation()}>
+            <li><button onClick={pick(unfold)}><Icon name="open_in_full" />Full app</button></li>
+            {other && <li><button onClick={pick(swapPanelDisplay)}><Icon name="swap_horiz" />Swap screen</button></li>}
+            <li><button onClick={pick(parkPanel)}><Icon name="minimize" />Hide</button></li>
+          </ul>
+        </div>,
+        document.body,
+      )}
+    </>
   );
 }

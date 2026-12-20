@@ -16,7 +16,6 @@ import { useApplyTheme } from './theme';
 import { transition } from './transition';
 import { TopBar } from './ui';
 import { onBack } from './back';
-import { PanelBar } from './OverlayUi';
 
 interface Open { ref: GuideRef; doc: ViewDoc; saved?: SavedGuide }
 type View = 'home' | 'add' | 'settings' | 'connections' | 'aiPrompts' | 'romm';
@@ -89,7 +88,6 @@ export function App() {
   if (!ready) return null;
   return (
     <>
-      <PanelBar />
       {open && <Reader service={service} doc={open.doc} saved={open.saved} title={open.ref.title} guideKey={guideKey(open.ref)} settings={settings} setSettings={setSettings} onBack={closeGuide} />}
       <div className="shell" hidden={!!open}>
         <Home service={service} active={view === 'home' && !open} shown={view !== 'add'} onOpenGuide={openGuide} onAdd={() => go('add')} onSettings={() => go('settings')} onRomm={romm && (() => go('romm'))} layout={settings.homeLayout} onLayout={(homeLayout) => setSettings((s) => ({ ...s, homeLayout }))} />

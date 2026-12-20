@@ -238,9 +238,6 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 .reader a { color: var(--reader-link); }
 /* Reader chrome floats: pills inset from the screen edge, the page visible around them. */
 .reader-bar { position: fixed; inset: var(--float) var(--float) auto; z-index: 20; height: var(--bar-h); display: flex; align-items: center; gap: 2px; padding: 0 var(--space-1); color: var(--md-on-surface); border-radius: var(--radius-full); box-shadow: var(--shadow); transition: transform var(--dur-long) var(--ease-standard); }
-.panel-bar { position: fixed; inset: var(--float) var(--float) auto; z-index: 45; display: flex; justify-content: center; gap: var(--space-2); }
-.panel-bar .tonal { display: inline-flex; align-items: center; gap: 6px; }
-body.panel-mode .reader-bar { top: calc(var(--float) + 52px); }
 .reader-bar.hidden { transform: translateY(calc(-100% - 2 * var(--float))); }
 .reader-bar .icon-btn, .pager-bar .icon-btn { width: 48px; height: 48px; }
 .reader-bar .title { flex: 1; min-width: 0; padding: 0 6px; }

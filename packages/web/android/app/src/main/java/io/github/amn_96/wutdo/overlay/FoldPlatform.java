@@ -10,8 +10,6 @@ interface FoldPlatform {
 
     int NO_DISPLAY = -1;
 
-    /** The built-in display, the only one no other app can cover with a presentation window; {@link #NO_DISPLAY} if it cannot be resolved. */
-    int mainDisplayId();
 
     boolean canDrawOverlays();
 
