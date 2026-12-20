@@ -87,8 +87,9 @@ final class PanelHost {
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             // Not focusable, so the game keeps its buttons; see setFocusable. No watch-outside-touch: a tap on the game is the game's.
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-            PixelFormat.TRANSLUCENT);
+            // A window added outside an activity is not hardware accelerated unless asked, and the WebView then renders in software.
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+            PixelFormat.OPAQUE);
         params.gravity = Gravity.TOP | Gravity.LEFT;
 
         webView = panelWebView;
