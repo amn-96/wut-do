@@ -2,6 +2,23 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release workflow uses the section matching `VERSION` as the release notes, so add the section in the same commit that bumps `VERSION`.
 
+## [0.1.6] - 2026-12-20
+
+### Added
+- Overlay mode: fold the reader into a small floating handle over a running game (needs "Display over other apps"). Tap the handle to open the guide as a panel over the game, where it keeps its page; long-press for Swap screen / Full app / Close.
+- Overlay panel menu (⋮ in the reader bar and on Home): Full app, Swap screen, Hide.
+- Long-press the fold button to move the app to the other screen on dual-screen devices.
+- Hub favicon, iOS and Android home-screen icons, and web manifest.
+- On-device profiler (`npm run profile`) and `docs/PROFILING.md`.
+
+### Changed
+- Overlay code adapted from Game Twin (GPL-3.0-or-later); see `docs/THIRD_PARTY_GAMETWIN.md`.
+
+### Fixed
+- Scrolling up in long guides hitched while the reader bar was showing: scrub bar chapter ticks each had their own GPU layer, which the bar's blur composited every frame.
+- A once-a-minute hitch from the burn-in drift restyling the whole page.
+- Reader bar scroll updates now run once per frame.
+
 ## [0.1.5] - 2026-12-18
 
 ### Added
