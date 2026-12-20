@@ -1,3 +1,4 @@
+import { PanelMenu } from './OverlayUi';
 import { type ContentService, type GuideRef, HubError, type LibraryGame, type SavedGuide, type SavedAsset, gameKey, guideKey, matchesGame, resumeGuide } from '@wutdo/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Downloads } from './Downloads';
@@ -160,6 +161,7 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
             {onRomm && <button className="icon-btn" onClick={onRomm} aria-label="RomM library"><img className="romm-logo" src={rommLogo} alt="" draggable={false} /></button>}
           </>
         )}
+        <PanelMenu />
         <button className="icon-btn" onClick={onSettings} aria-label="Settings"><Icon name="settings" /></button>
       </header>
       <div ref={content}>

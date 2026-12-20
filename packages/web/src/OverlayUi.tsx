@@ -58,12 +58,14 @@ export function FoldButton() {
   );
 }
 
-/** Stands in for the fold button while the app is the overlay panel: a small menu to return to the app, swap screens, or fold to the handle. */
-function PanelMenu() {
+/** Shown only while the app is the overlay panel (in the reader bar and on Home): a small menu to return to the app, swap screens, or fold to the handle. */
+export function PanelMenu() {
+  const panelOpen = usePanelOpen();
   const button = useRef<HTMLButtonElement>(null);
   const [at, setAt] = useState<DOMRect | null>(null);
   const [other, setOther] = useState(false);
-  useEffect(() => { void hasOtherDisplay().then(setOther); }, []);
+  useEffect(() => { if (panelOpen) void hasOtherDisplay().then(setOther); }, [panelOpen]);
+  if (!panelOpen) return null;
   const pick = (action: () => unknown) => () => { setAt(null); void action(); };
   return (
     <>
