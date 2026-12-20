@@ -7,6 +7,7 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
+import io.github.amn_96.wutdo.overlay.OverlayPlugin;
 
 public class MainActivity extends BridgeActivity {
 
@@ -17,10 +18,23 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(DynamicColorPlugin.class);
         registerPlugin(ScrollbarPlugin.class);
         registerPlugin(ExitReasonsPlugin.class);
+        registerPlugin(OverlayPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // Its stretch effect takes the app's fixed bars with it; stretch.ts redoes it on the content alone.
         getBridge().getWebView().setOverScrollMode(View.OVER_SCROLL_NEVER);
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        OverlayPlugin.onActivityResumed();
+    }
+
+    @Override
+    public void onPause() {
+        OverlayPlugin.onActivityPaused();
+        super.onPause();
     }
 
     @Override
