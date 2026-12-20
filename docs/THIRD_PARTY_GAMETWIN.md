@@ -26,4 +26,4 @@ Modified for WutDo, <YYYY-MM-DD>: <summary>
 | `overlay/OverlayService.java` | `services/OverlayNetworkService.kt` | Java port; same foreground-in-`onCreate` and `specialUse` type. |
 | `overlay/FoldControllerTest.java` (test) | `FoldControllerTest.kt` | Scenarios re-written against the trimmed controller and a recording fake platform. |
 
-`overlay/OverlayPlugin.java`, `src/overlay.ts`, `src/back.ts` and `src/OverlayUi.tsx` are WutDo's own.
+`overlay/OverlayPlugin.java`, `overlay/HandleMenu.java`, `src/overlay.ts`, `src/back.ts` and `src/OverlayUi.tsx` are WutDo's own.

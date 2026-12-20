@@ -31,6 +31,7 @@ final class AndroidFoldPlatform implements FoldPlatform {
     private boolean activityResumed;
 
     private HandleView handleView;
+    private HandleMenu handleMenu;
     private WindowManager handleWindowManager;
     private WindowManager.LayoutParams handleParams;
     private int handleDisplayId;
@@ -117,7 +118,7 @@ final class AndroidFoldPlatform implements FoldPlatform {
         layout.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
 
         // Only singletons are captured: the handle outlives the activity by design.
-        HandleView view = new HandleView(windowContext, () -> controller.onHandleTapped(), () -> controller.unfold(), this::dragHandleTo);
+        HandleView view = new HandleView(windowContext, () -> { dismissHandleMenu(); controller.onHandleTapped(); }, this::showHandleMenu, this::dragHandleTo);
         try {
             windowManager.addView(view, layout);
         } catch (WindowManager.BadTokenException | WindowManager.InvalidDisplayException refused) {
@@ -130,7 +131,39 @@ final class AndroidFoldPlatform implements FoldPlatform {
         return true;
     }
 
+    private void showHandleMenu() {
+        dismissHandleMenu();
+        float density = handleView.getResources().getDisplayMetrics().density;
+        boolean hasOther = otherDisplayId(handleDisplayId) != NO_DISPLAY;
+        int gap = Math.round(8 * density);
+        // Opens toward the middle of the screen, and kept above the bottom edge.
+        boolean onRight = handleParams.x + handleSizePx / 2 > displayWidth / 2;
+        int x = onRight ? displayWidth - handleParams.x + gap : handleParams.x + handleSizePx + gap;
+        int menuHeight = Math.round(((hasOther ? 3 : 2) * 44 + 8) * density);
+        int y = Math.max(0, Math.min(handleParams.y, displayHeight - menuHeight));
+        Runnable swap = () -> controller.swapGuidePanelDisplay();
+        Runnable full = () -> controller.unfold();
+        Runnable close = this::closeApp;
+        handleMenu = hasOther
+            ? new HandleMenu(handleView.getContext(), x, y, onRight, "Swap screen", swap, "Full app", full, "Close", close)
+            : new HandleMenu(handleView.getContext(), x, y, onRight, "Full app", full, "Close", close);
+    }
+
+    private void dismissHandleMenu() {
+        if (handleMenu == null) return;
+        handleMenu.dismiss();
+        handleMenu = null;
+    }
+
+    /** Windows first, so the handle does not linger through the teardown; then the task, so the launcher does not reopen it mid-exit. */
+    private void closeApp() {
+        hideHandle();
+        if (activity != null) activity.finishAffinity();
+        System.exit(0);
+    }
+
     private void dragHandleTo(float rawX, float rawY, boolean finished) {
+        dismissHandleMenu();
         int maxX = displayWidth - handleSizePx;
         int maxY = displayHeight - handleSizePx;
         handleParams.x = Math.max(0, Math.min(maxX, Math.round(rawX - handleSizePx / 2f)));
@@ -146,6 +179,7 @@ final class AndroidFoldPlatform implements FoldPlatform {
     public void hideHandle() {
         // The panel goes first and unconditionally: a full-screen reader over a game with no handle left to close it is the state this exists to prevent.
         hidePanel();
+        dismissHandleMenu();
         if (handleView == null) return;
         handleWindowManager.removeView(handleView);
         handleView = null;

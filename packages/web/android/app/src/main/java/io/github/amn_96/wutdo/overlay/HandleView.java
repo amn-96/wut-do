@@ -10,7 +10,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 
-/** The folded app's mark over a game: tap toggles the panel, hold returns to the app, drag moves it. */
+/** The folded app's mark over a game: tap toggles the panel, hold opens its menu, drag moves it. */
 final class HandleView extends View {
 
     interface Drag {
