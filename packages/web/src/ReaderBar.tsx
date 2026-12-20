@@ -75,17 +75,26 @@ export function ReaderBar({ chrome, find, extras, chapters, pager }: { chrome: C
 
   useEffect(() => {
     let last = window.scrollY;
-    const onScroll = () => {
+    let shownPercent = -1;
+    let frame = 0;
+    // Scroll fires several times a frame; once per frame is enough, and the percent text is only rewritten when it changes (each write re-lays out the bar).
+    const update = () => {
+      frame = 0;
       const y = window.scrollY;
       const max = maxScroll.current;
       const frac = max > 0 ? Math.min(1, y / max) : 0;
       progress.current?.style.setProperty('transform', `scaleX(${frac})`);
-      if (percent.current) percent.current.textContent = `${Math.round(frac * 100)}%`;
+      const rounded = Math.round(frac * 100);
+      if (percent.current && rounded !== shownPercent) {
+        shownPercent = rounded;
+        percent.current.textContent = `${rounded}%`;
+      }
       if (mode !== 'auto' || Math.abs(y - last) < 6) return;
       if (!userActed.current) { last = y; return; }
       setVisible(finding || y < last || y < 44 || (paged && y >= max - 44)); // next is wanted at the end of a page
       last = y;
     };
+    const onScroll = () => { frame ||= requestAnimationFrame(update); };
     const onTap = () => {
       if (Date.now() - wokeAt.current < 500) return;
       if (mode !== 'always') setVisible((v) => !v);
@@ -95,7 +104,7 @@ export function ReaderBar({ chrome, find, extras, chapters, pager }: { chrome: C
     window.addEventListener('scroll', onScroll, { passive: true });
     document.addEventListener('click', onClick);
     window.addEventListener(TAP_EVENT, onFrameTap);
-    return () => { window.removeEventListener('scroll', onScroll); document.removeEventListener('click', onClick); window.removeEventListener(TAP_EVENT, onFrameTap); };
+    return () => { cancelAnimationFrame(frame); window.removeEventListener('scroll', onScroll); document.removeEventListener('click', onClick); window.removeEventListener(TAP_EVENT, onFrameTap); };
   }, [mode, finding, paged]);
 
   useEffect(() => { if (idle) { setPanelOpen(false); setDrawerOpen(false); } }, [idle]);
