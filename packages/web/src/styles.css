@@ -335,7 +335,9 @@ input[type="search"]::-webkit-search-cancel-button { display: none; }
 .scrub.hidden:not([data-held]) { opacity: 0; pointer-events: none; }
 .scrub .rail { position: absolute; inset: 0; }
 .scrub .rail::before { content: ''; position: absolute; top: 0; bottom: 0; width: 3px; border-radius: 2px; background: rgba(128, 128, 128, .28); }
-.scrub .tick, .scrub .thumb { position: absolute; top: 0; will-change: transform; }
+/* Ticks get no will-change: one GPU layer per chapter made the reader bar's blur composite ~100 layers a frame. They only move on resize. */
+.scrub .tick, .scrub .thumb { position: absolute; top: 0; }
+.scrub .thumb { will-change: transform; }
 .scrub .tick { margin-top: calc(var(--scrub-thumb) / 2 - 1px); width: 12px; height: 2px; border-radius: 1px; background: rgba(128, 128, 128, .7); }
 .scrub .thumb { height: var(--scrub-thumb); width: 6px; border-radius: 3px; background: rgba(128, 128, 128, .8); }
 .scrub.right .rail::before, .scrub.right .tick, .scrub.right .thumb { right: 2px; }
