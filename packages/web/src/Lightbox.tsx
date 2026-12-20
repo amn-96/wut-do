@@ -1,7 +1,7 @@
-import { App as AppPlugin } from '@capacitor/app';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
+import { onBack } from './back';
 
 const MAX_SCALE = 8;
 const DOUBLE_TAP_SCALE = 2.5;
@@ -69,8 +69,7 @@ export function Lightbox({ src, alt, onClose }: { src: string; alt: string; onCl
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    const back = AppPlugin.addListener('backButton', () => latestClose.current());
-    return () => { back.then((h) => h.remove()); };
+    return onBack(() => latestClose.current());
   }, []);
 
   const centre = () => {

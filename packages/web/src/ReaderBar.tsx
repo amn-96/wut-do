@@ -1,4 +1,3 @@
-import { App as AppPlugin } from '@capacitor/app';
 import type { SectionScope } from '@wutdo/core';
 import { type MouseEvent as TapEvent, useEffect, useRef, useState } from 'react';
 import { useIdle } from './burnin';
@@ -9,6 +8,8 @@ import { ContentsList, Sheet } from './Sheet';
 import { type Chapters, ScrubBar, useMaxScroll } from './ScrubBar';
 import { motionOff } from './transition';
 import type { Settings } from './settings';
+import { onBack as onBackButton } from './back';
+import { FoldButton } from './OverlayUi';
 
 /** `scope` confines the first match shown to a section of the guide (see `SectionScope`); without it the first match is the first in the guide. */
 export interface FindProps { total: number; index: number; onQuery: (q: string, scope?: SectionScope) => void; onStep: (delta: 1 | -1) => void }
@@ -102,13 +103,12 @@ export function ReaderBar({ chrome, find, extras, chapters, pager }: { chrome: C
   const latest = useRef({ finding, panelOpen, onBack, closeFind });
   latest.current = { finding, panelOpen, onBack, closeFind };
   useEffect(() => {
-    const back = AppPlugin.addListener('backButton', () => {
+    return onBackButton(() => {
       if (document.querySelector('.scrim, .lightbox')) return;
       if (latest.current.finding) latest.current.closeFind();
       else if (latest.current.panelOpen) closePanel();
       else latest.current.onBack();
     });
-    return () => { back.then((h) => h.remove()); };
   }, []);
 
   return (
@@ -122,6 +122,7 @@ export function ReaderBar({ chrome, find, extras, chapters, pager }: { chrome: C
       {find && <button className="icon-btn" onClick={() => (finding ? closeFind() : setFinding(true))} aria-label={finding ? 'Close find' : 'Find in guide'}><Icon name={finding ? 'close' : 'search'} /></button>}
       {!finding && chrome.ai && <button className="icon-btn" onClick={chrome.ai} aria-label="Explain this part"><Icon name="auto_awesome" /></button>}
       {!finding && panel.kind !== 'image' && <button className="icon-btn" onClick={panel.onAddBookmark} aria-label="Bookmark here"><Icon name="bookmark_add" /></button>}
+      {!finding && <FoldButton />}
       {!finding && <button className={`icon-btn${panelOpen ? ' on' : ''}`} onClick={() => setPanelOpen(true)} aria-label="Reader options"><Icon name="view_sidebar" /></button>}
     </header>
     <div className={`progress${idle ? ' hidden' : ''}`}><div ref={progress} /></div>

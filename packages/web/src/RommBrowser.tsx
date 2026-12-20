@@ -1,9 +1,9 @@
-import { App as AppPlugin } from '@capacitor/app';
 import type { ProviderId, RommClient, RommCollection, RommPlatform, RommRom, RommScope } from '@wutdo/core';
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from './Icon';
 import { SourceSheet, Thumb } from './RommParts';
 import { Empty, Notice, TopBar, useGuard } from './ui';
+import { onBack } from './back';
 
 type Level =
   | { kind: 'root' }
@@ -81,8 +81,7 @@ export function RommBrowser({ client, shown, sources, onSearch, onClose }: {
   latestBack.current = back;
   useEffect(() => {
     if (!shown || picked) return;
-    const handle = AppPlugin.addListener('backButton', () => latestBack.current());
-    return () => { handle.then((h) => h.remove()); };
+    return onBack(() => latestBack.current());
   }, [shown, picked]);
 
   return (

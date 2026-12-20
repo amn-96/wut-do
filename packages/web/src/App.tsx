@@ -1,4 +1,3 @@
-import { App as AppPlugin } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { ContentService, type GuideOptions, type GuideRef, HubArchives, HubFirstHttpClient, type ProviderId, ProxyHttpClient, type SavedGuide, type ViewDoc, createProviders, gameKey, guideKey } from '@wutdo/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -16,6 +15,8 @@ import { useSettings } from './settings';
 import { useApplyTheme } from './theme';
 import { transition } from './transition';
 import { TopBar } from './ui';
+import { onBack } from './back';
+import { PanelBar } from './OverlayUi';
 
 interface Open { ref: GuideRef; doc: ViewDoc; saved?: SavedGuide }
 type View = 'home' | 'add' | 'settings' | 'connections' | 'aiPrompts' | 'romm';
@@ -74,8 +75,7 @@ export function App() {
   const subScreen = view !== 'home' && view !== 'romm' && !open;
   useEffect(() => {
     if (!subScreen) return;
-    const back = AppPlugin.addListener('backButton', () => go(parent(view)));
-    return () => { back.then((h) => h.remove()); };
+    return onBack(() => go(parent(view)));
   }, [subScreen, view, addFrom]);
 
   const openGuide = async (ref: GuideRef, opts?: GuideOptions) => {
@@ -89,6 +89,7 @@ export function App() {
   if (!ready) return null;
   return (
     <>
+      <PanelBar />
       {open && <Reader service={service} doc={open.doc} saved={open.saved} title={open.ref.title} guideKey={guideKey(open.ref)} settings={settings} setSettings={setSettings} onBack={closeGuide} />}
       <div className="shell" hidden={!!open}>
         <Home service={service} active={view === 'home' && !open} shown={view !== 'add'} onOpenGuide={openGuide} onAdd={() => go('add')} onSettings={() => go('settings')} onRomm={romm && (() => go('romm'))} layout={settings.homeLayout} onLayout={(homeLayout) => setSettings((s) => ({ ...s, homeLayout }))} />

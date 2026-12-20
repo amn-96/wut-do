@@ -1,8 +1,8 @@
-import { App as AppPlugin } from '@capacitor/app';
 import { type ReactNode, type TouchEvent, useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
 import { motionOff, tokenMs } from './transition';
+import { onBack } from './back';
 
 const DISMISS_PX = 80;
 
@@ -67,8 +67,7 @@ export function Sheet({ title, onClose, onX, shrinkTo, growFrom, popup, docked, 
   const latestClose = useRef(close);
   latestClose.current = close;
   useEffect(() => {
-    const back = AppPlugin.addListener('backButton', () => latestClose.current());
-    return () => { back.then((h) => h.remove()); };
+    return onBack(() => latestClose.current());
   }, []);
   return createPortal(
     <div className={`scrim${popup ? ' center' : ''}${docked ? ' docked' : ''}`} onClick={() => close()}>
