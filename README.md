@@ -85,7 +85,7 @@ docker compose up -d --build
 docker compose logs hub     # first start prints your admin key
 ```
 
-Then put it behind your reverse proxy and enter its URL and key in the app under Settings > Connections. [Hub guide](docs/HUB.md) covers the proxy, pairing devices and where to host it. I'll set this up as an image soon.
+Then put it behind your reverse proxy and enter its URL and key in the app under Settings > Connections. [Hub guide](docs/HUB.md) covers the proxy, pairing devices and where to host it. ~~I'll set this up as an image soon.~~ done, will update docs in the next beta release accordingly
 
 ## Currently implemented
 
@@ -95,6 +95,7 @@ Then put it behind your reverse proxy and enter its URL and key in the app under
   - Zelda Dungeon: walkthroughs with their images.
   - RomM: your own library, with box art.
 - **Reader:** author's contents list, rewrap, find, bookmarks, remembered position, text size, scrollbar chapter jumping, image lightbox, three backgrounds, per-screen brightness, OLED burn-in protection.
+- **Overlay:** press the PiP-looking button while in the reader to activate the overlay mode. This works like Facebook chat heads (remember those??) and can swap your guide between screens at will or, for single screen devices, provide an unobtrusive single press to show and hide your guide.
 - **Library:** per-game records, pins, finished, New badges, re-download, background download queue, storage use, backup and restore.
 - **AI summaries:** any OpenAI-compatible endpoint, saved per guide, key items as tappable chips.
 - **Hub:** device pairing, archives, admin page, Auto / On device / Server only fetch modes.
