@@ -62,7 +62,7 @@ export function Select<T extends string>({ value, options, onChange, label }: { 
   const menuStyle = at && { left: at.left, width: at.width, ...(below ? { top: at.bottom + 4, maxHeight: innerHeight - at.bottom - 12 } : { bottom: innerHeight - at.top + 4, maxHeight: at.top - 12 }) };
   return (
     <>
-      <button ref={field} className="select" aria-haspopup="listbox" aria-expanded={!!at} aria-label={label} onClick={() => setAt(field.current!.getBoundingClientRect())}>
+      <button ref={field} type="button" className="select" aria-haspopup="listbox" aria-expanded={!!at} aria-label={label} onClick={() => setAt(field.current!.getBoundingClientRect())}>
         {current && <OptionBody o={current} />}<Icon name="arrow_drop_down" />
       </button>
       {at && createPortal(

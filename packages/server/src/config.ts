@@ -41,7 +41,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     proxyAllowHosts: list(
       env.PROXY_ALLOW_HOSTS,
       // Image hosts: Neoseeker gallery (faqs.), wiki (cdn.staticneo.com) and old HTML guides (i.).
-      'gamefaqs.gamespot.com,www.neoseeker.com,faqs.neoseeker.com,i.neoseeker.com,cdn.staticneo.com,www.zeldadungeon.net,retroachievements.org,media.retroachievements.org,www.vgmaps.com,pixelguides.org,img.pixelguides.org',
+      'gamefaqs.gamespot.com,www.neoseeker.com,faqs.neoseeker.com,i.neoseeker.com,cdn.staticneo.com,www.zeldadungeon.net,retroachievements.org,media.retroachievements.org,github.com,raw.githubusercontent.com,camo.githubusercontent.com,user-images.githubusercontent.com,private-user-images.githubusercontent.com,www.vgmaps.com,pixelguides.org,img.pixelguides.org',
     ),
     /** Hosts that need a real browser (Cloudflare). Everything else uses plain fetch. */
     browserHosts: list(env.BROWSER_HOSTS, BROWSER_HOSTS.join(',')),

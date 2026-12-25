@@ -22,7 +22,7 @@ export function Downloads({ service, onAdd, onClose }: { service: ContentService
       {queued.map((ref) => <DownloadRow key={guideKey(ref)} guide={ref} status="queued">{cancel(ref)}</DownloadRow>)}
       {failed.map((f) => (
         <DownloadRow key={guideKey(f.ref)} guide={f.ref} status={`failed: ${f.error}`}>
-          <button className="tonal" onClick={() => void service.enqueue(f.ref, { refresh: f.refresh, fromHub: f.fromHub })}>Retry</button>
+          <button className="tonal" onClick={() => void service.enqueue(f.ref, { refresh: f.refresh, fromHub: f.fromHub, libraryKey: f.libraryKey })}>Retry</button>
           <button className="icon-btn" onClick={() => service.dismissFailed(f.ref)} aria-label={`Dismiss ${f.ref.title}`}><Icon name="close" /></button>
         </DownloadRow>
       ))}

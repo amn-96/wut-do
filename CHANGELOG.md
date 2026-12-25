@@ -2,6 +2,24 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release workflow uses the section matching `VERSION` as the release notes, so add the section in the same commit that bumps `VERSION`.
 
+## [0.1.7] - 2026-12-24
+RetroAchievements support, settings split into pages, and faster fetching when the hub is blocked or slow.
+
+### Added
+- RetroAchievements: add your login under Settings > Integrations to see a game's achievements from its long-press menu, with its set guide when there is one.
+- RetroAchievements set guides as a search source, no login needed.
+- Box art from RetroAchievements for games RomM has no cover for.
+- Settings > About with links to GitHub, the changelog and Obtainium.
+
+### Changed
+- Settings are split into Appearance, Hub, Integrations and About pages.
+- The glass blur is lighter.
+- The overlay handle fades when left alone and shifts slightly over time to protect OLED screens.
+
+### Fixed
+- Downloads no longer wait about 30 seconds per request on a site that challenges the hub: the app fetches on the device after a refusal or 10 seconds of silence.
+- Pressing Enter in Add Game no longer opens the source list.
+
 ## [0.1.6] - 2026-12-20
 
 ### Added

@@ -42,7 +42,7 @@ Raw upstream pages and images are cached in `./data` (mounted at `/data`; `DATA_
 
 ## Connect the app
 
-In the app, open Settings > Connections and set the hub URL and API key, or pair (below). Settings > Fetch mode picks Auto (the hub while it
+In the app, open Settings > Hub and set the hub URL and API key, or pair (below). Fetch mode, on the same page, picks Auto (the hub while it
 answers, otherwise offers the device), On device, or Server only.
 
 To add a device without copying the admin key, create a pairing code (valid 10 minutes, single use) and enter it under Pairing code:

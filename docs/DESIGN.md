@@ -73,7 +73,7 @@ text >= 4.5:1, including text on glass over pure white or black content.
 ```css
 --radius-s: 10px; --radius-m: 14px; --radius-l: 20px; --radius-xl: 28px; --radius-full: 999px;
 --glass-a: 86%;                          /* bar/panel fill opacity; lower fails contrast over white/black content */
---glass-blur: blur(22px) saturate(1.5);
+--glass-blur: blur(8px) saturate(1.5);
 --shadow: 0 1px 3px rgb(0 0 0/.3), 0 8px 20px -6px rgb(0 0 0/.4);   /* FAB, panel, sheets only */
 ```
 

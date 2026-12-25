@@ -64,30 +64,37 @@ export class FallbackHttpClient implements HttpClient {
 /**
  * Through the hub while it can be reached; when a call to it throws (no connection), on the device for the next `retryMs`, then the
  * hub again. An answer from the hub is kept, even a failed one, except a 403: the hub's headless browser was challenged, and the
- * device's WebView can ask the user to clear it. Only an unreachable hub marks it down.
+ * device's WebView can ask the user to clear it. A hub that has not answered in `timeoutMs` counts the same way: a challenged one
+ * takes about 30 s to say so. Such a site goes to the device for `blockedMs`; only an unreachable hub is marked down.
  */
 export class HubFirstHttpClient implements HttpClient {
   private downUntil = 0;
+  private blockedUntil = new Map<string, number>();
   constructor(
     private hub: ByteHttpClient,
     private device: ByteHttpClient,
     private log: (line: string) => void = () => {},
     private retryMs = 60_000,
     private now = Date.now,
+    private blockedMs = 10 * 60_000,
+    private timeoutMs = 10_000,
   ) {}
   get fresh() { return this.hub.fresh ?? false; }
   set fresh(on: boolean) { this.hub.fresh = on; }
   /** Called when the hub was found unreachable some other way (its archive check), so the next requests skip it. */
   hubDown() { this.downUntil = this.now() + this.retryMs; }
-  get(url: string, opts?: { headers?: Record<string, string> }) { return this.run((client) => client.get(url, opts)); }
-  getBytes(url: string) { return this.run((client) => client.getBytes(url)); }
+  get(url: string, opts?: { headers?: Record<string, string> }) { return this.run(url, (client) => client.get(url, opts)); }
+  getBytes(url: string) { return this.run(url, (client) => client.getBytes(url)); }
 
-  private async run<T extends { status: number }>(call: (client: ByteHttpClient) => Promise<T>): Promise<T> {
-    if (this.now() >= this.downUntil) {
+  private async run<T extends { status: number }>(url: string, call: (client: ByteHttpClient) => Promise<T>): Promise<T> {
+    const host = new URL(url).hostname;
+    if (this.now() >= Math.max(this.downUntil, this.blockedUntil.get(host) ?? 0)) {
       try {
-        const answer = await call(this.hub);
-        if (answer.status !== 403) return answer;
-        this.log('hub blocked (403), on device for this request');
+        const slow = new Promise<undefined>((resolve) => AbortSignal.timeout(this.timeoutMs).addEventListener('abort', () => resolve(undefined)));
+        const answer = await Promise.race([call(this.hub), slow]);
+        if (answer && answer.status !== 403) return answer;
+        this.blockedUntil.set(host, this.now() + this.blockedMs);
+        this.log(`hub ${answer ? 'blocked (403)' : `silent for ${this.timeoutMs / 1000}s`} on ${host}, on device for ${this.blockedMs / 60_000} min`);
       } catch (e) {
         this.hubDown();
         this.log(`hub unreachable (${(e as Error).message}), on device for ${this.retryMs / 1000}s`);

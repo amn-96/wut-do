@@ -12,11 +12,13 @@ const day = (t?: number) => (t ? new Date(t).toLocaleDateString() : '');
  * long-press or overflow button; anything else that knows a game key (the controller's X, later) opens it the same way, through
  * `Home`'s `menuKey` state.
  */
-export function GameMenu({ game, service, onOpen, onChanged, onClose }: {
+export function GameMenu({ game, service, onOpen, onAchievements, onChanged, onClose }: {
   game: LibraryGame;
   service: ContentService;
   /** Opens a guide, at `pos` when given (a bookmark), else where it was left. */
   onOpen: (guide: SavedGuide, pos?: Position) => void;
+  /** Unset when RetroAchievements is not set up. */
+  onAchievements?: () => void;
   onChanged: () => void;
   onClose: () => void;
 }) {
@@ -49,6 +51,7 @@ export function GameMenu({ game, service, onOpen, onChanged, onClose }: {
       <div className="menu-actions icons">
         <button className={`tonal${game.pinned ? ' on' : ''}`} aria-pressed={game.pinned} aria-label="Pin" title="Pin" onClick={() => act(() => service.setPinned(game.key, !game.pinned))}><Icon name="push_pin" /></button>
         <button className={`tonal${game.finished ? ' on' : ''}`} aria-pressed={game.finished} aria-label="Finished" title="Finished" onClick={() => act(() => service.setFinished(game.key, !game.finished))}><Icon name="check_circle" /></button>
+        {onAchievements && <button className="tonal" aria-label="Achievements" title="Achievements" onClick={onAchievements}><Icon name="trophy" /></button>}
         <button className="tonal" disabled={working} aria-label="Re-download" title="Re-download" onClick={redownload}><Icon name="refresh" /></button>
         {service.hasHub && <button className="tonal hub" disabled={upload === 'busy'} aria-label="Upload to hub" title="Upload to hub" onClick={uploadAll}><Icon name="cloud_upload" /></button>}
         <button className="filled danger" aria-label="Delete" title="Delete" onClick={() => setDeleting(true)}><Icon name="delete" /></button>

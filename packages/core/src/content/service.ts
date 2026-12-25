@@ -5,6 +5,7 @@ import { PARSER_STAMPS } from '../providers/stamps';
 import { packArchive, unpackArchive } from './archive';
 import { type AssetLimits, DEFAULT_ASSET_LIMITS, fetchAssets, fetchGuideWithImages, imageUrls, sizeImages } from './assets';
 import { type Backup, mergeGame } from './backup';
+import type { RaGameProgress } from '../providers/retroachievements';
 import { type Bookmark, type GameRecord, type GuideNotes, type LibraryGame, MemoryRecordStore, type RecordStore, type ReadingPosition, type SavedGuide, type SavedSummary, gameKey, groupLibrary, newGame } from './game';
 import { type GuideStore, MemoryGuideStore } from './store';
 import { type ViewDoc, toViewDoc } from './view';
@@ -22,6 +23,8 @@ export type DownloadPhase = 'pages' | 'images' | 'hub-found' | 'hub-download' | 
 export type GuideOptions = {
   refresh?: boolean;
   fromHub?: boolean;
+  /** The library game to file the guide under when it is not the site's own `gameKey`: a guide fetched from another game's screen. */
+  libraryKey?: string;
   signal?: AbortSignal;
   /** `images`: the current page's images while they load (multi-page guides). */
   onProgress?: (done: number, total: number, phase?: DownloadPhase, images?: { done: number; total: number }) => void;
@@ -35,7 +38,7 @@ export interface DownloadState {
   current?: { ref: GuideRef; done: number; total: number; phase?: DownloadPhase; images?: { done: number; total: number } };
   queued: GuideRef[];
   /** Downloads that failed since last retried; `enqueue` the ref again to retry. */
-  failed: Array<{ ref: GuideRef; error: string; refresh?: boolean; fromHub?: boolean }>;
+  failed: Array<{ ref: GuideRef; error: string; refresh?: boolean; fromHub?: boolean; libraryKey?: string }>;
 }
 
 export interface ContentServiceOptions {
@@ -51,6 +54,8 @@ export interface ContentServiceOptions {
   notes?: RecordStore<GuideNotes>;
   /** Preferred cover art (RomM): finds an image URL for the game, fetched with its own `http` (never the hub); tried before scraping and replaces scraped art. */
   coverArt?: CoverArtSource;
+  /** Art for a game `coverArt` has none for (RetroAchievements); tried before scraping a guide site, and `coverArt` can still replace it. */
+  fallbackArt?: CoverArtSource;
   /** The hub's guide archives: the hub's list, uploads, and `fromHub` downloads. */
   hub?: HubArchiveSource;
   /**
@@ -88,6 +93,7 @@ export class ContentService {
   private artTail: Promise<unknown> = Promise.resolve();
   private artDone = new Set<string>();
   private coverArt?: CoverArtSource;
+  private fallbackArt?: CoverArtSource;
   private hub?: HubArchiveSource;
   private hubFirst: boolean;
   private confirmHubFallback?: (reason: string) => Promise<boolean>;
@@ -106,6 +112,7 @@ export class ContentService {
     this.gameStore = opts.games ?? new MemoryRecordStore();
     this.notes = opts.notes ?? new MemoryRecordStore();
     this.coverArt = opts.coverArt;
+    this.fallbackArt = opts.fallbackArt;
     this.hub = opts.hub;
     this.hubFirst = !!opts.hubFirst;
     this.confirmHubFallback = opts.confirmHubFallback;
@@ -159,7 +166,7 @@ export class ContentService {
    * `refresh`. The promise settles when the job ends and never rejects: failures are in `downloads().failed`.
    * The queue is in memory only.
    */
-  enqueue(ref: GuideRef, opts: { refresh?: boolean; fromHub?: boolean } = {}): Promise<void> {
+  enqueue(ref: GuideRef, opts: { refresh?: boolean; fromHub?: boolean; libraryKey?: string } = {}): Promise<void> {
     const key = guideKey(ref);
     let job = this.downloadJobs.get(key);
     if (!job) {
@@ -188,7 +195,7 @@ export class ContentService {
     this.setDownloads({ failed: this.downloadState.failed.filter((f) => guideKey(f.ref) !== guideKey(ref)) });
   }
 
-  private async runDownload(ref: GuideRef, key: string, opts: { refresh?: boolean; fromHub?: boolean }, signal: AbortSignal): Promise<void> {
+  private async runDownload(ref: GuideRef, key: string, opts: { refresh?: boolean; fromHub?: boolean; libraryKey?: string }, signal: AbortSignal): Promise<void> {
     if (signal.aborted) return;
     const progress = (done: number, total: number, phase?: DownloadPhase, images?: { done: number; total: number }) => {
       signal.throwIfAborted();
@@ -243,12 +250,13 @@ export class ContentService {
     opts.signal?.throwIfAborted();
     await this.store.put(key, content);
     const kept = (await this.find(key)) ? undefined : (await this.notes.all()).find((n) => n.key === key);
-    await this.update(gameKey(ref), (game) => {
+    const home = opts.libraryKey ?? gameKey(ref);
+    await this.update(home, (game) => {
       const prev = game.guides.find((g) => g.key === key) ?? kept;
       game.guides = [...game.guides.filter((g) => g !== prev), { bookmarks: [], ...prev, key, ref, savedAt: this.now(), bytes: byteLength(content), failedImages, missingPages: missingPages(content), parser: PARSER_STAMPS[ref.provider] }];
     }, ref);
     if (kept) await this.notes.remove(key);
-    void this.ensureArt(gameKey(ref));
+    void this.ensureArt(home);
     return content;
   }
 
@@ -371,21 +379,26 @@ export class ContentService {
   private async fetchArt(key: string): Promise<boolean> {
     const game = (await this.records()).get(key);
     if (!game || !this.http?.getBytes) return false;
-    if (this.coverArt && game.art?.source !== 'cover') {
-      const url = await this.coverArt.find(game).catch(() => undefined);
-      if (url && await this.saveArt(key, url, this.coverArt).catch(() => false)) return true;
-    }
+    if (this.coverArt && game.art?.source !== 'cover' && await this.saveArtFrom(key, game, this.coverArt, 'cover')) return true;
+    if (game.art?.image) return false;
+    if (this.fallbackArt && await this.saveArtFrom(key, game, this.fallbackArt)) return true;
     const ref = game.guides.map((g) => g.ref).find((r) => this.provider(r.provider).fetchArtUrl);
-    if (game.art?.image || !ref) return false;
+    if (!ref) return false;
     const url = await this.provider(ref.provider).fetchArtUrl!(ref);
-    return !!url && this.saveArt(key, url);
+    return !!url && this.saveArt(key, url, this.http);
   }
 
-  private async saveArt(key: string, url: string, cover?: CoverArtSource): Promise<boolean> {
-    const res = await (cover?.http ?? this.http!).getBytes!(url);
+  /** A source that fails or has nothing for the game leaves it to the next one. */
+  private async saveArtFrom(key: string, game: GameRecord, art: CoverArtSource, source?: 'cover'): Promise<boolean> {
+    const url = await art.find(game).catch(() => undefined);
+    return !!url && this.saveArt(key, url, art.http, source).catch(() => false);
+  }
+
+  private async saveArt(key: string, url: string, http: ByteHttpClient | HttpClient, source?: 'cover'): Promise<boolean> {
+    const res = await http.getBytes!(url);
     const type = res.type.split(';')[0]!.trim().toLowerCase();
     if (res.status >= 400 || !type.startsWith('image/')) return false;
-    await this.update(key, (g) => { g.art = { url, image: { type, bytes: res.bytes }, ...(cover && { source: 'cover' as const }) }; });
+    await this.update(key, (g) => { g.art = { url, image: { type, bytes: res.bytes }, ...(source && { source }) }; });
     return true;
   }
 
@@ -427,6 +440,7 @@ export class ContentService {
   setReflow(key: string, on: boolean): Promise<void> { return this.updateGuide(key, (g) => { g.reflow = on; }); }
   setPinned(game: string, on: boolean): Promise<void> { return this.update(game, (g) => { g.pinned = on; }); }
   setFinished(game: string, on: boolean): Promise<void> { return this.update(game, (g) => { g.finished = on; }); }
+  setAchievements(game: string, progress: RaGameProgress | undefined): Promise<void> { return this.update(game, (g) => { g.achievements = progress; }); }
   async bookmarks(key: string): Promise<Bookmark[]> { return [...((await this.savedGuide(key))?.bookmarks ?? [])]; }
   async addBookmark(key: string, b: Pick<Bookmark, 'label' | 'pos'>): Promise<Bookmark> {
     const bm: Bookmark = { ...b, id: `${this.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, createdAt: this.now() };

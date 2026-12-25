@@ -6,11 +6,12 @@ import { IdleDim, useBurnInShift } from './burnin';
 import { createDeviceHttp, log } from './deviceHttp';
 import { Home } from './Home';
 import { GAMES, IndexedDbGuideStore, IndexedDbRecordStore, NOTES, migrateLegacyData } from './idbStore';
+import { raClient, raConfigured, raCoverArt } from './ra';
 import { Reader } from './Reader';
 import { RommBrowser } from './RommBrowser';
 import { rommClient, rommConfigured, rommCoverArt } from './romm';
 import { Search } from './Search';
-import { AiPromptsPane, ConnectionsPane, SettingsPane } from './SettingsScreen';
+import { SettingsPage, type SettingsView } from './SettingsScreen';
 import { useSettings } from './settings';
 import { useApplyTheme } from './theme';
 import { transition } from './transition';
@@ -18,9 +19,10 @@ import { TopBar } from './ui';
 import { onBack } from './back';
 
 interface Open { ref: GuideRef; doc: ViewDoc; saved?: SavedGuide }
-type View = 'home' | 'add' | 'settings' | 'connections' | 'aiPrompts' | 'romm';
+type View = 'home' | 'add' | 'romm' | SettingsView;
 /** Screens that lie over home, which keeps its scroll position underneath. */
-const OVERLAYS: View[] = ['settings', 'connections', 'aiPrompts', 'romm'];
+const isSettings = (v: View): v is SettingsView => v !== 'home' && v !== 'add' && v !== 'romm';
+const isOverlay = (v: View) => v === 'romm' || isSettings(v);
 
 const tileArt = (ref: GuideRef) => document.querySelector(`[data-game="${CSS.escape(gameKey(ref))}"] .art`);
 
@@ -40,11 +42,13 @@ export function App() {
     return fetchMode === 'auto' && settings.serverUrl ? new HubFirstHttpClient(server, createDeviceHttp(), log) : createDeviceHttp();
   }, [settings.serverUrl, settings.serverApiKey, fetchMode]);
   const romm = useMemo(() => (rommConfigured(settings) ? rommClient(settings.romm.url, settings.romm.token) : undefined), [settings.romm.url, settings.romm.token]);
+  const ra = useMemo(() => (raConfigured(settings) ? raClient(settings.ra) : undefined), [settings.ra]);
   const service = useMemo(() => new ContentService(createProviders(http), new IndexedDbGuideStore(), {
     http, // also saves guide images
     games: new IndexedDbRecordStore(GAMES),
     notes: new IndexedDbRecordStore(NOTES),
     coverArt: romm && rommCoverArt(romm),
+    fallbackArt: ra && raCoverArt(ra),
     hub: settings.serverUrl && settings.serverApiKey ? new HubArchives(settings.serverUrl, settings.serverApiKey) : undefined,
     hubFirst: fetchMode !== 'device',
     confirmHubFallback: http instanceof HubFirstHttpClient ? async (reason) => {
@@ -52,11 +56,11 @@ export function App() {
       if (onDevice) http.hubDown();
       return onDevice;
     } : undefined,
-  }), [http, romm, settings.serverUrl, settings.serverApiKey, fetchMode]);
+  }), [http, romm, ra, settings.serverUrl, settings.serverApiKey, fetchMode]);
   /** Add Game opened from the RomM browser: back returns there, and the browser stays mounted underneath. */
   const [addFrom, setAddFrom] = useState<{ pid: ProviderId; query: string } | null>(null);
   const [rommOpen, setRommOpen] = useState(false);
-  const parent = (v: View): View => (v === 'connections' || v === 'aiPrompts' ? 'settings' : v === 'add' && addFrom ? 'romm' : 'home');
+  const parent = (v: View): View => (v === 'aiPrompts' ? 'hub' : v === 'add' && addFrom ? 'romm' : isSettings(v) && v !== 'settings' ? 'settings' : 'home');
 
   /** `tile` is what the screen shrinks into when it closes. */
   const go = (to: View, tile?: () => Element | null) => {
@@ -66,7 +70,7 @@ export function App() {
       if (to === 'home') { setRommOpen(false); setAddFrom(null); }
       if (to === 'add' || view === 'add') window.scrollTo(0, 0);
     };
-    if (tile || OVERLAYS.includes(to) || OVERLAYS.includes(view)) transition(to === parent(view) || to === 'home' ? 'close' : 'open', show, tile);
+    if (tile || isOverlay(to) || isOverlay(view)) transition(to === parent(view) || to === 'home' ? 'close' : 'open', show, tile);
     else show();
   };
   const searchFromRomm = (pid: ProviderId, query: string) => { setAddFrom({ pid, query }); go('add'); };
@@ -90,12 +94,10 @@ export function App() {
     <>
       {open && <Reader service={service} doc={open.doc} saved={open.saved} title={open.ref.title} guideKey={guideKey(open.ref)} settings={settings} setSettings={setSettings} onBack={closeGuide} />}
       <div className="shell" hidden={!!open}>
-        <Home service={service} active={view === 'home' && !open} shown={view !== 'add'} onOpenGuide={openGuide} onAdd={() => go('add')} onSettings={() => go('settings')} onRomm={romm && (() => go('romm'))} layout={settings.homeLayout} onLayout={(homeLayout) => setSettings((s) => ({ ...s, homeLayout }))} />
+        <Home service={service} active={view === 'home' && !open} shown={view !== 'add'} onOpenGuide={openGuide} onAdd={() => go('add')} onSettings={() => go('settings')} onRomm={romm && (() => go('romm'))} ra={ra} layout={settings.homeLayout} onLayout={(homeLayout) => setSettings((s) => ({ ...s, homeLayout }))} />
         {view === 'add' && <><TopBar title="Add Game" onBack={() => go(parent('add'))} /><Search service={service} onOpen={openGuide} initial={addFrom ?? undefined} library={romm} onQueued={() => go('home', () => document.querySelector('.fab'))} /></>}
         {romm && rommOpen && <RommBrowser client={romm} shown={view === 'romm'} sources={service.sources()} onSearch={searchFromRomm} onClose={() => go('home')} />}
-        {view === 'settings' && <div className="overlay glass"><SettingsPane service={service} settings={settings} setSettings={setSettings} onBack={() => go('home')} onConnections={() => go('connections')} onAiPrompts={() => go('aiPrompts')} /></div>}
-        {view === 'aiPrompts' && <div className="overlay glass"><AiPromptsPane settings={settings} setSettings={setSettings} onBack={() => go('settings')} /></div>}
-        {view === 'connections' && <div className="overlay glass"><ConnectionsPane settings={settings} setSettings={setSettings} onBack={() => go('settings')} /></div>}
+        {isSettings(view) && <div key={view} className="overlay glass"><SettingsPage view={view} service={service} settings={settings} setSettings={setSettings} onOpen={go} onBack={() => go(parent(view))} /></div>}
       </div>
       <IdleDim seconds={settings.dimSec} />
     </>
