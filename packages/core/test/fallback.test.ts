@@ -50,4 +50,14 @@ describe('HubFirstHttpClient', () => {
     expect((await client.get('https://a.test/')).text).toBe('device');
     expect((await client.getBytes('https://a.test/')).bytes).toEqual(new Uint8Array([1]));
   });
+  it('skips the hub for a site it was challenged on, until the wait is over', async () => {
+    let now = 0;
+    const asked: string[] = [];
+    const hub = { ...ok('hub'), get: async (url: string): Promise<HttpResponse> => { asked.push(url); return { status: url.includes('a.test') ? 403 : 200, text: 'hub', url }; } };
+    const client = new HubFirstHttpClient(hub, ok('device'), undefined, 60_000, () => now, 600_000);
+    for (const url of ['https://a.test/1', 'https://a.test/2', 'https://b.test/1']) await client.get(url);
+    now = 600_000;
+    await client.get('https://a.test/3');
+    expect(asked).toEqual(['https://a.test/1', 'https://b.test/1', 'https://a.test/3']);
+  });
 });
