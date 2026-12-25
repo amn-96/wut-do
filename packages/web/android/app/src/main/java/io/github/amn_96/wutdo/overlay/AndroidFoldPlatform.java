@@ -20,7 +20,7 @@ import io.github.amn_96.wutdo.MainActivity;
 final class AndroidFoldPlatform implements FoldPlatform {
 
     private static final String TAG = "OverlayFold";
-    private static final int HANDLE_DP = 48;
+    private static final int HANDLE_DP = 54;
 
     private final Context context;
     private final PanelHost panelHost = new PanelHost();
