@@ -34,6 +34,9 @@ export const raConsoles = (platform: string | undefined): RaConsole[] => {
   return RA_CONSOLES.filter((c) => slugs.includes(c.slug));
 };
 
+/** Where a game with no platform can be, for the Nintendo series Zelda Dungeon covers. */
+const NINTENDO = RA_CONSOLES.filter((c) => ['nes', 'snes', 'n64', 'ngc', 'wii', 'gb', 'gbc', 'gba', 'nds'].includes(c.slug));
+
 export interface RaGame { id: number; title: string }
 
 /** RA writes "Pokémon" with the accent and lists alternate names after "|"; guide sites do neither. */
@@ -116,8 +119,11 @@ export class RetroAchievementsClient {
     // a game found through the RetroAchievements source already carries its RA id
     const known = game.achievements?.gameId ?? game.sources.find((s) => s.provider === 'retroachievements')?.gameId;
     if (known) return Number(known);
-    const lists = await Promise.all(raConsoles(game.platform).map((c) => this.gamesForConsole(c.id)));
-    return matchRaGame(lists.flat(), game.title)?.id;
+    // Zelda Dungeon lists no platform and leaves the series out of its titles
+    const zelda = game.sources.some((s) => s.provider === 'zeldadungeon');
+    const consoles = zelda && !game.platform ? NINTENDO : raConsoles(game.platform);
+    const games = (await Promise.all(consoles.map((c) => this.gamesForConsole(c.id)))).flat();
+    return (matchRaGame(games, game.title) ?? (zelda ? matchRaGame(games, `The Legend of Zelda: ${game.title}`) : undefined))?.id;
   }
 
   async boxArtUrl(gameId: number): Promise<string | undefined> {

@@ -74,3 +74,9 @@ test('a set guide fetched from another game is filed under that game', async () 
   await service.enqueue({ ...ref, provider: 'retroachievements' }, { libraryKey: 'gamefaqs:1' });
   expect((await service.libraryGames()).map((g) => [g.key, g.guides.length])).toEqual([['gamefaqs:1', 2]]);
 });
+
+test('a Zelda Dungeon game, with no platform or series name, still finds its RA game', async () => {
+  const ra = client(200, [{ ID: 355, Title: 'Legend of Zelda, The: A Link to the Past' }]);
+  ra.gamesForConsole = async (id) => (id === 3 ? [{ id: 355, title: 'Legend of Zelda, The: A Link to the Past' }] : []);
+  expect(await ra.findGameId({ title: 'A Link to the Past', sources: [{ provider: 'zeldadungeon', gameId: 'x' }] })).toBe(355);
+});
