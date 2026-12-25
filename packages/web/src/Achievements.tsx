@@ -120,7 +120,8 @@ function GamePicker({ client, game, onPick }: { client: RetroAchievementsClient;
     void guard(async () => setGames(await client.gamesForConsole(Number(consoleId))));
   }, [consoleId]);
   const want = raNames(query)[0]!;
-  const found = games?.filter((g) => raNames(g.title).some((name) => name.includes(want))).slice(0, SHOWN);
+  const hack = (g: RaGame) => Number(g.title.startsWith('~Hack~'));
+  const found = games?.filter((g) => raNames(g.title).some((name) => name.includes(want))).sort((a, b) => hack(a) - hack(b)).slice(0, SHOWN);
 
   return (
     <>
