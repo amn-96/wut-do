@@ -30,7 +30,7 @@
   --radius-xs: 6px; --radius-sm: 10px; --radius-md: 14px; --radius-lg: 20px; --radius-xl: 28px; --radius-full: 999px;
   --shadow: 0 1px 3px rgb(0 0 0 / .3), 0 8px 20px -6px rgb(0 0 0 / .4);
   --glass-a: 86%; /* lower fails 4.5:1 text contrast over pure white or black content */
-  --glass-blur: blur(22px) saturate(1.5);
+  --glass-blur: blur(8px) saturate(1.5);
   --edge: color-mix(in srgb, var(--md-outline-variant) 70%, transparent);
   --target: 48px;
 
