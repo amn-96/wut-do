@@ -50,8 +50,6 @@ export interface GuideRef {
   provider: ProviderId;
   id: string;
   gameId: string;
-  /** The library game to file the guide under when it is not the site's own `gameKey`: a guide fetched from another game's screen. */
-  libraryKey?: string;
   title: string;
   /** Stamped by ContentService so the offline list can group by game. */
   gameTitle?: string;

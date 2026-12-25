@@ -74,7 +74,7 @@ function SetGuide({ raId, game, service, onOpen }: { raId: number; game: Library
     const failure = downloads.failed.find((f) => guideKey(f.ref) === key);
     const status = current ?? (downloads.queued.some((r) => guideKey(r) === key) ? 'queued' : failure ? `failed: ${failure.error} (tap to retry)` : saved ? 'Saved' : 'Tap to download');
     return (
-      <button key={key} className="row pick" onClick={() => (saved ? onOpen(saved) : void service.enqueue({ ...guide, libraryKey: game.key }))}>
+      <button key={key} className="row pick" onClick={() => (saved ? onOpen(saved) : void service.enqueue(guide, { libraryKey: game.key }))}>
         <Icon name="menu_book" />
         <span className="row-main"><span className="row-title">{guide.title}</span><span className="row-meta">{status}</span></span>
       </button>

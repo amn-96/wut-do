@@ -65,3 +65,12 @@ test('cover art comes from RomM first, then the RA box art', async () => {
   expect(await artFor('romm-art')).toBe('romm-art');
   expect(await artFor(undefined)).toBe('ra-art');
 });
+
+test('a set guide fetched from another game is filed under that game', async () => {
+  const site = (id: 'gamefaqs' | 'retroachievements') => ({ id, name: id, searchGames: async () => [], listGuides: async () => [], fetchGuide: async () => ({ kind: 'txt' as const, text: 'x' }) });
+  const service = new ContentService([site('gamefaqs'), site('retroachievements')]);
+  const ref = { id: '1', gameId: '1', title: 't', format: 'txt' as const, url: '' };
+  await service.getGuide({ ...ref, provider: 'gamefaqs' });
+  await service.enqueue({ ...ref, provider: 'retroachievements' }, { libraryKey: 'gamefaqs:1' });
+  expect((await service.libraryGames()).map((g) => [g.key, g.guides.length])).toEqual([['gamefaqs:1', 2]]);
+});

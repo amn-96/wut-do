@@ -23,6 +23,8 @@ export type DownloadPhase = 'pages' | 'images' | 'hub-found' | 'hub-download' | 
 export type GuideOptions = {
   refresh?: boolean;
   fromHub?: boolean;
+  /** The library game to file the guide under when it is not the site's own `gameKey`: a guide fetched from another game's screen. */
+  libraryKey?: string;
   signal?: AbortSignal;
   /** `images`: the current page's images while they load (multi-page guides). */
   onProgress?: (done: number, total: number, phase?: DownloadPhase, images?: { done: number; total: number }) => void;
@@ -36,7 +38,7 @@ export interface DownloadState {
   current?: { ref: GuideRef; done: number; total: number; phase?: DownloadPhase; images?: { done: number; total: number } };
   queued: GuideRef[];
   /** Downloads that failed since last retried; `enqueue` the ref again to retry. */
-  failed: Array<{ ref: GuideRef; error: string; refresh?: boolean; fromHub?: boolean }>;
+  failed: Array<{ ref: GuideRef; error: string; refresh?: boolean; fromHub?: boolean; libraryKey?: string }>;
 }
 
 export interface ContentServiceOptions {
@@ -164,7 +166,7 @@ export class ContentService {
    * `refresh`. The promise settles when the job ends and never rejects: failures are in `downloads().failed`.
    * The queue is in memory only.
    */
-  enqueue(ref: GuideRef, opts: { refresh?: boolean; fromHub?: boolean } = {}): Promise<void> {
+  enqueue(ref: GuideRef, opts: { refresh?: boolean; fromHub?: boolean; libraryKey?: string } = {}): Promise<void> {
     const key = guideKey(ref);
     let job = this.downloadJobs.get(key);
     if (!job) {
@@ -193,7 +195,7 @@ export class ContentService {
     this.setDownloads({ failed: this.downloadState.failed.filter((f) => guideKey(f.ref) !== guideKey(ref)) });
   }
 
-  private async runDownload(ref: GuideRef, key: string, opts: { refresh?: boolean; fromHub?: boolean }, signal: AbortSignal): Promise<void> {
+  private async runDownload(ref: GuideRef, key: string, opts: { refresh?: boolean; fromHub?: boolean; libraryKey?: string }, signal: AbortSignal): Promise<void> {
     if (signal.aborted) return;
     const progress = (done: number, total: number, phase?: DownloadPhase, images?: { done: number; total: number }) => {
       signal.throwIfAborted();
@@ -248,7 +250,7 @@ export class ContentService {
     opts.signal?.throwIfAborted();
     await this.store.put(key, content);
     const kept = (await this.find(key)) ? undefined : (await this.notes.all()).find((n) => n.key === key);
-    const home = ref.libraryKey ?? gameKey(ref);
+    const home = opts.libraryKey ?? gameKey(ref);
     await this.update(home, (game) => {
       const prev = game.guides.find((g) => g.key === key) ?? kept;
       game.guides = [...game.guides.filter((g) => g !== prev), { bookmarks: [], ...prev, key, ref, savedAt: this.now(), bytes: byteLength(content), failedImages, missingPages: missingPages(content), parser: PARSER_STAMPS[ref.provider] }];
