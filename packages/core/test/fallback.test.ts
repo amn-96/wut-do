@@ -60,4 +60,11 @@ describe('HubFirstHttpClient', () => {
     await client.get('https://a.test/3');
     expect(asked).toEqual(['https://a.test/1', 'https://b.test/1', 'https://a.test/3']);
   });
+  it('fails over to the device when the hub is too slow to answer', async () => {
+    const stuck = { ...ok('hub'), get: () => new Promise<HttpResponse>(() => {}) };
+    const log: string[] = [];
+    const client = new HubFirstHttpClient(stuck, ok('device'), (line) => log.push(line), 60_000, Date.now, 600_000, 5);
+    expect((await client.get('https://a.test/')).text).toBe('device');
+    expect(log[0]).toMatch(/silent for .* on a\.test/);
+  });
 });

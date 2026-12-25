@@ -64,8 +64,8 @@ export class FallbackHttpClient implements HttpClient {
 /**
  * Through the hub while it can be reached; when a call to it throws (no connection), on the device for the next `retryMs`, then the
  * hub again. An answer from the hub is kept, even a failed one, except a 403: the hub's headless browser was challenged, and the
- * device's WebView can ask the user to clear it. Only an unreachable hub marks it down, but a challenged site goes to the device
- * for `blockedMs`, since the hub takes about 30 s to give up on each request.
+ * device's WebView can ask the user to clear it. A hub that has not answered in `timeoutMs` counts the same way: a challenged one
+ * takes about 30 s to say so. Such a site goes to the device for `blockedMs`; only an unreachable hub is marked down.
  */
 export class HubFirstHttpClient implements HttpClient {
   private downUntil = 0;
@@ -77,6 +77,7 @@ export class HubFirstHttpClient implements HttpClient {
     private retryMs = 60_000,
     private now = Date.now,
     private blockedMs = 10 * 60_000,
+    private timeoutMs = 10_000,
   ) {}
   get fresh() { return this.hub.fresh ?? false; }
   set fresh(on: boolean) { this.hub.fresh = on; }
@@ -89,10 +90,11 @@ export class HubFirstHttpClient implements HttpClient {
     const host = new URL(url).hostname;
     if (this.now() >= Math.max(this.downUntil, this.blockedUntil.get(host) ?? 0)) {
       try {
-        const answer = await call(this.hub);
-        if (answer.status !== 403) return answer;
+        const slow = new Promise<undefined>((resolve) => AbortSignal.timeout(this.timeoutMs).addEventListener('abort', () => resolve(undefined)));
+        const answer = await Promise.race([call(this.hub), slow]);
+        if (answer && answer.status !== 403) return answer;
         this.blockedUntil.set(host, this.now() + this.blockedMs);
-        this.log(`hub blocked (403) on ${host}, on device for ${this.blockedMs / 60_000} min`);
+        this.log(`hub ${answer ? 'blocked (403)' : `silent for ${this.timeoutMs / 1000}s`} on ${host}, on device for ${this.blockedMs / 60_000} min`);
       } catch (e) {
         this.hubDown();
         this.log(`hub unreachable (${(e as Error).message}), on device for ${this.retryMs / 1000}s`);
