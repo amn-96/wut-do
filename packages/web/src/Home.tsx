@@ -1,5 +1,6 @@
+import { Achievements } from './Achievements';
 import { PanelMenu } from './OverlayUi';
-import { type ContentService, type GuideRef, HubError, type LibraryGame, type SavedGuide, type SavedAsset, gameKey, guideKey, matchesGame, resumeGuide } from '@wutdo/core';
+import { type ContentService, type GuideRef, HubError, type LibraryGame, type RetroAchievementsClient, type SavedGuide, type SavedAsset, gameKey, guideKey, matchesGame, resumeGuide } from '@wutdo/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Downloads } from './Downloads';
 import { GameMenu } from './GameMenu';
@@ -55,7 +56,7 @@ const LAYOUTS: Record<HomeLayout, { icon: string; label: string; next: HomeLayou
   cards: { icon: 'view_agenda', label: 'Cards', next: 'wide' },
 };
 
-export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, onRomm, layout, onLayout }: {
+export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, onRomm, ra, layout, onLayout }: {
   service: ContentService;
   /** False while another screen covers home; reloads the list each time it returns. */
   active: boolean;
@@ -66,6 +67,8 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
   onSettings: () => void;
   /** Opens the RomM library; unset when RomM is not configured. */
   onRomm?: () => void;
+  /** Set when a RetroAchievements login is entered. */
+  ra?: RetroAchievementsClient;
   layout: HomeLayout;
   onLayout: (layout: HomeLayout) => void;
 }) {
@@ -74,6 +77,7 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
   const [filtering, setFiltering] = useState(false);
   const [menuKey, setMenuKey] = useState<string | null>(null);
   const [err, setErr] = useState('');
+  const [raKey, setRaKey] = useState<string | null>(null);
   const [showDownloads, setShowDownloads] = useState(false);
   const reload = useCallback(() => { service.libraryGames().then(setAll); }, [service]);
   const downloads = useDownloads(service);
@@ -138,8 +142,9 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
   const guides = (all ?? []).flatMap((g) => g.guides);
   const sourceName = (id: string) => service.sources().find((source) => source.id === id)?.name ?? id;
   const menuGame = all?.find((g) => g.key === menuKey);
+  const raGame = all?.find((g) => g.key === raKey);
   const content = useRef<HTMLDivElement>(null);
-  useStretch(content, active && !menuGame && !showDownloads);
+  useStretch(content, active && !menuGame && !raGame && !showDownloads);
 
   return (
     <main className="home" hidden={!shown} inert={!active}>
@@ -202,7 +207,8 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
         </button>
       )}
       {showDownloads && <Downloads service={service} onAdd={() => { setShowDownloads(false); onAdd(); }} onClose={() => setShowDownloads(false)} />}
-      {menuGame && <GameMenu game={menuGame} service={service} onOpen={open} onChanged={reload} onClose={() => setMenuKey(null)} />}
+      {menuGame && <GameMenu game={menuGame} service={service} onOpen={open} onAchievements={ra && (() => { setMenuKey(null); setRaKey(menuGame.key); })} onChanged={reload} onClose={() => setMenuKey(null)} />}
+      {ra && raGame && <Achievements game={raGame} service={service} client={ra} onOpen={(guide) => { setRaKey(null); void open(guide); }} onChanged={reload} onClose={() => setRaKey(null)} />}
     </main>
   );
 }

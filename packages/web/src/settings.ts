@@ -24,6 +24,8 @@ export interface Settings {
   aiMaxChars: number;
   /** RomM server, its Bearer token (pasted or from pairing) and this install's id for RomM's device list. Never part of a backup. */
   romm: { url: string; token: string };
+  /** RetroAchievements login: username and web API key. Never part of a backup. */
+  ra: { username: string; apiKey: string };
   /** Home grid: 4:3 tiles, 2:3 box-art tiles, or horizontal cards with a 2:3 thumbnail. */
   homeLayout: HomeLayout;
   fontSize: number;
@@ -67,6 +69,7 @@ const DEFAULTS: Settings = {
   aiSummaryPrompt: null,
   aiMaxChars: 24000,
   romm: { url: '', token: '' },
+  ra: { username: '', apiKey: '' },
   homeLayout: 'cards',
   fontSize: DEFAULT_FONT,
   readerMargin: 8,

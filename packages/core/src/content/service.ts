@@ -5,6 +5,7 @@ import { PARSER_STAMPS } from '../providers/stamps';
 import { packArchive, unpackArchive } from './archive';
 import { type AssetLimits, DEFAULT_ASSET_LIMITS, fetchAssets, fetchGuideWithImages, imageUrls, sizeImages } from './assets';
 import { type Backup, mergeGame } from './backup';
+import type { RaGameProgress } from '../providers/retroachievements';
 import { type Bookmark, type GameRecord, type GuideNotes, type LibraryGame, MemoryRecordStore, type RecordStore, type ReadingPosition, type SavedGuide, type SavedSummary, gameKey, groupLibrary, newGame } from './game';
 import { type GuideStore, MemoryGuideStore } from './store';
 import { type ViewDoc, toViewDoc } from './view';
@@ -243,12 +244,13 @@ export class ContentService {
     opts.signal?.throwIfAborted();
     await this.store.put(key, content);
     const kept = (await this.find(key)) ? undefined : (await this.notes.all()).find((n) => n.key === key);
-    await this.update(gameKey(ref), (game) => {
+    const home = ref.libraryKey ?? gameKey(ref);
+    await this.update(home, (game) => {
       const prev = game.guides.find((g) => g.key === key) ?? kept;
       game.guides = [...game.guides.filter((g) => g !== prev), { bookmarks: [], ...prev, key, ref, savedAt: this.now(), bytes: byteLength(content), failedImages, missingPages: missingPages(content), parser: PARSER_STAMPS[ref.provider] }];
     }, ref);
     if (kept) await this.notes.remove(key);
-    void this.ensureArt(gameKey(ref));
+    void this.ensureArt(home);
     return content;
   }
 
@@ -427,6 +429,7 @@ export class ContentService {
   setReflow(key: string, on: boolean): Promise<void> { return this.updateGuide(key, (g) => { g.reflow = on; }); }
   setPinned(game: string, on: boolean): Promise<void> { return this.update(game, (g) => { g.pinned = on; }); }
   setFinished(game: string, on: boolean): Promise<void> { return this.update(game, (g) => { g.finished = on; }); }
+  setAchievements(game: string, progress: RaGameProgress | undefined): Promise<void> { return this.update(game, (g) => { g.achievements = progress; }); }
   async bookmarks(key: string): Promise<Bookmark[]> { return [...((await this.savedGuide(key))?.bookmarks ?? [])]; }
   async addBookmark(key: string, b: Pick<Bookmark, 'label' | 'pos'>): Promise<Bookmark> {
     const bm: Bookmark = { ...b, id: `${this.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, createdAt: this.now() };

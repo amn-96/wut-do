@@ -6,6 +6,7 @@ import { aiConfig, ask, lastAiRequest } from './ai';
 import { fetchLog } from './deviceHttp';
 import { Icon } from './Icon';
 import appVersion from '../../../VERSION?raw';
+import { raClient, raConfigured } from './ra';
 import { rommClient } from './romm';
 import { AppearanceFields } from './Appearance';
 import { Sheet } from './Sheet';
@@ -108,6 +109,7 @@ export function ConnectionsPane({ settings, setSettings, onBack }: { settings: S
       <main className="screen settings">
         <HubCard settings={settings} set={(patch) => setSettings((s) => ({ ...s, ...patch }))} />
         <RommCard settings={settings} set={(patch) => setSettings((s) => ({ ...s, romm: { ...s.romm, ...patch } }))} />
+        <RaCard settings={settings} set={(patch) => setSettings((s) => ({ ...s, ra: { ...s.ra, ...patch } }))} />
         <AiCard settings={settings} set={(patch) => setSettings((s) => ({ ...s, ai: { ...s.ai, ...patch } }))} />
       </main>
     </>
@@ -220,6 +222,27 @@ function RommPairDialog({ url, onClose, onPaired }: { url: string; onClose: () =
         <button className="tonal on" disabled={!code.trim()} onClick={pair}><Icon name="link" />Pair</button>
       </div>
     </Sheet>
+  );
+}
+
+function RaCard({ settings, set }: { settings: Settings; set: (patch: Partial<Settings['ra']>) => void }) {
+  const { username, apiKey } = settings.ra;
+  const [msg, setMsg] = useState('');
+  const [showKey, setShowKey] = useState(false);
+  const test = async () => {
+    setMsg('Testing...');
+    try { await raClient(settings.ra).checkLogin(); setMsg('Connected.'); } catch (e) { setMsg((e as Error).message); }
+  };
+  return (
+    <Card title="RetroAchievements">
+      <Field label="Username"><input className="input" value={username} onChange={(e) => set({ username: e.target.value.trim() })} autoCapitalize="off" autoCorrect="off" spellCheck={false} /></Field>
+      <Field label="Web API key">{keyInput(apiKey, (v) => set({ apiKey: v }), showKey, () => setShowKey(!showKey))}</Field>
+      <p className="note">The key is on retroachievements.org under Settings → Keys. A game's achievements are in its long-press menu.</p>
+      <div className="actions">
+        <button className="filled" disabled={!raConfigured(settings)} onClick={test}><Icon name="network_check" />Test</button>
+        {msg && <span className="note" role="status">{msg}</span>}
+      </div>
+    </Card>
   );
 }
 

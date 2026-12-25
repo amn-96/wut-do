@@ -4,12 +4,13 @@ What is built and what is next. Design lives in `docs/ARCHITECTURE.md` and `docs
 The README's "Currently implemented" list is the short version of Done.
 
 ## Done (0.1.0)
-- Sources: GameFAQs (ranked search, top picks, text and HTML guides, maps), Neoseeker (text, HTML, galleries, multi-page wikis), Zelda Dungeon, and RomM for your own library.
+- Sources: GameFAQs (ranked search, top picks, text and HTML guides, maps), Neoseeker (text, HTML, galleries, multi-page wikis), Zelda Dungeon, the RetroAchievements set guides, and RomM for your own library.
 - Reader: the author's own contents list, optional rewrap, find, bookmarks, remembered position, chapter scrubbing, image lightbox, three backgrounds, per-screen brightness, OLED burn-in protection.
 - Library: per-game records, pins, finished, background download queue, New badges, backup and restore, keep progress when deleting a guide.
 - Fetching: on the device (hidden WebView for Cloudflare) or through the hub, with Auto, On device and Server only modes.
 - Hub: Docker image with headless Chromium, device pairing, admin page, a raw-response cache, and ready-made guide archives that other devices unpack instead of scraping.
 - AI summaries from any OpenAI-compatible endpoint, saved per guide.
+- RetroAchievements: a game's achievements and your progress, from its long-press menu.
 
 ## Next
 - Fix AI summaries on non-walkthrough sections: the model flags whether the section is a walkthrough, and only then is the steps layout used.
@@ -19,7 +20,8 @@ The README's "Currently implemented" list is the short version of Done.
 - Stale hub archives: show them to the user, and have the hub refuse uploads built by a different parser.
 - Searches: a new search should replace a pending one, and the hub client needs a timeout.
 - First open of the sidebar and contents drawer, and the first overscroll stretch on Home, drop frames.
-- RetroAchievements per game, YouTube walkthroughs, keep-screen-on, delete undo.
+- RetroAchievements: icons in guides next to where each is earned (the API has no location data; needs matching on text).
+- YouTube walkthroughs, keep-screen-on, delete undo.
 
 ## Deferred
 - Device mode: reuse the WebView's Cloudflare cookies for native HTTP (faster downloads).

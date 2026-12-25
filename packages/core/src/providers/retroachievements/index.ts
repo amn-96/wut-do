@@ -1,4 +1,5 @@
 import type { HttpClient } from '../../types';
+import { normalizeRommName, rommSlugs } from '../romm';
 
 const BASE = 'https://retroachievements.org/API';
 
@@ -14,6 +15,33 @@ export interface RaAchievement {
   earned: boolean;
   earnedAt?: string;
 }
+
+export interface RaConsole { id: number; name: string; slug: string }
+
+/** RetroAchievements console ids, keyed by the platform slugs `rommSlugs` resolves site labels to. */
+export const RA_CONSOLES: RaConsole[] = ([
+  [7, 'NES', 'nes'], [3, 'SNES', 'snes'], [2, 'Nintendo 64', 'n64'], [16, 'GameCube', 'ngc'], [19, 'Wii', 'wii'],
+  [4, 'Game Boy', 'gb'], [6, 'Game Boy Color', 'gbc'], [5, 'Game Boy Advance', 'gba'], [18, 'Nintendo DS', 'nds'], [62, 'Nintendo 3DS', '3ds'],
+  [11, 'Master System', 'sms'], [1, 'Genesis / Mega Drive', 'genesis'], [9, 'Sega CD', 'segacd'], [15, 'Game Gear', 'gamegear'], [39, 'Saturn', 'saturn'], [40, 'Dreamcast', 'dc'],
+  [12, 'PlayStation', 'psx'], [21, 'PlayStation 2', 'ps2'], [41, 'PSP', 'psp'], [8, 'PC Engine', 'tg16'], [14, 'Neo Geo Pocket', 'ngp'], [27, 'Arcade', 'arcade'],
+] as const).map(([id, name, slug]) => ({ id, name, slug }));
+
+export const raConsoles = (platform: string | undefined): RaConsole[] => {
+  const slugs = rommSlugs(platform);
+  return RA_CONSOLES.filter((c) => slugs.includes(c.slug));
+};
+
+export interface RaGame { id: number; title: string }
+
+/** RA writes "Pokémon" with the accent and lists alternate names after "|"; guide sites do neither. */
+export const raNames = (title: string) => title.split('|').map((name) => normalizeRommName(name.normalize('NFD').replace(/\p{M}/gu, '')));
+
+/** The one game whose name is `title`; undefined when none or several are, so the user picks. */
+export const matchRaGame = (games: RaGame[], title: string): RaGame | undefined => {
+  const [want] = raNames(title);
+  const found = games.filter((g) => raNames(g.title).includes(want!));
+  return found.length === 1 ? found[0] : undefined;
+};
 
 export interface RaGameProgress {
   gameId: number;
@@ -39,16 +67,19 @@ export class RetroAchievementsClient {
 
   async gameProgress(gameId: number): Promise<RaGameProgress> {
     const r = await this.call<any>('API_GetGameInfoAndUserProgress', { g: gameId, u: this.creds.username });
-    const achievements: RaAchievement[] = Object.values<any>(r.Achievements ?? {}).map((a) => ({
-      id: Number(a.ID),
-      title: a.Title,
-      description: a.Description,
-      points: Number(a.Points),
-      type: a.type ?? null,
-      badgeUrl: `https://media.retroachievements.org/Badge/${a.BadgeName}.png`,
-      earned: Boolean(a.DateEarned || a.DateEarnedHardcore),
-      earnedAt: a.DateEarnedHardcore ?? a.DateEarned,
-    }));
+    const achievements: RaAchievement[] = Object.values<any>(r.Achievements ?? {}).sort((a, b) => Number(a.DisplayOrder) - Number(b.DisplayOrder) || Number(a.ID) - Number(b.ID)).map((a) => {
+      const earnedAt: string | undefined = a.DateEarnedHardcore ?? a.DateEarned;
+      return {
+        id: Number(a.ID),
+        title: a.Title,
+        description: a.Description,
+        points: Number(a.Points),
+        type: a.type ?? null,
+        badgeUrl: `https://media.retroachievements.org/Badge/${a.BadgeName}${earnedAt ? '' : '_lock'}.png`,
+        earned: !!earnedAt,
+        earnedAt,
+      };
+    });
     return {
       gameId,
       title: r.Title,
@@ -60,9 +91,14 @@ export class RetroAchievementsClient {
     };
   }
 
-  /** Search is not an official endpoint; list a console's games and filter client-side. */
-  async gamesForConsole(consoleId: number): Promise<{ id: number; title: string }[]> {
-    const r = await this.call<any[]>('API_GetGameList', { i: consoleId });
+  /** Rejects when the username or key is wrong. */
+  async checkLogin(): Promise<void> {
+    await this.call('API_GetUserProfile', { u: this.creds.username });
+  }
+
+  /** Search is not an official endpoint; list a console's games (those with achievements) and filter client-side. */
+  async gamesForConsole(consoleId: number): Promise<RaGame[]> {
+    const r = await this.call<any[]>('API_GetGameList', { i: consoleId, f: 1 });
     return r.map((g) => ({ id: Number(g.ID), title: g.Title }));
   }
 }

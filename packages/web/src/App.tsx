@@ -6,6 +6,7 @@ import { IdleDim, useBurnInShift } from './burnin';
 import { createDeviceHttp, log } from './deviceHttp';
 import { Home } from './Home';
 import { GAMES, IndexedDbGuideStore, IndexedDbRecordStore, NOTES, migrateLegacyData } from './idbStore';
+import { raClient, raConfigured } from './ra';
 import { Reader } from './Reader';
 import { RommBrowser } from './RommBrowser';
 import { rommClient, rommConfigured, rommCoverArt } from './romm';
@@ -40,6 +41,7 @@ export function App() {
     return fetchMode === 'auto' && settings.serverUrl ? new HubFirstHttpClient(server, createDeviceHttp(), log) : createDeviceHttp();
   }, [settings.serverUrl, settings.serverApiKey, fetchMode]);
   const romm = useMemo(() => (rommConfigured(settings) ? rommClient(settings.romm.url, settings.romm.token) : undefined), [settings.romm.url, settings.romm.token]);
+  const ra = useMemo(() => (raConfigured(settings) ? raClient(settings.ra) : undefined), [settings.ra]);
   const service = useMemo(() => new ContentService(createProviders(http), new IndexedDbGuideStore(), {
     http, // also saves guide images
     games: new IndexedDbRecordStore(GAMES),
@@ -90,7 +92,7 @@ export function App() {
     <>
       {open && <Reader service={service} doc={open.doc} saved={open.saved} title={open.ref.title} guideKey={guideKey(open.ref)} settings={settings} setSettings={setSettings} onBack={closeGuide} />}
       <div className="shell" hidden={!!open}>
-        <Home service={service} active={view === 'home' && !open} shown={view !== 'add'} onOpenGuide={openGuide} onAdd={() => go('add')} onSettings={() => go('settings')} onRomm={romm && (() => go('romm'))} layout={settings.homeLayout} onLayout={(homeLayout) => setSettings((s) => ({ ...s, homeLayout }))} />
+        <Home service={service} active={view === 'home' && !open} shown={view !== 'add'} onOpenGuide={openGuide} onAdd={() => go('add')} onSettings={() => go('settings')} onRomm={romm && (() => go('romm'))} ra={ra} layout={settings.homeLayout} onLayout={(homeLayout) => setSettings((s) => ({ ...s, homeLayout }))} />
         {view === 'add' && <><TopBar title="Add Game" onBack={() => go(parent('add'))} /><Search service={service} onOpen={openGuide} initial={addFrom ?? undefined} library={romm} onQueued={() => go('home', () => document.querySelector('.fab'))} /></>}
         {romm && rommOpen && <RommBrowser client={romm} shown={view === 'romm'} sources={service.sources()} onSearch={searchFromRomm} onClose={() => go('home')} />}
         {view === 'settings' && <div className="overlay glass"><SettingsPane service={service} settings={settings} setSettings={setSettings} onBack={() => go('home')} onConnections={() => go('connections')} onAiPrompts={() => go('aiPrompts')} /></div>}

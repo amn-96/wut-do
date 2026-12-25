@@ -1,3 +1,4 @@
+import type { RaGameProgress } from '../providers/retroachievements';
 import type { GuideRef, ProviderId, SavedAsset } from '../types';
 
 /** A spot in a guide: the source line for text guides, page index plus fraction scrolled through it for site HTML. */
@@ -68,8 +69,8 @@ export interface GameRecord {
   lastGuide?: string;
   pinned: boolean;
   finished: boolean;
-  /** Filled by the RetroAchievements integration. */
-  achievements?: Record<string, unknown>;
+  /** The game on RetroAchievements and the progress last loaded from it, shown while offline. */
+  achievements?: RaGameProgress;
 }
 
 /** Persistence seam for small records keyed by `key`: game records, kept notes (web: IndexedDB). */
