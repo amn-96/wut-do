@@ -320,7 +320,6 @@ function RaCard({ settings, set }: { settings: Settings; set: (patch: Partial<Se
     <Card title="RetroAchievements">
       <Field label="Username"><input className="input" value={username} onChange={(e) => set({ username: e.target.value.trim() })} autoCapitalize="off" autoCorrect="off" spellCheck={false} /></Field>
       <Field label="Web API key">{keyInput(apiKey, (v) => set({ apiKey: v }), showKey, () => setShowKey(!showKey))}</Field>
-      <p className="note">The key is on retroachievements.org under Settings → Keys. A game's achievements are in its long-press menu.</p>
       <div className="actions">
         <button className="filled" disabled={!raConfigured(settings)} onClick={test}><Icon name="network_check" />Test</button>
         {msg && <span className="note" role="status">{msg}</span>}
