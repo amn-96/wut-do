@@ -43,7 +43,7 @@ export function Achievements({ game, service, client, onOpen, onChanged, onClose
   return (
     <div className="page">
       <TopBar title={game.title} onBack={onClose}>
-        {progress && !picking && <button className="icon-btn" onClick={() => setPicking(true)} aria-label="Change game" title="Change game"><Icon name="swap_horiz" /></button>}
+        {progress && !picking && <button className="text" onClick={() => setPicking(true)}>Change game</button>}
       </TopBar>
       <main className="screen romm-list">
         <Notice err={err} onRetry={retry} />
