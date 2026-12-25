@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { ContentService } from '../src/content/service';
 import { RetroAchievementsClient, matchRaGame, raConsoles } from '../src/providers/retroachievements';
 import { parseConsolePage } from '../src/providers/retroachievements/guides';
 
@@ -46,4 +47,21 @@ test('wiki console tables give each guide its RA game id and page URL', () => {
     ['909', 'Final Fantasy: Mystic Quest', 'Missable achievements', 'Final-Fantasy:-Mystic-Quest'],
     ['1144', 'SOS | Septentrion', 'Full guide', 'SOS-(SNES)'],
   ]);
+});
+
+test('cover art comes from RomM first, then the RA box art', async () => {
+  const image = { get: async () => { throw new Error('unused'); }, getBytes: async (url: string) => ({ status: 200, type: 'image/png', bytes: new TextEncoder().encode(url) }) };
+  const guide = { id: 'r', name: 'r', searchGames: async () => [], listGuides: async () => [], fetchGuide: async () => ({ kind: 'txt' as const, text: 'x' }) };
+  const artFor = async (rommUrl: string | undefined) => {
+    const service = new ContentService([{ ...guide, id: 'retroachievements' }], undefined, {
+      http: image,
+      coverArt: { find: async () => rommUrl, http: image },
+      fallbackArt: { find: async () => 'ra-art', http: image },
+    });
+    await service.getGuide({ provider: 'retroachievements', id: '1', gameId: '1', title: 't', format: 'txt', url: '' });
+    await service.ensureArt('retroachievements:1');
+    return (await service.libraryGames())[0]!.art?.url;
+  };
+  expect(await artFor('romm-art')).toBe('romm-art');
+  expect(await artFor(undefined)).toBe('ra-art');
 });

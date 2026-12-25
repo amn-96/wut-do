@@ -1,4 +1,4 @@
-import { type ContentService, type GuideRef, type LibraryGame, RA_CONSOLES, type RaGame, type RaGameProgress, type RetroAchievementsClient, matchRaGame, type SavedGuide, guideKey, raConsoles, raNames } from '@wutdo/core';
+import { type ContentService, type GuideRef, type LibraryGame, RA_CONSOLES, type RaGame, type RaGameProgress, type RetroAchievementsClient, type SavedGuide, guideKey, raConsoles, raNames } from '@wutdo/core';
 import { useEffect, useState } from 'react';
 import { onBack } from './back';
 import { Icon } from './Icon';
@@ -32,12 +32,8 @@ export function Achievements({ game, service, client, onOpen, onChanged, onClose
   };
   useEffect(() => {
     void run(async () => {
-      // a game found through the RetroAchievements source already carries its RA id
-      const known = game.achievements?.gameId ?? game.sources.find((s) => s.provider === 'retroachievements')?.gameId;
-      if (known) return load(Number(known));
-      const lists = await Promise.all(raConsoles(game.platform).map((c) => client.gamesForConsole(c.id)));
-      const match = matchRaGame(lists.flat(), game.title);
-      if (match) await load(match.id);
+      const gameId = await client.findGameId(game);
+      if (gameId) await load(gameId);
       else setPicking(true);
     });
   }, []);

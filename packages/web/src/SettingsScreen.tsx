@@ -1,4 +1,5 @@
 import { type ContentService, DEFAULT_SUMMARY_PROMPT, pairWithHub } from '@wutdo/core';
+import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
 import { type Dispatch, type ReactNode, type SetStateAction, useEffect, useRef, useState } from 'react';
 import { exportBackup, exportLog, importBackup } from './backupFile';
@@ -11,7 +12,7 @@ import { rommClient } from './romm';
 import { AppearanceFields } from './Appearance';
 import { Sheet } from './Sheet';
 import { FONT_MAX, FONT_MIN, type Settings, aiConfigured, isExposedHttp, normalizeServerUrl } from './settings';
-import { Choice, Field, READER_BGS, Select, Toggle, TopBar, fmt } from './ui';
+import { Choice, Field, Notice, READER_BGS, Select, Toggle, TopBar, fmt, useGuard } from './ui';
 
 const Card = ({ title, children }: { title: string; children: ReactNode }) => <section className="card"><h2>{title}</h2>{children}</section>;
 
@@ -34,23 +35,68 @@ function StorageMeter({ service, refresh }: { service: ContentService; refresh: 
     </>
   );
 }
-export function SettingsPane({ service, settings, setSettings, onBack, onConnections, onAiPrompts }: { service: ContentService; settings: Settings; setSettings: (s: Settings) => void; onBack: () => void; onConnections: () => void; onAiPrompts: () => void }) {
-  const [backupMsg, setBackupMsg] = useState('');
-  const picker = useRef<HTMLInputElement>(null);
-  const set = (patch: Partial<Settings>) => setSettings({ ...settings, ...patch });
-  const backup = async (fn: () => Promise<string>) => { try { setBackupMsg(await fn()); } catch (e) { setBackupMsg(`Failed: ${(e as Error).message}`); } };
+export type SettingsView = 'settings' | 'appearance' | 'hub' | 'integrations' | 'about' | 'aiPrompts';
+
+const PAGES: Array<{ view: SettingsView; title: string; icon: string }> = [
+  { view: 'appearance', title: 'Appearance', icon: 'palette' },
+  { view: 'hub', title: 'Hub', icon: 'dns' },
+  { view: 'integrations', title: 'Integrations', icon: 'extension' },
+  { view: 'about', title: 'About', icon: 'info' },
+];
+
+interface PageProps {
+  service: ContentService;
+  settings: Settings;
+  setSettings: Dispatch<SetStateAction<Settings>>;
+  onOpen: (view: SettingsView) => void;
+  onBack: () => void;
+}
+
+const NavRow = ({ icon, title, onClick }: { icon: string; title: string; onClick: () => void }) => (
+  <button className="row" onClick={onClick}>
+    <Icon name={icon} />
+    <span className="row-main"><span className="row-title">{title}</span></span>
+    <Icon name="chevron_right" />
+  </button>
+);
+
+/** The settings menu and the pages under it. */
+export function SettingsPage({ view, ...props }: PageProps & { view: SettingsView }) {
+  const { settings, setSettings, onOpen, onBack } = props;
+  const set = (patch: Partial<Settings>) => setSettings((s) => ({ ...s, ...patch }));
+  const title = PAGES.find((page) => page.view === view)?.title ?? (view === 'aiPrompts' ? 'AI prompts' : 'Settings');
+  return (
+    <>
+      <TopBar title={title} onBack={onBack} />
+      <main className="screen settings">
+        {view === 'settings' && PAGES.map((page) => <NavRow key={page.view} {...page} onClick={() => onOpen(page.view)} />)}
+        {view === 'appearance' && <AppearancePage settings={settings} set={set} />}
+        {view === 'hub' && (
+          <>
+            <HubCard settings={settings} set={set} />
+            <AiCard settings={settings} set={(patch) => setSettings((s) => ({ ...s, ai: { ...s.ai, ...patch } }))} />
+            <NavRow icon="auto_awesome" title="AI prompts" onClick={() => onOpen('aiPrompts')} />
+          </>
+        )}
+        {view === 'integrations' && (
+          <>
+            <RommCard settings={settings} set={(patch) => setSettings((s) => ({ ...s, romm: { ...s.romm, ...patch } }))} />
+            <RaCard settings={settings} set={(patch) => setSettings((s) => ({ ...s, ra: { ...s.ra, ...patch } }))} />
+          </>
+        )}
+        {view === 'about' && <AboutPage service={props.service} />}
+        {view === 'aiPrompts' && <AiPromptsPage settings={settings} set={set} />}
+      </main>
+    </>
+  );
+}
+
+function AppearancePage({ settings, set }: { settings: Settings; set: (patch: Partial<Settings>) => void }) {
   const seconds = (key: 'chromeHideSec' | 'dimSec', label: string, choices: Array<[number, string]>) => (
     <Field label={label}><Choice label={label} cols={choices.length} value={String(settings[key])} onChange={(v) => set({ [key]: Number(v) })} options={choices.map(([n, text]) => ({ id: String(n), label: text }))} /></Field>
   );
-
   return (
     <>
-      <TopBar title="Settings" onBack={onBack}>
-        <button className="icon-btn float glass" onClick={onAiPrompts} aria-label="AI prompts"><Icon name="auto_awesome" /></button>
-        <button className="icon-btn float glass" onClick={() => exportLog(fetchLog)} aria-label="Export log"><Icon name="receipt_long" /></button>
-        <button className="icon-btn float glass" onClick={onConnections} aria-label="Connections"><Icon name="dns" /></button>
-      </TopBar>
-      <main className="screen settings">
         <Card title="Appearance">
           <AppearanceFields settings={settings} set={set} />
         </Card>
@@ -74,6 +120,27 @@ export function SettingsPane({ service, settings, setSettings, onBack, onConnect
           {seconds('chromeHideSec', 'Hide controls after', [[0, 'Never'], [5, '5 s'], [10, '10 s'], [30, '30 s']])}
           {seconds('dimSec', 'Dim screen after', [[0, 'Never'], [30, '30 s'], [60, '1 min'], [120, '2 min'], [300, '5 min']])}
         </Card>
+    </>
+  );
+}
+
+const APP_ID = 'io.github.amn_96.wutdo';
+const REPO = 'https://github.com/amn-96/wut-do';
+/** Obtainium's redirect page hands the app config to Obtainium, or offers to install it when it is missing. */
+const OBTAINIUM = `https://apps.obtainium.imranr.dev/redirect?r=${encodeURIComponent(`obtainium://app/${encodeURIComponent(JSON.stringify({ id: APP_ID, url: REPO, author: 'amn-96', name: 'WutDo' }))}`)}`;
+
+/** The GitHub mark (Octicons, MIT); Material Symbols has no brand icons. */
+const GitHubMark = () => (
+  <svg className="brand-mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z" /></svg>
+);
+
+function AboutPage({ service }: { service: ContentService }) {
+  const [backupMsg, setBackupMsg] = useState('');
+  const [changelog, setChangelog] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
+  const backup = async (fn: () => Promise<string>) => { try { setBackupMsg(await fn()); } catch (e) { setBackupMsg(`Failed: ${(e as Error).message}`); } };
+  return (
+    <>
         <Card title="Library">
           <StorageMeter service={service} refresh={backupMsg} />
           <div className="actions wide">
@@ -84,9 +151,40 @@ export function SettingsPane({ service, settings, setSettings, onBack, onConnect
           <input ref={picker} type="file" accept=".json,application/json" hidden onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) backup(async () => `Imported ${await importBackup(service, file)} game(s).`); }} />
           {backupMsg && <p className="note" role="status">{backupMsg}</p>}
         </Card>
-        <p className="note"><i>Version {appVersion.trim()}</i></p>
-      </main>
+        <Card title={`WutDo ${appVersion.trim()}`}>
+          <div className="actions wide">
+            <button className="tonal" onClick={() => Browser.open({ url: REPO })}><GitHubMark />GitHub</button>
+            <button className="tonal" onClick={() => setChangelog(true)}><Icon name="history" />Changelog</button>
+            {Capacitor.isNativePlatform() && <button className="tonal" onClick={() => Browser.open({ url: OBTAINIUM })}><Icon name="add_to_home_screen" />Add to Obtainium</button>}
+            <button className="tonal" onClick={() => exportLog(fetchLog)}><Icon name="receipt_long" />Export log</button>
+          </div>
+        </Card>
+      {changelog && <Changelog onClose={() => setChangelog(false)} />}
     </>
+  );
+}
+
+const CHANGELOG_URL = 'https://raw.githubusercontent.com/amn-96/wut-do/main/CHANGELOG.md';
+
+/** The published changelog from its first release on. It only uses headings and one-line bullets, so that is all this renders. */
+function Changelog({ onClose }: { onClose: () => void }) {
+  const [lines, setLines] = useState<string[]>([]);
+  const { err, guard, retry } = useGuard();
+  useEffect(() => {
+    void guard(async () => {
+      const res = await fetch(CHANGELOG_URL);
+      if (!res.ok) throw new Error(`Couldn't load the changelog (HTTP ${res.status}).`);
+      const text = await res.text();
+      setLines(text.slice(text.indexOf('\n## ')).replace(/\]\([^)]*\)/g, '').replace(/[`*[\]]/g, '').split('\n').filter(Boolean));
+    });
+  }, []);
+  return (
+    <Sheet title="Changelog" onClose={onClose}>
+      <Notice err={err} onRetry={retry} />
+      {lines.map((line, i) => line.startsWith('### ') ? <h4 key={i} className="change-group">{line.slice(4)}</h4>
+        : line.startsWith('## ') ? <h3 key={i} className="release">{line.slice(3)}</h3>
+          : <p key={i} className="change">{line.replace(/^- /, '• ')}</p>)}
+    </Sheet>
   );
 }
 
@@ -100,21 +198,6 @@ const keyInput = (value: string, onChange: (v: string) => void, shown: boolean, 
 const urlInput = (value: string, onChange: (v: string) => void) => (
   <input className="input" value={value} onChange={(e) => onChange(e.target.value)} onBlur={() => onChange(normalizeServerUrl(value))} inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
 );
-
-/** Servers the app talks to: the guide hub, RomM and the AI endpoint. A page of its own, since both are set once and forgotten. */
-export function ConnectionsPane({ settings, setSettings, onBack }: { settings: Settings; setSettings: Dispatch<SetStateAction<Settings>>; onBack: () => void }) {
-  return (
-    <>
-      <TopBar title="Connections" onBack={onBack} />
-      <main className="screen settings">
-        <HubCard settings={settings} set={(patch) => setSettings((s) => ({ ...s, ...patch }))} />
-        <RommCard settings={settings} set={(patch) => setSettings((s) => ({ ...s, romm: { ...s.romm, ...patch } }))} />
-        <RaCard settings={settings} set={(patch) => setSettings((s) => ({ ...s, ra: { ...s.ra, ...patch } }))} />
-        <AiCard settings={settings} set={(patch) => setSettings((s) => ({ ...s, ai: { ...s.ai, ...patch } }))} />
-      </main>
-    </>
-  );
-}
 
 function HubCard({ settings, set }: { settings: Settings; set: (patch: Partial<Settings>) => void }) {
   const [msg, setMsg] = useState('');
@@ -271,12 +354,9 @@ function AiCard({ settings, set }: { settings: Settings; set: (patch: Partial<Se
 const CONTEXT_SIZES: Array<[number, string]> = [[12000, '12k'], [24000, '24k'], [48000, '48k'], [96000, '96k']];
 
 /** Debug page: edit the instruction summaries are asked against and see exactly what the last request carried. */
-export function AiPromptsPane({ settings, setSettings, onBack }: { settings: Settings; setSettings: Dispatch<SetStateAction<Settings>>; onBack: () => void }) {
-  const set = (patch: Partial<Settings>) => setSettings((s) => ({ ...s, ...patch }));
+function AiPromptsPage({ settings, set }: { settings: Settings; set: (patch: Partial<Settings>) => void }) {
   return (
     <>
-      <TopBar title="AI prompts" onBack={onBack} />
-      <main className="screen settings">
         <Card title="Summary">
           <Field label="Instruction (system message)">
             <textarea className="input prompt" value={settings.aiSummaryPrompt ?? DEFAULT_SUMMARY_PROMPT} onChange={(e) => set({ aiSummaryPrompt: e.target.value })} spellCheck={false} />
@@ -294,7 +374,6 @@ export function AiPromptsPane({ settings, setSettings, onBack }: { settings: Set
             </>
           ) : <p className="note">Nothing sent yet.</p>}
         </Card>
-      </main>
     </>
   );
 }

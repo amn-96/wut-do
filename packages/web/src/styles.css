@@ -218,6 +218,11 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 .card { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4) 0; }
 .card + .card { border-top: 1px solid var(--hairline); }
 .card h2 { font: 500 16px/22px var(--font-ui); color: var(--md-primary); }
+.brand-mark { width: 20px; height: 20px; fill: currentColor; }
+.settings .row > .material-symbols-rounded { color: var(--md-on-surface-variant); }
+.sheet h3.release { margin-top: var(--space-3); font: 600 18px/24px var(--font-ui); color: var(--md-on-surface); }
+.sheet .change-group { font: 500 14px/20px var(--font-ui); color: var(--md-primary); }
+.sheet .change { padding: var(--space-1) 0; }
 .log summary { min-height: 40px; display: flex; align-items: center; color: var(--md-on-surface-variant); }
 
 /* RomM browser: an opaque page over home with its own scroller, so each level keeps its place */

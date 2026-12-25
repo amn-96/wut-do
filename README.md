@@ -85,7 +85,7 @@ docker compose up -d --build
 docker compose logs hub     # first start prints your admin key
 ```
 
-Then put it behind your reverse proxy and enter its URL and key in the app under Settings > Connections. [Hub guide](docs/HUB.md) covers the proxy, pairing devices and where to host it. ~~I'll set this up as an image soon.~~ done, will update docs in the next beta release accordingly
+Then put it behind your reverse proxy and enter its URL and key in the app under Settings > Hub. [Hub guide](docs/HUB.md) covers the proxy, pairing devices and where to host it. ~~I'll set this up as an image soon.~~ done, will update docs in the next beta release accordingly
 
 ## Currently implemented
 
@@ -132,7 +132,7 @@ API_KEYS=$(npm run -s keygen -w @wutdo/server) CHROMIUM_PATH=/path/to/chrome npm
 ```
 
 The Android app's page origin is `http://localhost`, so to reach a dev hub from the device start it with
-`HOST=0.0.0.0 CORS_ORIGINS=http://localhost`, then set the URL and key in Settings > Connections.
+`HOST=0.0.0.0 CORS_ORIGINS=http://localhost`, then set the URL and key in Settings > Hub.
 
 Code layout: `packages/core` holds all the logic (providers, content layer, cache, reader text tooling) with no platform dependencies;
 `packages/web` is the React UI and Capacitor shell; `packages/server` is the optional hub. Each guide site is one folder under

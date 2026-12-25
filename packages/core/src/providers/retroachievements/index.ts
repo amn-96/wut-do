@@ -2,6 +2,9 @@ import type { HttpClient } from '../../types';
 import { normalizeRommName, rommSlugs } from '../romm';
 
 const BASE = 'https://retroachievements.org/API';
+const MEDIA = 'https://media.retroachievements.org';
+/** What RA returns for a game nobody has uploaded box art for. */
+const NO_IMAGE = '/Images/000002.png';
 
 export interface RaCredentials { username: string; apiKey: string }
 
@@ -55,6 +58,7 @@ export interface RaGameProgress {
 
 /** Documented API: https://api-docs.retroachievements.org/ . User-provided key, never leaves the device/server config. */
 export class RetroAchievementsClient {
+  private gameLists = new Map<number, Promise<RaGame[]>>();
   constructor(private http: HttpClient, private creds: RaCredentials) {}
 
   private async call<T>(endpoint: string, params: Record<string, string | number>): Promise<T> {
@@ -75,7 +79,7 @@ export class RetroAchievementsClient {
         description: a.Description,
         points: Number(a.Points),
         type: a.type ?? null,
-        badgeUrl: `https://media.retroachievements.org/Badge/${a.BadgeName}${earnedAt ? '' : '_lock'}.png`,
+        badgeUrl: `${MEDIA}/Badge/${a.BadgeName}${earnedAt ? '' : '_lock'}.png`,
         earned: !!earnedAt,
         earnedAt,
       };
@@ -84,7 +88,7 @@ export class RetroAchievementsClient {
       gameId,
       title: r.Title,
       consoleName: r.ConsoleName,
-      imageIcon: `https://media.retroachievements.org${r.ImageIcon}`,
+      imageIcon: `${MEDIA}${r.ImageIcon}`,
       numAchievements: Number(r.NumAchievements),
       numAwarded: Number(r.NumAwardedToUser),
       achievements,
@@ -97,8 +101,27 @@ export class RetroAchievementsClient {
   }
 
   /** Search is not an official endpoint; list a console's games (those with achievements) and filter client-side. */
-  async gamesForConsole(consoleId: number): Promise<RaGame[]> {
-    const r = await this.call<any[]>('API_GetGameList', { i: consoleId, f: 1 });
-    return r.map((g) => ({ id: Number(g.ID), title: g.Title }));
+  gamesForConsole(consoleId: number): Promise<RaGame[]> {
+    let list = this.gameLists.get(consoleId);
+    if (!list) {
+      list = this.call<any[]>('API_GetGameList', { i: consoleId, f: 1 }).then((r) => r.map((g) => ({ id: Number(g.ID), title: g.Title })));
+      list.catch(() => this.gameLists.delete(consoleId));
+      this.gameLists.set(consoleId, list);
+    }
+    return list;
+  }
+
+  /** The library game's RA id: the one it already carries, else the single name match on its platform's consoles. */
+  async findGameId(game: { title: string; platform?: string; sources: { provider: string; gameId: string }[]; achievements?: { gameId: number } }): Promise<number | undefined> {
+    // a game found through the RetroAchievements source already carries its RA id
+    const known = game.achievements?.gameId ?? game.sources.find((s) => s.provider === 'retroachievements')?.gameId;
+    if (known) return Number(known);
+    const lists = await Promise.all(raConsoles(game.platform).map((c) => this.gamesForConsole(c.id)));
+    return matchRaGame(lists.flat(), game.title)?.id;
+  }
+
+  async boxArtUrl(gameId: number): Promise<string | undefined> {
+    const { ImageBoxArt } = await this.call<{ ImageBoxArt?: string }>('API_GetGame', { i: gameId });
+    return ImageBoxArt && ImageBoxArt !== NO_IMAGE ? `${MEDIA}${ImageBoxArt}` : undefined;
   }
 }
