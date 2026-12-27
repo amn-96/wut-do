@@ -28,8 +28,6 @@ MVP on device: Capacitor Android shell, touch/landscape UI per `docs/DESIGN.md`,
 - `npm test`, `npm run typecheck`. Run Chromium server with `API_KEYS=<43+ char key> CHROMIUM_PATH=/path npm run dev:server` (key: `npm run -s keygen -w @wutdo/server`); the app sends it from Settings > Server API key. Hub Docker deploy: `docs/HUB.md`.
 
 ## Publishing
-- One history on two remotes: `origin` (Forgejo) and `github` (public). Push the same `main` to both, together: `git push origin main && git push github main`. They must never diverge.
-- No PRs for our own changes, and no squash or rebase merges on GitHub: they rewrite hashes. GitHub's "changes must be made through a pull request" rule is bypassed by the owner's account; that message on push is expected.
-- Everything pushed is public: no private hosts, addresses or home paths. Commit as `amn-96` with the noreply address.
-- Pushing `origin` redeploys the hub. Don't wait on CI.
-- Changes go under the next version in `CHANGELOG.md` as `Unreleased`; `VERSION` is bumped only for a release.
+- Push the same `main` to both remotes: `git push origin main && git push github main`. No PRs or GitHub merges. Don't wait on CI.
+- Commit as `amn-96` (noreply address). No private details; GitHub is public.
+- Log changes in `CHANGELOG.md` under the next version. Bump `VERSION` only to release.
