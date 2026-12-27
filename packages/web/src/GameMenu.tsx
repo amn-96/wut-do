@@ -59,7 +59,7 @@ export function GameMenu({ game, service, onOpen, onAchievements, onChanged, onC
         </div>
         <div>
           {service.hasHub && <button className={`tonal${syncOn ? ' on' : ''}`} aria-pressed={syncOn} aria-label="Sync" title="Sync" onClick={() => { setSyncOn(!syncOn); void service.sync.setOn(keys, !syncOn); }}><Icon name="sync" /></button>}
-          <button className="tonal" disabled={working} aria-label="Re-download" title="Re-download" onClick={redownload}><Icon name="refresh" /></button>
+          <button className="tonal" disabled={working} aria-label="Re-download" title="Re-download" onClick={redownload}><Icon name="downloading" /></button>
           {service.hasHub && <button className="tonal" disabled={upload === 'busy'} aria-label="Upload to hub" title="Upload to hub" onClick={uploadAll}><Icon name="cloud_upload" /></button>}
           <button className="filled danger" aria-label="Delete" title="Delete" onClick={() => setDeleting(true)}><Icon name="delete" /></button>
         </div>
