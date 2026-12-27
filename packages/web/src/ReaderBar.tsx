@@ -63,7 +63,15 @@ export function ReaderBar({ chrome, find, extras, chapters, pager }: { chrome: C
   const paged = !!pager;
   const footer = paged || !!contents?.entries.length;
 
-  const maxScroll = useMaxScroll();
+  const paintProgress = () => {
+    const frac = maxScroll.current > 0 ? Math.min(1, window.scrollY / maxScroll.current) : 0;
+    progress.current?.style.setProperty('transform', `scaleX(${frac})`);
+    const text = `${Math.round(frac * 100)}%`;
+    // Each write re-lays out the bar.
+    if (percent.current && percent.current.textContent !== text) percent.current.textContent = text;
+  };
+  // The guide's height settles after the saved place is restored, with no scroll event to follow.
+  const maxScroll = useMaxScroll(paintProgress);
   // Restoring the saved position scrolls too, so only scrolls that follow the reader's own input hide the bar.
   const userActed = useRef(false);
   useEffect(() => {
@@ -75,26 +83,20 @@ export function ReaderBar({ chrome, find, extras, chapters, pager }: { chrome: C
 
   useEffect(() => {
     let last = window.scrollY;
-    let shownPercent = -1;
     let frame = 0;
-    // Scroll fires several times a frame; once per frame is enough, and the percent text is only rewritten when it changes (each write re-lays out the bar).
+    // Scroll fires several times a frame; once per frame is enough.
     const update = () => {
       frame = 0;
       const y = window.scrollY;
       const max = maxScroll.current;
-      const frac = max > 0 ? Math.min(1, y / max) : 0;
-      progress.current?.style.setProperty('transform', `scaleX(${frac})`);
-      const rounded = Math.round(frac * 100);
-      if (percent.current && rounded !== shownPercent) {
-        shownPercent = rounded;
-        percent.current.textContent = `${rounded}%`;
-      }
+      paintProgress();
       if (mode !== 'auto' || Math.abs(y - last) < 6) return;
       if (!userActed.current) { last = y; return; }
       setVisible(finding || y < last || y < 44 || (paged && y >= max - 44)); // next is wanted at the end of a page
       last = y;
     };
     const onScroll = () => { frame ||= requestAnimationFrame(update); };
+    paintProgress(); // closing find brings back an empty percent
     const onTap = () => {
       if (Date.now() - wokeAt.current < 500) return;
       if (mode !== 'always') setVisible((v) => !v);
@@ -127,7 +129,7 @@ export function ReaderBar({ chrome, find, extras, chapters, pager }: { chrome: C
       {finding && find ? <FindBar key={findReq?.n} {...find} initial={findReq?.q} scope={findReq?.scope} /> : (
         <div className="title"><h1>{chrome.title}</h1>{section && <small>{section}</small>}</div>
       )}
-      {!finding && <span className="percent" ref={percent}>0%</span>}
+      {!finding && <span className="percent" ref={percent} />}
       {find && <button className="icon-btn" onClick={() => (finding ? closeFind() : setFinding(true))} aria-label={finding ? 'Close find' : 'Find in guide'}><Icon name={finding ? 'close' : 'search'} /></button>}
       {!finding && chrome.ai && <button className="icon-btn" onClick={chrome.ai} aria-label="Explain this part"><Icon name="auto_awesome" /></button>}
       {!finding && panel.kind !== 'image' && <button className="icon-btn" onClick={panel.onAddBookmark} aria-label="Bookmark here"><Icon name="bookmark_add" /></button>}
