@@ -6,14 +6,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release wo
 Pick up where you left off on another device: reading progress now syncs through the hub.
 
 ### Added
-- Your place, bookmarks and AI summaries sync between devices and the hub's web reader. Changes made on two devices are merged. Update the hub to this version first.
-- Sync button in a game's menu to turn it off for that game on this device. The hub keeps its copy.
-- The cloud on a game's card turns into spinning arrows while it syncs.
+
+#### Hub Sync
+- Your guide state, including your position, bookmarks, and summaries, syncs between devices via the WutDo Hub. The sync initializes with "first in": the first device to trip the sync workflow for a given guide will send its state to the hub.
+- Sync can be turned off via the game's overflow menu (hold down on its card).
+- Deleting a game from your device always leaves sync data on the hub.
+- Sync conflicts are decided by merge and most recent.
 
 ### Changed
-- The game menu's buttons are grouped, in two full-width rows on narrow screens, and Re-download has a new icon.
-- Deleting a game leaves its synced progress on the hub, so downloading the guide again brings it back.
-- When a backup and the device have different versions of the same summary, the newer one is kept.
+- Game overflow menu icons are grouped and now arrange cleanly on narrow devices like phones.
+- Clearer icon for "Re-download".
 
 ## [0.1.7] - 2026-12-24
 RetroAchievements support, settings split into pages, and faster fetching when the hub is blocked or slow.
