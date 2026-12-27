@@ -2,24 +2,24 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release workflow uses the section matching `VERSION` as the release notes, so add the section in the same commit that bumps `VERSION`.
 
-## [0.1.9] - Unreleased
+## [0.1.9] - 2026-12-27
+Read offline on any device with the new web app, and set up your integrations once on the hub.
 
 ### Added
-- WutDo as a web app: open `/app` on your hub and install it on iOS, Android or a desktop. Guides are kept offline and reading progress syncs once the hub is back. Needs https and the hub login (`HUB_USER`, `HUB_PASSWORD`).
-- Set up RomM, RetroAchievements and AI once on the hub: pairing over https sets them up in the app. RomM and RetroAchievements then work without the hub; AI goes through it, so the model can stay private. Untick "Use Hub-Configured Credentials" on the Integrations page to use your own. Requires hub 0.1.9.
+- `/app` on the hub is now an installable PWA that offers all offline guide features on any platform that supports PWAs (iPhone, Windows etc).
+- Credential pass-through from the hub: set all your integration credentials in the hub's `.env` once and they'll automatically be picked up by every device. Check "Use Hub-Configured Credentials".
 
 ### Changed
-- The hub refuses plain http, for pairing, keys and logins alike. Devices using an `http://` hub address must switch to https.
-- Local AI settings moved from the Hub page to Integrations.
-- The hub login can now fetch and upload guides, not only read them.
-- Stronger blur behind the reader bars, menus and panels, as it was before 0.1.7.
-- Low Performance Mode: dragging the scroll bar no longer scrolls the guide along with it; the page jumps there when you let go.
+- **The hub now requires https.** Devices using an `http://` hub address must switch.
+- The hub login can now fetch and upload guides.
+- Local AI settings moved to Integrations.
+- Low Performance Mode: the page jumps when you let go of the scroll bar instead of following the drag.
 
 ### Fixed
-- Settings fit phones held upright instead of scrolling sideways, in the Android app too.
-- Reader: the bottom bar no longer peeks out when hidden on iPhone, and the progress line hides with the bars.
-- Web reader on iPhone: Safari's status bar now matches the reader background, and contents entries are a flat list instead of overlapping shadowed cards.
-- Hub web reader in Safari: guides no longer get stuck at the top with blank images, and links, spoilers, image zoom and tap-to-hide now work. Requires hub 0.1.9.
+- Settings no longer scroll sideways on phones held upright.
+- Reader bars hide completely, and the percent is right as soon as a guide opens.
+- Hub web reader works in Safari: no more stuck guides, blank images or dead links.
+- Blur behind bars and menus is back to its pre-0.1.7 strength.
 
 ## [0.1.8] - 2026-12-26
 Pick up where you left off on another device: reading progress now syncs through the hub.
