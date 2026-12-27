@@ -13,7 +13,7 @@ import { raClient } from './ra';
 import { rommClient } from './romm';
 import { AppearanceFields } from './Appearance';
 import { Sheet } from './Sheet';
-import { FONT_MAX, FONT_MIN, type Settings, isExposedHttp, normalizeServerUrl } from './settings';
+import { FONT_MAX, FONT_MIN, type Settings, normalizeServerUrl } from './settings';
 import { Choice, Field, Notice, READER_BGS, Select, Toggle, TopBar, fmt, useGuard } from './ui';
 
 const Card = ({ title, children }: { title: string; children: ReactNode }) => <section className="card"><h2>{title}</h2>{children}</section>;
@@ -233,7 +233,7 @@ function HubCard({ settings, set }: { settings: Settings; set: (patch: Partial<S
     setMsg('Testing...');
     try {
       const res = await health();
-      setMsg({ 200: 'Connected.', 401: 'Server reached, but the API key was rejected.', 429: 'Too many failed attempts from this network; wait 10 minutes.' }[res.status] ?? `Server answered ${res.status}.`);
+      setMsg({ 200: 'Connected.', 401: 'Server reached, but the API key was rejected.', 426: 'The hub requires https.', 429: 'Too many failed attempts from this network; wait 10 minutes.' }[res.status] ?? `Server answered ${res.status}.`);
     } catch {
       setMsg("Can't reach the server.");
     }
@@ -241,7 +241,7 @@ function HubCard({ settings, set }: { settings: Settings; set: (patch: Partial<S
   return (
     <Card title="Guide hub">
         <Field label="Server URL">{urlInput(settings.serverUrl, (serverUrl) => set({ serverUrl }))}</Field>
-        {isExposedHttp(settings.serverUrl) && <p className="note" role="alert">Plain http outside your network sends the API key unencrypted. Use https.</p>}
+        {/^http:/i.test(settings.serverUrl) && <p className="note" role="alert">The hub requires https.</p>}
         <Field label="API key">{keyInput(settings.serverApiKey, (serverApiKey) => set({ serverApiKey }), showKey, () => setShowKey(!showKey))}</Field>
         <Field label="Pairing code">
           <div className="input with-btn">

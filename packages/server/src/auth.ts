@@ -33,6 +33,12 @@ export function clientIp(c: Context, trustedProxyHops: number): string {
   return getConnInfo(c).remote.address ?? 'unknown';
 }
 
+const LOOPBACK = /^(127\.|::1$|::ffff:127\.)/;
+/** The hub itself speaks plain http, so a trusted proxy has to vouch for https. Without one only this machine may connect (development). */
+export const arrivedSecurely = (c: Context, trustedProxyHops: number) => (trustedProxyHops > 0
+  ? !!c.req.header('x-forwarded-proto')?.split(',').every((proto) => proto.trim() === 'https')
+  : LOOPBACK.test(getConnInfo(c).remote.address ?? ''));
+
 /** Short stable label for a key in logs and limiter ids. Derived from the hash, so it does not reveal the key. */
 export const keyLabel = (key: string) => sha256(key).toString('hex').slice(0, 8);
 

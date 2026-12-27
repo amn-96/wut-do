@@ -15,7 +15,7 @@ function hub(env: Record<string, string> = {}, dataDir = mkdtempSync(join(tmpdir
   const browser = { get: async (url: string) => { upstream.page++; return { status: 200, text: '<html>guide</html>', url }; }, getBytes: async () => ({ status: 200, type: 'image/png', bytes: Buffer.from([1]) }) };
   const app = createApp(config, { browser, plain: async () => ({ status: 200, type: 'image/png', body: Buffer.from([3]), url: 'u' }) }, (line) => lines.push(line));
   const ask = (path: string, key?: string, init: RequestInit = {}, ip = '9.9.9.9') =>
-    app.request(`/api/v1${path}`, { ...init, headers: { 'x-forwarded-for': ip, ...(key ? { authorization: `Bearer ${key}` } : {}), ...init.headers } });
+    app.request(`/api/v1${path}`, { ...init, headers: { 'x-forwarded-proto': 'https', 'x-forwarded-for': ip, ...(key ? { authorization: `Bearer ${key}` } : {}), ...init.headers } });
   const json = (body: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' } });
   const events = (event: string) => lines.map((line) => JSON.parse(line)).filter((line) => line.event === event);
   const issueCode = async () => ((await (await ask('/pair/code', ADMIN, { method: 'POST' })).json()) as { code: string }).code;

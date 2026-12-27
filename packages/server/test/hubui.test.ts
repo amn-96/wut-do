@@ -25,7 +25,7 @@ function hub(env: Record<string, string> = {}) {
   };
   const app = createApp(config, { browser, plain: async (url: URL) => ({ status: (upstream.push(url.href), 200), type: 'text/html', body: Buffer.from('<html></html>'), url: 'u' }) }, (line) => lines.push(line));
   const ask = (path: string, key?: string, init: RequestInit = {}) =>
-    app.request(`/api/v1${path}`, { ...init, headers: { 'x-forwarded-for': '9.9.9.9', ...(key ? { authorization: `Bearer ${key}` } : {}), ...init.headers } });
+    app.request(`/api/v1${path}`, { ...init, headers: { 'x-forwarded-proto': 'https', 'x-forwarded-for': '9.9.9.9', ...(key ? { authorization: `Bearer ${key}` } : {}), ...init.headers } });
   const admin = async <T>(path: string, init?: RequestInit) => (await ask(path, ADMIN, init)).json() as Promise<T>;
   const events = (event: string) => lines.map((line) => JSON.parse(line)).filter((line) => line.event === event);
   return { app, ask, admin, upstream, events };
@@ -185,7 +185,7 @@ describe('hub access', () => {
     writeFileSync(join(uiDir, 'app.html'), '<title>app</title>');
     expect((await app.request('/app')).headers.get('location')).toBe('/app/');
     expect(await (await app.request('/app/')).text()).toBe('<title>app</title>');
-    expect((await app.request('/api/v1/hub/metrics', { headers: { 'x-forwarded-for': '9.9.9.9' } })).status).toBe(401);
+    expect((await app.request('/api/v1/hub/metrics', { headers: { 'x-forwarded-proto': 'https', 'x-forwarded-for': '9.9.9.9' } })).status).toBe(401);
   });
 
   it('a login may do what a device does, and no admin work', async () => {
@@ -283,17 +283,32 @@ describe('hub access', () => {
     const { ask, admin } = hub({ HUB_USER: 'me', HUB_PASSWORD: 'pw', ROMM_URL: 'http://romm.test', ROMM_API_TOKEN: 'rt', OPENAI_BASE_URL: 'http://ai.test/v1', OPENAI_MODEL: 'm1' });
     const { code } = await admin<{ code: string }>('/pair/code', { method: 'POST' });
     const { key } = (await (await ask('/pair', undefined, { method: 'POST', body: JSON.stringify({ code, name: 'Duo' }), headers: json })).json()) as { key: string };
-    const https = { 'x-forwarded-proto': 'https' };
-    expect(await (await ask('/credentials', key, { headers: https })).json()).toEqual({ romm: { url: 'http://romm.test', token: 'rt' }, ai: { baseUrl: 'http://ai.test/v1', apiKey: 'noop', model: 'm1' } });
+    expect(await (await ask('/credentials', key)).json()).toEqual({ romm: { url: 'http://romm.test', token: 'rt' }, ai: { baseUrl: 'http://ai.test/v1', apiKey: 'noop', model: 'm1' } });
     const cookie = (await ask('/login', undefined, { method: 'POST', body: JSON.stringify({ user: 'me', password: 'pw' }), headers: json })).headers.get('set-cookie')!.split(';')[0]!;
-    expect((await ask('/credentials', undefined, { headers: { cookie, ...https } })).status).toBe(403);
-    for (const headers of [{}, { 'x-forwarded-proto': 'http' }, { 'x-forwarded-proto': 'https, http' }] as Array<Record<string, string>>) {
-      const refused = await ask('/credentials', key, { headers });
-      expect([refused.status, await refused.json()]).toEqual([403, { error: 'https required' }]);
+    expect((await ask('/credentials', undefined, { headers: { cookie } })).status).toBe(403);
+  });
+
+  it('refuses every API call that did not arrive over https, before looking at keys or codes', async () => {
+    const { ask, admin, app } = hub();
+    const { code } = await admin<{ code: string }>('/pair/code', { method: 'POST' });
+    const pair = { method: 'POST', body: JSON.stringify({ code, name: 'Duo' }) };
+    for (const proto of ['http', 'https, http']) {
+      const headers = { 'content-type': 'application/json', 'x-forwarded-proto': proto };
+      expect((await ask('/pair', undefined, { ...pair, headers })).status).toBe(426);
+      expect((await ask('/archives', ADMIN, { headers })).status).toBe(426);
     }
-    const noProxy = hub({ TRUSTED_PROXY: '0', ROMM_URL: 'http://romm.test', ROMM_API_TOKEN: 'rt' }).app;
-    const direct = await noProxy.request('/api/v1/credentials', { headers: { authorization: `Bearer ${ADMIN}`, ...https } }, { incoming: { socket: { remoteAddress: '9.9.9.9' } } });
-    expect(direct.status).toBe(403);
+    expect((await app.request('/api/v1/archives', { headers: { authorization: `Bearer ${ADMIN}`, 'x-forwarded-for': '9.9.9.9' } })).status).toBe(426);
+    expect((await app.request('/healthz')).status).toBe(200);
+    expect((await ask('/pair', undefined, { ...pair, headers: { 'content-type': 'application/json' } })).status).toBe(200);
+  });
+
+  it('without a proxy only this machine may connect, whatever the headers claim', async () => {
+    const { app } = hub({ TRUSTED_PROXY: '0' });
+    const from = async (remoteAddress: string) =>
+      (await app.request('/api/v1/archives', { headers: { authorization: `Bearer ${ADMIN}`, 'x-forwarded-proto': 'https' } }, { incoming: { socket: { remoteAddress } } })).status;
+    expect(await from('127.0.0.1')).toBe(200);
+    expect(await from('::1')).toBe(200);
+    expect(await from('192.168.1.5')).toBe(426);
   });
 
   it('answers RomM and RetroAchievements calls with the hub\'s accounts without revealing them', async () => {

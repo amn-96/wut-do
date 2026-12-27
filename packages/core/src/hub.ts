@@ -9,7 +9,7 @@ export async function pairWithHub(hubUrl: string, code: string, name: string): P
   } catch {
     throw new Error("Can't reach the server.");
   }
-  if (!res.ok) throw new Error({ 401: 'Code is wrong or expired.', 429: 'Too many failed attempts from this network; wait 10 minutes.' }[res.status] ?? `Server answered ${res.status}.`);
+  if (!res.ok) throw new Error({ 401: 'Code is wrong or expired.', 426: 'The hub requires https.', 429: 'Too many failed attempts from this network; wait 10 minutes.' }[res.status] ?? `Server answered ${res.status}.`);
   return res.json();
 }
 
@@ -51,6 +51,7 @@ class HubApi {
       throw new HubError((e as Error).name === 'TimeoutError' ? 'timed out' : 'no connection');
     }
     if (res.status === 401 || res.status === 403) throw new HubError('key rejected');
+    if (res.status === 426) throw new HubError('https required');
     if (res.status === 429) throw new HubError('rate limited, try again shortly');
     if (res.status >= 400 && res.status !== 404 && !expected.includes(res.status)) throw new HubError(`server answered ${res.status}`);
     return res;

@@ -5,6 +5,7 @@ except `POST /pair` (it takes a pairing code instead); the only other open paths
 healthcheck and uptime monitors; it reveals no version, config or dependency state.
 
 ## Auth
+- https only: `426 {"error":"https required"}` for every `/api/v1` call unless a trusted proxy (`TRUSTED_PROXY`) sent `X-Forwarded-Proto: https`. With `TRUSTED_PROXY=0` only loopback connections are answered.
 - Keys are 32 random bytes as base64url (43 chars; shorter keys stop the server from starting). Generate one:
   `docker compose run --rm hub keygen` (or `openssl rand -base64 32 | tr '+/' '-_' | tr -d '='`).
 - `API_KEYS` (comma-separated) and/or `API_KEYS_FILE` (one key per line, `#` comments; created with one key on first start if the file is missing). Several keys may be valid
@@ -66,7 +67,7 @@ HTML answer to it (a challenge) comes back as `403`. Image hosts (`faqs.neoseeke
 ## Integrations: GET /session, GET /romm/*, GET /ra/{endpoint}.php
 Any role unless noted. `/romm/*` and `/ra/*` are for the web app: the hub adds its own credentials.
 - `GET /session` returns `{"role","ai","romm","ra"}`: which integrations the hub supplies.
-- `GET /credentials` (device or admin key, `403` for a login, or when a trusted proxy did not mark the request `X-Forwarded-Proto: https`) returns the accounts themselves, `{"romm"?:{"url","token"},"ra"?:{"username","apiKey"},"ai"?:{"baseUrl","apiKey","model"}}`. The Android app keeps a copy and calls the services directly.
+- `GET /credentials` (device or admin key, `403` for a login) returns the accounts themselves, `{"romm"?:{"url","token"},"ra"?:{"username","apiKey"},"ai"?:{"baseUrl","apiKey","model"}}`. The Android app keeps a copy and calls the services directly.
 - `GET /romm/api/{platforms|collections|collections/smart|roms}` is forwarded to RomM with the hub's token; `GET /romm/assets/...` (public covers) without it. Other paths are `404`.
 - `GET /ra/{API_GetGame|API_GetGameList|API_GetGameInfoAndUserProgress|API_GetUserProfile}.php` is forwarded to RetroAchievements with `z`, `y` and `u` replaced by the hub's account. Others are `404`.
 - `501` when not configured. `502` when the service refuses the hub's credentials.

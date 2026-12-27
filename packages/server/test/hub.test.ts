@@ -22,7 +22,7 @@ function hub(env: Record<string, string> = {}, fake?: FakeBrowser) {
   const plain = async () => ({ status: 200, type: 'image/png', body: Buffer.from([3]), url: 'u' });
   const app = createApp(config, { browser: fake ?? browser, plain }, (line) => lines.push(line));
   const ask = (path: string, key: string | undefined, init: RequestInit = {}, ip = '9.9.9.9') =>
-    app.request(`/api/v1${path}`, { ...init, headers: { 'x-forwarded-for': ip, ...(key ? { authorization: `Bearer ${key}` } : {}), ...init.headers } });
+    app.request(`/api/v1${path}`, { ...init, headers: { 'x-forwarded-proto': 'https', 'x-forwarded-for': ip, ...(key ? { authorization: `Bearer ${key}` } : {}), ...init.headers } });
   return { app, ask, calls, lines };
 }
 
@@ -189,7 +189,7 @@ describe('response cache', () => {
     };
     const plain = async () => { upstream.plain++; return upstream.plainAnswer; };
     const app = createApp(config, { browser, plain }, (line) => lines.push(line));
-    const ask = (path: string) => app.request(`/api/v1${path}`, { headers: { authorization: `Bearer ${KEY_A}`, 'x-forwarded-for': '9.9.9.9' } });
+    const ask = (path: string) => app.request(`/api/v1${path}`, { headers: { authorization: `Bearer ${KEY_A}`, 'x-forwarded-proto': 'https', 'x-forwarded-for': '9.9.9.9' } });
     const events = (event: string) => lines.map((line) => JSON.parse(line)).filter((line) => line.event === event);
     return { app, ask, upstream, events, lines };
   }
@@ -240,7 +240,7 @@ describe('response cache', () => {
     await ask(PAGE);
     await ask(IMAGE);
     expect(await (await ask('/cache')).json()).toEqual({ entries: 2, bytes: '<html>guide</html>'.length + 1 });
-    const purge = (key?: string) => app.request('/api/v1/cache', { method: 'DELETE', headers: { 'x-forwarded-for': '9.9.9.9', ...(key ? { authorization: `Bearer ${key}` } : {}) } });
+    const purge = (key?: string) => app.request('/api/v1/cache', { method: 'DELETE', headers: { 'x-forwarded-proto': 'https', 'x-forwarded-for': '9.9.9.9', ...(key ? { authorization: `Bearer ${key}` } : {}) } });
     expect((await purge()).status).toBe(401);
     expect(await (await purge(KEY_A)).json()).toEqual({ entries: 0, bytes: 0 });
     await ask(PAGE);

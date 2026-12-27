@@ -25,7 +25,7 @@ const startHub = (env: Record<string, string> = {}, dataDir = mkdtempSync(join(t
   app = createApp(loadConfig({ API_KEYS: ADMIN, DATA_DIR: dataDir, TRUSTED_PROXY: '1', ...env }), { browser: {} as never, plain: async () => { throw new Error('unused'); } }, () => {});
   return dataDir;
 };
-const ask = (path: string, init: RequestInit = {}) => app.request(path, { ...init, headers: { 'x-forwarded-for': '9.9.9.9', ...init.headers } });
+const ask = (path: string, init: RequestInit = {}) => app.request(path, { ...init, headers: { 'x-forwarded-proto': 'https', 'x-forwarded-for': '9.9.9.9', ...init.headers } });
 const call = async (path: string, init: RequestInit = {}) => ask(`/api/v1${path}`, { ...init, headers: { authorization: `Bearer ${ADMIN}`, 'content-type': 'application/json', ...init.headers } });
 const onHub = async (key = KEY) => (await (await call(`/sync/package?key=${key}`)).json()) as SyncPackage;
 const patch = (body: object) => call('/sync/package', { method: 'PATCH', body: JSON.stringify(body) });

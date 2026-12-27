@@ -32,7 +32,8 @@ To update: `git pull && docker compose up -d --build`.
 
 The admin key is stored in `data/api_keys.txt`. Add more keys there (one per line) or generate one with `docker compose run --rm hub keygen`.
 To choose your own key instead, set `API_KEYS=<key>` in `.env` (it appears in `docker inspect`, so the file is the tidier choice).
-Behind a reverse proxy set `TRUSTED_PROXY=1` in `.env`; to reach the hub from other machines without one, set `HUB_BIND=0.0.0.0`.
+The API answers only over https (`426` otherwise), so devices need a TLS reverse proxy in front that sends `X-Forwarded-Proto`: set `TRUSTED_PROXY=1` in `.env`, and `HUB_BIND` if the proxy
+is on another machine. Without a proxy only the hub's own machine can connect, which in Docker means nothing outside the container.
 
 Every endpoint needs `Authorization: Bearer <key>`. Fetches are limited to the guide and image hosts, and rate limits and failed-auth
 throttling are built in.
@@ -70,7 +71,6 @@ Set these in the hub's `.env` and every connected app uses them: `ROMM_URL` and 
 
 - **Android app:** pairing over https copies the credentials to the device, which then calls each service directly, with or without the hub. `ROMM_URL` and `OPENAI_BASE_URL` must therefore be
   addresses the device can reach. Changes in `.env` arrive the next time the app starts with the hub in reach. Untick Settings > Integrations > Use Hub-Configured Credentials to use the device's own.
-  The hub sends credentials only over https: the app's hub URL must start with `https://`, `TRUSTED_PROXY` must be set, and the proxy must send `X-Forwarded-Proto`.
 - **Web app:** its calls go through the hub, which keeps the credentials.
 
 Everyone connected shares these accounts. Revoking a device deletes its copy only once that app next reaches the hub; to cut off a lost device, also rotate the tokens.
@@ -80,7 +80,7 @@ Everyone connected shares these accounts. Revoking a device deletes its copy onl
 Put it behind your TLS reverse proxy (Caddy, nginx, Traefik, Pangolin...) pointing at `127.0.0.1:8787`, then use the public https URL in
 the app. Rotate a key by adding a second line to `api_keys.txt`, switching the app, deleting the old line and `docker compose restart hub`.
 
-The proxy must pass `X-Forwarded-For` and `TRUSTED_PROXY` must equal the number of proxies in front, or all clients share one rate limit.
+The proxy must pass `X-Forwarded-Proto` (or every API call is refused) and `X-Forwarded-For`, and `TRUSTED_PROXY` must equal the number of proxies in front, or all clients share one rate limit.
 
 ## Container hardening
 

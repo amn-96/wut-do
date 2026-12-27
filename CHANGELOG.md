@@ -9,6 +9,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release wo
 - Set up RomM, RetroAchievements and AI once on the hub: pairing over https copies them to the app, where they work without the hub. Untick "Use Hub-Configured Credentials" on the Integrations page to use your own. Requires hub 0.1.9.
 
 ### Changed
+- The hub refuses plain http, for pairing, keys and logins alike. Devices using an `http://` hub address must switch to https.
 - Local AI settings moved from the Hub page to Integrations.
 - The hub login can now fetch and upload guides, not only read them.
 - Stronger blur behind the reader bars, menus and panels, as it was before 0.1.7.
