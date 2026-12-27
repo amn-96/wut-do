@@ -124,7 +124,7 @@ homepage `#menu-games` entries (`/<game>-walkthrough/`, interactive maps dropped
   Videos are dropped. Interactive maps are not listed.
 **RetroAchievements**: `API_GetGameInfoAndUserProgress` / `API_GetGameList` with the user key.
 **YouTube**: hub `/media/resolve` via yt-dlp; not in the image and not wired in the client.
-**AI**: any OpenAI-compatible `/chat/completions`. `summarizeGuide` map-reduces guides larger than `chunkChars`. The browser needs the endpoint to allow CORS or goes through the hub `/ai/chat`; Android calls it directly.
+**AI**: see `docs/AI_FEATURES.md`.
 
 ## Fetching
 The request flow (hub, device fallback, challenge prompt, skipped pages and their retry) is in `docs/SCRAPING.md`.

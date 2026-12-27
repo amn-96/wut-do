@@ -53,6 +53,9 @@ export interface Settings {
   dimSec: number;
 }
 
+/** Settings a hub fills in for the integrations it has. */
+export type HubAccounts = Partial<Pick<Settings, 'romm' | 'ra' | 'ai'>>;
+
 export const aiConfigured = (s: Settings) => !!(s.ai.baseUrl && s.ai.apiKey && s.ai.model);
 
 export const FONT_MIN = 10, FONT_MAX = 28;

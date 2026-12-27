@@ -6,7 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release wo
 
 ### Added
 - WutDo as a web app: open `/app` on your hub and install it on iOS, Android or a desktop. Guides are kept offline and reading progress syncs once the hub is back. Needs https and the hub login (`HUB_USER`, `HUB_PASSWORD`).
-- Set up RomM, RetroAchievements and AI once on the hub: pairing over https copies them to the app, where they work without the hub. Untick "Use Hub-Configured Credentials" on the Integrations page to use your own. Requires hub 0.1.9.
+- Set up RomM, RetroAchievements and AI once on the hub: pairing over https sets them up in the app. RomM and RetroAchievements then work without the hub; AI goes through it, so the model can stay private. Untick "Use Hub-Configured Credentials" on the Integrations page to use your own. Requires hub 0.1.9.
 
 ### Changed
 - The hub refuses plain http, for pairing, keys and logins alike. Devices using an `http://` hub address must switch to https.

@@ -6,14 +6,14 @@ import { exportBackup, exportLog, importBackup } from './backupFile';
 import { ask, lastAiRequest } from './ai';
 import { fetchLog } from './deviceHttp';
 import { api } from './hub/api';
-import { type HubCredentials, hosted } from './hubLink';
+import { hosted } from './hubLink';
 import { Icon } from './Icon';
 import appVersion from '../../../VERSION?raw';
 import { raClient } from './ra';
 import { rommClient } from './romm';
 import { AppearanceFields } from './Appearance';
 import { Sheet } from './Sheet';
-import { FONT_MAX, FONT_MIN, type Settings, normalizeServerUrl } from './settings';
+import { FONT_MAX, FONT_MIN, type HubAccounts, type Settings, normalizeServerUrl } from './settings';
 import { Choice, Field, Notice, READER_BGS, Select, Toggle, TopBar, fmt, useGuard } from './ui';
 
 const Card = ({ title, children }: { title: string; children: ReactNode }) => <section className="card"><h2>{title}</h2>{children}</section>;
@@ -52,7 +52,7 @@ interface PageProps {
   settings: Settings;
   setSettings: Dispatch<SetStateAction<Settings>>;
   /** The hub's integration accounts; empty when not paired, or the hub has none. */
-  credentials: HubCredentials;
+  hubAccounts: HubAccounts;
   onSignOut: () => Promise<void>;
   onOpen: (view: SettingsView) => void;
   onBack: () => void;
@@ -68,9 +68,9 @@ const NavRow = ({ icon, title, onClick }: { icon: string; title: string; onClick
 
 /** The settings menu and the pages under it. */
 export function SettingsPage({ view, ...props }: PageProps & { view: SettingsView }) {
-  const { settings, setSettings, credentials, onOpen, onBack } = props;
-  const hubHasAny = Object.keys(credentials).length > 0;
-  const fromHub = settings.hubCredentials ? credentials : {};
+  const { settings, setSettings, hubAccounts, onOpen, onBack } = props;
+  const hubHasAny = Object.keys(hubAccounts).length > 0;
+  const fromHub = settings.hubCredentials ? hubAccounts : {};
   const aiPrompts = <NavRow icon="auto_awesome" title="AI prompts" onClick={() => onOpen('aiPrompts')} />;
   const set = (patch: Partial<Settings>) => setSettings((s) => ({ ...s, ...patch }));
   const title = PAGES.find((page) => page.view === view)?.title ?? (view === 'aiPrompts' ? 'AI prompts' : 'Settings');

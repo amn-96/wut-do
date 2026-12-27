@@ -16,7 +16,7 @@ import { RommBrowser } from './RommBrowser';
 import { hubRommClient, rommClient, rommConfigured, rommCoverArt } from './romm';
 import { Search } from './Search';
 import { SettingsPage, type SettingsView } from './SettingsScreen';
-import { useSettings } from './settings';
+import { type HubAccounts, useSettings } from './settings';
 import { useApplyTheme } from './theme';
 import { transition } from './transition';
 import { TopBar } from './ui';
@@ -38,7 +38,11 @@ export function App() {
   const { grant: features, reload: reloadFeatures } = useHubGrant<HubFeatures>(hosted ? hub : undefined, '/session');
   // Credentials only ever travel over https; the hub refuses to send them otherwise.
   const { grant: credentials } = useHubGrant<HubCredentials>(!hosted && hub?.url.startsWith('https://') ? hub : undefined, '/credentials');
-  const settings = hosted ? { ...base, ...(features?.ai && { ai: hubAiConfig }) } : { ...base, ...(base.hubCredentials && credentials) };
+  const fromHub = useMemo<HubAccounts>(() => {
+    const { ai, ...accounts } = (hosted ? { ai: features?.ai } : credentials) ?? {};
+    return { ...accounts, ...(ai && hub && { ai: hubAiConfig(hub) }) };
+  }, [features, credentials, hub]);
+  const settings = hosted || base.hubCredentials ? { ...base, ...fromHub } : base;
   useApplyTheme(settings);
   useBurnInShift();
   const [view, setView] = useState<View>('home');
@@ -115,7 +119,7 @@ export function App() {
         <Home service={service} active={view === 'home' && !open} shown={view !== 'add'} onOpenGuide={openGuide} onAdd={() => go('add')} onSettings={() => go('settings')} onRomm={romm && (() => go('romm'))} ra={ra} layout={settings.homeLayout} onLayout={(homeLayout) => setSettings((s) => ({ ...s, homeLayout }))} />
         {view === 'add' && <><TopBar title="Add Game" onBack={() => go(parent('add'))} /><Search service={service} onOpen={openGuide} initial={addFrom ?? undefined} library={romm} onQueued={() => go('home', () => document.querySelector('.fab'))} /></>}
         {romm && rommOpen && <RommBrowser client={romm} shown={view === 'romm'} sources={service.sources()} onSearch={searchFromRomm} onClose={() => go('home')} />}
-        {isSettings(view) && <div key={view} className="overlay glass"><SettingsPage view={view} service={service} settings={base} setSettings={setSettings} credentials={credentials ?? {}} onSignOut={reloadFeatures} onOpen={go} onBack={() => go(parent(view))} /></div>}
+        {isSettings(view) && <div key={view} className="overlay glass"><SettingsPage view={view} service={service} settings={base} setSettings={setSettings} hubAccounts={fromHub} onSignOut={reloadFeatures} onOpen={go} onBack={() => go(parent(view))} /></div>}
       </div>
       <IdleDim seconds={settings.dimSec} />
     </>
