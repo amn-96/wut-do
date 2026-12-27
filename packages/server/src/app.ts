@@ -117,9 +117,9 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
   api.get('/session', (c) => c.json({ role: c.get('role'), ai: hubAi, romm: !!romm, ra: hubRa }));
   /**
    * GET /credentials  The hub's integration accounts, for a paired device to keep so its integrations work without the hub. Not for logins: a browser goes through the hub.
-   * AI is only announced: its server may be reachable from the hub alone, so devices use /ai/hub.
+   * For AI, devices try /ai/hub first: the model may be reachable from the hub alone.
    */
-  api.get('/credentials', (c) => c.json({ romm: romm && config.romm.token ? config.romm : undefined, ra: hubRa ? config.ra : undefined, ai: hubAi || undefined }, 200, { 'cache-control': 'no-store' }));
+  api.get('/credentials', (c) => c.json({ romm: romm && config.romm.token ? config.romm : undefined, ra: hubRa ? config.ra : undefined, ai: hubAi ? config.hubAi : undefined }, 200, { 'cache-control': 'no-store' }));
   const rommMatches = new Map<string, Promise<RommRom | undefined>>();
   /** GET /romm/match?title=  The RomM game for a title (core's name matching): `{name, coverUrl?, url}`, `404` when none, `501` without ROMM_URL. */
   api.get('/romm/match', async (c) => {

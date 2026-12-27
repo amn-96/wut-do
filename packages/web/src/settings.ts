@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { useEffect, useState } from 'react';
+import type { HubAddress } from './hubLink';
 import type { PageMode } from './PagedReader';
 import { FALLBACK_SEED, type PaletteId } from './palette';
 
@@ -17,7 +18,8 @@ export interface Settings {
   /** Skips the caveats popup when switching to on-device fetching. */
   hideDeviceWarning: boolean;
   /** OpenAI-compatible endpoint. All three are required; servers that take no key accept any placeholder such as "noop". */
-  ai: { baseUrl: string; apiKey: string; model: string };
+  /** `hub` is set on the hub's own account: requests go through that hub while it answers. */
+  ai: { baseUrl: string; apiKey: string; model: string; hub?: HubAddress };
   /** The instruction a summary is asked against, edited in Settings for tuning; null keeps the built-in one. */
   aiSummaryPrompt: string | null;
   /** Most guide text a summary request carries, in characters (~4 per token); size it to the model's context window. */

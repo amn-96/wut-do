@@ -67,7 +67,7 @@ HTML answer to it (a challenge) comes back as `403`. Image hosts (`faqs.neoseeke
 ## Integrations: GET /session, GET /romm/*, GET /ra/{endpoint}.php
 Any role unless noted. `/romm/*` and `/ra/*` are for the web app: the hub adds its own credentials.
 - `GET /session` returns `{"role","ai","romm","ra"}`: which integrations the hub supplies.
-- `GET /credentials` (device or admin key, `403` for a login) returns the accounts themselves, `{"romm"?:{"url","token"},"ra"?:{"username","apiKey"},"ai"?:true}`. The Android app keeps a copy and calls RomM and RetroAchievements directly; AI stays on the hub, under `/ai/hub`.
+- `GET /credentials` (device or admin key, `403` for a login) returns the accounts themselves, `{"romm"?:{"url","token"},"ra"?:{"username","apiKey"},"ai"?:{"baseUrl","apiKey","model"}}`. The Android app keeps a copy and calls RomM and RetroAchievements directly; for AI it uses `/ai/hub` and calls the model directly only when the hub is down.
 - `GET /romm/api/{platforms|collections|collections/smart|roms}` is forwarded to RomM with the hub's token; `GET /romm/assets/...` (public covers) without it. Other paths are `404`.
 - `GET /ra/{API_GetGame|API_GetGameList|API_GetGameInfoAndUserProgress|API_GetUserProfile}.php` is forwarded to RetroAchievements with `z`, `y` and `u` replaced by the hub's account. Others are `404`.
 - `501` when not configured. `502` when the service refuses the hub's credentials.

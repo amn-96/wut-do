@@ -39,8 +39,9 @@ export function App() {
   // Credentials only ever travel over https; the hub refuses to send them otherwise.
   const { grant: credentials } = useHubGrant<HubCredentials>(!hosted && hub?.url.startsWith('https://') ? hub : undefined, '/credentials');
   const fromHub = useMemo<HubAccounts>(() => {
-    const { ai, ...accounts } = (hosted ? { ai: features?.ai } : credentials) ?? {};
-    return { ...accounts, ...(ai && hub && { ai: hubAiConfig(hub) }) };
+    if (hosted) return hub && features?.ai ? { ai: hubAiConfig(hub) } : {};
+    // A blank key would read as not set up.
+    return credentials?.ai ? { ...credentials, ai: { ...credentials.ai, apiKey: credentials.ai.apiKey || 'noop', hub } } : credentials ?? {};
   }, [features, credentials, hub]);
   const settings = hosted || base.hubCredentials ? { ...base, ...fromHub } : base;
   useApplyTheme(settings);

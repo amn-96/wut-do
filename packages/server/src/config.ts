@@ -47,7 +47,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     browserHosts: list(env.BROWSER_HOSTS, BROWSER_HOSTS.join(',')),
     /** Exact OpenAI-compatible base URLs /ai/chat may call (they may be on a private network, so the SSRF IP block does not apply). Empty = endpoint off. */
     aiBaseUrls: list(env.AI_ALLOW_BASE_URLS).map((url) => url.replace(/\/+$/, '')),
-    /** The hub's own AI model for its web reader and every connected app (OpenAI-compatible). Its key never leaves the hub. All three unset = off. */
+    /** The hub's own AI model for its web reader and every connected app (OpenAI-compatible). All three unset = off. */
     hubAi: { baseUrl: (env.OPENAI_BASE_URL ?? '').replace(/\/+$/, ''), apiKey: env.OPENAI_API_KEY ?? '', model: env.OPENAI_MODEL ?? '' },
     /** RomM library for the web library and every connected app; the token stays on the hub (covers are public). Unset = off. */
     romm: { url: env.ROMM_URL ?? '', token: env.ROMM_API_TOKEN ?? '' },

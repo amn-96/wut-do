@@ -283,7 +283,7 @@ describe('hub access', () => {
     const { ask, admin } = hub({ HUB_USER: 'me', HUB_PASSWORD: 'pw', ROMM_URL: 'http://romm.test', ROMM_API_TOKEN: 'rt', OPENAI_BASE_URL: 'http://ai.test/v1', OPENAI_MODEL: 'm1' });
     const { code } = await admin<{ code: string }>('/pair/code', { method: 'POST' });
     const { key } = (await (await ask('/pair', undefined, { method: 'POST', body: JSON.stringify({ code, name: 'Duo' }), headers: json })).json()) as { key: string };
-    expect(await (await ask('/credentials', key)).json()).toEqual({ romm: { url: 'http://romm.test', token: 'rt' }, ai: true });
+    expect(await (await ask('/credentials', key)).json()).toEqual({ romm: { url: 'http://romm.test', token: 'rt' }, ai: { baseUrl: 'http://ai.test/v1', apiKey: '', model: 'm1' } });
     const cookie = (await ask('/login', undefined, { method: 'POST', body: JSON.stringify({ user: 'me', password: 'pw' }), headers: json })).headers.get('set-cookie')!.split(';')[0]!;
     expect((await ask('/credentials', undefined, { headers: { cookie } })).status).toBe(403);
   });

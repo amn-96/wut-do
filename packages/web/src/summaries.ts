@@ -1,6 +1,6 @@
 import { type ContentService, DEFAULT_SUMMARY_PROMPT, SUMMARY_FORMAT, type SavedSummary, type ViewDoc, linkableItems, parseSummary, sectionAt, summaryMessages } from '@wutdo/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { aiConfig, ask } from './ai';
+import { ask } from './ai';
 import type { Position } from './position';
 import type { Settings } from './settings';
 
@@ -38,7 +38,7 @@ export function useSummaries({ service, guideKey, guideTitle, doc, settings, her
     setFromFab(false);
     try {
       const messages = summaryMessages(settings.aiSummaryPrompt ?? DEFAULT_SUMMARY_PROMPT, guideTitle, section);
-      const reply = (await ask(aiConfig(settings), messages, section.trimmed, SUMMARY_FORMAT)).trim();
+      const reply = (await ask(settings.ai, messages, section.trimmed, SUMMARY_FORMAT)).trim();
       if (mine !== job.current) return;
       const parsed = parseSummary(reply);
       const record: SavedSummary = { id: id ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, title, reply, linked: parsed ? linkableItems(parsed, section.text) : [], pos, createdAt: Date.now() };

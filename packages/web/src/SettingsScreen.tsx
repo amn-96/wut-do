@@ -3,7 +3,7 @@ import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
 import { type Dispatch, type ReactNode, type SetStateAction, useEffect, useRef, useState } from 'react';
 import { exportBackup, exportLog, importBackup } from './backupFile';
-import { ask, lastAiRequest } from './ai';
+import { ask, hubReached, lastAiRequest } from './ai';
 import { fetchLog } from './deviceHttp';
 import { api } from './hub/api';
 import { hosted } from './hubLink';
@@ -349,12 +349,23 @@ function RaCard({ own, fromHub, set }: { own: Settings['ra']; fromHub?: Settings
 }
 
 function AiCard({ own, fromHub, set }: { own: Settings['ai']; fromHub?: Settings['ai']; set: (patch: Partial<Settings['ai']>) => void }) {
-  const { baseUrl, apiKey, model } = fromHub ?? own;
+  const ai = fromHub ?? own;
+  const { baseUrl, apiKey, model } = ai;
+  const hub = fromHub?.hub;
   const [msg, setMsg] = useState('');
   const [showKey, setShowKey] = useState(false);
+  const [viaHub, setViaHub] = useState<boolean>(); // undefined until the hub has been checked
+  useEffect(() => {
+    setViaHub(undefined);
+    if (!hub) return;
+    let stale = false;
+    void hubReached(hub).then((reached) => { if (!stale) setViaHub(reached); });
+    return () => { stale = true; };
+  }, [hub]);
   const test = async () => {
     setMsg('Testing...');
-    try { await ask({ baseUrl, apiKey, model }, [{ role: 'user', content: 'Reply with the single word OK.' }], false); setMsg('Connected.'); } catch (e) { setMsg((e as Error).message); }
+    try { await ask(ai, [{ role: 'user', content: 'Reply with the single word OK.' }], false); setMsg('Connected.'); } catch (e) { setMsg((e as Error).message); }
+    setViaHub(lastAiRequest?.viaHub);
   };
   return (
     <Card title="Local AI">
@@ -363,7 +374,7 @@ function AiCard({ own, fromHub, set }: { own: Settings['ai']; fromHub?: Settings
       <Field label="Model name"><input className="input" value={model} disabled={!!fromHub} onChange={(e) => set({ model: e.target.value.trim() })} autoCapitalize="off" autoCorrect="off" spellCheck={false} /></Field>
       <p className="note">Any OpenAI-compatible server; the URL ends in /v1. The key can't be blank: use "noop" if your server doesn't check one.</p>
       <div className="actions">
-        <button className="filled" disabled={!baseUrl || !apiKey || !model} onClick={test}><Icon name="network_check" />Test</button>
+        <button className="filled" disabled={!baseUrl || !apiKey || !model} onClick={test}>{(!hub || viaHub !== undefined) && <Icon name={hub && viaHub ? 'dns' : 'network_check'} />}Test</button>
         {msg && <span className="note" role="status">{msg}</span>}
       </div>
     </Card>

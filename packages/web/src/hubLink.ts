@@ -10,8 +10,8 @@ export const hubAddress = (s: Pick<Settings, 'serverUrl' | 'serverApiKey'>): Hub
 
 /** Integrations the hub supplies to the web app, which reaches them through the hub. */
 export interface HubFeatures { ai?: boolean; romm?: boolean; ra?: boolean }
-/** The hub's integration accounts, as a paired device keeps them. AI stays on the hub, so there is only word that it has one. */
-export type HubCredentials = Partial<Pick<Settings, 'romm' | 'ra'>> & { ai?: true };
+/** The hub's integration accounts, as a paired device keeps them. */
+export type HubCredentials = Partial<Pick<Settings, 'romm' | 'ra' | 'ai'>>;
 
 export const hubFetch = ({ url, key }: HubAddress, path: string) =>
   fetch(`${url}/api/v1${path}`, { headers: key ? { authorization: `Bearer ${key}` } : {}, redirect: 'error' }).catch(() => { throw new Error("Can't reach the hub."); });

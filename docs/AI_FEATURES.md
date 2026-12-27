@@ -20,12 +20,17 @@ Answers can be wrong; the guide is the source. Parts that are not a walkthrough 
 
 | | Path | Address and key are on |
 |---|---|---|
-| Android, "Use Hub-Configured Credentials" on | app > hub > model | the hub |
+| Android, "Use Hub-Configured Credentials" on | app > hub > model; app > model when the hub is down | the hub, copied to the device |
 | Android, own server in Settings > Integrations | app > model | the device |
 | Web app and hub web reader | browser > hub > model | the hub |
 
-Through the hub, the model can stay on the private network: only the hub has to reach it. AI is the one hub-configured integration that needs the hub to be reachable; RomM and RetroAchievements are copied to
-the device and called directly.
+Through the hub, the model can stay on the private network: only the hub has to reach it.
+
+Android checks that the hub answers (5 seconds) before each request. If it does not, the app calls the model directly, with 5 seconds to connect; that works only where the device can reach the model's
+address. If the hub answers but the model fails, the error is shown and nothing is retried, so a slow model is never asked twice. With your own server there is no hub check.
+
+The Test button in Settings > Integrations > Local AI shows the route: a server icon for the hub, the network icon for direct, and none until the hub has been checked, which happens when the page opens.
+The icon is only the route; "Connected." means the model replied.
 
 ## Setting up the hub's model
 Set `OPENAI_BASE_URL` (ends in `/v1`), `OPENAI_MODEL` and, if the server checks one, `OPENAI_API_KEY` in the hub's `.env`.
