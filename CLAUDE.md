@@ -28,6 +28,6 @@ MVP on device: Capacitor Android shell, touch/landscape UI per `docs/DESIGN.md`,
 - `npm test`, `npm run typecheck`. Run Chromium server with `API_KEYS=<43+ char key> CHROMIUM_PATH=/path npm run dev:server` (key: `npm run -s keygen -w @wutdo/server`); the app sends it from Settings > Server API key. Hub Docker deploy: `docs/HUB.md`.
 
 ## Publishing
-- Push the same `main` to both remotes: `git push origin main && git push github main`. No PRs or GitHub merges. Don't wait on CI.
+- Push the same `main` to both remotes: `git push origin main && git push github main`. No PRs or GitHub merges.
 - Commit as `amn-96` (noreply address). No private details; GitHub is public.
 - Log changes in `CHANGELOG.md` under the next version. Bump `VERSION` only to release.
