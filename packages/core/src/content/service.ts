@@ -8,6 +8,7 @@ import { type Backup, mergeGame } from './backup';
 import type { RaGameProgress } from '../providers/retroachievements';
 import { type Bookmark, type GameRecord, type GuideNotes, type LibraryGame, MemoryRecordStore, type RecordStore, type ReadingPosition, type SavedGuide, type SavedSummary, gameKey, groupLibrary, newGame } from './game';
 import { type GuideStore, MemoryGuideStore } from './store';
+import { GuideSync, type SyncRecord, type SyncSource, pickState } from './sync';
 import { type ViewDoc, toViewDoc } from './view';
 
 export const guideKey = (ref: Pick<GuideRef, 'provider' | 'id'>) => `${ref.provider}:${ref.id}`;
@@ -67,6 +68,11 @@ export interface ContentServiceOptions {
   confirmHubFallback?: (reason: string) => Promise<boolean>;
   /** How long "Found on Hub" stays up before the download starts, so it can be read. */
   hubFoundHoldMs?: number;
+  /** The hub's reading-state packages; without it nothing syncs. */
+  sync?: SyncSource;
+  /** What this device last synced, and which guides have sync off. Needed even while no hub is set up (see `GuideSync.forget`). */
+  syncRecords?: RecordStore<SyncRecord>;
+  log?: (line: string) => void;
 }
 
 export interface CoverArtSource {
@@ -103,6 +109,7 @@ export class ContentService {
   private downloadJobs = new Map<string, { done: Promise<void>; abort: AbortController }>();
   private downloadState: DownloadState = { queued: [], failed: [] };
   private listeners = new Set<() => void>();
+  readonly sync: GuideSync;
 
   constructor(private providers: GuideProvider[], private store: GuideStore = new MemoryGuideStore(), opts: ContentServiceOptions = {}) {
     this.ttl = opts.listTtlMs ?? 10 * 60_000;
@@ -117,6 +124,7 @@ export class ContentService {
     this.hubFirst = !!opts.hubFirst;
     this.confirmHubFallback = opts.confirmHubFallback;
     this.hubFoundHoldMs = opts.hubFoundHoldMs ?? 400;
+    this.sync = new GuideSync({ all: () => this.library(), get: (key) => this.savedGuide(key), edit: (key, fn) => this.updateGuide(key, fn) }, opts.syncRecords ?? new MemoryRecordStore(), opts.sync, { now: this.now, log: opts.log });
   }
 
   get hasHub() { return !!this.hub; }
@@ -231,6 +239,15 @@ export class ContentService {
     return this.provider(ref.provider).view?.(doc) ?? doc;
   }
 
+  /** `view` for the reader, with the guide's reading state brought up to date from the hub first. */
+  async openGuide(ref: GuideRef, opts?: GuideOptions): Promise<{ doc: ViewDoc; saved?: SavedGuide }> {
+    const key = guideKey(ref);
+    const synced = (await this.isSaved(ref)) && this.sync.beforeOpen(key);
+    const doc = await this.view(ref, opts);
+    await (synced || this.sync.beforeOpen(key));
+    return { doc, saved: await this.savedGuide(key) };
+  }
+
   private async download(ref: GuideRef, key: string, opts: GuideOptions): Promise<GuideContent> {
     const http = this.http;
     // Downloads run one at a time (the queue), so the flag only covers this guide's requests plus any search made meanwhile.
@@ -249,7 +266,9 @@ export class ContentService {
     }
     opts.signal?.throwIfAborted();
     await this.store.put(key, content);
-    const kept = (await this.find(key)) ? undefined : (await this.notes.all()).find((n) => n.key === key);
+    const isNew = !(await this.find(key));
+    const kept = isNew ? (await this.notes.all()).find((n) => n.key === key) : undefined;
+    if (isNew && !kept) await this.sync.forget(key);
     const home = opts.libraryKey ?? gameKey(ref);
     await this.update(home, (game) => {
       const prev = game.guides.find((g) => g.key === key) ?? kept;
@@ -257,6 +276,7 @@ export class ContentService {
     }, ref);
     if (kept) await this.notes.remove(key);
     void this.ensureArt(home);
+    void this.sync.sync(key, 'pull');
     return content;
   }
 
@@ -421,7 +441,7 @@ export class ContentService {
     const game = (await this.records()).get(key);
     for (const g of game?.guides ?? []) {
       await this.store.remove(g.key);
-      if (keepNotes) await this.notes.put({ key: g.key, lastReadAt: g.lastReadAt, position: g.position, reflow: g.reflow, bookmarks: g.bookmarks, summaries: g.summaries });
+      if (keepNotes) await this.notes.put({ key: g.key, ...pickState(g) });
       else await this.notes.remove(g.key);
     }
     (await this.records()).delete(key);
@@ -436,7 +456,8 @@ export class ContentService {
   async libraryBytes(): Promise<number> { return (await this.library()).reduce((n, g) => n + g.bytes, 0); }
 
   markRead(key: string): Promise<void> { return this.updateGuide(key, (g, game) => { g.lastReadAt = this.now(); game.lastGuide = key; }); }
-  savePosition(key: string, position: ReadingPosition): Promise<void> { return this.updateGuide(key, (g) => { g.position = position; }); }
+  /** Counts as reading, so of two devices the one read on last has the newer `lastReadAt`, however long ago the guide was opened there. */
+  savePosition(key: string, position: ReadingPosition): Promise<void> { return this.updateGuide(key, (g) => { g.position = position; g.lastReadAt = this.now(); }); }
   setReflow(key: string, on: boolean): Promise<void> { return this.updateGuide(key, (g) => { g.reflow = on; }); }
   setPinned(game: string, on: boolean): Promise<void> { return this.update(game, (g) => { g.pinned = on; }); }
   setFinished(game: string, on: boolean): Promise<void> { return this.update(game, (g) => { g.finished = on; }); }
@@ -475,6 +496,7 @@ export class ContentService {
       const mine = games.get(game.key);
       for (const g of game.guides) {
         const have = mine?.guides.find((x) => x.key === g.key);
+        if (!have) await this.sync.forget(g.key);
         if (!have || g.savedAt > have.savedAt) await this.store.put(g.key, content[g.key]!);
       }
       const merged = mine ? mergeGame(mine, game) : game;
@@ -482,7 +504,11 @@ export class ContentService {
       await this.gameStore.put(merged);
     }
     const kept = new Set((await this.notes.all()).map((n) => n.key));
-    for (const n of backup.notes ?? []) if (!kept.has(n.key) && !(await this.find(n.key))) await this.notes.put(n);
+    for (const n of backup.notes ?? []) {
+      if (kept.has(n.key) || (await this.find(n.key))) continue;
+      await this.sync.forget(n.key);
+      await this.notes.put(n);
+    }
     return backup.games.length;
   }
 

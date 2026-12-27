@@ -1,3 +1,4 @@
+import type { SyncInfo, SyncPackage, SyncPatch, SyncSource } from './content/sync';
 import type { GuideRef } from './types';
 
 /** Trades a pairing code from the hub admin for this device's own hub key. */
@@ -38,10 +39,11 @@ export class HubError extends Error {}
 
 const CHUNK_BYTES = 1024 * 1024;
 
-export class HubArchives implements HubArchiveSource {
+class HubApi {
   constructor(private base: string, private apiKey: string) {}
 
-  private async call(path: string, timeoutMs: number, init: RequestInit = {}): Promise<Response> {
+  /** A `404`, and any status in `expected`, is returned for the caller to read; other failures throw `HubError`. */
+  protected async call(path: string, timeoutMs: number, init: RequestInit = {}, expected: number[] = []): Promise<Response> {
     let res: Response;
     try {
       res = await fetch(`${this.base}/api/v1${path}`, { ...init, headers: { authorization: `Bearer ${this.apiKey}`, ...init.headers }, signal: AbortSignal.timeout(timeoutMs) });
@@ -50,10 +52,12 @@ export class HubArchives implements HubArchiveSource {
     }
     if (res.status === 401 || res.status === 403) throw new HubError('key rejected');
     if (res.status === 429) throw new HubError('rate limited, try again shortly');
-    if (res.status >= 400 && res.status !== 404) throw new HubError(`server answered ${res.status}`);
+    if (res.status >= 400 && res.status !== 404 && !expected.includes(res.status)) throw new HubError(`server answered ${res.status}`);
     return res;
   }
+}
 
+export class HubArchives extends HubApi implements HubArchiveSource {
   async list(): Promise<HubArchiveInfo[]> { return (await this.call('/archives', 8_000)).json(); }
 
   async info(key: string): Promise<HubArchiveInfo | undefined> {
@@ -79,5 +83,28 @@ export class HubArchives implements HubArchiveSource {
 
   async build(ref: GuideRef): Promise<void> {
     await this.call('/archives/build', 5_000, { method: 'POST', body: JSON.stringify({ ref }), headers: { 'content-type': 'application/json' } });
+  }
+}
+
+const SYNC_TIMEOUT_MS = 5_000;
+
+/** The hub's reading-state packages. A hub from before sync answers `404` to all of it, which is a `HubError` here. */
+export class HubSync extends HubApi implements SyncSource {
+  async list(): Promise<SyncInfo[]> {
+    const res = await this.call('/sync', SYNC_TIMEOUT_MS);
+    if (res.status === 404) throw new HubError('no sync on this hub version');
+    return res.json();
+  }
+
+  async get(key: string): Promise<SyncPackage | undefined> {
+    const res = await this.call(`/sync/package?key=${encodeURIComponent(key)}`, SYNC_TIMEOUT_MS);
+    return res.status === 404 ? undefined : res.json();
+  }
+
+  async patch(patch: SyncPatch): Promise<{ saved: SyncInfo } | { current: SyncPackage | undefined }> {
+    const res = await this.call('/sync/package', SYNC_TIMEOUT_MS, { method: 'PATCH', body: JSON.stringify(patch), headers: { 'content-type': 'application/json' } }, [409]);
+    if (res.status === 404) throw new HubError('no sync on this hub version');
+    const answer = await res.json();
+    return res.status === 409 ? { current: answer.current ?? undefined } : { saved: answer };
   }
 }

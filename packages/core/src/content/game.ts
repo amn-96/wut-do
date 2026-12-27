@@ -12,18 +12,22 @@ export interface Bookmark {
   createdAt: number;
 }
 
-/** A downloaded guide and the user's reading state in it. The body lives in `GuideStore`, keyed by `key` (`<provider>:<guide id>`). */
-export interface SavedGuide {
-  key: string;
-  ref: GuideRef;
-  savedAt: number;
-  bytes: number;
+/** What the user made in a guide: kept after a delete, carried in backups and synced through the hub. A new field also needs a rule in `content/sync.ts`. */
+export interface ReadingState {
   lastReadAt?: number;
   position?: ReadingPosition;
   /** Text guides: rewrap instead of as authored. */
   reflow?: boolean;
   bookmarks: Bookmark[];
   summaries?: SavedSummary[];
+}
+
+/** A downloaded guide and the user's reading state in it. The body lives in `GuideStore`, keyed by `key` (`<provider>:<guide id>`). */
+export interface SavedGuide extends ReadingState {
+  key: string;
+  ref: GuideRef;
+  savedAt: number;
+  bytes: number;
   /** Image URLs the last download could not save; `ContentService.retryImages` refetches just these. */
   failedImages?: string[];
   /** Pages the last download skipped as blocked; `ContentService.retryPages` refetches just these. */
@@ -88,7 +92,7 @@ export class MemoryRecordStore<T extends { key: string }> implements RecordStore
 }
 
 /** A guide's reading state, kept after the guide is deleted so downloading it again brings it back. */
-export type GuideNotes = Pick<SavedGuide, 'key' | 'lastReadAt' | 'position' | 'reflow' | 'bookmarks' | 'summaries'>;
+export type GuideNotes = ReadingState & { key: string };
 
 export const gameKey = (ref: Pick<GuideRef, 'provider' | 'gameId'>) => `${ref.provider}:${ref.gameId}`;
 
@@ -104,6 +108,9 @@ export interface LibraryGame extends GameRecord {
   /** Most recent of the guides' last-read (or saved, if never opened) times. */
   lastActivity: number;
 }
+
+/** Key of the guide read last, if any was. */
+export const lastRead = (guides: SavedGuide[]): string | undefined => guides.filter((g) => g.lastReadAt).sort((a, b) => b.lastReadAt! - a.lastReadAt!)[0]?.key;
 
 const recent = (g: SavedGuide) => g.lastReadAt ?? g.savedAt;
 

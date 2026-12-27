@@ -1,6 +1,7 @@
 import type { GuideContent } from '../types';
 import { fromBinaryJson, toBinaryJson } from './binaryJson';
-import { type Bookmark, type GameRecord, type GuideNotes, type ReadingPosition, type SavedGuide, gameKey, newGame } from './game';
+import { type Bookmark, type GameRecord, type GuideNotes, type ReadingPosition, type SavedGuide, gameKey, lastRead, newGame } from './game';
+import { mergeState } from './sync';
 
 /**
  * One file holding whole games: their records and guide bodies with images. Settings are never part of it, so credentials (AI key,
@@ -24,14 +25,10 @@ export function parseBackup(text: string): Backup {
   if (!['wutdo-backup', 'game-guide-duo-backup', 'guide-shelf-backup'].includes(backup?.format) || backup.version !== 1) throw new Error('Not a WutDo backup file');
   return backup;
 }
-
-const unionById = <T extends { id: string }>(a: T[], b: T[]) => [...new Map([...a, ...b].map((x) => [x.id, x])).values()];
-
 /** Same guide on both sides: newest download wins the copy, most recently read wins the reading state, bookmarks and summaries are unioned. */
 function mergeGuide(mine: SavedGuide, theirs: SavedGuide): SavedGuide {
   const copy = theirs.savedAt > mine.savedAt ? theirs : mine;
-  const read = (theirs.lastReadAt ?? 0) > (mine.lastReadAt ?? 0) ? theirs : mine;
-  return { ...copy, lastReadAt: read.lastReadAt, position: read.position, reflow: read.reflow, bookmarks: unionById(mine.bookmarks, theirs.bookmarks), summaries: unionById(mine.summaries ?? [], theirs.summaries ?? []) };
+  return { ...copy, ...mergeState(undefined, mine, theirs) };
 }
 
 /**
@@ -43,7 +40,6 @@ export function mergeGame(mine: GameRecord, theirs: GameRecord): GameRecord {
   const guides = new Map(mine.guides.map((g) => [g.key, g]));
   for (const g of theirs.guides) guides.set(g.key, guides.has(g.key) ? mergeGuide(guides.get(g.key)!, g) : g);
   const merged = [...guides.values()];
-  const lastRead = merged.filter((g) => g.lastReadAt).sort((a, b) => b.lastReadAt! - a.lastReadAt!)[0];
   return {
     ...mine,
     platform: mine.platform ?? theirs.platform,
@@ -52,7 +48,7 @@ export function mergeGame(mine: GameRecord, theirs: GameRecord): GameRecord {
     meta: { ...theirs.meta, ...mine.meta },
     achievements: mine.achievements ?? theirs.achievements,
     guides: merged,
-    lastGuide: lastRead?.key ?? mine.lastGuide ?? theirs.lastGuide,
+    lastGuide: lastRead(merged) ?? mine.lastGuide ?? theirs.lastGuide,
     pinned: mine.pinned || theirs.pinned,
     finished: mine.finished || theirs.finished,
   };
@@ -74,6 +70,6 @@ export function gamesFromLegacy({ guides, shelf, positions, reflow }: LegacyData
     game.guides.push({ ...g, lastReadAt: shelf.lastRead?.[g.key], position: positions[g.key], reflow: reflow[g.key], bookmarks: shelf.bookmarks?.[g.key] ?? [] });
     games.set(key, game);
   }
-  for (const game of games.values()) game.lastGuide = game.guides.filter((g) => g.lastReadAt).sort((a, b) => b.lastReadAt! - a.lastReadAt!)[0]?.key;
+  for (const game of games.values()) game.lastGuide = lastRead(game.guides);
   return [...games.values()];
 }

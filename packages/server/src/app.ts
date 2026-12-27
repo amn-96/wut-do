@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { join } from 'node:path';
-import { ContentService, type GuideRef, PARSER_STAMPS, RommClient, type RommRom, type RommTransport, createProviders } from '@wutdo/core';
+import { ContentService, type GuideRef, PARSER_STAMPS, RommClient, type RommRom, type RommTransport, type SyncPatch, createProviders } from '@wutdo/core';
 import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
@@ -15,6 +15,7 @@ import { createMetrics } from './metrics.js';
 import { createPrecache } from './precache.js';
 import { WEB_STORES, createWebState } from './webstate.js';
 import { createSettings } from './settings.js';
+import { createSync } from './sync.js';
 import { type Fetchers, createUpstream } from './upstream.js';
 
 const run = promisify(execFile);
@@ -69,13 +70,13 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
   api.post('/logout', (c) => { logout(c); return c.body(null, 204); });
 
   api.use('*', authenticate);
-  // A dashboard session only reads (guide archives for the reader, the job list, its own role), asks the hub's AI model and keeps the web reader's state.
+  // A dashboard session only reads (guide archives for the reader, the job list, its own role), asks the hub's AI model, keeps the web reader's state and syncs it.
   const VIEWER_GETS = ['/api/v1/session', '/api/v1/archives', '/api/v1/archives/info', '/api/v1/archives/chunk', '/api/v1/jobs', '/api/v1/romm/match'];
-  const viewerMay = (method: string, path: string) => (method === 'GET' && VIEWER_GETS.includes(path)) || path === '/api/v1/ai/hub/chat/completions' || path.startsWith('/api/v1/webstate/');
+  const viewerMay = (method: string, path: string) => (method === 'GET' && VIEWER_GETS.includes(path)) || path === '/api/v1/ai/hub/chat/completions' || path.startsWith('/api/v1/webstate/') || path === '/api/v1/sync' || path === '/api/v1/sync/package';
   api.use('*', async (c, next) => (c.get('role') !== 'viewer' || viewerMay(c.req.method, c.req.path) ? next() : c.json({ error: 'admin key required' }, 403)));
   const webState = createWebState(config.dataDir);
   const webStore = (name: string) => WEB_STORES.find((known) => known === name);
-  /** GET /webstate/{games|notes}: the web reader's records. PUT /webstate/{store} (a record with `key`) saves one, DELETE /webstate/{store}/{key} drops one. */
+  /** GET /webstate/{games|notes|sync}: the web reader's records. PUT /webstate/{store} (a record with `key`) saves one, DELETE /webstate/{store}/{key} drops one. */
   api.get('/webstate/:store', (c) => { const store = webStore(c.req.param('store')); return store ? c.json(webState.all(store)) : c.notFound(); });
   api.put('/webstate/:store', async (c) => {
     const store = webStore(c.req.param('store'));
@@ -90,6 +91,21 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
     if (!store) return c.notFound();
     await webState.remove(store, c.req.param('key'));
     return c.body(null, 204);
+  });
+  const sync = createSync(join(config.dataDir, 'sync'));
+  /** GET /sync lists the reading-state packages without their state; GET /sync/package?key= returns one whole. */
+  api.get('/sync', (c) => c.json(sync.list()));
+  api.get('/sync/package', (c) => {
+    const pkg = sync.get(c.req.query('key') ?? '');
+    return pkg ? c.json(pkg) : c.json({ error: 'no such package' }, 404);
+  });
+  /** PATCH /sync/package  A `SyncPatch`: replaces the fields in `state`, keeps the rest. `409 {current}` when `baseRev` is not the package's revision. */
+  api.patch('/sync/package', async (c) => {
+    const patch = await jsonBody<Partial<SyncPatch>>(c);
+    const isObject = (value: unknown) => typeof value === 'object' && value !== null && !Array.isArray(value);
+    if (typeof patch.key !== 'string' || typeof patch.version !== 'number' || !isObject(patch.ref) || !isObject(patch.state)) return c.json({ error: 'key, ref, version and state required' }, 400);
+    const answer = await sync.patch(patch as SyncPatch, c.get('device')?.name ?? (c.get('role') === 'viewer' ? 'Web' : 'Admin'));
+    return 'saved' in answer ? c.json(answer.saved) : c.json({ current: answer.current ?? null }, 409);
   });
   const hubAi = !!(config.hubAi.baseUrl && config.hubAi.model);
   const romm = config.romm.url ? new RommClient(rommTransport, config.romm.url, config.romm.token) : undefined;
