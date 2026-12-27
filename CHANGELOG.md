@@ -8,7 +8,7 @@ Pick up where you left off on another device: reading progress now syncs through
 ### Added
 
 #### Hub Sync
-- Your guide state, including your position, bookmarks, and summaries, syncs between devices via the WutDo Hub. The sync initializes with "first in": the first device to trip the sync workflow for a given guide will send its state to the hub.
+- Your guide state, including your position, bookmarks, and summaries, syncs between devices via the WutDo Hub. The sync initializes with "first in": the first device to trip the sync workflow for a given guide will send its state to the hub. Requires hub 0.1.8.
 - Sync can be turned off via the game's overflow menu (hold down on its card).
 - Deleting a game from your device always leaves sync data on the hub.
 - Sync conflicts are decided by merge and most recent.
