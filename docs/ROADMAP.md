@@ -9,6 +9,7 @@ The README's "Currently implemented" list is the short version of Done.
 - Library: per-game records, pins, finished, background download queue, New badges, backup and restore, keep progress when deleting a guide.
 - Fetching: on the device (hidden WebView for Cloudflare) or through the hub, with Auto, On device and Server only modes.
 - Hub: Docker image with headless Chromium, device pairing, admin page, a raw-response cache, and ready-made guide archives that other devices unpack instead of scraping.
+- Reading state (place, bookmarks, AI summaries) synced between devices and the web reader through the hub.
 - AI summaries from any OpenAI-compatible endpoint, saved per guide.
 - RetroAchievements: a game's achievements and your progress, from its long-press menu.
 

@@ -1,4 +1,4 @@
-import { ContentService, FetchHttpClient, type HubArchiveInfo, HubArchives, type SavedGuide, type ViewDoc, createProviders, guideKey } from '@wutdo/core';
+import { ContentService, FetchHttpClient, type HubArchiveInfo, HubArchives, HubSync, type SavedGuide, type ViewDoc, createProviders, guideKey } from '@wutdo/core';
 import { useEffect, useState } from 'react';
 import { IndexedDbGuideStore } from '../idbStore';
 import { Reader } from '../Reader';
@@ -15,13 +15,20 @@ const service = new ContentService(providers, new IndexedDbGuideStore(), {
   games: new HubRecordStore('games'),
   notes: new HubRecordStore('notes'),
   hub: new HubArchives('', ''),
+  sync: new HubSync('', savedKey()),
+  syncRecords: new HubRecordStore('sync'),
   hubFirst: true,
 });
 
 /** The reader's AI settings point at the hub's own model; the endpoint fills in key and model, and the session cookie (or admin key) authorizes the call. */
 const hubAiSettings = { baseUrl: '/api/v1/ai/hub', model: 'hub' };
 
-const back = () => (history.length > 1 ? history.back() : location.assign('/library'));
+const LEAVE_WAIT_MS = 1_500;
+/** Leaving the page would cut off the sync, so it gets a moment first. */
+const back = async (synced?: Promise<void>) => {
+  await Promise.race([synced, new Promise((resolve) => setTimeout(resolve, LEAVE_WAIT_MS))]);
+  (history.length > 1 ? history.back() : location.assign('/library'));
+};
 
 export function HubReader({ provider, id, settings, setSettings, hubAi }: { provider: string; id: string; settings: Settings; setSettings: (s: Settings) => void; hubAi: boolean }) {
   const readerSettings = { ...settings, ai: hubAi ? { ...hubAiSettings, apiKey: savedKey() || 'session' } : { baseUrl: '', apiKey: '', model: '' } };
@@ -33,14 +40,14 @@ export function HubReader({ provider, id, settings, setSettings, hubAi }: { prov
     void guard(async () => {
       const info = (await api<HubArchiveInfo[]>('/archives')).find((archive) => archive.ref.provider === provider && archive.ref.id === id);
       if (!info) throw new Error('This hub has no archive of that guide.');
-      const doc = await service.view(info.ref, { onProgress: (done, total) => setPercent(total ? Math.round((100 * done) / total) : 0) });
-      setOpen({ title: info.ref.title, key: guideKey(info.ref), doc, saved: await service.savedGuide(guideKey(info.ref)) });
+      const { doc, saved } = await service.openGuide(info.ref, { onProgress: (done, total) => setPercent(total ? Math.round((100 * done) / total) : 0) });
+      setOpen({ title: info.ref.title, key: guideKey(info.ref), doc, saved });
     });
   }, [provider, id]);
   if (open) return <Reader service={service} doc={open.doc} saved={open.saved} title={open.title} guideKey={open.key} settings={readerSettings} setSettings={keepAi} onBack={back} />;
   return (
     <main className="hub">
-      <TopBar title="Opening guide" onBack={back} />
+      <TopBar title="Opening guide" onBack={() => void back()} />
       <Notice err={err} onRetry={retry} />
       {!err && <span className="meter"><div style={{ width: `${percent}%` }} /></span>}
     </main>

@@ -12,6 +12,7 @@ export function useGuard() {
 }
 
 export const useDownloads = (service: ContentService) => useSyncExternalStore((cb) => service.subscribeDownloads(cb), () => service.downloads());
+export const useSyncing = (service: ContentService) => useSyncExternalStore((cb) => service.sync.subscribe(cb), () => service.sync.syncing());
 /** Byte count for display. */
 export const fmt = (n: number) => (n > 2 ** 30 ? `${(n / 2 ** 30).toFixed(1)} GB` : n > 2 ** 20 ? `${(n / 2 ** 20).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 export function progressLabel({ done, total, phase, images }: NonNullable<DownloadState['current']>) {

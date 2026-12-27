@@ -5,17 +5,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Downloads } from './Downloads';
 import { GameMenu } from './GameMenu';
 import { Icon } from './Icon';
+import { onForeground } from './lifecycle';
 import { type Position, useLocalUrls } from './position';
 import rommLogo from './romm-logo.svg';
 import type { HomeLayout } from './settings';
 import { makeThumb } from './thumb';
 import { useStretch } from './stretch';
-import { Empty, Notice, ProgressMeter, fmt, progressLabel, useDownloads } from './ui';
+import { Empty, Notice, ProgressMeter, fmt, progressLabel, useDownloads, useSyncing } from './ui';
 
 /** `onHub`: one of its guides is also on the hub. Cards show that in the card's corner, the art-led layouts on the art. */
 /** `sources`: the guide sites of the game's guides, so two copies of a game from different sites tell apart. */
-function GameTile({ game, sources, artUrl, matching, onHub, cards, onOpen, onMenu }: { game: LibraryGame; sources: string; artUrl?: string; matching: boolean; onHub: boolean; cards: boolean; onOpen: () => void; onMenu: () => void }) {
-  const hub = onHub && <span className="badge-hub" title="On the hub"><Icon name="cloud" /></span>;
+function GameTile({ game, sources, artUrl, matching, onHub, syncing, cards, onOpen, onMenu }: { game: LibraryGame; sources: string; artUrl?: string; matching: boolean; onHub: boolean; syncing: boolean; cards: boolean; onOpen: () => void; onMenu: () => void }) {
+  const hub = (onHub || syncing) && <span className="badge-hub" title={syncing ? 'Syncing' : 'On the hub'}><Icon name={syncing ? 'cloud_sync' : 'cloud'} /></span>;
   return (
     <div className={`tile${artUrl ? '' : ' blank'}${game.finished ? ' finished' : ''}`} onContextMenu={(e) => { e.preventDefault(); onMenu(); }} data-game={game.key}>
       <button className="tile-main" onClick={onOpen} aria-label={`Open ${game.title}`}>
@@ -82,7 +83,15 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
   const reload = useCallback(() => { service.libraryGames().then(setAll); }, [service]);
   const downloads = useDownloads(service);
   const downloading = downloads.current;
-  useEffect(() => { if (active) reload(); }, [active, reload, downloading?.ref.id]);
+  const syncing = useSyncing(service);
+  const synced = syncing.size === 0;
+  useEffect(() => { if (active) reload(); }, [active, reload, downloading?.ref.id, synced]);
+  useEffect(() => {
+    if (!active) return;
+    const sync = () => void service.sync.syncAll();
+    sync();
+    return onForeground(sync);
+  }, [active, service]);
   const [hubGuides, setHubGuides] = useState<GuideRef[]>([]);
   const [hubSaved, setHubSaved] = useState<Set<string>>(new Set());
   const [hubErr, setHubErr] = useState('');
@@ -92,7 +101,8 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
     if (!service.hasHub) return;
     service.hubGuides().then(({ notSaved, saved, otherParser }) => { setHubErr(''); setHubGuides(notSaved); setHubSaved(saved); setHubOther(otherParser); }, (e) => { setHubGuides([]); setHubSaved(new Set()); setHubErr(hubMessage(e)); });
   }, [service]);
-  useEffect(() => { if (active && all) loadHub(); }, [active, loadHub, all]);
+  const savedKeys = all?.flatMap((g) => g.guides.map((guide) => guide.key)).sort().join();
+  useEffect(() => { if (active && savedKeys !== undefined) loadHub(); }, [active, loadHub, savedKeys]);
   useEffect(() => {
     let stale = false;
     (async () => {
@@ -138,7 +148,7 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
 
   const games = (all ?? []).filter((g) => matchesGame(g.title, filter));
   const completed = games.filter((g) => g.finished);
-  const tile = (g: LibraryGame) => <GameTile key={g.key} game={g} sources={[...new Set(g.guides.map((guide) => sourceName(guide.ref.provider)))].join(' · ')} artUrl={artUrls(g.key)} matching={matching === g.key} onHub={g.guides.some((guide) => hubSaved.has(guide.key))} cards={layout === 'cards'} onOpen={() => open(resumeGuide(g))} onMenu={() => setMenuKey(g.key)} />;
+  const tile = (g: LibraryGame) => <GameTile key={g.key} game={g} sources={[...new Set(g.guides.map((guide) => sourceName(guide.ref.provider)))].join(' · ')} artUrl={artUrls(g.key)} matching={matching === g.key} onHub={g.guides.some((guide) => hubSaved.has(guide.key))} syncing={g.guides.some((guide) => syncing.has(guide.key))} cards={layout === 'cards'} onOpen={() => open(resumeGuide(g))} onMenu={() => setMenuKey(g.key)} />;
   const guides = (all ?? []).flatMap((g) => g.guides);
   const sourceName = (id: string) => service.sources().find((source) => source.id === id)?.name ?? id;
   const menuGame = all?.find((g) => g.key === menuKey);

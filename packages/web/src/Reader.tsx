@@ -11,6 +11,7 @@ import { scrubbing } from './ScrubBar';
 import { setScreenBrightness } from './brightness';
 import { TextReader } from './TextReader';
 import { focusMark, markAll } from './find';
+import { onBackground } from './lifecycle';
 import { type Jump, type Position, useLocalUrls } from './position';
 import { type Settings, aiConfigured } from './settings';
 import { useSummaries } from './summaries';
@@ -30,12 +31,39 @@ function labelFor(doc: ViewDoc, pos: Position): string {
   return `${pct(pos.frac)} through`;
 }
 
+const PLACE_PAUSE_MS = 10_000;
+const PLACE_GAP_MS = 5 * 60_000;
+
 /** Renders any ViewDoc. Knows nothing about which site the guide came from. */
-export function Reader({ doc, saved, title, guideKey, service, settings, setSettings, onBack }: { doc: ViewDoc; saved?: SavedGuide; title: string; guideKey: string; service: ContentService; settings: Settings; setSettings: (s: Settings) => void; onBack: () => void }) {
+export function Reader({ doc, saved, title, guideKey, service, settings, setSettings, onBack }: { doc: ViewDoc; saved?: SavedGuide; title: string; guideKey: string; service: ContentService; settings: Settings; setSettings: (s: Settings) => void; /** `synced` settles when the reading state has reached the hub, or failed to. */ onBack: (synced: Promise<void>) => void }) {
   const initial = saved?.position;
   const here = useRef<Position>(initial ?? {});
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const save = useCallback((p: Position) => { here.current = p; clearTimeout(timer.current); timer.current = setTimeout(() => service.savePosition(guideKey, p), 400); }, [service, guideKey]);
+  const pause = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const placeSentAt = useRef(0);
+  const flush = useCallback(async () => {
+    if (!timer.current) return;
+    clearTimeout(timer.current);
+    timer.current = undefined;
+    await service.savePosition(guideKey, here.current);
+  }, [service, guideKey]);
+  const save = useCallback((p: Position) => {
+    here.current = p;
+    clearTimeout(timer.current);
+    timer.current = setTimeout(flush, 400);
+    clearTimeout(pause.current);
+    pause.current = setTimeout(() => {
+      if (Date.now() - placeSentAt.current < PLACE_GAP_MS) return;
+      placeSentAt.current = Date.now();
+      void service.sync.sync(guideKey, 'place');
+    }, PLACE_PAUSE_MS);
+  }, [service, guideKey, flush]);
+  useEffect(() => () => clearTimeout(pause.current), []);
+  useEffect(() => onBackground(() => {
+    clearTimeout(pause.current);
+    void flush().then(() => service.sync.sync(guideKey, 'push', 2));
+  }), [service, guideKey, flush]);
+  const close = () => onBack(flush().then(() => service.sync.sync(guideKey)));
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [jump, setJump] = useState<Jump>();
   useEffect(() => { setScreenBrightness(settings.brightness); }, [settings.brightness]);
@@ -53,7 +81,7 @@ export function Reader({ doc, saved, title, guideKey, service, settings, setSett
   const [findReq, setFindReq] = useState<Chrome['findReq']>();
   const aiOn = aiConfigured(settings) && doc.kind !== 'image';
   const chrome: Chrome = {
-    title, onBack, mode: settings.readerBar, panel, findReq,
+    title, onBack: close, mode: settings.readerBar, panel, findReq,
     ai: aiOn ? summaries.start : undefined,
     floating: summaries.current ? { shown: !summaries.open, working: summaries.current.status === 'working', onOpen: summaries.reopen } : undefined,
   };

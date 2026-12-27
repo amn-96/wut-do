@@ -1,11 +1,12 @@
 import { Capacitor } from '@capacitor/core';
-import { ContentService, type GuideOptions, type GuideRef, HubArchives, HubFirstHttpClient, type ProviderId, ProxyHttpClient, type SavedGuide, type ViewDoc, createProviders, gameKey, guideKey } from '@wutdo/core';
+import { ContentService, type GuideOptions, type GuideRef, HubArchives, HubFirstHttpClient, HubSync, type ProviderId, ProxyHttpClient, type SavedGuide, type ViewDoc, createProviders, gameKey, guideKey } from '@wutdo/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { IdleDim, useBurnInShift } from './burnin';
 import { createDeviceHttp, log } from './deviceHttp';
 import { Home } from './Home';
-import { GAMES, IndexedDbGuideStore, IndexedDbRecordStore, NOTES, migrateLegacyData } from './idbStore';
+import { GAMES, IndexedDbGuideStore, IndexedDbRecordStore, IndexedDbSyncStore, NOTES, migrateLegacyData } from './idbStore';
+import { onBackground } from './lifecycle';
 import { raClient, raConfigured, raCoverArt } from './ra';
 import { Reader } from './Reader';
 import { RommBrowser } from './RommBrowser';
@@ -50,6 +51,9 @@ export function App() {
     coverArt: romm && rommCoverArt(romm),
     fallbackArt: ra && raCoverArt(ra),
     hub: settings.serverUrl && settings.serverApiKey ? new HubArchives(settings.serverUrl, settings.serverApiKey) : undefined,
+    sync: settings.serverUrl && settings.serverApiKey ? new HubSync(settings.serverUrl, settings.serverApiKey) : undefined,
+    syncRecords: new IndexedDbSyncStore(),
+    log,
     hubFirst: fetchMode !== 'device',
     confirmHubFallback: http instanceof HubFirstHttpClient ? async (reason) => {
       const onDevice = confirm(`Hub is unreachable (${reason}). Download on-device?`);
@@ -57,6 +61,7 @@ export function App() {
       return onDevice;
     } : undefined,
   }), [http, romm, ra, settings.serverUrl, settings.serverApiKey, fetchMode]);
+  useEffect(() => onBackground(() => service.sync.pause()), [service]);
   /** Add Game opened from the RomM browser: back returns there, and the browser stays mounted underneath. */
   const [addFrom, setAddFrom] = useState<{ pid: ProviderId; query: string } | null>(null);
   const [rommOpen, setRommOpen] = useState(false);
@@ -82,8 +87,7 @@ export function App() {
   }, [subScreen, view, addFrom]);
 
   const openGuide = async (ref: GuideRef, opts?: GuideOptions) => {
-    const doc = await service.view(ref, opts);
-    const saved = await service.savedGuide(guideKey(ref));
+    const { doc, saved } = await service.openGuide(ref, opts);
     returnY.current = window.scrollY;
     await transition('open', () => { window.scrollTo(0, 0); setOpen({ ref, doc, saved }); }, () => tileArt(ref)); // the reader restores its place as it mounts, so scroll first
   };

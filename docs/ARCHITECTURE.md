@@ -63,6 +63,13 @@ Web persistence is IndexedDB db `wutdo` v3: `games`, `body`, `state`. `migrateLe
 `meta` store, `state/shelf` and localStorage `guide-shelf.position` / `guide-shelf.reflow` into game records, writing games and the `games-migrated` flag in one transaction. The old stores
 and keys stay untouched as a rollback copy. Settings (including AI/RetroAchievements keys and the hub key) stay in localStorage and are never part of game data.
 
+**Sync** (core/src/content/sync.ts, `GuideSync`): one package per guide on the hub, holding its `ReadingState`. Pinned and finished stay on the device.
+- **Adding a field:** put it on `ReadingState` (`game.ts`) and give it a rule in `RULES`. That covers keep-progress, backups and sync. Devices send changed fields only, so an older app leaves fields it does not know alone. Raise `SYNC_VERSION` only for a breaking change: older apps then stop syncing that guide. Keep rebuildable data (embeddings) out.
+- **Merge:** three-way against the package as last synced (the base). An entry the base had and one side lacks was deleted there. Place, rewrap and `lastReadAt` move together, from the side that changed or else the later `lastReadAt`.
+- **Base invariant:** a guide that enters the library without its earlier reading state must drop its base (`GuideSync.forget`), or its missing bookmarks count as deleted and sync removes them everywhere.
+- **When:** guide opened (waits at most 1.5 s), closed, downloaded; 10 s after the last scroll (place only, at most every 5 min); once when the app is backgrounded; Home shown or resumed (at most once a minute). No background timers and no retries; a failed sync waits for the next of these.
+- Device records sit in IndexedDB `state` under `sync:<guide key>`, because raising the database version would lock an older app out of the library.
+
 **Backup** (core/src/content/backup.ts): `exportGames(keys?)` -> one JSON file (`format: wutdo-backup`; `guide-shelf-backup` also accepted, `version: 1`) of whole games: records plus guide bodies, binary as `{"$b64": ...}`.
 No settings or credentials by construction. `importBackup` merges (`mergeGame`), never drops: guides are unioned; for a guide on both sides the newer download supplies the copy, the more
 recently read side supplies position/reflow/`lastReadAt`, bookmarks are unioned by id; `pinned`/`finished` kept if either side has them; `lastGuide` is the most recently read; title, platform, art,

@@ -1,11 +1,11 @@
-import { type GameRecord, type GuideContent, type GuideStore, type LegacyData, type RecordStore, gamesFromLegacy } from '@wutdo/core';
+import { type GameRecord, type GuideContent, type GuideStore, type LegacyData, type RecordStore, type SyncRecord, gamesFromLegacy } from '@wutdo/core';
 
 const DB = 'wutdo';
 const BODY = 'body';
 export const GAMES = 'games';
 // Reading state of deleted guides.
 export const NOTES = 'notes';
-// Flags (one-time migration done).
+// Flags (one-time migration done) and sync records.
 const STATE = 'state';
 // Before game records: guide metadata (`meta`) and the shelf document (`state`/'shelf'). Left in place after migration as a backup.
 const LEGACY_META = 'meta';
@@ -54,6 +54,22 @@ export class IndexedDbRecordStore<T extends { key: string }> implements RecordSt
   async remove(key: string): Promise<void> {
     const tx = (await open()).transaction(this.name, 'readwrite');
     tx.objectStore(this.name).delete(key);
+    await done(tx);
+  }
+}
+
+const SYNC = 'sync:';
+/** Kept in `state` under a prefix: a store of its own would raise the database version, and an older app could then not open the library. */
+export class IndexedDbSyncStore implements RecordStore<SyncRecord> {
+  async all(): Promise<SyncRecord[]> { return wrap((await open()).transaction(STATE).objectStore(STATE).getAll(IDBKeyRange.bound(SYNC, `${SYNC}\uffff`))); }
+  async put(record: SyncRecord): Promise<void> {
+    const tx = (await open()).transaction(STATE, 'readwrite');
+    tx.objectStore(STATE).put(record, SYNC + record.key);
+    await done(tx);
+  }
+  async remove(key: string): Promise<void> {
+    const tx = (await open()).transaction(STATE, 'readwrite');
+    tx.objectStore(STATE).delete(SYNC + key);
     await done(tx);
   }
 }

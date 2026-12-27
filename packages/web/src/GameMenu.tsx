@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { type ContentService, type GuideRef, type LibraryGame, type SavedGuide, guideKey } from '@wutdo/core';
 import { Icon } from './Icon';
 import type { Position } from './position';
@@ -34,6 +34,9 @@ export function GameMenu({ game, service, onOpen, onAchievements, onChanged, onC
   const size = game.guides.reduce((n, g) => n + g.bytes, 0);
   const [upload, setUpload] = useState<'idle' | 'busy' | 'done'>('idle');
   const [deleting, setDeleting] = useState(false);
+  const [syncOn, setSyncOn] = useState(false);
+  const keys = game.guides.map((g) => g.key);
+  useEffect(() => { void service.sync.isOn(keys).then(setSyncOn); }, [service, keys.join()]);
   const uploadAll = () => act(async () => {
     setUpload('busy');
     try {
@@ -51,6 +54,7 @@ export function GameMenu({ game, service, onOpen, onAchievements, onChanged, onC
       <div className="menu-actions icons">
         <button className={`tonal${game.pinned ? ' on' : ''}`} aria-pressed={game.pinned} aria-label="Pin" title="Pin" onClick={() => act(() => service.setPinned(game.key, !game.pinned))}><Icon name="push_pin" /></button>
         <button className={`tonal${game.finished ? ' on' : ''}`} aria-pressed={game.finished} aria-label="Finished" title="Finished" onClick={() => act(() => service.setFinished(game.key, !game.finished))}><Icon name="check_circle" /></button>
+        {service.hasHub && <button className={`tonal${syncOn ? ' on' : ''}`} aria-pressed={syncOn} aria-label="Sync" title="Sync" onClick={() => { setSyncOn(!syncOn); void service.sync.setOn(keys, !syncOn); }}><Icon name="sync" /></button>}
         {onAchievements && <button className="tonal" aria-label="Achievements" title="Achievements" onClick={onAchievements}><Icon name="trophy" /></button>}
         <button className="tonal" disabled={working} aria-label="Re-download" title="Re-download" onClick={redownload}><Icon name="refresh" /></button>
         {service.hasHub && <button className="tonal hub" disabled={upload === 'busy'} aria-label="Upload to hub" title="Upload to hub" onClick={uploadAll}><Icon name="cloud_upload" /></button>}

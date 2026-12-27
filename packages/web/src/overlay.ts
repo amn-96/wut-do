@@ -45,4 +45,11 @@ export const parkPanel = () => plugin.parkPanel();
 export const swapPanelDisplay = async () => (await plugin.swapPanelDisplay()).value;
 export const swapAppDisplay = async () => (await plugin.swapAppDisplay()).value;
 export const hasOtherDisplay = async () => (await plugin.hasOtherDisplay()).value;
+/** Listens for any of `events` until the returned function is called; does nothing outside the app. */
+const listen = (events: Array<'folded' | 'unfolded' | 'panelShown' | 'panelParked'>, handler: () => void) => {
+  const handles = overlaySupported ? events.map((event) => plugin.addListener(event, handler)) : [];
+  return () => handles.forEach((handle) => void handle.then((listener) => listener.remove()));
+};
+export const onPanelHidden = (handler: () => void) => listen(['folded', 'panelParked'], handler);
+export const onPanelVisible = (handler: () => void) => listen(['unfolded', 'panelShown'], handler);
 export const onPanelBack = (handler: () => void) => plugin.addListener('back', handler);

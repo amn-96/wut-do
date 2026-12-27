@@ -131,6 +131,9 @@ export class GuideSync {
   async syncAll(): Promise<void> {
     const now = (this.opts.now ?? Date.now)();
     if (!this.source || now - this.sweptAt < SWEEP_GAP_MS) return;
+    const guides: SavedGuide[] = [];
+    for (const guide of await this.library.all()) if (!(await this.record(guide.key)).off) guides.push(guide);
+    if (!guides.length) return;
     this.sweptAt = now;
     const sweep = ++this.sweep;
     let onHub: Map<string, SyncInfo>;
@@ -138,7 +141,7 @@ export class GuideSync {
       onHub = new Map((await this.source.list()).map((info) => [info.key, info]));
     } catch (e) { return this.failed(e as Error); }
     this.unreachable = false;
-    for (const guide of await this.library.all()) {
+    for (const guide of guides) {
       if (sweep !== this.sweep) { this.sweptAt = -Infinity; return; }
       if (this.unreachable) return;
       const { base } = await this.record(guide.key);

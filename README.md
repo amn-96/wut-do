@@ -56,7 +56,7 @@ A hub is more reliable because a server has more freedom to drive a headless bro
 
 Planned and ideas: 
 - RetroAchievements integration (+ achievements dropped in the guide near where they can be completed? maybe?)
-- (needs the hub) backups and progress tracking for picking up where you left off across devices
+- (needs the hub) backups
 - more guide sources? (active WIP)
 - launcher integrations? For example, use Cocoon to launch a game on the bottom screen and this app will then launch that game's guide on the top screen if you have it.
 
@@ -68,6 +68,7 @@ The hub is a small self-hosted app (one Docker container) that fetches guides wi
 
 - **Ready-made copies.** After a device downloads a guide, the hub builds a ready-to-use copy. On some big guides like image-heavy examples from Zelda Dungeon, the hub can deliver you the goods 16x faster than scraping it. So, pull it down once and you'll always have it. Respectful to the site owners and faster for you!
 - **Available on the Hub.** Guides on the hub show on Home with a cloud badge. Tap one to get it, or upload a guide you've already saved. Think of this like a very basic cloud sync. 
+- **Pick up where you left off.** Your place, bookmarks and AI summaries sync between devices and the hub's web reader. You can turn it off per game from its menu.
 - **Handles browser-only sites.** A real Chromium behind your own IP handles the sites that block plain requests 
 - **Fetch modes.** Auto, Server, and Device. Auto mode currently uses the hub when it answers and can fallback to the device. It'll normally work in tandem with the webview hax on the android app-side to get you trouble-free one-tap guide downloads (I've tested this on cloudflare challenges on Zelda Dungeon and it worked well). 
 - **Devices and admin page.** Pair each device with a one-time code, so it gets its own key (revokable from the hub). The hub has a very basic webUI and you can open it in a browser to manage devices and scrape settings and even pre-cache guides.
