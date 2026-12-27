@@ -2,6 +2,14 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release workflow uses the section matching `VERSION` as the release notes, so add the section in the same commit that bumps `VERSION`.
 
+## [0.1.9] - Unreleased
+
+### Changed
+- Stronger blur behind the reader bars, menus and panels, as it was before 0.1.7.
+
+### Fixed
+- Hub web reader in Safari: guides no longer get stuck at the top with blank images, and links, spoilers, image zoom and tap-to-hide now work. Requires hub 0.1.9.
+
 ## [0.1.8] - 2026-12-26
 Pick up where you left off on another device: reading progress now syncs through the hub.
 
