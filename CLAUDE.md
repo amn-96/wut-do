@@ -29,5 +29,4 @@ MVP on device: Capacitor Android shell, touch/landscape UI per `docs/DESIGN.md`,
 
 ## Publishing
 - Push the same `main` to both remotes: `git push origin main && git push github main`. No PRs or GitHub merges.
-- Commit as `amn-96` (noreply address). No private details; GitHub is public.
 - Log changes in `CHANGELOG.md` under the next version. Bump `VERSION` only to release.
