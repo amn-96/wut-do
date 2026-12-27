@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ContentService, MemoryRecordStore, type GameRecord, MemoryGuideStore, type GuideProvider, type GuideRef, type ByteHttpClient, type HttpClient, type LegacyData, resumeGuide, gamesFromLegacy, mergeGame, parseBackup, serializeBackup } from '../src';
+import { ContentService, MemoryRecordStore, type GameRecord, MemoryGuideStore, type GuideProvider, type GuideRef, type ByteHttpClient, type HttpClient, type HubCover, type LegacyData, resumeGuide, gamesFromLegacy, mergeGame, parseBackup, serializeBackup } from '../src';
 
 const ref = (id: string, gameId: string, gameTitle: string): GuideRef => ({ provider: 'neoseeker', id, gameId, gameTitle, title: `Guide ${id}`, format: 'txt', url: `https://x/${id}` });
 const provider: GuideProvider = {
@@ -182,6 +182,19 @@ describe('game art', () => {
     const [game] = await again.libraryGames();
     expect(game!.art).toMatchObject({ url: 'https://romm/cover.png', source: 'cover' });
     expect(again.wantsArt(game!)).toBe(false);
+  });
+
+  it('looks a hub guide\'s cover up once and keeps it for the next app start', async () => {
+    const hubCovers = new MemoryRecordStore<HubCover>();
+    const searched: string[] = [];
+    const image = { status: 200, type: 'image/png', bytes: new Uint8Array([1, 2]) };
+    const start = () => new ContentService([], new MemoryGuideStore(), { hubCovers, coverArt: { find: async (game) => { searched.push(game.title); return game.title === 'Unknown' ? undefined : 'https://romm/cover.png'; }, http: { getBytes: async () => image } as unknown as ByteHttpClient } });
+    const known = ref('1', 'ct', 'Chrono Trigger'), unknown = ref('2', 'un', 'Unknown');
+    for (const svc of [start(), start()]) {
+      expect(await svc.hubCover(known)).toEqual({ type: 'image/png', bytes: image.bytes });
+      expect(await svc.hubCover(unknown)).toBeUndefined();
+    }
+    expect(searched).toEqual(['Chrono Trigger', 'Unknown', 'Unknown']);
   });
 });
 

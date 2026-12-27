@@ -8,7 +8,7 @@ import { createDeviceHttp, log } from './deviceHttp';
 import { Login } from './hub/Login';
 import { type HubCredentials, type HubFeatures, hosted, hubAddress, useHubGrant } from './hubLink';
 import { Home } from './Home';
-import { GAMES, IndexedDbGuideStore, IndexedDbRecordStore, IndexedDbSyncStore, NOTES, migrateLegacyData } from './idbStore';
+import { GAMES, IndexedDbGuideStore, IndexedDbRecordStore, IndexedDbStateStore, NOTES, migrateLegacyData } from './idbStore';
 import { onBackground } from './lifecycle';
 import { hubRaClient, raClient, raConfigured, raCoverArt } from './ra';
 import { Reader } from './Reader';
@@ -68,7 +68,8 @@ export function App() {
     fallbackArt: ra && raCoverArt(ra),
     hub: hub && new HubArchives(hub.url, hub.key),
     sync: hub && new HubSync(hub.url, hub.key),
-    syncRecords: new IndexedDbSyncStore(),
+    syncRecords: new IndexedDbStateStore('sync:'),
+    hubCovers: new IndexedDbStateStore('cover:'),
     log,
     hubFirst: fetchMode !== 'device',
     confirmHubFallback: http instanceof HubFirstHttpClient ? async (reason) => {

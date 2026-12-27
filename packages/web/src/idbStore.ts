@@ -1,4 +1,4 @@
-import { type GameRecord, type GuideContent, type GuideStore, type LegacyData, type RecordStore, type SyncRecord, gamesFromLegacy } from '@wutdo/core';
+import { type GameRecord, type GuideContent, type GuideStore, type LegacyData, type RecordStore, gamesFromLegacy } from '@wutdo/core';
 import { hosted } from './hubLink';
 
 // The hub's web reader shares the app's origin and keeps bodies without game records, which the app would take for saved guides.
@@ -60,18 +60,18 @@ export class IndexedDbRecordStore<T extends { key: string }> implements RecordSt
   }
 }
 
-const SYNC = 'sync:';
 /** Kept in `state` under a prefix: a store of its own would raise the database version, and an older app could then not open the library. */
-export class IndexedDbSyncStore implements RecordStore<SyncRecord> {
-  async all(): Promise<SyncRecord[]> { return wrap((await open()).transaction(STATE).objectStore(STATE).getAll(IDBKeyRange.bound(SYNC, `${SYNC}\uffff`))); }
-  async put(record: SyncRecord): Promise<void> {
+export class IndexedDbStateStore<T extends { key: string }> implements RecordStore<T> {
+  constructor(private prefix: 'sync:' | 'cover:') {}
+  async all(): Promise<T[]> { return wrap((await open()).transaction(STATE).objectStore(STATE).getAll(IDBKeyRange.bound(this.prefix, `${this.prefix}\uffff`))); }
+  async put(record: T): Promise<void> {
     const tx = (await open()).transaction(STATE, 'readwrite');
-    tx.objectStore(STATE).put(record, SYNC + record.key);
+    tx.objectStore(STATE).put(record, this.prefix + record.key);
     await done(tx);
   }
   async remove(key: string): Promise<void> {
     const tx = (await open()).transaction(STATE, 'readwrite');
-    tx.objectStore(STATE).delete(SYNC + key);
+    tx.objectStore(STATE).delete(this.prefix + key);
     await done(tx);
   }
 }

@@ -17,9 +17,9 @@ Read offline on any device with the new web app, and set up your integrations on
 
 ### Fixed
 - Settings no longer scroll sideways on phones held upright.
-- Reader bars hide completely, and the percent is right as soon as a guide opens.
+- Reader bars hide completely and blur as strongly as before 0.1.7, and the percent is right as soon as a guide opens.
 - Hub web reader works in Safari: no more stuck guides, blank images or dead links.
-- Blur behind bars and menus is back to its pre-0.1.7 strength.
+- Covers of guides on the hub are saved instead of searched for on every launch.
 
 ## [0.1.8] - 2026-12-26
 Pick up where you left off on another device: reading progress now syncs through the hub.

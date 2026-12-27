@@ -72,8 +72,12 @@ export interface ContentServiceOptions {
   sync?: SyncSource;
   /** What this device last synced, and which guides have sync off. Needed even while no hub is set up (see `GuideSync.forget`). */
   syncRecords?: RecordStore<SyncRecord>;
+  /** Covers of hub guides that are not saved here, so they are searched for once and not on every start. */
+  hubCovers?: RecordStore<HubCover>;
   log?: (line: string) => void;
 }
+
+export interface HubCover { /** `gameKey` */ key: string; image: SavedAsset }
 
 export interface CoverArtSource {
   find(game: GameRecord): Promise<string | undefined>;
@@ -105,6 +109,8 @@ export class ContentService {
   private confirmHubFallback?: (reason: string) => Promise<boolean>;
   private hubFoundHoldMs: number;
   private hubArt = new Map<string, Promise<SavedAsset | undefined>>();
+  private hubCovers: RecordStore<HubCover>;
+  private keptCovers?: Promise<HubCover[]>;
   private downloadTail: Promise<unknown> = Promise.resolve();
   private downloadJobs = new Map<string, { done: Promise<void>; abort: AbortController }>();
   private downloadState: DownloadState = { queued: [], failed: [] };
@@ -120,6 +126,7 @@ export class ContentService {
     this.notes = opts.notes ?? new MemoryRecordStore();
     this.coverArt = opts.coverArt;
     this.fallbackArt = opts.fallbackArt;
+    this.hubCovers = opts.hubCovers ?? new MemoryRecordStore();
     this.hub = opts.hub;
     this.hubFirst = !!opts.hubFirst;
     this.confirmHubFallback = opts.confirmHubFallback;
@@ -320,16 +327,21 @@ export class ContentService {
     return { notSaved: usable.filter((info) => !local.has(info.key)).map((info) => info.ref), saved: new Set(usable.filter((info) => local.has(info.key)).map((info) => info.key)), otherParser: infos.length - usable.length };
   }
 
-  /** RomM cover for a game that is not saved here (a hub guide). Kept for the session, not saved. */
+  /** RomM cover for a game that is not saved here (a hub guide). A game without one is looked up again next session. */
   hubCover(ref: GuideRef): Promise<SavedAsset | undefined> {
     const key = gameKey(ref);
     if (!this.hubArt.has(key)) {
       const art = this.coverArt;
-      this.hubArt.set(key, !art ? Promise.resolve(undefined) : (async () => {
+      this.hubArt.set(key, (async () => {
+        const kept = (await (this.keptCovers ??= this.hubCovers.all())).find((cover) => cover.key === key);
+        if (kept || !art) return kept?.image;
         const url = await art.find(newGame(ref));
         const res = url ? await art.http.getBytes(url) : undefined;
         const type = res?.type.split(';')[0]!.trim().toLowerCase();
-        return res && res.status < 400 && type!.startsWith('image/') ? { type: type!, bytes: res.bytes } : undefined;
+        if (!res || res.status >= 400 || !type!.startsWith('image/')) return undefined;
+        const image = { type: type!, bytes: res.bytes };
+        await this.hubCovers.put({ key, image });
+        return image;
       })().catch(() => undefined));
     }
     return this.hubArt.get(key)!;
