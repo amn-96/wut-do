@@ -10,6 +10,11 @@ const IDLE_TIMEOUT_MS = 100;
 /** An element with more descendants than this is filled in pieces rather than appended whole. */
 const HEAVY_ELEMENTS = 120;
 
+/** Safari has no requestIdleCallback. */
+const onIdle: (run: (idle: Pick<IdleDeadline, 'timeRemaining'>) => void) => void = 'requestIdleCallback' in window
+  ? (run) => requestIdleCallback(run, { timeout: IDLE_TIMEOUT_MS })
+  : (run) => setTimeout(run, 0, { timeRemaining: () => SLICE_MS });
+
 export interface Filler {
   /** Fill page `i` now, in one go, so a jump into it lands on real content. */
   ensure(i: number): void;
@@ -86,7 +91,7 @@ export function createFiller(d: Document, bodies: string[], hooks: { prepare: (h
     await animationDone;
     for (let at = sectionAt(sections, hooks.readingY()), i = nextToFill(done, at); i >= 0 && !stopped; at = sectionAt(sections, hooks.readingY()), i = nextToFill(done, at)) {
       // Idle time only, so a scroll in progress keeps its frames; the timeout keeps the fill moving when the thread is never idle.
-      const idle = await new Promise<IdleDeadline>((resolve) => requestIdleCallback(resolve, { timeout: IDLE_TIMEOUT_MS }));
+      const idle = await new Promise<Pick<IdleDeadline, 'timeRemaining'>>(onIdle);
       // A placeholder at the reading line is blank on screen, so it is filled at once.
       step(i, hurry ? HURRY_SLICE_MS : i === at ? Infinity : Math.min(SLICE_MS, Math.max(MIN_SLICE_MS, idle.timeRemaining() - 2)));
     }

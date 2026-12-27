@@ -1,6 +1,6 @@
 import { localizeImages } from '@wutdo/core';
 import { Browser } from '@capacitor/browser';
-import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
+import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Lightbox } from './Lightbox';
 import { Sheet } from './Sheet';
 import { TAP_EVENT } from './ReaderBar';
@@ -16,6 +16,13 @@ const readTokens = () => {
 };
 
 const tokenCss = () => `:root { ${readTokens()} }`;
+
+/**
+ * WebKit drops the parent's own listeners in a frame without `allow-scripts` (webkit.org/b/218086), which would kill links and taps.
+ * The frame's CSP keeps guide scripts from running there.
+ */
+const SANDBOX = navigator.vendor.startsWith('Apple') ? 'allow-same-origin allow-scripts' : 'allow-same-origin';
+const NO_SCRIPTS = `<meta http-equiv="Content-Security-Policy" content="script-src 'none'">`;
 
 const css = (fontSize: number) => `
   body { margin: 0; padding: 4px 2px; font: ${fontSize}px/var(--reader-lh-prose, 1.55) system-ui, sans-serif; background: var(--reader-bg); color: var(--reader-fg); overflow: hidden; }
@@ -125,7 +132,7 @@ function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
 }
 
 /**
- * Untrusted site HTML in a sandboxed iframe: scripts never run (no allow-scripts). allow-same-origin lets this component size the
+ * Untrusted site HTML in a sandboxed iframe: scripts never run (see `SANDBOX`). allow-same-origin lets this component size the
  * frame to its content (so the page scrolls as one) and intercept link clicks. External links ask first, then open in the system browser (a Custom Tab on Android).
  */
 export function HtmlFrame({ html, bodies, local, css: providerCss, fontSize, onLink, onReady, frameRef, fillRef }: {
@@ -158,7 +165,7 @@ export function HtmlFrame({ html, bodies, local, css: providerCss, fontSize, onL
   const font = useRef(fontSize);
   const [zoomed, setZoomed] = useState<{ src: string; alt: string }>();
   const [external, setExternal] = useState<URL>();
-  const srcDoc = useMemo(() => `<!doctype html><meta charset="utf-8"><style id="gs-tokens">${tokenCss()}</style><style>${css(font.current)}</style>${providerCss ? `<style>${providerCss}</style>` : ''}${localizeImages(deferImages(html), local)}`, [html, local, providerCss]);
+  const srcDoc = useMemo(() => `<!doctype html><meta charset="utf-8">${NO_SCRIPTS}<style id="gs-tokens">${tokenCss()}</style><style>${css(font.current)}</style>${providerCss ? `<style>${providerCss}</style>` : ''}${localizeImages(deferImages(html), local)}`, [html, local, providerCss]);
 
   useEffect(() => {
     const frame = ref.current;
@@ -186,7 +193,8 @@ export function HtmlFrame({ html, bodies, local, css: providerCss, fontSize, onL
     return () => theme.disconnect();
   }, [ref]);
 
-  useEffect(() => {
+  // Layout effect: WebKit fires the frame's load before passive effects run.
+  useLayoutEffect(() => {
     const frame = ref.current;
     if (!frame) return;
     let lazy: ReturnType<typeof lazyLoad> | undefined;
@@ -252,7 +260,7 @@ export function HtmlFrame({ html, bodies, local, css: providerCss, fontSize, onL
 
   return (
     <>
-      <iframe ref={ref} className="html-guide" sandbox="allow-same-origin" srcDoc={srcDoc} title="guide" />
+      <iframe ref={ref} className="html-guide" sandbox={SANDBOX} srcDoc={srcDoc} title="guide" />
       {external && (
         <Sheet popup title="Open link?" onClose={() => setExternal(undefined)}>
           <p><strong>{external.host}</strong>{external.pathname}{external.search}</p>

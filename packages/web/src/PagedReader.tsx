@@ -1,5 +1,5 @@
 import { type GuidePage, type SectionScope, findPage, joinPages, pageAnchor, pageBody } from '@wutdo/core';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { wrap } from './FindBar';
 import { type Chrome, ReaderBar } from './ReaderBar';
 import { scrubbing } from './ScrubBar';
@@ -112,8 +112,8 @@ export function PagedReader({ pages, local, css, itemMention, fontSize, mode, se
     return true;
   };
 
-  // Contents mode: after a page renders, jump to the #fragment a link asked for.
-  useEffect(() => {
+  // Contents mode: after a page renders, jump to the #fragment a link asked for. Layout effect: see HtmlFrame's load listener.
+  useLayoutEffect(() => {
     const f = frame.current;
     if (!f || mode !== 'contents' || page === null) return;
     const done = () => {
