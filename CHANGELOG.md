@@ -8,9 +8,10 @@ Pick up where you left off on another device: reading progress now syncs through
 ### Added
 - Your place, bookmarks and AI summaries sync between devices and the hub's web reader. Changes made on two devices are merged. Update the hub to this version first.
 - Sync button in a game's menu to turn it off for that game on this device. The hub keeps its copy.
-- The cloud on a game's card shows when it is syncing.
+- The cloud on a game's card turns into spinning arrows while it syncs.
 
 ### Changed
+- The game menu's buttons are grouped, in two full-width rows on narrow screens, and Re-download has a new icon.
 - Deleting a game leaves its synced progress on the hub, so downloading the guide again brings it back.
 - When a backup and the device have different versions of the same summary, the newer one is kept.
 

@@ -183,6 +183,8 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 .tile .badge-pin .material-symbols-rounded, .tile .badge-done .material-symbols-rounded { font-size: 16px; }
 .tile .badge-hub { z-index: 1; position: absolute; right: 6px; bottom: 6px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--md-primary); color: var(--md-on-primary); pointer-events: none; }
 .tile .badge-hub .material-symbols-rounded { font-size: 16px; }
+/* Reversed: the glyph's arrows point counterclockwise. */
+.tile .badge-hub.syncing .material-symbols-rounded { font-size: 18px; animation: spin 1s linear infinite reverse; }
 .cards .tile .badge-hub { right: 14px; bottom: 14px; }
 .tile .art .badge-new, .chip.new { background: var(--md-tertiary, var(--md-primary)); color: var(--md-on-tertiary, var(--md-on-primary)); }
 .tile .art .badge-new { z-index: 1; position: absolute; left: 6px; bottom: 6px; padding: 0 8px; border-radius: var(--radius-full); font: 600 14px/22px var(--font-ui); }

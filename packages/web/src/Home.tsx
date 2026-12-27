@@ -16,7 +16,7 @@ import { Empty, Notice, ProgressMeter, fmt, progressLabel, useDownloads, useSync
 /** `onHub`: one of its guides is also on the hub. Cards show that in the card's corner, the art-led layouts on the art. */
 /** `sources`: the guide sites of the game's guides, so two copies of a game from different sites tell apart. */
 function GameTile({ game, sources, artUrl, matching, onHub, syncing, cards, onOpen, onMenu }: { game: LibraryGame; sources: string; artUrl?: string; matching: boolean; onHub: boolean; syncing: boolean; cards: boolean; onOpen: () => void; onMenu: () => void }) {
-  const hub = (onHub || syncing) && <span className="badge-hub" title={syncing ? 'Syncing' : 'On the hub'}><Icon name={syncing ? 'cloud_sync' : 'cloud'} /></span>;
+  const hub = (onHub || syncing) && <span className={`badge-hub${syncing ? ' syncing' : ''}`} title={syncing ? 'Syncing' : 'On the hub'}><Icon name={syncing ? 'sync' : 'cloud'} /></span>;
   return (
     <div className={`tile${artUrl ? '' : ' blank'}${game.finished ? ' finished' : ''}`} onContextMenu={(e) => { e.preventDefault(); onMenu(); }} data-game={game.key}>
       <button className="tile-main" onClick={onOpen} aria-label={`Open ${game.title}`}>
