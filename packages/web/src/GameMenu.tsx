@@ -52,13 +52,17 @@ export function GameMenu({ game, service, onOpen, onAchievements, onChanged, onC
     <>
     <Sheet title={game.title} onClose={onClose}>
       <div className="menu-actions icons">
-        <button className={`tonal${game.pinned ? ' on' : ''}`} aria-pressed={game.pinned} aria-label="Pin" title="Pin" onClick={() => act(() => service.setPinned(game.key, !game.pinned))}><Icon name="push_pin" /></button>
-        <button className={`tonal${game.finished ? ' on' : ''}`} aria-pressed={game.finished} aria-label="Finished" title="Finished" onClick={() => act(() => service.setFinished(game.key, !game.finished))}><Icon name="check_circle" /></button>
-        {service.hasHub && <button className={`tonal${syncOn ? ' on' : ''}`} aria-pressed={syncOn} aria-label="Sync" title="Sync" onClick={() => { setSyncOn(!syncOn); void service.sync.setOn(keys, !syncOn); }}><Icon name="sync" /></button>}
-        {onAchievements && <button className="tonal" aria-label="Achievements" title="Achievements" onClick={onAchievements}><Icon name="trophy" /></button>}
-        <button className="tonal" disabled={working} aria-label="Re-download" title="Re-download" onClick={redownload}><Icon name="refresh" /></button>
-        {service.hasHub && <button className="tonal hub" disabled={upload === 'busy'} aria-label="Upload to hub" title="Upload to hub" onClick={uploadAll}><Icon name="cloud_upload" /></button>}
-        <button className="filled danger" aria-label="Delete" title="Delete" onClick={() => setDeleting(true)}><Icon name="delete" /></button>
+        <div>
+          <button className={`tonal${game.pinned ? ' on' : ''}`} aria-pressed={game.pinned} aria-label="Pin" title="Pin" onClick={() => act(() => service.setPinned(game.key, !game.pinned))}><Icon name="push_pin" /></button>
+          <button className={`tonal${game.finished ? ' on' : ''}`} aria-pressed={game.finished} aria-label="Finished" title="Finished" onClick={() => act(() => service.setFinished(game.key, !game.finished))}><Icon name="check_circle" /></button>
+          {onAchievements && <button className="tonal" aria-label="Achievements" title="Achievements" onClick={onAchievements}><Icon name="trophy" /></button>}
+        </div>
+        <div>
+          {service.hasHub && <button className={`tonal${syncOn ? ' on' : ''}`} aria-pressed={syncOn} aria-label="Sync" title="Sync" onClick={() => { setSyncOn(!syncOn); void service.sync.setOn(keys, !syncOn); }}><Icon name="sync" /></button>}
+          <button className="tonal" disabled={working} aria-label="Re-download" title="Re-download" onClick={redownload}><Icon name="downloading" /></button>
+          {service.hasHub && <button className="tonal" disabled={upload === 'busy'} aria-label="Upload to hub" title="Upload to hub" onClick={uploadAll}><Icon name="cloud_upload" /></button>}
+          <button className="filled danger" aria-label="Delete" title="Delete" onClick={() => setDeleting(true)}><Icon name="delete" /></button>
+        </div>
       </div>
       {upload !== 'idle' && <p className="note" role="status">{upload === 'busy' ? `Uploading ${fmt(size)} to hub…` : 'Uploaded to hub.'}</p>}
       {downloads.current && mine(downloads.current.ref) && <p className="note" role="status">Re-downloading {downloads.current.ref.title}: {progressLabel(downloads.current)}</p>}

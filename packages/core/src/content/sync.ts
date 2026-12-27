@@ -104,6 +104,7 @@ export class GuideSync {
   private tails = new Map<string, Promise<void>>();
   private epochs = new Map<string, number>();
   private active: ReadonlySet<string> = new Set();
+  private hiding = new Map<string, ReturnType<typeof setTimeout>>();
   private listeners = new Set<() => void>();
   private unreachable = false;
   private sweep = 0;
@@ -233,12 +234,13 @@ export class GuideSync {
     this.opts.log?.(`sync failed: ${e.message}`);
   }
 
-  /** Lists the guide as syncing until the returned function is called, and long enough to be seen. */
+  /** Lists the guide as syncing until the returned function is called, and for one full turn of the app's icon at least. */
   private show(key: string): () => void {
     const shownAt = Date.now();
     const set = (change: (keys: Set<string>) => void) => { const keys = new Set(this.active); change(keys); this.active = keys; this.listeners.forEach((listener) => listener()); };
+    clearTimeout(this.hiding.get(key));
     set((keys) => keys.add(key));
-    return () => { setTimeout(() => set((keys) => keys.delete(key)), Math.max(0, (this.opts.holdMs ?? 600) - (Date.now() - shownAt))); };
+    return () => { this.hiding.set(key, setTimeout(() => set((keys) => keys.delete(key)), Math.max(0, (this.opts.holdMs ?? 1000) - (Date.now() - shownAt)))); };
   }
 
   private loaded() { return (this.records ??= this.store.all().then((all) => new Map(all.map((record) => [record.key, record])))); }

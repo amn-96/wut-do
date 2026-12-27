@@ -160,6 +160,21 @@ describe('what goes over the wire', () => {
     expect((await onHub()).state.bookmarks).toHaveLength(2);
   });
 
+  it('shows a guide as syncing for a full second, even right after an earlier sync', async () => {
+    const { svc } = await device('A');
+    await get(svc);
+    vi.useFakeTimers();
+    try {
+      await svc.sync.sync(KEY, 'pull');
+      vi.advanceTimersByTime(800);
+      await svc.sync.sync(KEY, 'pull');
+      vi.advanceTimersByTime(900);
+      expect([...svc.sync.syncing()]).toEqual([KEY]);
+      vi.advanceTimersByTime(100);
+      expect(svc.sync.syncing().size).toBe(0);
+    } finally { vi.useRealTimers(); }
+  });
+
   it('syncAll uploads every guide, runs at most once a minute, and pause stops it', async () => {
     const { svc } = await device('A');
     offline = true;

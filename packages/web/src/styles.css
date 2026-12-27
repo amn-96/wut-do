@@ -183,6 +183,8 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 .tile .badge-pin .material-symbols-rounded, .tile .badge-done .material-symbols-rounded { font-size: 16px; }
 .tile .badge-hub { z-index: 1; position: absolute; right: 6px; bottom: 6px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--md-primary); color: var(--md-on-primary); pointer-events: none; }
 .tile .badge-hub .material-symbols-rounded { font-size: 16px; }
+/* Reversed: the glyph's arrows point counterclockwise. */
+.tile .badge-hub.syncing .material-symbols-rounded { font-size: 18px; animation: spin 1s linear infinite reverse; }
 .cards .tile .badge-hub { right: 14px; bottom: 14px; }
 .tile .art .badge-new, .chip.new { background: var(--md-tertiary, var(--md-primary)); color: var(--md-on-tertiary, var(--md-on-primary)); }
 .tile .art .badge-new { z-index: 1; position: absolute; left: 6px; bottom: 6px; padding: 0 8px; border-radius: var(--radius-full); font: 600 14px/22px var(--font-ui); }
@@ -196,9 +198,11 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 .fab { position: fixed; z-index: 10; right: calc(var(--space-4) + env(safe-area-inset-right)); bottom: calc(var(--space-4) + env(safe-area-inset-bottom)); display: inline-flex; align-items: center; gap: 10px; height: 56px; padding: 0 22px 0 18px; border-radius: 18px; background: var(--md-primary-container); color: var(--md-on-primary-container); box-shadow: var(--shadow); border: 1px solid color-mix(in srgb, var(--md-on-primary-container) 12%, transparent); font: 600 17px/22px var(--font-ui); }
 .fab:active { background-image: linear-gradient(var(--state-press), var(--state-press)); }
 .menu-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-2); }
-.menu-actions.icons > * { padding: 0 18px; }
-/* Hub upload and delete sit apart on the right, away from the on-device actions. */
-.menu-actions.icons > :is(.hub, .danger):not(.hub + .danger) { margin-left: auto; }
+.menu-actions.icons { justify-content: space-between; }
+.menu-actions.icons > div { display: flex; gap: var(--space-2); }
+.menu-actions.icons button { padding: 0 18px; }
+/* Seven buttons need 500px: below that each group is its own full-width row. */
+@media (max-width: 519px) { .menu-actions.icons > div { width: 100%; } .menu-actions.icons button { flex: 1; } }
 .menu-actions .check { margin-right: auto; display: flex; align-items: center; gap: var(--space-2); font-size: 16px; line-height: 20px; color: var(--text-dim); }
 .check input { width: 20px; height: 20px; accent-color: var(--accent); }
 .pair-steps { margin: 0 0 var(--space-3); padding-left: var(--space-5); }
