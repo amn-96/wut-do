@@ -295,6 +295,9 @@ body:has(.scrim, .panel.shown, .lightbox, .overlay) { overflow: hidden; }
 .contents .row.current { background-image: linear-gradient(var(--accent-tint), var(--accent-tint)); }
 .contents .group { margin: var(--space-2) 0 0; padding: var(--space-1) var(--space-3); border: 0; background: none; color: var(--text-dim); font: 500 16px/22px var(--font-ui); }
 .contents .bm { display: flex; align-items: center; }
+/* Web entries only (hub.html, app.html): the Android build keeps its look. Safari tints its status bar and toolbar from the body background. */
+:root[data-web] body:has(.reader) { background: var(--reader-bg); }
+:root[data-web] .contents .row { box-shadow: none; }
 
 /* Side options panel */
 .panel-scrim { position: fixed; inset: 0; z-index: 29; background: color-mix(in srgb, var(--md-scrim) 34%, transparent); opacity: 0; pointer-events: none; transition: opacity var(--dur-long) var(--ease-standard); }
