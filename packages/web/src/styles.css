@@ -39,13 +39,17 @@ h3 { font: 500 16px/22px var(--font-ui); color: var(--text-dim); margin: var(--s
 .glass { background: color-mix(in srgb, var(--md-surface-container) var(--glass-a), transparent); backdrop-filter: var(--glass-blur); }
 
 /* The one single-choice control: radio rows */
-.choice { display: grid; gap: 2px; }
+.choice { display: grid; grid-template-columns: repeat(var(--cols), 1fr); gap: 2px; }
 .choice button { display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 0 16px; border-radius: var(--radius-full); color: var(--md-on-surface); font: 400 16px/22px var(--font-ui); text-align: left; white-space: nowrap; }
 .choice button::before { content: ''; flex: none; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--md-outline); box-sizing: border-box; }
 .choice button.on { background: var(--md-secondary-container); color: var(--md-on-secondary-container); font-weight: 500; }
 .choice button.on::before { border-color: var(--md-primary); background: radial-gradient(var(--md-primary) 0 4px, transparent 5px); }
 .choice .material-symbols-rounded { font-size: 20px; color: var(--md-on-surface-variant); }
 .choice button.on .material-symbols-rounded { color: inherit; }
+@media (max-width: 560px) {
+  .card .choice { grid-template-columns: repeat(min(var(--cols), 2), minmax(0, 1fr)); }
+  .card .choice button { gap: 10px; padding: 0 12px; white-space: normal; }
+}
 .choice .swatch { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--md-outline); }
 .disabled { opacity: .5; pointer-events: none; }
 .setting-field .label { margin: 0 0 6px 2px; font: 600 14.5px/18px var(--font-ui); color: var(--md-on-surface-variant); }
@@ -256,7 +260,8 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 .reader a { color: var(--reader-link); }
 /* Reader chrome floats: pills inset from the screen edge, the page visible around them. */
 .reader-bar { position: fixed; inset: var(--float) var(--float) auto; z-index: 20; height: var(--bar-h); display: flex; align-items: center; gap: 2px; padding: 0 var(--space-1); color: var(--md-on-surface); border-radius: var(--radius-full); box-shadow: var(--shadow); transition: transform var(--dur-long) var(--ease-standard); }
-.reader-bar.hidden { transform: translateY(calc(-100% - 2 * var(--float))); }
+/* Four floats, not two: the shadow reaches 22px below the bar. */
+.reader-bar.hidden { transform: translateY(calc(-100% - 4 * var(--float))); }
 .reader-bar .icon-btn, .pager-bar .icon-btn { width: 48px; height: 48px; }
 .reader-bar .title { flex: 1; min-width: 0; padding: 0 6px; }
 .reader-bar h1 { margin: 0; font: 600 16.5px/20px var(--font-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -332,11 +337,11 @@ mark.gs-cur { background: var(--reader-hit-cur); color: var(--reader-on-hit-cur)
 .toc a { display: block; padding: var(--space-3) 0; }
 .toc h4 { margin: var(--space-3) 0 var(--space-1); color: var(--reader-dim); font: 500 14px/20px var(--font-ui); }
 .pager-bar { position: fixed; inset: auto 0 calc(var(--float) + env(safe-area-inset-bottom)); z-index: 20; width: var(--dock-w); height: var(--bar-h); margin: 0 auto; display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-1); color: var(--md-on-surface); border-radius: var(--radius-full); box-shadow: var(--shadow); transition: transform var(--dur-long) var(--ease-standard); }
-.pager-bar.hidden { transform: translateY(calc(100% + 2 * var(--float))); }
+.pager-bar.hidden { transform: translateY(calc(100% + 2 * var(--float) + env(safe-area-inset-bottom))); }
 .pager-bar .section { flex: 1; min-width: 0; height: 48px; padding: 0 18px; display: flex; align-items: center; justify-content: center; gap: var(--space-2); border-radius: var(--radius-full); font: 600 16.5px/20px var(--font-ui); }
 .pager-bar .section span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.reader:has(.pager-bar) { padding-bottom: calc(var(--bar-h) + 2 * var(--float)); }
-.reader:has(.pager-bar) .scrub { bottom: calc(var(--bar-h) + 3 * var(--float)); }
+.reader:has(.pager-bar) { padding-bottom: calc(var(--bar-h) + 2 * var(--float) + env(safe-area-inset-bottom)); }
+.reader:has(.pager-bar) .scrub { bottom: calc(var(--bar-h) + 3 * var(--float) + env(safe-area-inset-bottom)); }
 .page-title { margin: var(--space-2) var(--space-3); font: 500 22px/28px var(--font-ui); }
 .img-guide { margin: var(--space-2) var(--space-3); }
 .img-guide figcaption { font: 500 12px/16px var(--font-ui); color: var(--reader-dim); }

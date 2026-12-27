@@ -134,7 +134,7 @@ export function ReaderBar({ chrome, find, extras, chapters, pager }: { chrome: C
       {!finding && <FoldButton />}
       {!finding && <button className={`icon-btn${panelOpen ? ' on' : ''}`} onClick={() => setPanelOpen(true)} aria-label="Reader options"><Icon name="view_sidebar" /></button>}
     </header>
-    <div className={`progress${idle ? ' hidden' : ''}`}><div ref={progress} /></div>
+    <div className={`progress${visible && !idle ? '' : ' hidden'}`}><div ref={progress} /></div>
     <ScrubBar side={panel.settings.scrollbarSide} hidden={!visible || idle} chapters={chapters} />
     {footer && (
       <nav className={`pager-bar glass${visible && !idle ? '' : ' hidden'}`} inert={!visible || idle} onClick={bounce}>

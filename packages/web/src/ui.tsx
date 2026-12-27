@@ -1,5 +1,5 @@
 import type { ContentService, DownloadState } from '@wutdo/core';
-import { type ReactNode, useRef, useState, useSyncExternalStore } from 'react';
+import { type CSSProperties, type ReactNode, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
 
@@ -36,10 +36,10 @@ export const Empty = ({ icon, title, children }: { icon: string; title: string; 
 
 export interface Option<T> { id: T; label: string; icon?: string; swatch?: string }
 
-/** The one single-choice control: a list of radio rows, optionally laid out in `cols` columns. */
+/** The one single-choice control: a list of radio rows, optionally laid out in `cols` columns (two at most on a settings page in portrait). */
 export function Choice<T extends string>({ value, options, onChange, label, cols = 1 }: { value: T; options: Array<Option<T>>; onChange: (v: T) => void; label: string; cols?: number }) {
   return (
-    <div className="choice" role="radiogroup" aria-label={label} style={cols > 1 ? { gridTemplateColumns: `repeat(${cols}, 1fr)` } : undefined}>
+    <div className="choice" role="radiogroup" aria-label={label} style={{ '--cols': cols } as CSSProperties}>
       {options.map((o) => (
         <button key={o.id} type="button" role="radio" aria-checked={o.id === value} className={o.id === value ? 'on' : ''} onClick={() => onChange(o.id)}>
           {o.swatch && <i className="swatch" style={{ background: o.swatch }} />}{o.icon && <Icon name={o.icon} />}{o.label}

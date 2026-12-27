@@ -15,6 +15,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release wo
 - Stronger blur behind the reader bars, menus and panels, as it was before 0.1.7.
 
 ### Fixed
+- Settings fit phones held upright instead of scrolling sideways, in the Android app too.
+- Reader: the bottom bar no longer peeks out when hidden on iPhone, and the progress line hides with the bars.
 - Web reader on iPhone: Safari's status bar now matches the reader background, and contents entries are a flat list instead of overlapping shadowed cards.
 - Hub web reader in Safari: guides no longer get stuck at the top with blank images, and links, spoilers, image zoom and tap-to-hide now work. Requires hub 0.1.9.
 
