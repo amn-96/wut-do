@@ -13,6 +13,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release wo
 - Local AI settings moved from the Hub page to Integrations.
 - The hub login can now fetch and upload guides, not only read them.
 - Stronger blur behind the reader bars, menus and panels, as it was before 0.1.7.
+- Low Performance Mode: dragging the scroll bar no longer scrolls the guide along with it; the page jumps there when you let go.
 
 ### Fixed
 - Settings fit phones held upright instead of scrolling sideways, in the Android app too.

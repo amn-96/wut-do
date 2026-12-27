@@ -34,8 +34,9 @@ export const scrubbing = () => document.documentElement.hasAttribute(SCRUBBING);
  * A scroll thumb the finger can actually grab, on the options panel's side, in place of the WebView's own thin overlay, with a tick per chapter when the reader has a
  * contents list. Holding it shows a bubble with the chapter and percent. Everything per frame is a direct transform or text write
  * from a ref, never React state, so a drag costs the scroll itself and nothing else.
+ * With `scrollOnRelease` (Low Performance Mode) the page stays put during the drag and jumps once when the finger lifts.
  */
-export function ScrubBar({ side, hidden, chapters }: { side: Settings['scrollbarSide']; hidden: boolean; chapters?: Chapters }) {
+export function ScrubBar({ side, hidden, scrollOnRelease, chapters }: { side: Settings['scrollbarSide']; hidden: boolean; scrollOnRelease: boolean; chapters?: Chapters }) {
   const root = useRef<HTMLDivElement>(null);
   const rail = useRef<HTMLDivElement>(null);
   const thumb = useRef<HTMLDivElement>(null);
@@ -93,7 +94,7 @@ export function ScrubBar({ side, hidden, chapters }: { side: Settings['scrollbar
     return () => { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame.current); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const move = () => {
+  const draggedFrac = () => {
     const { top, grab } = drag.current!;
     let f = Math.min(1, Math.max(0, (pointerY.current - top - grab) / span.current));
     const at = lastAtOrBefore(fracs.current, f);
@@ -101,7 +102,12 @@ export function ScrubBar({ side, hidden, chapters }: { side: Settings['scrollbar
       const start = fracs.current[k];
       if (start !== undefined && Math.abs(start - f) * span.current < MAGNET_PX) f = start;
     }
-    window.scrollTo({ top: f * maxScroll.current, behavior: 'instant' });
+    return f;
+  };
+  const scrollToFrac = (f: number) => window.scrollTo({ top: f * maxScroll.current, behavior: 'instant' });
+  const move = () => {
+    const f = draggedFrac();
+    if (!scrollOnRelease) scrollToFrac(f);
     paint(f);
   };
   const schedule = (y: number) => {
@@ -135,7 +141,13 @@ export function ScrubBar({ side, hidden, chapters }: { side: Settings['scrollbar
         schedule(e.clientY);
       }}
       onPointerMove={(e) => { if (drag.current) schedule(e.clientY); }}
-      onPointerUp={end}
+      onPointerUp={(e) => {
+        if (scrollOnRelease && drag.current) {
+          pointerY.current = e.clientY;
+          scrollToFrac(draggedFrac());
+        }
+        end();
+      }}
       onPointerCancel={end}
     >
       <div ref={rail} className="rail">
