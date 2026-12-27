@@ -204,6 +204,8 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 /* Seven buttons need 500px: below that each group is its own full-width row. */
 @media (max-width: 519px) { .menu-actions.icons > div { width: 100%; } .menu-actions.icons button { flex: 1; } }
 .menu-actions .check { margin-right: auto; display: flex; align-items: center; gap: var(--space-2); font-size: 16px; line-height: 20px; color: var(--text-dim); }
+.check:has(:disabled) { opacity: .38; }
+.check input:disabled { opacity: 1; }
 .check input { width: 20px; height: 20px; accent-color: var(--accent); }
 .pair-steps { margin: 0 0 var(--space-3); padding-left: var(--space-5); }
 .pair-steps li + li { margin-top: var(--space-2); }

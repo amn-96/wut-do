@@ -111,8 +111,17 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
   const hubAi = !!(config.hubAi.baseUrl && config.hubAi.model);
   const romm = config.romm.url ? new RommClient(rommTransport, config.romm.url, config.romm.token) : undefined;
   const hubRa = !!(config.ra.username && config.ra.apiKey);
-  /** GET /session  The caller's role and the integrations the hub supplies. `rommUrl` lets the Android app load RomM's public covers directly. */
-  api.get('/session', (c) => c.json({ role: c.get('role'), ai: hubAi, romm: !!romm, rommUrl: romm?.base, ra: hubRa }));
+  /** GET /session  The caller's role and the integrations the hub supplies. */
+  api.get('/session', (c) => c.json({ role: c.get('role'), ai: hubAi, romm: !!romm, ra: hubRa }));
+  /**
+   * GET /credentials  The hub's integration accounts, for a paired device to keep so its integrations work without the hub. Not for logins: a browser goes through the hub. https only.
+   */
+  api.get('/credentials', (c) => {
+    // The hub itself speaks plain http, so only a trusted proxy can vouch for https.
+    const secure = config.trustedProxyHops > 0 && !!c.req.header('x-forwarded-proto')?.split(',').every((proto) => proto.trim() === 'https');
+    if (!secure) return c.json({ error: 'https required' }, 403);
+    return c.json({ romm: romm && config.romm.token ? config.romm : undefined, ra: hubRa ? config.ra : undefined, ai: hubAi ? { ...config.hubAi, apiKey: config.hubAi.apiKey || 'noop' } : undefined }, 200, { 'cache-control': 'no-store' });
+  });
   const rommMatches = new Map<string, Promise<RommRom | undefined>>();
   /** GET /romm/match?title=  The RomM game for a title (core's name matching): `{name, coverUrl?, url}`, `404` when none, `501` without ROMM_URL. */
   api.get('/romm/match', async (c) => {

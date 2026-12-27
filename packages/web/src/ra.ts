@@ -18,7 +18,7 @@ const http: HttpClient = Capacitor.isNativePlatform()
 export const raClient = (ra: Settings['ra']) => new RetroAchievementsClient(http, ra);
 
 const RA_API = 'https://retroachievements.org/API';
-/** RetroAchievements through the hub, which replaces the credentials with its own. */
+/** RetroAchievements through the hub, which replaces the credentials with its own, for the web app. */
 export const hubRaClient = (hub: HubAddress) => new RetroAchievementsClient({
   get: async (url) => {
     const res = await hubFetch(hub, `/ra${url.slice(RA_API.length)}`);

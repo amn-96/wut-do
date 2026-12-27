@@ -3,21 +3,20 @@ import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
 import { type Dispatch, type ReactNode, type SetStateAction, useEffect, useRef, useState } from 'react';
 import { exportBackup, exportLog, importBackup } from './backupFile';
-import { aiConfig, ask, lastAiRequest } from './ai';
+import { ask, lastAiRequest } from './ai';
 import { fetchLog } from './deviceHttp';
 import { api } from './hub/api';
-import { type HubFeatures, hosted } from './hubLink';
+import { type HubCredentials, hosted } from './hubLink';
 import { Icon } from './Icon';
 import appVersion from '../../../VERSION?raw';
-import { raClient, raConfigured } from './ra';
-import { rommClient, rommConfigured } from './romm';
+import { raClient } from './ra';
+import { rommClient } from './romm';
 import { AppearanceFields } from './Appearance';
 import { Sheet } from './Sheet';
-import { FONT_MAX, FONT_MIN, type Settings, aiConfigured, isExposedHttp, normalizeServerUrl } from './settings';
+import { FONT_MAX, FONT_MIN, type Settings, isExposedHttp, normalizeServerUrl } from './settings';
 import { Choice, Field, Notice, READER_BGS, Select, Toggle, TopBar, fmt, useGuard } from './ui';
 
-/** `fromHub`: the hub supplies this integration, and this device has no credentials of its own. */
-const Card = ({ title, fromHub, children }: { title: string; fromHub?: boolean; children: ReactNode }) => <section className="card"><h2>{title}</h2>{fromHub && <p className="row-meta">Provided by hub</p>}{children}</section>;
+const Card = ({ title, children }: { title: string; children: ReactNode }) => <section className="card"><h2>{title}</h2>{children}</section>;
 
 const WARN_AT = 0.8; // of the storage quota
 
@@ -52,7 +51,8 @@ interface PageProps {
   service: ContentService;
   settings: Settings;
   setSettings: Dispatch<SetStateAction<Settings>>;
-  features: HubFeatures;
+  /** The hub's integration accounts; empty when not paired, or the hub has none. */
+  credentials: HubCredentials;
   onSignOut: () => Promise<void>;
   onOpen: (view: SettingsView) => void;
   onBack: () => void;
@@ -68,7 +68,10 @@ const NavRow = ({ icon, title, onClick }: { icon: string; title: string; onClick
 
 /** The settings menu and the pages under it. */
 export function SettingsPage({ view, ...props }: PageProps & { view: SettingsView }) {
-  const { settings, setSettings, features, onOpen, onBack } = props;
+  const { settings, setSettings, credentials, onOpen, onBack } = props;
+  const hubHasAny = Object.keys(credentials).length > 0;
+  const fromHub = settings.hubCredentials ? credentials : {};
+  const aiPrompts = <NavRow icon="auto_awesome" title="AI prompts" onClick={() => onOpen('aiPrompts')} />;
   const set = (patch: Partial<Settings>) => setSettings((s) => ({ ...s, ...patch }));
   const title = PAGES.find((page) => page.view === view)?.title ?? (view === 'aiPrompts' ? 'AI prompts' : 'Settings');
   return (
@@ -77,17 +80,16 @@ export function SettingsPage({ view, ...props }: PageProps & { view: SettingsVie
       <main className="screen settings">
         {view === 'settings' && PAGES.map((page) => <NavRow key={page.view} {...page} onClick={() => onOpen(page.view)} />)}
         {view === 'appearance' && <AppearancePage settings={settings} set={set} />}
-        {view === 'hub' && (
-          <>
-            {hosted ? <SignOutCard onSignOut={props.onSignOut} /> : <HubCard settings={settings} set={set} />}
-            {!hosted && <AiCard settings={settings} fromHub={features.ai} set={(patch) => setSettings((s) => ({ ...s, ai: { ...s.ai, ...patch } }))} />}
-            <NavRow icon="auto_awesome" title="AI prompts" onClick={() => onOpen('aiPrompts')} />
-          </>
-        )}
+        {view === 'hub' && (hosted
+          ? <><SignOutCard onSignOut={props.onSignOut} />{aiPrompts}</>
+          : <HubCard settings={settings} set={set} />)}
         {view === 'integrations' && (
           <>
-            <RommCard settings={settings} fromHub={!!features.rommUrl} set={(patch) => setSettings((s) => ({ ...s, romm: { ...s.romm, ...patch } }))} />
-            <RaCard settings={settings} fromHub={features.ra} set={(patch) => setSettings((s) => ({ ...s, ra: { ...s.ra, ...patch } }))} />
+            <label className="check switch-label"><input type="checkbox" disabled={!hubHasAny} checked={hubHasAny && settings.hubCredentials} onChange={(e) => set({ hubCredentials: e.target.checked })} />Use Hub-Configured Credentials</label>
+            <RommCard own={settings.romm} fromHub={fromHub.romm} set={(patch) => setSettings((s) => ({ ...s, romm: { ...s.romm, ...patch } }))} />
+            <RaCard own={settings.ra} fromHub={fromHub.ra} set={(patch) => setSettings((s) => ({ ...s, ra: { ...s.ra, ...patch } }))} />
+            <AiCard own={settings.ai} fromHub={fromHub.ai} set={(patch) => setSettings((s) => ({ ...s, ai: { ...s.ai, ...patch } }))} />
+            {aiPrompts}
           </>
         )}
         {view === 'about' && <AboutPage service={props.service} />}
@@ -194,15 +196,15 @@ function Changelog({ onClose }: { onClose: () => void }) {
   );
 }
 
-const keyInput = (value: string, onChange: (v: string) => void, shown: boolean, toggle: () => void) => (
+const keyInput = (value: string, onChange: (v: string) => void, shown: boolean, toggle: () => void, disabled = false) => (
   <div className="input with-btn">
-    <input type={shown ? 'text' : 'password'} value={value} onChange={(e) => onChange(e.target.value.trim())} autoCapitalize="off" autoCorrect="off" spellCheck={false} />
-    <button className="icon-btn" onClick={toggle} aria-label={shown ? 'Hide key' : 'Show key'}><Icon name={shown ? 'visibility_off' : 'visibility'} /></button>
+    <input type={shown ? 'text' : 'password'} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value.trim())} autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+    <button className="icon-btn" disabled={disabled} onClick={toggle} aria-label={shown ? 'Hide key' : 'Show key'}><Icon name={shown ? 'visibility_off' : 'visibility'} /></button>
   </div>
 );
 
-const urlInput = (value: string, onChange: (v: string) => void) => (
-  <input className="input" value={value} onChange={(e) => onChange(e.target.value)} onBlur={() => onChange(normalizeServerUrl(value))} inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+const urlInput = (value: string, onChange: (v: string) => void, disabled = false) => (
+  <input className="input" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} onBlur={() => onChange(normalizeServerUrl(value))} inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
 );
 
 function HubCard({ settings, set }: { settings: Settings; set: (patch: Partial<Settings>) => void }) {
@@ -273,8 +275,9 @@ function SignOutCard({ onSignOut }: { onSignOut: () => Promise<void> }) {
   );
 }
 
-function RommCard({ settings, fromHub, set }: { settings: Settings; fromHub?: boolean; set: (patch: Partial<Settings['romm']>) => void }) {
-  const { url, token } = settings.romm;
+/** The integration cards show the hub's account, locked, when `fromHub` is set; `own` is kept for when it is not. */
+function RommCard({ own, fromHub, set }: { own: Settings['romm']; fromHub?: Settings['romm']; set: (patch: Partial<Settings['romm']>) => void }) {
+  const { url, token } = fromHub ?? own;
   const [msg, setMsg] = useState('');
   const [showKey, setShowKey] = useState(false);
   const [pairing, setPairing] = useState(false);
@@ -285,12 +288,12 @@ function RommCard({ settings, fromHub, set }: { settings: Settings; fromHub?: bo
   };
 
   return (
-    <Card title="RomM" fromHub={fromHub && !rommConfigured(settings)}>
-      <Field label="Server URL">{urlInput(url, (v) => set({ url: v }))}</Field>
+    <Card title="RomM">
+      <Field label="Server URL">{urlInput(url, (v) => set({ url: v }), !!fromHub)}</Field>
       <div className="actions">
-        <button className="filled" disabled={!url} onClick={() => setPairing(true)}><Icon name="link" />Pair</button>
+        <button className="filled" disabled={!!fromHub || !url} onClick={() => setPairing(true)}><Icon name="link" />Pair</button>
       </div>
-      <Field label="API key (Alt.)">{keyInput(token, (v) => set({ token: v }), showKey, () => setShowKey(!showKey))}</Field>
+      <Field label="API key (Alt.)">{keyInput(token, (v) => set({ token: v }), showKey && !fromHub, () => setShowKey(!showKey), !!fromHub)}</Field>
       <div className="actions">
         <button className="tonal" disabled={!url || !token} onClick={test}><Icon name="network_check" />Test</button>
         {msg && <span className="note" role="status">{msg}</span>}
@@ -324,42 +327,43 @@ function RommPairDialog({ url, onClose, onPaired }: { url: string; onClose: () =
   );
 }
 
-function RaCard({ settings, fromHub, set }: { settings: Settings; fromHub?: boolean; set: (patch: Partial<Settings['ra']>) => void }) {
-  const { username, apiKey } = settings.ra;
+function RaCard({ own, fromHub, set }: { own: Settings['ra']; fromHub?: Settings['ra']; set: (patch: Partial<Settings['ra']>) => void }) {
+  const account = fromHub ?? own;
+  const { username, apiKey } = account;
   const [msg, setMsg] = useState('');
   const [showKey, setShowKey] = useState(false);
   const test = async () => {
     setMsg('Testing...');
-    try { await raClient(settings.ra).checkLogin(); setMsg('Connected.'); } catch (e) { setMsg((e as Error).message); }
+    try { await raClient(account).checkLogin(); setMsg('Connected.'); } catch (e) { setMsg((e as Error).message); }
   };
   return (
-    <Card title="RetroAchievements" fromHub={fromHub && !raConfigured(settings)}>
-      <Field label="Username"><input className="input" value={username} onChange={(e) => set({ username: e.target.value.trim() })} autoCapitalize="off" autoCorrect="off" spellCheck={false} /></Field>
-      <Field label="Web API key">{keyInput(apiKey, (v) => set({ apiKey: v }), showKey, () => setShowKey(!showKey))}</Field>
+    <Card title="RetroAchievements">
+      <Field label="Username"><input className="input" value={username} disabled={!!fromHub} onChange={(e) => set({ username: e.target.value.trim() })} autoCapitalize="off" autoCorrect="off" spellCheck={false} /></Field>
+      <Field label="Web API key">{keyInput(apiKey, (v) => set({ apiKey: v }), showKey && !fromHub, () => setShowKey(!showKey), !!fromHub)}</Field>
       <div className="actions">
-        <button className="filled" disabled={!raConfigured(settings)} onClick={test}><Icon name="network_check" />Test</button>
+        <button className="filled" disabled={!username || !apiKey} onClick={test}><Icon name="network_check" />Test</button>
         {msg && <span className="note" role="status">{msg}</span>}
       </div>
     </Card>
   );
 }
 
-function AiCard({ settings, fromHub, set }: { settings: Settings; fromHub?: boolean; set: (patch: Partial<Settings['ai']>) => void }) {
-  const { baseUrl, apiKey, model } = settings.ai;
+function AiCard({ own, fromHub, set }: { own: Settings['ai']; fromHub?: Settings['ai']; set: (patch: Partial<Settings['ai']>) => void }) {
+  const { baseUrl, apiKey, model } = fromHub ?? own;
   const [msg, setMsg] = useState('');
   const [showKey, setShowKey] = useState(false);
   const test = async () => {
     setMsg('Testing...');
-    try { await ask(aiConfig(settings), [{ role: 'user', content: 'Reply with the single word OK.' }], false); setMsg('Connected.'); } catch (e) { setMsg((e as Error).message); }
+    try { await ask({ baseUrl, apiKey, model }, [{ role: 'user', content: 'Reply with the single word OK.' }], false); setMsg('Connected.'); } catch (e) { setMsg((e as Error).message); }
   };
   return (
-    <Card title="Local AI" fromHub={fromHub && !aiConfigured(settings)}>
-      <Field label="Server URL">{urlInput(baseUrl, (v) => set({ baseUrl: v }))}</Field>
-      <Field label="API key">{keyInput(apiKey, (v) => set({ apiKey: v }), showKey, () => setShowKey(!showKey))}</Field>
-      <Field label="Model name"><input className="input" value={model} onChange={(e) => set({ model: e.target.value.trim() })} autoCapitalize="off" autoCorrect="off" spellCheck={false} /></Field>
+    <Card title="Local AI">
+      <Field label="Server URL">{urlInput(baseUrl, (v) => set({ baseUrl: v }), !!fromHub)}</Field>
+      <Field label="API key">{keyInput(apiKey, (v) => set({ apiKey: v }), showKey && !fromHub, () => setShowKey(!showKey), !!fromHub)}</Field>
+      <Field label="Model name"><input className="input" value={model} disabled={!!fromHub} onChange={(e) => set({ model: e.target.value.trim() })} autoCapitalize="off" autoCorrect="off" spellCheck={false} /></Field>
       <p className="note">Any OpenAI-compatible server; the URL ends in /v1. The key can't be blank: use "noop" if your server doesn't check one.</p>
       <div className="actions">
-        <button className="filled" disabled={!aiConfigured(settings)} onClick={test}><Icon name="network_check" />Test</button>
+        <button className="filled" disabled={!baseUrl || !apiKey || !model} onClick={test}><Icon name="network_check" />Test</button>
         {msg && <span className="note" role="status">{msg}</span>}
       </div>
     </Card>

@@ -278,7 +278,25 @@ describe('hub access', () => {
     expect((await hub().ask('/romm/match?title=x', ADMIN)).status).toBe(501);
   });
 
-  it('gives a paired device the hub\'s RomM and RetroAchievements accounts without revealing them', async () => {
+  it('hands the hub\'s accounts to a paired device but not to a login', async () => {
+    const json = { 'content-type': 'application/json' };
+    const { ask, admin } = hub({ HUB_USER: 'me', HUB_PASSWORD: 'pw', ROMM_URL: 'http://romm.test', ROMM_API_TOKEN: 'rt', OPENAI_BASE_URL: 'http://ai.test/v1', OPENAI_MODEL: 'm1' });
+    const { code } = await admin<{ code: string }>('/pair/code', { method: 'POST' });
+    const { key } = (await (await ask('/pair', undefined, { method: 'POST', body: JSON.stringify({ code, name: 'Duo' }), headers: json })).json()) as { key: string };
+    const https = { 'x-forwarded-proto': 'https' };
+    expect(await (await ask('/credentials', key, { headers: https })).json()).toEqual({ romm: { url: 'http://romm.test', token: 'rt' }, ai: { baseUrl: 'http://ai.test/v1', apiKey: 'noop', model: 'm1' } });
+    const cookie = (await ask('/login', undefined, { method: 'POST', body: JSON.stringify({ user: 'me', password: 'pw' }), headers: json })).headers.get('set-cookie')!.split(';')[0]!;
+    expect((await ask('/credentials', undefined, { headers: { cookie, ...https } })).status).toBe(403);
+    for (const headers of [{}, { 'x-forwarded-proto': 'http' }, { 'x-forwarded-proto': 'https, http' }] as Array<Record<string, string>>) {
+      const refused = await ask('/credentials', key, { headers });
+      expect([refused.status, await refused.json()]).toEqual([403, { error: 'https required' }]);
+    }
+    const noProxy = hub({ TRUSTED_PROXY: '0', ROMM_URL: 'http://romm.test', ROMM_API_TOKEN: 'rt' }).app;
+    const direct = await noProxy.request('/api/v1/credentials', { headers: { authorization: `Bearer ${ADMIN}`, ...https } }, { incoming: { socket: { remoteAddress: '9.9.9.9' } } });
+    expect(direct.status).toBe(403);
+  });
+
+  it('answers RomM and RetroAchievements calls with the hub\'s accounts without revealing them', async () => {
     const asked: Array<{ url: URL; auth: string | null }> = [];
     let status = 200;
     const realFetch = globalThis.fetch;
@@ -291,7 +309,7 @@ describe('hub access', () => {
       const { code } = await admin<{ code: string }>('/pair/code', { method: 'POST' });
       const { key } = (await (await ask('/pair', undefined, { method: 'POST', body: JSON.stringify({ code, name: 'Duo' }), headers: { 'content-type': 'application/json' } })).json()) as { key: string };
       const session = await (await ask('/session', key)).text();
-      expect(JSON.parse(session)).toEqual({ role: 'device', ai: false, romm: true, rommUrl: 'http://romm.test', ra: true });
+      expect(JSON.parse(session)).toEqual({ role: 'device', ai: false, romm: true, ra: true });
 
       expect((await ask('/romm/api/roms?search_term=zelda&limit=5', key)).status).toBe(200);
       expect(asked.at(-1)).toMatchObject({ url: { href: 'http://romm.test/api/roms?search_term=zelda&limit=5' }, auth: 'Bearer romm-secret' });

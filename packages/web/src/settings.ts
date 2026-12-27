@@ -23,6 +23,8 @@ export interface Settings {
   /** Most guide text a summary request carries, in characters (~4 per token); size it to the model's context window. */
   aiMaxChars: number;
   /** RomM server, its Bearer token (pasted or from pairing) and this install's id for RomM's device list. Never part of a backup. */
+  /** Use the integration accounts the paired hub handed out instead of the ones below. */
+  hubCredentials: boolean;
   romm: { url: string; token: string };
   /** RetroAchievements login: username and web API key. Never part of a backup. */
   ra: { username: string; apiKey: string };
@@ -68,6 +70,7 @@ const DEFAULTS: Settings = {
   ai: { baseUrl: '', apiKey: '', model: '' },
   aiSummaryPrompt: null,
   aiMaxChars: 24000,
+  hubCredentials: true,
   romm: { url: '', token: '' },
   ra: { username: '', apiKey: '' },
   homeLayout: 'cards',
@@ -106,7 +109,9 @@ export function useSettings() {
   const [s, setS] = useState<Settings>(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}');
-      return { ...DEFAULTS, ...saved, scrollbarSide: saved.scrollbarSide ?? saved.panelSide ?? DEFAULTS.scrollbarSide, serverUrl: normalizeServerUrl(saved.serverUrl ?? DEFAULTS.serverUrl), readerTheme: RENAMED_READER_THEMES[saved.readerTheme] ?? saved.readerTheme ?? DEFAULTS.readerTheme };
+      // Credentials entered before this setting existed stay in use.
+      const hubCredentials = saved.hubCredentials ?? !(saved.romm?.token || saved.ra?.apiKey || saved.ai?.apiKey);
+      return { ...DEFAULTS, ...saved, hubCredentials, scrollbarSide: saved.scrollbarSide ?? saved.panelSide ?? DEFAULTS.scrollbarSide, serverUrl: normalizeServerUrl(saved.serverUrl ?? DEFAULTS.serverUrl), readerTheme: RENAMED_READER_THEMES[saved.readerTheme] ?? saved.readerTheme ?? DEFAULTS.readerTheme };
     } catch { return DEFAULTS; }
   });
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private mode */ } }, [s]);
