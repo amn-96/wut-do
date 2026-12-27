@@ -16,7 +16,7 @@ Read offline on any device with the new web app, and set up your integrations on
 - Low Performance Mode: the page jumps when you let go of the scroll bar instead of following the drag.
 
 ### Fixed
-- Settings no longer scroll sideways on phones held upright.
+- Settings no longer scroll sideways on phones held upright, and the app no longer reopens dimmed.
 - Reader bars hide completely and blur as strongly as before 0.1.7, and the percent is right as soon as a guide opens.
 - Hub web reader works in Safari: no more stuck guides, blank images or dead links.
 - Covers of guides on the hub are saved instead of searched for on every launch.

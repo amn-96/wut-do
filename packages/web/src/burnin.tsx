@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import { everyWhileOpen, onBackground, onForeground } from './lifecycle';
 
 const INPUTS = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'scroll'] as const;
 
-/** True after `seconds` without any input (0 = never). Any input clears it at once; `onWake` runs when it does. */
+/** True after `seconds` without any input (0 = never). Any input clears it at once, and so does leaving the app; `onWake` runs when it does. */
 export function useIdle(seconds: number, onWake?: () => void): boolean {
   const [idle, setIdle] = useState(false);
   const wake = useRef(onWake);
@@ -17,9 +18,10 @@ export function useIdle(seconds: number, onWake?: () => void): boolean {
       last = Date.now();
       if (isIdle) { set(false); wake.current?.(); }
     };
-    const tick = setInterval(() => { if (!isIdle && Date.now() - last >= seconds * 1000) set(true); }, 1000);
+    const stopTick = everyWhileOpen(1000, () => { if (!isIdle && Date.now() - last >= seconds * 1000) set(true); });
+    const removers = [onBackground(onInput), onForeground(onInput)];
     INPUTS.forEach((e) => window.addEventListener(e, onInput, { capture: true, passive: true }));
-    return () => { clearInterval(tick); INPUTS.forEach((e) => window.removeEventListener(e, onInput, { capture: true })); };
+    return () => { stopTick(); removers.forEach((remove) => remove()); INPUTS.forEach((e) => window.removeEventListener(e, onInput, { capture: true })); };
   }, [seconds]);
   return idle;
 }
@@ -36,8 +38,8 @@ export function useBurnInShift() {
       const [x, y] = ORBIT[step++ % ORBIT.length]!;
       sheet.textContent = `.drift, .app-bar > * { --shift-x: ${x}px; --shift-y: ${y}px; }`;
     };
-    const timer = setInterval(apply, 60_000);
-    return () => { clearInterval(timer); sheet.remove(); };
+    const stop = everyWhileOpen(60_000, apply);
+    return () => { stop(); sheet.remove(); };
   }, []);
 }
 

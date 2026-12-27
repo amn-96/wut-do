@@ -132,8 +132,8 @@ Optionally run the hub locally (headless Chromium for Cloudflare sites):
 API_KEYS=$(npm run -s keygen -w @wutdo/server) CHROMIUM_PATH=/path/to/chrome npm run dev:server   # http://127.0.0.1:8787
 ```
 
-The Android app's page origin is `http://localhost`, so to reach a dev hub from the device start it with
-`HOST=0.0.0.0 CORS_ORIGINS=http://localhost`, then set the URL and key in Settings > Hub.
+The hub only accepts plain http from the machine it runs on. To reach a dev hub from an Android device, run
+`adb reverse tcp:8787 tcp:8787`, then set the URL to `http://127.0.0.1:8787` and the key in Settings > Hub.
 
 Code layout: `packages/core` holds all the logic (providers, content layer, cache, reader text tooling) with no platform dependencies;
 `packages/web` is the React UI and Capacitor shell; `packages/server` is the optional hub. Each guide site is one folder under
