@@ -17,11 +17,13 @@ writeFileSync(join(out, 'favicon.ico'), execFileSync('magick', ['png:-', '-defin
 const icon = crossroadsSvg({ w: 40, h: 40 });
 for (const [file, size] of [['apple-touch-icon.png', 180], ['icon-192.png', 192], ['icon-512.png', 512]]) writeFileSync(join(out, file), png(icon, size));
 
-writeFileSync(join(out, 'manifest.webmanifest'), JSON.stringify({
-  name: 'WutDo hub', short_name: 'WutDo', start_url: '/', display: 'standalone', background_color: '#9bdcff', theme_color: '#9bdcff',
+const manifest = (file, fields) => writeFileSync(join(out, file), JSON.stringify({
+  ...fields, display: 'standalone', background_color: '#9bdcff', theme_color: '#9bdcff',
   icons: [
     { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
     { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
   ],
 }, null, 2) + '\n');
+manifest('manifest.webmanifest', { name: 'WutDo hub', short_name: 'WutDo', start_url: '/' });
+manifest('app/manifest.webmanifest', { name: 'WutDo', short_name: 'WutDo', id: '/app/', start_url: '/app/', scope: '/app/' });
 console.log('hub icons written');

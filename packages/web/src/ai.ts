@@ -1,5 +1,6 @@
 import { CapacitorHttp, Capacitor } from '@capacitor/core';
 import { type AiConfig, type ChatExtra, type ChatMessage, chat } from '@wutdo/core';
+import type { HubAddress } from './hubLink';
 import type { Settings } from './settings';
 
 const LONG_MS = 5 * 60_000; // a local model can think for minutes; CapacitorHttp gives up after 10 s by default
@@ -12,6 +13,9 @@ const nativeFetch: typeof fetch = async (url, init) => {
 };
 
 export const aiConfig = (s: Settings): AiConfig => ({ baseUrl: s.ai.baseUrl, apiKey: s.ai.apiKey, model: s.ai.model });
+
+/** The hub's own model: it fills in the real key and model name. `chat` needs some key even where the login cookie does the work. */
+export const hubAiConfig = ({ url, key }: HubAddress): Settings['ai'] => ({ baseUrl: `${url}/api/v1/ai/hub`, apiKey: key || 'session', model: 'hub' });
 
 export interface AiRequest { messages: ChatMessage[]; trimmed: boolean; at: Date; ms?: number }
 /** The latest request, shown on the AI prompts page so it is clear what the model was given. */

@@ -13,7 +13,11 @@ The README's "Currently implemented" list is the short version of Done.
 - AI summaries from any OpenAI-compatible endpoint, saved per guide.
 - RetroAchievements: a game's achievements and your progress, from its long-press menu.
 
+## Unreleased (0.1.9)
+- The app as an installable, offline web app served by the hub at `/app/`; RomM, RetroAchievements and AI credentials inherited from the hub.
+
 ## Next
+- Retire the hub's `/library`, `/reader` and `/webstate` in favour of the web app.
 - Fix AI summaries on non-walkthrough sections: the model flags whether the section is a walkthrough, and only then is the steps layout used.
 - Game-first search: pick a game, then pick a source.
 - AI search over a guide: chunk guides by section with embeddings, a semantic search box in the reader, then questions with cited spots.

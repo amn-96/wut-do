@@ -47,10 +47,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     browserHosts: list(env.BROWSER_HOSTS, BROWSER_HOSTS.join(',')),
     /** Exact OpenAI-compatible base URLs /ai/chat may call (they may be on a private network, so the SSRF IP block does not apply). Empty = endpoint off. */
     aiBaseUrls: list(env.AI_ALLOW_BASE_URLS).map((url) => url.replace(/\/+$/, '')),
-    /** The hub's own AI model for its web reader (OpenAI-compatible). Its key never leaves the hub. All three unset = off. */
+    /** The hub's own AI model for its web reader and every connected app (OpenAI-compatible). Its key never leaves the hub. All three unset = off. */
     hubAi: { baseUrl: (env.OPENAI_BASE_URL ?? '').replace(/\/+$/, ''), apiKey: env.OPENAI_API_KEY ?? '', model: env.OPENAI_MODEL ?? '' },
-    /** RomM library for the web library's cover art and links; the token stays on the hub (covers are public). Unset = off. */
+    /** RomM library for the web library and every connected app; the token stays on the hub (covers are public). Unset = off. */
     romm: { url: env.ROMM_URL ?? '', token: env.ROMM_API_TOKEN ?? '' },
+    /** RetroAchievements account for every connected app; the key stays on the hub. Unset = off. */
+    ra: { username: env.RA_USERNAME ?? '', apiKey: env.RA_API_KEY ?? '' },
     mediaAllowHosts: list(env.MEDIA_ALLOW_HOSTS, 'www.youtube.com,m.youtube.com,youtube.com,youtu.be'),
     chromiumPath: env.CHROMIUM_PATH || undefined,
     /** The Chromium sandbox needs user namespaces (a seccomp profile that allows them inside Docker). Set 0 to run with --no-sandbox. */
@@ -76,7 +78,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     /** Token buckets: sustained requests per minute and burst size, applied per key and per client IP. */
     ratePerMin: int(env.RATE_PER_MIN, 3000),
     rateBurst: int(env.RATE_BURST, 1000),
-    /** Dashboard login (library, reader, jobs): read-only, no admin. Login is off while HUB_PASSWORD is unset. */
+    /** Login for the web pages and the web app: no admin. Login is off while HUB_PASSWORD is unset. */
     hubUser: env.HUB_USER ?? '',
     hubPassword: env.HUB_PASSWORD ?? '',
     /** Failed authentications allowed per IP in a 10 minute window before that IP gets 429. */

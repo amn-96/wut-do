@@ -5,16 +5,19 @@ import { type Dispatch, type ReactNode, type SetStateAction, useEffect, useRef, 
 import { exportBackup, exportLog, importBackup } from './backupFile';
 import { aiConfig, ask, lastAiRequest } from './ai';
 import { fetchLog } from './deviceHttp';
+import { api } from './hub/api';
+import { type HubFeatures, hosted } from './hubLink';
 import { Icon } from './Icon';
 import appVersion from '../../../VERSION?raw';
 import { raClient, raConfigured } from './ra';
-import { rommClient } from './romm';
+import { rommClient, rommConfigured } from './romm';
 import { AppearanceFields } from './Appearance';
 import { Sheet } from './Sheet';
 import { FONT_MAX, FONT_MIN, type Settings, aiConfigured, isExposedHttp, normalizeServerUrl } from './settings';
 import { Choice, Field, Notice, READER_BGS, Select, Toggle, TopBar, fmt, useGuard } from './ui';
 
-const Card = ({ title, children }: { title: string; children: ReactNode }) => <section className="card"><h2>{title}</h2>{children}</section>;
+/** `fromHub`: the hub supplies this integration, and this device has no credentials of its own. */
+const Card = ({ title, fromHub, children }: { title: string; fromHub?: boolean; children: ReactNode }) => <section className="card"><h2>{title}</h2>{fromHub && <p className="row-meta">Provided by hub</p>}{children}</section>;
 
 const WARN_AT = 0.8; // of the storage quota
 
@@ -40,7 +43,8 @@ export type SettingsView = 'settings' | 'appearance' | 'hub' | 'integrations' | 
 const PAGES: Array<{ view: SettingsView; title: string; icon: string }> = [
   { view: 'appearance', title: 'Appearance', icon: 'palette' },
   { view: 'hub', title: 'Hub', icon: 'dns' },
-  { view: 'integrations', title: 'Integrations', icon: 'extension' },
+  // The web app only has the hub's: a browser cannot call RomM directly.
+  ...(hosted ? [] : [{ view: 'integrations' as const, title: 'Integrations', icon: 'extension' }]),
   { view: 'about', title: 'About', icon: 'info' },
 ];
 
@@ -48,6 +52,8 @@ interface PageProps {
   service: ContentService;
   settings: Settings;
   setSettings: Dispatch<SetStateAction<Settings>>;
+  features: HubFeatures;
+  onSignOut: () => Promise<void>;
   onOpen: (view: SettingsView) => void;
   onBack: () => void;
 }
@@ -62,7 +68,7 @@ const NavRow = ({ icon, title, onClick }: { icon: string; title: string; onClick
 
 /** The settings menu and the pages under it. */
 export function SettingsPage({ view, ...props }: PageProps & { view: SettingsView }) {
-  const { settings, setSettings, onOpen, onBack } = props;
+  const { settings, setSettings, features, onOpen, onBack } = props;
   const set = (patch: Partial<Settings>) => setSettings((s) => ({ ...s, ...patch }));
   const title = PAGES.find((page) => page.view === view)?.title ?? (view === 'aiPrompts' ? 'AI prompts' : 'Settings');
   return (
@@ -73,15 +79,15 @@ export function SettingsPage({ view, ...props }: PageProps & { view: SettingsVie
         {view === 'appearance' && <AppearancePage settings={settings} set={set} />}
         {view === 'hub' && (
           <>
-            <HubCard settings={settings} set={set} />
-            <AiCard settings={settings} set={(patch) => setSettings((s) => ({ ...s, ai: { ...s.ai, ...patch } }))} />
+            {hosted ? <SignOutCard onSignOut={props.onSignOut} /> : <HubCard settings={settings} set={set} />}
+            {!hosted && <AiCard settings={settings} fromHub={features.ai} set={(patch) => setSettings((s) => ({ ...s, ai: { ...s.ai, ...patch } }))} />}
             <NavRow icon="auto_awesome" title="AI prompts" onClick={() => onOpen('aiPrompts')} />
           </>
         )}
         {view === 'integrations' && (
           <>
-            <RommCard settings={settings} set={(patch) => setSettings((s) => ({ ...s, romm: { ...s.romm, ...patch } }))} />
-            <RaCard settings={settings} set={(patch) => setSettings((s) => ({ ...s, ra: { ...s.ra, ...patch } }))} />
+            <RommCard settings={settings} fromHub={!!features.rommUrl} set={(patch) => setSettings((s) => ({ ...s, romm: { ...s.romm, ...patch } }))} />
+            <RaCard settings={settings} fromHub={features.ra} set={(patch) => setSettings((s) => ({ ...s, ra: { ...s.ra, ...patch } }))} />
           </>
         )}
         {view === 'about' && <AboutPage service={props.service} />}
@@ -98,7 +104,7 @@ function AppearancePage({ settings, set }: { settings: Settings; set: (patch: Pa
   return (
     <>
         <Card title="Appearance">
-          <AppearanceFields settings={settings} set={set} />
+          <AppearanceFields settings={settings} set={set} materialYou={!hosted} />
         </Card>
         <Card title="Performance">
           <Toggle label="Low Performance Mode" checked={settings.lowPerf} onChange={(lowPerf) => set({ lowPerf })} />
@@ -257,7 +263,17 @@ function HubCard({ settings, set }: { settings: Settings; set: (patch: Partial<S
   );
 }
 
-function RommCard({ settings, set }: { settings: Settings; set: (patch: Partial<Settings['romm']>) => void }) {
+function SignOutCard({ onSignOut }: { onSignOut: () => Promise<void> }) {
+  const { err, guard } = useGuard();
+  return (
+    <Card title="Guide hub">
+      <Notice err={err} />
+      <div className="actions"><button className="tonal" onClick={() => void guard(async () => { await api('/logout', { method: 'POST' }); await onSignOut(); })}><Icon name="logout" />Log out</button></div>
+    </Card>
+  );
+}
+
+function RommCard({ settings, fromHub, set }: { settings: Settings; fromHub?: boolean; set: (patch: Partial<Settings['romm']>) => void }) {
   const { url, token } = settings.romm;
   const [msg, setMsg] = useState('');
   const [showKey, setShowKey] = useState(false);
@@ -269,7 +285,7 @@ function RommCard({ settings, set }: { settings: Settings; set: (patch: Partial<
   };
 
   return (
-    <Card title="RomM">
+    <Card title="RomM" fromHub={fromHub && !rommConfigured(settings)}>
       <Field label="Server URL">{urlInput(url, (v) => set({ url: v }))}</Field>
       <div className="actions">
         <button className="filled" disabled={!url} onClick={() => setPairing(true)}><Icon name="link" />Pair</button>
@@ -308,7 +324,7 @@ function RommPairDialog({ url, onClose, onPaired }: { url: string; onClose: () =
   );
 }
 
-function RaCard({ settings, set }: { settings: Settings; set: (patch: Partial<Settings['ra']>) => void }) {
+function RaCard({ settings, fromHub, set }: { settings: Settings; fromHub?: boolean; set: (patch: Partial<Settings['ra']>) => void }) {
   const { username, apiKey } = settings.ra;
   const [msg, setMsg] = useState('');
   const [showKey, setShowKey] = useState(false);
@@ -317,7 +333,7 @@ function RaCard({ settings, set }: { settings: Settings; set: (patch: Partial<Se
     try { await raClient(settings.ra).checkLogin(); setMsg('Connected.'); } catch (e) { setMsg((e as Error).message); }
   };
   return (
-    <Card title="RetroAchievements">
+    <Card title="RetroAchievements" fromHub={fromHub && !raConfigured(settings)}>
       <Field label="Username"><input className="input" value={username} onChange={(e) => set({ username: e.target.value.trim() })} autoCapitalize="off" autoCorrect="off" spellCheck={false} /></Field>
       <Field label="Web API key">{keyInput(apiKey, (v) => set({ apiKey: v }), showKey, () => setShowKey(!showKey))}</Field>
       <div className="actions">
@@ -328,7 +344,7 @@ function RaCard({ settings, set }: { settings: Settings; set: (patch: Partial<Se
   );
 }
 
-function AiCard({ settings, set }: { settings: Settings; set: (patch: Partial<Settings['ai']>) => void }) {
+function AiCard({ settings, fromHub, set }: { settings: Settings; fromHub?: boolean; set: (patch: Partial<Settings['ai']>) => void }) {
   const { baseUrl, apiKey, model } = settings.ai;
   const [msg, setMsg] = useState('');
   const [showKey, setShowKey] = useState(false);
@@ -337,7 +353,7 @@ function AiCard({ settings, set }: { settings: Settings; set: (patch: Partial<Se
     try { await ask(aiConfig(settings), [{ role: 'user', content: 'Reply with the single word OK.' }], false); setMsg('Connected.'); } catch (e) { setMsg((e as Error).message); }
   };
   return (
-    <Card title="Local AI">
+    <Card title="Local AI" fromHub={fromHub && !aiConfigured(settings)}>
       <Field label="Server URL">{urlInput(baseUrl, (v) => set({ baseUrl: v }))}</Field>
       <Field label="API key">{keyInput(apiKey, (v) => set({ apiKey: v }), showKey, () => setShowKey(!showKey))}</Field>
       <Field label="Model name"><input className="input" value={model} onChange={(e) => set({ model: e.target.value.trim() })} autoCapitalize="off" autoCorrect="off" spellCheck={false} /></Field>

@@ -70,10 +70,11 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
   api.post('/logout', (c) => { logout(c); return c.body(null, 204); });
 
   api.use('*', authenticate);
-  // A dashboard session only reads (guide archives for the reader, the job list, its own role), asks the hub's AI model, keeps the web reader's state and syncs it.
-  const VIEWER_GETS = ['/api/v1/session', '/api/v1/archives', '/api/v1/archives/info', '/api/v1/archives/chunk', '/api/v1/jobs', '/api/v1/romm/match'];
-  const viewerMay = (method: string, path: string) => (method === 'GET' && VIEWER_GETS.includes(path)) || path === '/api/v1/ai/hub/chat/completions' || path.startsWith('/api/v1/webstate/') || path === '/api/v1/sync' || path === '/api/v1/sync/package';
-  api.use('*', async (c, next) => (c.get('role') !== 'viewer' || viewerMay(c.req.method, c.req.path) ? next() : c.json({ error: 'admin key required' }, 403)));
+  // A login is the web app's credential, so it may do what a paired device does, plus keep the web reader's state.
+  const VIEWER_PATHS = ['/session', '/health', '/proxy', '/archives', '/archives/info', '/archives/chunk', '/archives/build', '/jobs', '/ai/hub/chat/completions', '/sync', '/sync/package'].map((path) => `/api/v1${path}`);
+  const VIEWER_PREFIXES = ['/api/v1/webstate/', '/api/v1/romm/', '/api/v1/ra/'];
+  const viewerMay = (path: string) => VIEWER_PATHS.includes(path) || VIEWER_PREFIXES.some((prefix) => path.startsWith(prefix));
+  api.use('*', async (c, next) => (c.get('role') !== 'viewer' || viewerMay(c.req.path) ? next() : c.json({ error: 'admin key required' }, 403)));
   const webState = createWebState(config.dataDir);
   const webStore = (name: string) => WEB_STORES.find((known) => known === name);
   /** GET /webstate/{games|notes|sync}: the web reader's records. PUT /webstate/{store} (a record with `key`) saves one, DELETE /webstate/{store}/{key} drops one. */
@@ -109,7 +110,9 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
   });
   const hubAi = !!(config.hubAi.baseUrl && config.hubAi.model);
   const romm = config.romm.url ? new RommClient(rommTransport, config.romm.url, config.romm.token) : undefined;
-  api.get('/session', (c) => c.json({ role: c.get('role'), ai: hubAi, romm: !!romm }));
+  const hubRa = !!(config.ra.username && config.ra.apiKey);
+  /** GET /session  The caller's role and the integrations the hub supplies. `rommUrl` lets the Android app load RomM's public covers directly. */
+  api.get('/session', (c) => c.json({ role: c.get('role'), ai: hubAi, romm: !!romm, rommUrl: romm?.base, ra: hubRa }));
   const rommMatches = new Map<string, Promise<RommRom | undefined>>();
   /** GET /romm/match?title=  The RomM game for a title (core's name matching): `{name, coverUrl?, url}`, `404` when none, `501` without ROMM_URL. */
   api.get('/romm/match', async (c) => {
@@ -119,6 +122,31 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
     if (!rommMatches.has(title)) rommMatches.set(title, romm.findRom(title).catch((e) => { rommMatches.delete(title); throw e; }));
     const rom = await rommMatches.get(title);
     return rom ? c.json({ name: rom.name, coverUrl: rom.coverSmallUrl, url: `${romm.base}/rom/${rom.id}` }) : c.json({ error: 'not in RomM' }, 404);
+  });
+  const ROMM_API = ['/api/platforms', '/api/collections', '/api/collections/smart', '/api/roms'];
+  /** GET /romm/api/... (the calls core's RommClient browses with, answered with the hub's token) and GET /romm/assets/... (covers). */
+  api.get('/romm/*', async (c) => {
+    if (!romm) return c.json({ error: 'RomM is not configured' }, 501);
+    const { pathname, search } = new URL(c.req.url);
+    const path = pathname.slice('/api/v1/romm'.length);
+    const isApi = ROMM_API.includes(path);
+    if (!isApi && !path.startsWith('/assets/')) return c.notFound();
+    // Covers are public. Sending no token with them keeps an encoded `../` from reaching RomM's API with it.
+    const answer = await fetch(`${romm.base}${path}${search}`, { headers: isApi && config.romm.token ? { authorization: `Bearer ${config.romm.token}` } : {}, signal: AbortSignal.timeout(config.fetchTimeoutMs) });
+    // RomM refusing the hub's token must not read as the caller's own login being refused.
+    const status = answer.status === 401 || answer.status === 403 ? 502 : answer.status;
+    return new Response(answer.body, { status, headers: { 'content-type': answer.headers.get('content-type') ?? 'application/octet-stream', ...(!isApi && answer.ok ? { 'cache-control': 'private, max-age=86400' } : {}) } });
+  });
+  const RA_API = ['API_GetGameInfoAndUserProgress', 'API_GetUserProfile', 'API_GetGameList', 'API_GetGame'];
+  /** GET /ra/{endpoint}.php  The RetroAchievements calls core's client makes, with the hub's account filled in. */
+  api.get('/ra/:endpoint', async (c) => {
+    if (!hubRa) return c.json({ error: 'RetroAchievements is not configured' }, 501);
+    const endpoint = c.req.param('endpoint').replace(/\.php$/, '');
+    if (!RA_API.includes(endpoint)) return c.notFound();
+    const { username, apiKey } = config.ra;
+    const query = { ...c.req.query(), z: username, y: apiKey, ...(c.req.query('u') !== undefined ? { u: username } : {}) };
+    const answer = await fetch(`https://retroachievements.org/API/${endpoint}.php?${new URLSearchParams(query)}`, { signal: AbortSignal.timeout(config.fetchTimeoutMs) });
+    return new Response(answer.body, { status: answer.status === 401 ? 502 : answer.status, headers: { 'content-type': 'application/json' } });
   });
   api.use('*', async (c, next) => {
     const device = c.get('device');
@@ -195,7 +223,7 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
   api.post('/archives/build', async (c) => {
     const { ref } = await jsonBody<{ ref?: GuideRef }>(c);
     if (!ref || !providers.some((known) => known.id === ref.provider)) return c.json({ error: 'ref with a known provider required' }, 400);
-    return c.json(precache.enqueue(ref, c.get('device')?.name ?? HUB, true), 202);
+    return c.json(precache.enqueue(ref, c.get('device')?.name ?? (c.get('role') === 'viewer' ? 'Web' : HUB), true), 202);
   });
 
   /** GET /jobs  Pre-cache and archive-build jobs since start, oldest first, each with its `source` (device name or "Hub"). */
@@ -290,7 +318,7 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
     if (!config.aiBaseUrls.includes(base)) return c.json({ error: 'baseUrl not allowed' }, 403);
     return forwardChat(base, apiKey, chatBody);
   });
-  /** POST /ai/hub/chat/completions  OpenAI chat body, answered by the hub's own model (OPENAI_*): its key and model are filled in here. For the web reader. */
+  /** POST /ai/hub/chat/completions  OpenAI chat body, answered by the hub's own model (OPENAI_*): its key and model are filled in here. For the web reader and connected apps. */
   api.post('/ai/hub/chat/completions', async (c) => {
     if (!hubAi) return c.json({ error: 'hub AI is not configured' }, 501);
     return forwardChat(config.hubAi.baseUrl, config.hubAi.apiKey, { ...(await jsonBody<Record<string, unknown>>(c)), model: config.hubAi.model });
@@ -301,6 +329,10 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
   app.get('/healthz', (c) => c.text('ok'));
   // The hub's web pages: static files, no auth (their data calls carry the session or key). Registered before the request log so loading them is not logged or counted.
   for (const page of ['/', '/library', '/in-progress', '/admin', '/reader/*']) app.get(page, serveStatic({ root: config.uiDir, path: 'hub.html' }));
+  // The installable app. `/app/` is its service worker's scope, so the pages above stay outside it.
+  app.get('/app', (c) => c.redirect('/app/'));
+  app.get('/app/', serveStatic({ root: config.uiDir, path: 'app.html' }));
+  for (const file of ['app/sw.js', 'app/manifest.webmanifest']) app.get(`/${file}`, serveStatic({ root: config.uiDir, path: file }));
   app.get('/assets/*', serveStatic({ root: config.uiDir }));
   for (const file of ['favicon.svg', 'favicon.ico', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest']) app.get(`/${file}`, serveStatic({ root: config.uiDir, path: file }));
   app.use('*', async (c, next) => {

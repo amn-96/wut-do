@@ -5,13 +5,15 @@ WORKDIR /app
 # source (and core's) through tsx, so only production dependencies are installed for the final image.
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY packages/core/package.json packages/core/tsconfig.json packages/core/
-COPY packages/web/package.json packages/web/tsconfig.json packages/web/vite.hub.config.ts packages/web/hub.html packages/web/
+COPY packages/web/package.json packages/web/tsconfig.json packages/web/vite.hub.config.ts packages/web/hub.html packages/web/app.html packages/web/
 COPY packages/server/package.json packages/server/
 RUN npm ci -w @wutdo/web --ignore-scripts
 COPY packages/core/src packages/core/src
 COPY packages/web/scripts packages/web/scripts
 COPY packages/web/public-hub packages/web/public-hub
 COPY packages/web/src packages/web/src
+# Shown on the app's About page.
+COPY VERSION ./
 RUN npm run build:hub -w @wutdo/web
 RUN rm -rf node_modules && npm ci --omit=dev -w @wutdo/server --ignore-scripts
 

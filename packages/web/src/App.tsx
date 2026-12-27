@@ -3,17 +3,20 @@ import { ContentService, type GuideOptions, type GuideRef, HubArchives, HubFirst
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { IdleDim, useBurnInShift } from './burnin';
+import { hubAiConfig } from './ai';
 import { createDeviceHttp, log } from './deviceHttp';
+import { Login } from './hub/Login';
+import { hosted, hubAddress, useHubFeatures } from './hubLink';
 import { Home } from './Home';
 import { GAMES, IndexedDbGuideStore, IndexedDbRecordStore, IndexedDbSyncStore, NOTES, migrateLegacyData } from './idbStore';
 import { onBackground } from './lifecycle';
-import { raClient, raConfigured, raCoverArt } from './ra';
+import { hubRaClient, raClient, raConfigured, raCoverArt } from './ra';
 import { Reader } from './Reader';
 import { RommBrowser } from './RommBrowser';
-import { rommClient, rommConfigured, rommCoverArt } from './romm';
+import { hubRommClient, rommClient, rommConfigured, rommCoverArt } from './romm';
 import { Search } from './Search';
 import { SettingsPage, type SettingsView } from './SettingsScreen';
-import { useSettings } from './settings';
+import { aiConfigured, useSettings } from './settings';
 import { useApplyTheme } from './theme';
 import { transition } from './transition';
 import { TopBar } from './ui';
@@ -28,7 +31,11 @@ const isOverlay = (v: View) => v === 'romm' || isSettings(v);
 const tileArt = (ref: GuideRef) => document.querySelector(`[data-game="${CSS.escape(gameKey(ref))}"] .art`);
 
 export function App() {
-  const [settings, setSettings] = useSettings();
+  const [stored, setSettings] = useSettings();
+  // A browser has no system accent, so Material You falls back to the custom color.
+  const settings = hosted && stored.palette === 'dynamic' ? { ...stored, palette: 'custom' as const } : stored;
+  const hub = useMemo(() => hubAddress(settings), [settings.serverUrl, settings.serverApiKey]);
+  const { features, reload: reloadFeatures } = useHubFeatures(hub);
   useApplyTheme(settings);
   useBurnInShift();
   const [view, setView] = useState<View>('home');
@@ -38,20 +45,23 @@ export function App() {
   const returnY = useRef(0);
   const fetchMode = Capacitor.isNativePlatform() ? settings.fetchMode : 'server';
   const http = useMemo(() => {
-    const server = new ProxyHttpClient(settings.serverUrl, settings.serverApiKey);
+    const server = hosted ? new ProxyHttpClient('') : new ProxyHttpClient(settings.serverUrl, settings.serverApiKey);
     if (fetchMode === 'server') return server;
     return fetchMode === 'auto' && settings.serverUrl ? new HubFirstHttpClient(server, createDeviceHttp(), log) : createDeviceHttp();
   }, [settings.serverUrl, settings.serverApiKey, fetchMode]);
-  const romm = useMemo(() => (rommConfigured(settings) ? rommClient(settings.romm.url, settings.romm.token) : undefined), [settings.romm.url, settings.romm.token]);
-  const ra = useMemo(() => (raConfigured(settings) ? raClient(settings.ra) : undefined), [settings.ra]);
+  // Each integration uses this device's own credentials when it has them, else the hub's.
+  const rommUrl = features?.rommUrl, hubRa = features?.ra;
+  const romm = useMemo(() => (rommConfigured(settings) ? rommClient(settings.romm.url, settings.romm.token) : hub && rommUrl ? hubRommClient(hub, rommUrl) : undefined), [settings.romm.url, settings.romm.token, hub, rommUrl]);
+  const ra = useMemo(() => (raConfigured(settings) ? raClient(settings.ra) : hub && hubRa ? hubRaClient(hub) : undefined), [settings.ra, hub, hubRa]);
+  const readerSettings = hub && features?.ai && !aiConfigured(settings) ? { ...settings, ai: hubAiConfig(hub) } : settings;
   const service = useMemo(() => new ContentService(createProviders(http), new IndexedDbGuideStore(), {
     http, // also saves guide images
     games: new IndexedDbRecordStore(GAMES),
     notes: new IndexedDbRecordStore(NOTES),
     coverArt: romm && rommCoverArt(romm),
     fallbackArt: ra && raCoverArt(ra),
-    hub: settings.serverUrl && settings.serverApiKey ? new HubArchives(settings.serverUrl, settings.serverApiKey) : undefined,
-    sync: settings.serverUrl && settings.serverApiKey ? new HubSync(settings.serverUrl, settings.serverApiKey) : undefined,
+    hub: hub && new HubArchives(hub.url, hub.key),
+    sync: hub && new HubSync(hub.url, hub.key),
     syncRecords: new IndexedDbSyncStore(),
     log,
     hubFirst: fetchMode !== 'device',
@@ -60,8 +70,10 @@ export function App() {
       if (onDevice) http.hubDown();
       return onDevice;
     } : undefined,
-  }), [http, romm, ra, settings.serverUrl, settings.serverApiKey, fetchMode]);
+  }), [http, romm, ra, hub, fetchMode]);
   useEffect(() => onBackground(() => service.sync.pause()), [service]);
+  const signedIn = hosted && !!features;
+  useEffect(() => { if (signedIn) void navigator.storage?.persist?.(); }, [signedIn]);
   /** Add Game opened from the RomM browser: back returns there, and the browser stays mounted underneath. */
   const [addFrom, setAddFrom] = useState<{ pid: ProviderId; query: string } | null>(null);
   const [rommOpen, setRommOpen] = useState(false);
@@ -93,15 +105,16 @@ export function App() {
   };
   const closeGuide = () => transition('close', () => { flushSync(() => setOpen(null)); window.scrollTo(0, returnY.current); }, () => tileArt(open!.ref));
 
-  if (!ready) return null;
+  if (!ready || (hosted && features === undefined)) return null;
+  if (hosted && !features) return <Login onIn={reloadFeatures} />;
   return (
     <>
-      {open && <Reader service={service} doc={open.doc} saved={open.saved} title={open.ref.title} guideKey={guideKey(open.ref)} settings={settings} setSettings={setSettings} onBack={closeGuide} />}
+      {open && <Reader service={service} doc={open.doc} saved={open.saved} title={open.ref.title} guideKey={guideKey(open.ref)} settings={readerSettings} setSettings={(next) => setSettings({ ...next, ai: stored.ai })} onBack={closeGuide} />}
       <div className="shell" hidden={!!open}>
         <Home service={service} active={view === 'home' && !open} shown={view !== 'add'} onOpenGuide={openGuide} onAdd={() => go('add')} onSettings={() => go('settings')} onRomm={romm && (() => go('romm'))} ra={ra} layout={settings.homeLayout} onLayout={(homeLayout) => setSettings((s) => ({ ...s, homeLayout }))} />
         {view === 'add' && <><TopBar title="Add Game" onBack={() => go(parent('add'))} /><Search service={service} onOpen={openGuide} initial={addFrom ?? undefined} library={romm} onQueued={() => go('home', () => document.querySelector('.fab'))} /></>}
         {romm && rommOpen && <RommBrowser client={romm} shown={view === 'romm'} sources={service.sources()} onSearch={searchFromRomm} onClose={() => go('home')} />}
-        {isSettings(view) && <div key={view} className="overlay glass"><SettingsPage view={view} service={service} settings={settings} setSettings={setSettings} onOpen={go} onBack={() => go(parent(view))} /></div>}
+        {isSettings(view) && <div key={view} className="overlay glass"><SettingsPage view={view} service={service} settings={settings} setSettings={setSettings} features={features ?? {}} onSignOut={reloadFeatures} onOpen={go} onBack={() => go(parent(view))} /></div>}
       </div>
       <IdleDim seconds={settings.dimSec} />
     </>

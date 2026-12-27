@@ -128,7 +128,7 @@ export class GuideSync {
     return job;
   }
 
-  /** Syncs every guide that differs from the hub, at most once a minute. */
+  /** Syncs every guide that differs from the hub, at most once a minute while the hub answers. */
   async syncAll(): Promise<void> {
     const now = (this.opts.now ?? Date.now)();
     if (!this.source || now - this.sweptAt < SWEEP_GAP_MS) return;
@@ -140,11 +140,11 @@ export class GuideSync {
     let onHub: Map<string, SyncInfo>;
     try {
       onHub = new Map((await this.source.list()).map((info) => [info.key, info]));
-    } catch (e) { return this.failed(e as Error); }
+    } catch (e) { this.sweptAt = -Infinity; return this.failed(e as Error); }
     this.unreachable = false;
     for (const guide of guides) {
       if (sweep !== this.sweep) { this.sweptAt = -Infinity; return; }
-      if (this.unreachable) return;
+      if (this.unreachable) { this.sweptAt = -Infinity; return; }
       const { base } = await this.record(guide.key);
       await this.sync(guide.key, base && onHub.get(guide.key)?.rev === base.rev ? 'push' : 'pull');
     }

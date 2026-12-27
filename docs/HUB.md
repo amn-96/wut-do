@@ -54,6 +54,21 @@ curl -X POST -H "Authorization: Bearer <admin key>" https://<hub>/api/v1/pair/co
 Each device gets its own key and shows up by name in `GET /api/v1/devices` and the logs; `DELETE /api/v1/devices/<id>` revokes it.
 Paired devices are stored in `devices.json` under `DATA_DIR`.
 
+## Web app
+
+Open `https://<hub>/app`, log in with `HUB_USER` / `HUB_PASSWORD`, then install it: Share > Add to Home Screen on iOS, Install app in Chrome or Edge. It is the
+Android app's interface without on-device fetching and the Android-only features (overlay, system brightness, Material You).
+
+- Offline use needs https (or `localhost`): browsers do not run service workers on plain http.
+- On iOS the installed app does not share storage with Safari, so log in and download guides inside the installed app.
+- A new hub version is picked up the second time the app is opened.
+
+## Integrations
+
+Set these in the hub's `.env` and every connected app uses them, with the keys staying on the hub: `ROMM_URL` and `ROMM_API_TOKEN`, `RA_USERNAME` and
+`RA_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_API_KEY` and `OPENAI_MODEL`. An integration set up in the Android app's own settings is used instead of the hub's.
+Everyone connected shares these accounts. `ROMM_URL` must be reachable from your Android devices, which load covers from it directly.
+
 ## Reverse proxy and keys
 
 Put it behind your TLS reverse proxy (Caddy, nginx, Traefik, Pangolin...) pointing at `127.0.0.1:8787`, then use the public https URL in

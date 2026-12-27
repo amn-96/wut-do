@@ -182,10 +182,13 @@ describe('hub access', () => {
       expect([page.status, await page.text()], path).toEqual([200, '<title>hub page</title>']);
     }
     expect((await app.request('/assets/hub.js')).status).toBe(200);
+    writeFileSync(join(uiDir, 'app.html'), '<title>app</title>');
+    expect((await app.request('/app')).headers.get('location')).toBe('/app/');
+    expect(await (await app.request('/app/')).text()).toBe('<title>app</title>');
     expect((await app.request('/api/v1/hub/metrics', { headers: { 'x-forwarded-for': '9.9.9.9' } })).status).toBe(401);
   });
 
-  it('a dashboard login reads archives and jobs, and nothing else', async () => {
+  it('a login may do what a device does, and no admin work', async () => {
     const { ask } = hub({ HUB_USER: 'me', HUB_PASSWORD: 'pw' });
     const json = { 'content-type': 'application/json' };
     expect((await ask('/login', undefined, { method: 'POST', body: JSON.stringify({ user: 'me', password: 'nope' }), headers: json })).status).toBe(401);
@@ -193,9 +196,9 @@ describe('hub access', () => {
     expect(ok.status).toBe(204);
     const cookie = ok.headers.get('set-cookie')!.split(';')[0]!;
     const asViewer = (path: string, init: RequestInit = {}) => ask(path, undefined, { ...init, headers: { cookie, ...init.headers } });
-    expect(await (await asViewer('/session')).json()).toEqual({ role: 'viewer', ai: false, romm: false });
-    for (const path of ['/archives', '/jobs']) expect((await asViewer(path)).status, path).toBe(200);
-    for (const [path, init] of [['/hub/metrics', {}], ['/proxy?url=https://www.zeldadungeon.net/', {}], ['/devices', {}], ['/archives/build', { method: 'POST', body: '{}', headers: json }]] as const) {
+    expect(await (await asViewer('/session')).json()).toEqual({ role: 'viewer', ai: false, romm: false, ra: false });
+    for (const path of ['/archives', '/jobs', '/health', '/proxy?url=https://www.zeldadungeon.net/']) expect((await asViewer(path)).status, path).toBe(200);
+    for (const [path, init] of [['/hub/metrics', {}], ['/devices', {}], ['/cache', { method: 'DELETE' }], ['/settings', {}], ['/pair/code', { method: 'POST' }]] as const) {
       expect((await asViewer(path, init)).status, path).toBe(403);
     }
     expect((await ask('/session', undefined, { headers: { cookie: `${cookie.split('=')[0]}=forged` } })).status).toBe(401);
@@ -246,7 +249,7 @@ describe('hub access', () => {
       const { ask } = hub({ HUB_USER: 'me', HUB_PASSWORD: 'pw', OPENAI_BASE_URL: 'http://ai.test/v1/', OPENAI_API_KEY: 'sk-hub', OPENAI_MODEL: 'm1' });
       const json = { 'content-type': 'application/json' };
       const cookie = (await ask('/login', undefined, { method: 'POST', body: JSON.stringify({ user: 'me', password: 'pw' }), headers: json })).headers.get('set-cookie')!.split(';')[0]!;
-      expect(await (await ask('/session', undefined, { headers: { cookie } })).json()).toEqual({ role: 'viewer', ai: true, romm: false });
+      expect(await (await ask('/session', undefined, { headers: { cookie } })).json()).toEqual({ role: 'viewer', ai: true, romm: false, ra: false });
       const res = await ask('/ai/hub/chat/completions', undefined, { method: 'POST', body: JSON.stringify({ model: 'x', messages: [] }), headers: { cookie, ...json } });
       expect(res.status).toBe(200);
       expect(seen).toEqual([{ url: 'http://ai.test/v1/chat/completions', auth: 'Bearer sk-hub', body: { model: 'm1', messages: [] } }]);
@@ -273,5 +276,40 @@ describe('hub access', () => {
       globalThis.fetch = realFetch;
     }
     expect((await hub().ask('/romm/match?title=x', ADMIN)).status).toBe(501);
+  });
+
+  it('gives a paired device the hub\'s RomM and RetroAchievements accounts without revealing them', async () => {
+    const asked: Array<{ url: URL; auth: string | null }> = [];
+    let status = 200;
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+      asked.push({ url: new URL(url), auth: new Headers(init.headers).get('authorization') });
+      return new Response('[]', { status, headers: { 'content-type': 'application/json' } });
+    }) as typeof fetch;
+    try {
+      const { ask, admin } = hub({ ROMM_URL: 'http://romm.test/', ROMM_API_TOKEN: 'romm-secret', RA_USERNAME: 'hubuser', RA_API_KEY: 'ra-secret' });
+      const { code } = await admin<{ code: string }>('/pair/code', { method: 'POST' });
+      const { key } = (await (await ask('/pair', undefined, { method: 'POST', body: JSON.stringify({ code, name: 'Duo' }), headers: { 'content-type': 'application/json' } })).json()) as { key: string };
+      const session = await (await ask('/session', key)).text();
+      expect(JSON.parse(session)).toEqual({ role: 'device', ai: false, romm: true, rommUrl: 'http://romm.test', ra: true });
+
+      expect((await ask('/romm/api/roms?search_term=zelda&limit=5', key)).status).toBe(200);
+      expect(asked.at(-1)).toMatchObject({ url: { href: 'http://romm.test/api/roms?search_term=zelda&limit=5' }, auth: 'Bearer romm-secret' });
+      await ask('/romm/assets/cover.png?ts=1', key);
+      expect(asked.at(-1)).toMatchObject({ url: { href: 'http://romm.test/assets/cover.png?ts=1' }, auth: null });
+
+      await ask('/ra/API_GetGameInfoAndUserProgress.php?g=1&u=hub&z=hub&y=', key);
+      expect(Object.fromEntries(asked.at(-1)!.url.searchParams)).toEqual({ g: '1', u: 'hubuser', z: 'hubuser', y: 'ra-secret' });
+
+      const calls = asked.length;
+      for (const path of ['/romm/api/users', '/romm/assets/../api/users', '/ra/API_GetUserSummary.php']) expect((await ask(path, key)).status, path).toBe(404);
+      expect((await ask('/romm/api/roms')).status).toBe(401);
+      expect(asked).toHaveLength(calls);
+
+      status = 401;
+      for (const path of ['/romm/api/roms', '/ra/API_GetGame.php?i=1']) expect((await ask(path, key)).status, path).toBe(502);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
   });
 });

@@ -1,6 +1,7 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { type CoverArtSource, FetchHttpClient, RommClient, type RommTransport } from '@wutdo/core';
 import { createDeviceHttp } from './deviceHttp';
+import { type HubAddress, hosted, hubFetch } from './hubLink';
 import type { Settings } from './settings';
 
 const parse = (body: unknown) => {
@@ -15,6 +16,18 @@ const transport: RommTransport = async ({ method, url, headers, body }) => {
 };
 
 export const rommClient = (url: string, token = '') => new RommClient(transport, url, token);
+
+/**
+ * RomM through the hub, which adds its own token. The web app loads covers through the hub too; the Android app loads them from
+ * RomM itself, since an <img> cannot send the hub key.
+ */
+export const hubRommClient = (hub: HubAddress, rommUrl: string) => {
+  const base = hosted ? '/api/v1/romm' : rommUrl;
+  return new RommClient(async ({ url }) => {
+    const res = await hubFetch(hub, `/romm${url.slice(base.length)}`);
+    return { status: res.status, json: parse(await res.text()) };
+  }, base);
+};
 
 export const rommConfigured = (s: Settings) => !!(s.romm.url && s.romm.token);
 

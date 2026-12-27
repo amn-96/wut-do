@@ -1,7 +1,7 @@
 # Server API (v1)
 
 Base: `https://<hub>/api/v1` (dev: `http://127.0.0.1:8787/api/v1`). Every endpoint needs `Authorization: Bearer <key>`
-except `POST /pair` (it takes a pairing code instead); the only other open paths are outside `/api/v1`: `GET /healthz`, which answers `200 ok` and nothing else, the hub web pages' static files (`/`, `/library`, `/in-progress`, `/admin`, `/reader/*`, `/assets/*`; see Hub web pages), and `POST /login` / `POST /logout`. It exists for the container
+except `POST /pair` (it takes a pairing code instead); the only other open paths are outside `/api/v1`: `GET /healthz`, which answers `200 ok` and nothing else, the hub web pages' static files (`/`, `/library`, `/in-progress`, `/admin`, `/reader/*`, `/app/*`, `/assets/*`; see Hub web pages), and `POST /login` / `POST /logout`. It exists for the container
 healthcheck and uptime monitors; it reveals no version, config or dependency state.
 
 ## Auth
@@ -9,9 +9,9 @@ healthcheck and uptime monitors; it reveals no version, config or dependency sta
   `docker compose run --rm hub keygen` (or `openssl rand -base64 32 | tr '+/' '-_' | tr -d '='`).
 - `API_KEYS` (comma-separated) and/or `API_KEYS_FILE` (one key per line, `#` comments; created with one key on first start if the file is missing). Several keys may be valid
   at once: add the new key, move clients over, then delete the old one and restart (revocation = removing the line).
-- Two roles. **Admin** keys come from `API_KEYS`/`API_KEYS_FILE` and may call everything. **Device** keys are issued by pairing (below) and may call only
-  `/proxy`, `/health`, `/media/resolve` and `/ai/chat`; admin endpoints (`/pair/code`, `/devices`, `/cache`, `/settings`, `/hub/*`) answer `403 {"error":"admin key required"}`.
-- **Viewer**: a dashboard session from `POST /login {"user","password"}` (`HUB_USER` / `HUB_PASSWORD`; `501` while `HUB_PASSWORD` is unset, `401` and a failed-auth count on a wrong pair). `204` sets an HttpOnly, SameSite=Strict signed cookie good for 30 days; changing the password ends every session. `POST /logout` clears it. A session may only `GET` `/session` (`{"role","ai"}`, `ai` true when the hub has its own model), `/archives`, `/archives/info`, `/archives/chunk`, `/jobs` and `/romm/match`, `POST /ai/hub/chat/completions`, the web reader's state under `/webstate/`, and `/sync`; everything else is `403`.
+- Two roles. **Admin** keys come from `API_KEYS`/`API_KEYS_FILE` and may call everything. **Device** keys are issued by pairing (below) and may call
+  everything else; admin endpoints (`/pair/code`, `/devices`, `/cache`, `/settings`, `/hub/*`) answer `403 {"error":"admin key required"}`.
+- **Viewer**: a dashboard session from `POST /login {"user","password"}` (`HUB_USER` / `HUB_PASSWORD`; `501` while `HUB_PASSWORD` is unset, `401` and a failed-auth count on a wrong pair). `204` sets an HttpOnly, SameSite=Strict signed cookie good for 30 days; changing the password ends every session. `POST /logout` clears it. It is what the web app signs in with, so a session may call `/session`, `/health`, `/proxy`, `/archives*`, `/jobs`, `/romm/*`, `/ra/*`, `/ai/hub/chat/completions`, `/sync*` and `/webstate/*`; everything else is `403`.
 - **Web reader state**: `GET /webstate/{games|notes|sync}` lists the web reader's records (the app's `GameRecord`s: reading place, bookmarks, summaries; kept notes; and what the web reader last synced), `PUT /webstate/{store}` saves one (JSON with a string `key`, `400` without), `DELETE /webstate/{store}/{key}` drops one. One shared set for every login, kept in `DATA_DIR/webstate.json`; saved images are left out. The web reader syncs with devices through `/sync`, like any device. A valid bearer key wins over the cookie.
 - Keys are SHA-256 hashed and compared with `timingSafeEqual` against every configured key. Wrong or missing: `401`.
 - Rate limits are token buckets per key and per client IP (`RATE_BURST` default 1000, refill `RATE_PER_MIN` default 3000; an image-heavy guide is hundreds of requests in seconds): `429` with
@@ -42,7 +42,8 @@ healthcheck and uptime monitors; it reveals no version, config or dependency sta
 | `UI_DIR` | `packages/web/dist-hub` | the built hub web pages (see Hub web pages) |
 | `HUB_USER`, `HUB_PASSWORD` | unset (login off) | dashboard login (role viewer, see Auth) |
 | `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_MODEL` | unset (off) | the hub's own OpenAI-compatible model for the web reader's AI button; `POST /ai/hub/chat/completions` (any role) forwards an OpenAI chat body with this key and model. The key never reaches the browser |
-| `ROMM_URL`, `ROMM_API_TOKEN` | unset (off) | RomM library for the web library: `GET /romm/match?title=` (any role) returns `{name, coverUrl?, url}` (the game's RomM page) or `404`; the token stays on the hub, covers load straight from RomM (they are public) |
+| `RA_USERNAME`, `RA_API_KEY` | unset (off) | RetroAchievements account for connected apps (see Integrations) |
+| `ROMM_URL`, `ROMM_API_TOKEN` | unset (off) | RomM library for connected apps (see Integrations) and the web library: `GET /romm/match?title=` (any role) returns `{name, coverUrl?, url}` (the game's RomM page) or `404`; the token stays on the hub, covers load straight from RomM (they are public) |
 | `DATA_DIR` | `./data` (image: `/data`, a volume) | the cache lives in `<DATA_DIR>/cache` |
 | `CACHE_PAGE_TTL_HOURS`, `CACHE_IMAGE_TTL_HOURS` | 168, 2160 | how long a cached page / image (`bytes=1`) is served before it is refetched |
 | `MAX_ARCHIVE_BYTES` (256 MiB) | | largest guide archive a device may upload (compressed) |
@@ -61,6 +62,13 @@ HTML answer to it (a challenge) comes back as `403`. Image hosts (`faqs.neoseeke
   do not load page images, media or fonts.
 - Cache: raw successful answers (2xx; never errors, timeouts, or an HTML answer to `bytes=1`) are stored on disk keyed by SHA-256 of the URL and the `bytes` flag, shared by every key and device. The proxy serves them as received; only archive builds parse them (see Guide archives). A fresh entry is served with no upstream call; an expired one is refetched and overwritten. Concurrent identical misses share one upstream fetch. There is no eviction or size cap; purge with `DELETE /cache`.
 - Otherwise upstream status and body are returned verbatim; headers: `content-type`, `x-final-url` (after redirects). `504` on timeout, `502` on other upstream failure.
+
+## Integrations: GET /session, GET /romm/*, GET /ra/{endpoint}.php
+Any role. The hub adds its own credentials, so a client needs none.
+- `GET /session` returns `{"role","ai","romm","rommUrl"?,"ra"}`: which integrations the hub supplies.
+- `GET /romm/api/{platforms|collections|collections/smart|roms}` is forwarded to RomM with the hub's token; `GET /romm/assets/...` (public covers) without it. Other paths are `404`.
+- `GET /ra/{API_GetGame|API_GetGameList|API_GetGameInfoAndUserProgress|API_GetUserProfile}.php` is forwarded to RetroAchievements with `z`, `y` and `u` replaced by the hub's account. Others are `404`.
+- `501` when not configured. `502` when the service refuses the hub's credentials.
 
 ## Pairing and devices
 Instead of copying a key by hand, an admin creates a short-lived code and the device trades it for its own key.
@@ -109,7 +117,9 @@ One static page (built from `packages/web/hub.html` + `src/hub/` with `npm run b
 - `/in-progress`: every job, running and queued first, each with its source (device name or Hub).
 - `/admin`: asks for an admin key once (kept in localStorage; data calls are normal admin calls). Search games and pre-cache guides, cache size (with purge), metrics, paired devices (list, revoke, pairing code) and the runtime settings.
 
-Develop it with `npm run dev:hub -w @wutdo/web` (proxies `/api` to a hub on 8787).
+- `/app/`: the app itself (`packages/web/app.html`, the same `App.tsx` as Android), with its own manifest and a service worker (`src/serviceWorker.js`) that keeps the built files. Guides and reading state are in IndexedDB, as on a device. It is separate from the web reader above, down to its database.
+
+Develop it with `npm run dev:hub -w @wutdo/web` (proxies `/api` to a hub on 8787); the app is at `/app.html` there.
 
 All `/hub/*` routes are admin only. The hub runs core's providers server-side, but their HTTP goes through the same allowlist, disk cache and coalescing as `/proxy`, so a search or pre-cache fills the cache that devices read.
 - `GET /hub/search?q=` returns `[{"provider","name","games":[Game],"error"?}]`, one entry per provider; a failing provider reports `error` and the others still answer. `400` without `q`.

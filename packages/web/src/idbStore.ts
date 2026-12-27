@@ -1,6 +1,8 @@
 import { type GameRecord, type GuideContent, type GuideStore, type LegacyData, type RecordStore, type SyncRecord, gamesFromLegacy } from '@wutdo/core';
+import { hosted } from './hubLink';
 
-const DB = 'wutdo';
+// The hub's web reader shares the app's origin and keeps bodies without game records, which the app would take for saved guides.
+const DB = hosted ? 'wutdo-app' : 'wutdo';
 const BODY = 'body';
 export const GAMES = 'games';
 // Reading state of deleted guides.

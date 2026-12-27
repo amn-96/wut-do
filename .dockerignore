@@ -2,6 +2,7 @@
 !package.json
 !package-lock.json
 !tsconfig.base.json
+!VERSION
 !packages/core/package.json
 !packages/core/tsconfig.json
 !packages/core/src
@@ -9,6 +10,7 @@
 !packages/web/tsconfig.json
 !packages/web/vite.hub.config.ts
 !packages/web/hub.html
+!packages/web/app.html
 !packages/web/scripts
 !packages/web/public-hub
 !packages/web/src

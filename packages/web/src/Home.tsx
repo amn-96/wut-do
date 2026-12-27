@@ -90,7 +90,9 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
     if (!active) return;
     const sync = () => void service.sync.syncAll();
     sync();
-    return onForeground(sync);
+    window.addEventListener('online', sync);
+    const remove = onForeground(sync);
+    return () => { window.removeEventListener('online', sync); remove(); };
   }, [active, service]);
   const [hubGuides, setHubGuides] = useState<GuideRef[]>([]);
   const [hubSaved, setHubSaved] = useState<Set<string>>(new Set());

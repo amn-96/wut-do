@@ -4,7 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release wo
 
 ## [0.1.9] - Unreleased
 
+### Added
+- WutDo as a web app: open `/app` on your hub and install it on iOS, Android or a desktop. Guides are kept offline and reading progress syncs once the hub is back. Needs https and the hub login (`HUB_USER`, `HUB_PASSWORD`).
+- Set up RomM, RetroAchievements and AI once on the hub and every connected app uses them. Credentials entered on a device still win there. Requires hub 0.1.9.
+
 ### Changed
+- The hub login can now fetch and upload guides, not only read them.
 - Stronger blur behind the reader bars, menus and panels, as it was before 0.1.7.
 
 ### Fixed
