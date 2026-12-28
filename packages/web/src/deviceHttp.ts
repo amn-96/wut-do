@@ -48,4 +48,4 @@ class DeviceHttpClient implements ByteHttpClient {
   }
 }
 
-export const createDeviceHttp = () => new FallbackHttpClient(new DeviceHttpClient(), undefined, log);
+export const createDeviceHttp = (requestLog = log) => new FallbackHttpClient(new DeviceHttpClient(), undefined, requestLog);

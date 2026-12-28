@@ -181,8 +181,8 @@ YouTube offline download uses yt-dlp on the hub, or on device via `youtubedl-and
 `ContentService` takes art sources (find + its own HTTP client), tried in this order by `ensureArt`: RomM (`coverArt`, saved as `source: 'cover'`), libretro-thumbnails
 (`libretroArt`, `source: 'libretro'`), RetroAchievements (`fallbackArt`), then the guide site's own. RomM art is never replaced; libretro art replaces anything but RomM's,
 including art already in the library. Home runs `ensureArt` once per game per session, one at a time, with a spinner on the tile. Covers of hub guides that are not saved come from RomM only. Those covers are saved, as is the hub's last archive list, so "Available on the Hub" shows before the hub answers and, greyed, while it cannot be reached.
-The list is kept as the hub sent it and filtered by `PARSER_STAMPS` when read. In the RomM browser, platform logos and collection covers are saved (`cachedImage`, one per tile);
-game covers are not, as RomM's small ones are ~80 KB PNGs.
+The list is kept as the hub sent it and filtered by `PARSER_STAMPS` when read. In the RomM browser, platform logos, collection covers and game covers are saved (`cachedImage`, one per row)
+as they come into view, as 88 px WebP: RomM's small covers are ~96 KB PNGs, about 4 KB once shrunk.
 
 **libretro-thumbnails** (`core/src/content/boxart.ts`) needs no key and no hub. The app ships one index of boxart file names per platform (`web/src/boxart-index/<RomM slug>.json`,
 about 1.9 MB, 520 KB gzipped), each a chunk loaded only when a game on that platform is looked up; the PWA's service worker does not precache them. Images come from

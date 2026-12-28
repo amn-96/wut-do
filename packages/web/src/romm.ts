@@ -4,6 +4,7 @@ import { createDeviceHttp } from './deviceHttp';
 import { type HubAddress, hubFetch } from './hubLink';
 import { IndexedDbStateStore } from './idbStore';
 import type { Settings } from './settings';
+import { makeRowThumb } from './thumb';
 
 const parse = (body: unknown) => {
   if (typeof body !== 'string') return body;
@@ -27,11 +28,12 @@ export const hubRommClient = (hub: HubAddress) => new RommClient(async ({ url })
 
 export const rommConfigured = (s: Settings) => !!(s.romm.url && s.romm.token);
 
-const assetHttp = () => (Capacitor.isNativePlatform() ? createDeviceHttp() : new FetchHttpClient());
+const assetHttp = (requestLog?: (line: string) => void) => (Capacitor.isNativePlatform() ? createDeviceHttp(requestLog) : new FetchHttpClient());
 
 const thumbs = new IndexedDbStateStore<CachedImage>('thumb:');
-/** A platform logo or collection cover, kept on the device. Game covers are not: RomM's small ones run to ~80 KB each, too much for a whole library. */
-export const rommThumb = (key: string, url: string) => cachedImage(thumbs, assetHttp(), key, url);
+/** A list row's art (platform logo, collection or game cover), kept on the device at the size shown. Not logged: a library's worth would push everything else out of the log. */
+export const rommThumb = (key: string, url: string, fit: 'cover' | 'contain' = 'cover') =>
+  cachedImage(thumbs, assetHttp(() => {}), key, url, (image) => makeRowThumb(image, fit));
 
 /** RomM cover art for home tiles: the best name match's large cover, fetched straight from RomM. */
 export const rommCoverArt = (client: RommClient): CoverArtSource => ({

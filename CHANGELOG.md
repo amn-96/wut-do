@@ -7,7 +7,7 @@ Steam Community guides join the other sources.
 
 ### Added
 - Steam guides: the top rated English guides for a game, with images, chapters and hidden spoilers, no Steam account needed. A PC game that RomM has matched to Steam goes straight to them.
-- RomM platform logos and collection covers are saved on the device instead of loading each time.
+- RomM platform logos, collection covers and game covers are saved on the device as they come into view, shrunk to the size the list shows.
 - "Available on the Hub" shows right away from the last list, with its art. While the hub is out of reach those guides are greyed out, and tapping one says why.
 - Games without RomM art get box art from libretro-thumbnails, matched by title and platform, with no account or hub needed.
 - The library (Settings > About) and each game's menu show storage by part: guide text, images, cover art, progress, game search data and other. Clear RAG search data frees that space and keeps saved answers.

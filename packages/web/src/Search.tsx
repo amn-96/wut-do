@@ -2,7 +2,7 @@ import { type ContentService, type Game, type GuideRef, type ProviderId, type Ro
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from './Icon';
 import { slide } from './transition';
-import { SourceSheet, Thumb } from './RommParts';
+import { CachedThumb, SourceSheet } from './RommParts';
 import { Empty, Notice, Select, progressLabel, useDownloads, useGuard } from './ui';
 
 /** `initial` (from the RomM browser) picks the source and runs the search on open. */
@@ -116,7 +116,7 @@ export function Search({ service, sources, onOpen, initial, library, onQueued }:
           {!roms.length && <p className="row-meta">No games found.</p>}
           {roms.map((r) => (
             <button key={r.id} className="row romm-row" disabled={busy} onClick={() => setPicked({ title: r.name, rom: r })}>
-              <Thumb src={r.coverSmallUrl} icon="videogame_asset" />
+              <CachedThumb cacheKey={`rom:${r.id}`} url={r.coverSmallUrl} icon="videogame_asset" />
               <span className="row-main"><span className="row-title">{r.name}</span><span className="row-meta">{r.platform}</span></span>
             </button>
           ))}

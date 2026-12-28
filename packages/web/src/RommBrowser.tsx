@@ -108,7 +108,7 @@ export function RommBrowser({ client, shown, sources, onSearch, onClose }: {
         ))}
         {current.collections?.length === 0 && <Empty icon="collections_bookmark" title="No collections" />}
         {current.roms?.items.map((r) => (
-          <Row key={r.id} thumb={<Thumb src={r.coverSmallUrl} icon="videogame_asset" />} name={r.name} meta={level.kind === 'roms' && level.showPlatform ? r.platform : undefined} onClick={() => setPicked(r)} />
+          <Row key={r.id} thumb={<CachedThumb cacheKey={`rom:${r.id}`} url={r.coverSmallUrl} icon="videogame_asset" />} name={r.name} meta={level.kind === 'roms' && level.showPlatform ? r.platform : undefined} onClick={() => setPicked(r)} />
         ))}
         {current.roms?.items.length === 0 && <Empty icon="videogame_asset" title="No games" />}
         {canLoadMore && <div ref={sentinel} className="skeleton" aria-busy="true"><div /></div>}
