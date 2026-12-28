@@ -151,6 +151,7 @@ A lot of the planning docs are AI-generated I have not cleaned these up yet. You
 
 - [Architecture](docs/ARCHITECTURE.md): providers, the content layer, fetching and Cloudflare findings.
 - [Design](docs/DESIGN.md): the visual system. [Guiding principles](docs/APP_GUIDING_PRINCIPLES.md): what the app is for.
+- [Guide search](docs/GUIDE_SEARCH.md): how the RAG works, from splitting to ranking.
 - [Hub](docs/HUB.md): running the self-hosted server. [Hub API](docs/BACKEND_API.md).
 - [Roadmap](docs/ROADMAP.md). [Test fixtures](docs/FIXTURES.md). [Branding](docs/branding/): the icon and its generator.
 
