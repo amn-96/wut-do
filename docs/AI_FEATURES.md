@@ -20,6 +20,7 @@ Answers can be wrong; the guide is the source. Parts that are not a walkthrough 
 Search, in the same menu, takes a question about the open guide. It lists the passages that match, then answers from them. Passages open at their spot; "Used" marks the ones the answer cites.
 
 - **Needs an embedding model** on the same server and key as the chat model (`OPENAI_EMBEDDING_MODEL` on the hub, or Settings > Integrations). Without one, Search says so; find in guide still works.
+  EmbeddingGemma 300M is recommended and tested. Keep "gemma" in the name your server gives it (see Model name below).
 - **Minimizes** like summaries: swiping the sheet down or tapping outside keeps the search, or a half-typed question, in a floating button. The X clears it.
 - **One at a time:** while a summary, search or embedding runs, the menu and saved entries are disabled. Starting or opening another replaces the finished one in the floating button; saved copies stay.
 - **Saved** like summaries, in the same AI Content tab: question, answer, and each passage's heading, snippet and position. A saved search opens and jumps without a model. The same question asked again replaces its old answer. A guide keeps its newest 75 summaries and searches together.

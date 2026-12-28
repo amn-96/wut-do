@@ -23,7 +23,7 @@ WutDo was built to be self-hosted, and enable some features I personally wanted.
 
 - **WutDo Hub.** Runs on your own server and works with your device for a seamless download experience. Every guide you scrape is cached on the hub, so you can (nearly) instantly send it to your other devices without hammering guide sites,keep your progress backed up, and view your offline content cross-platform. 
 
-- **Local AI models.** Connect any OpenAI-compatible endpoint for guide summaries and questions. Features are designed to work with smaller local AI models (primarily tested: Gemma 4 12B, Qwen3.6-35B-A3B). Add an embedding model to ask questions like "where do I find this item" and get an answer from the guide, with links to the spots it came from.
+- **Local AI models.** Connect any OpenAI-compatible endpoint for guide summaries and questions. Features are designed to work with smaller local AI models (primarily tested: Gemma 4 12B, Qwen3.6-35B-A3B). Add an embedding model to ask questions like "where do I find this item" and get an answer from the guide, with links to the spots it came from. I recommend [EmbeddingGemma 300M](https://huggingface.co/google/embeddinggemma-300m): it's what this was tested with, it finds the right passages, and it's light enough to run on a CPU.
 
 - **Your own RomM server.** Get rich artwork and find guides for the games straight from your library.
 
@@ -51,6 +51,10 @@ A hub is more reliable because a server has more freedom to drive a headless bro
 - **A reader built for handhelds.** Text guides as the author wrote them, parsed into sections. I've added some quality of life features: custom brightness within the reader, drag the scrollbar to jump between chapters, add bookmarks, rewrap text to look neater, and of course, it remembers your position. 
 - **Easy on the eyes.** A UI that I hope is easy to use and stays out of the way. The reader has paper, grey and OLED-black backgrounds, and I've thrown in a number of themes including Material You. A "low performance" mode for lower-end devices and OLED burn-in protection, natch.
 - **AI summaries** (optional): Hit that stupid AI button and it'll look at where you are and figure out the key items to get and the steps to follow to complete the section of the game you're on. Every summary you ask for is saved for ~~your embarrassment at asking for help~~ posterity. API Keys are BYOB and this works with any OpenAI-compatible endpoint.
+- **Guide search (RAG)** (optional): Ask a question in your own words and get an answer pulled from the guide you're reading, with links that jump to the spots it came from. Answers are saved next to your summaries, so you can reopen them offline. Needs an embedding model on the same endpoint.
+
+<p align="center"><img src="docs/media/guide_search_pwa.png" width="80%" alt="Guide search in the hub's web app on a tablet: a question about the Ancestor's Cave of Rest, the answer, and the guide passages it came from"><br><em>Guide search in the hub's installable web app, on a tablet</em></p>
+
 - **WutDo Hub**: Connect to your own "hub" server to unlock a data-hoarder approved scrape and cache server. This is actually the first thing I designed when I started looking into my own spin on the offline guide apps because I really wanted a 'central server' type of thing for this content. I've got a few more ideas on what to do with this.
 - **RomM** (optional): Link it to your RomM server and you can download guides just by picking a game from your library. The app will also scrape artwork from RomM (sorry no ScreenScraper or other sources yet!).
 
@@ -100,7 +104,7 @@ Then put it behind your reverse proxy and enter its URL and key in the app under
 - **Overlay:** press the PiP-looking button while in the reader to activate the overlay mode. This works like Facebook chat heads (remember those??) and can swap your guide between screens at will or, for single screen devices, provide an unobtrusive single press to show and hide your guide.
 - **Library:** per-game records, pins, finished, New badges, re-download, background download queue, storage use, backup and restore.
 - **AI summaries:** any OpenAI-compatible endpoint, saved per guide, key items as tappable chips.
-- **Guide search:** ask a question about the open guide and get an answer with links to its spots (needs an embedding model).
+- **Guide search:** ask a question about the open guide and get an answer with links to its spots. Works with any embedding model on your endpoint; tested with EmbeddingGemma 300M.
 - **Hub:** device pairing, archives, admin page, Auto / On device / Server only fetch modes.
 
 Not yet: gamepad navigation, YouTube walkthroughs. See [the roadmap](docs/ROADMAP.md).
