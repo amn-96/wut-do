@@ -119,12 +119,14 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 .meter.warn div { background: var(--warn); }
 .storage-parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--space-1) var(--space-5); margin: 0 0 var(--space-2); font-size: 16px; line-height: 24px; }
 .storage-parts div { display: flex; justify-content: space-between; gap: var(--space-3); }
-.storage-parts dt { display: flex; align-items: center; gap: var(--space-2); color: var(--text-dim); }
-.storage-parts .tonal { position: relative; height: 28px; margin: -2px 0; padding: 0 12px; }
-.storage-parts .tonal .material-symbols-rounded { font-size: 20px; }
-/* A finger-sized target around the small pill. */
-.storage-parts .tonal::after { content: ''; position: absolute; inset: -10px -4px; }
+.storage-parts dt { color: var(--text-dim); }
 .storage-parts dd { margin: 0; font-variant-numeric: tabular-nums; }
+.storage-parts .clearable { grid-row: span 2; }
+.storage-parts .clearable dd { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-1); }
+.storage-parts button { position: relative; height: 24px; color: var(--text-dim); }
+.storage-parts button:active { color: var(--text); }
+/* A finger-sized target around the small icon. */
+.storage-parts button::after { content: ''; position: absolute; inset: -4px -12px -20px; }
 
 /* Shell */
 .shell, .overlay, .page { overflow-x: clip; } /* sliding panes start off to one side */

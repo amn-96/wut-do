@@ -96,7 +96,7 @@ export function GameMenu({ game, service, onOpen, onAchievements, onChanged, onC
       ))}
       {storage && <>
         <h3>Storage <small>{fmt(Object.values(storage).reduce((total, bytes) => total + bytes, 0))}</small></h3>
-        <StorageParts use={storage} onClearSearch={() => act(() => service.clearSearchData(game.key))} />
+        <StorageParts use={{ ...storage, text: undefined }} onClearSearch={() => act(() => service.clearSearchData(game.key))} />
       </>}
     </Sheet>
     {deleting && <DeleteGame game={game} onCancel={() => setDeleting(false)} onDelete={(keepNotes) => { setDeleting(false); act(() => service.removeGame(game.key, keepNotes), true); }} />}
