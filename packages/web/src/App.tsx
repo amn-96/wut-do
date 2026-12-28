@@ -81,6 +81,8 @@ export function App() {
       return onDevice;
     } : undefined,
   }), [http, romm, ra, hub, fetchMode]);
+  useEffect(() => service.setArtOff(settings.artOff), [service, settings.artOff]);
+  const sources = service.sources().filter((source) => !settings.searchOff.includes(source.id));
   useEffect(() => onBackground(() => service.sync.pause()), [service]);
   const signedIn = hosted && !!features;
   useEffect(() => { if (signedIn) void navigator.storage?.persist?.(); }, [signedIn]);
@@ -125,8 +127,8 @@ export function App() {
       {open && <Reader service={service} doc={open.doc} saved={open.saved} title={open.ref.title} guideKey={guideKey(open.ref)} settings={settings} setSettings={(next) => setSettings({ ...next, romm: stored.romm, ra: stored.ra, ai: stored.ai })} onAiSettings={hosted ? undefined : async () => { await closeGuide(); await animationDone; go('integrations'); }} onBack={closeGuide} />}
       <div className="shell" hidden={!!open}>
         <Home service={service} active={view === 'home' && !open} shown={view !== 'add'} onOpenGuide={openGuide} onAdd={() => go('add')} onSettings={() => go('settings')} onRomm={romm && (() => go('romm'))} ra={ra} sort={settings.homeSort} onSort={(homeSort) => setSettings((s) => ({ ...s, homeSort }))} />
-        {view === 'add' && <><TopBar title="Add Game" onBack={() => go(parent('add'))} /><Search service={service} onOpen={openGuide} initial={addFrom ?? undefined} library={romm} onQueued={() => go('home', () => document.querySelector('.fab'))} /></>}
-        {romm && rommOpen && <RommBrowser client={romm} shown={view === 'romm'} sources={service.sources()} onSearch={searchFromRomm} onClose={() => go('home')} />}
+        {view === 'add' && <><TopBar title="Add Game" onBack={() => go(parent('add'))} /><Search service={service} sources={sources} onOpen={openGuide} initial={addFrom ?? undefined} library={romm} onQueued={() => go('home', () => document.querySelector('.fab'))} /></>}
+        {romm && rommOpen && <RommBrowser client={romm} shown={view === 'romm'} sources={sources} onSearch={searchFromRomm} onClose={() => go('home')} />}
         {isSettings(view) && <div key={view} className="overlay glass"><div className="settings-page"><SettingsPage view={view} service={service} settings={base} setSettings={setSettings} hubAccounts={fromHub} onSignOut={reloadFeatures} onOpen={go} onBack={() => go(parent(view))} /></div></div>}
       </div>
       <IdleDim seconds={settings.dimSec} />

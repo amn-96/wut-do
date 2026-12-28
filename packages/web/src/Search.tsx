@@ -6,7 +6,7 @@ import { SourceSheet, Thumb } from './RommParts';
 import { Empty, Notice, Select, progressLabel, useDownloads, useGuard } from './ui';
 
 /** `initial` (from the RomM browser) picks the source and runs the search on open. */
-interface Props { service: ContentService; onOpen: (ref: GuideRef) => Promise<void>; initial?: { pid: ProviderId; rom: RommRom };
+interface Props { service: ContentService; /** The guide sites turned on in Settings; never empty. */ sources: Array<{ id: ProviderId; name: string }>; onOpen: (ref: GuideRef) => Promise<void>; initial?: { pid: ProviderId; rom: RommRom };
   /** A game's walkthrough started downloading: the screen can close, home's FAB shows the progress. */
   onQueued: () => void;
   /** Set when RomM is connected: searched first, with cover art, and marks site results the library already holds. */
@@ -15,8 +15,7 @@ interface Props { service: ContentService; onOpen: (ref: GuideRef) => Promise<vo
 const LIBRARY = 'library';
 const meta = (g: GuideRef) => [g.platform, g.author, g.size, g.format, ...(g.badges ?? [])].filter(Boolean).join(' · ');
 
-export function Search({ service, onOpen, initial, library, onQueued }: Props) {
-  const sources = service.sources();
+export function Search({ service, sources, onOpen, initial, library, onQueued }: Props) {
   const [pid, setPid] = useState<ProviderId>(initial?.pid ?? sources[0]!.id);
   const [q, setQ] = useState(initial?.rom.name ?? '');
   const [games, setGames] = useState<Game[]>([]);

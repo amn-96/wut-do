@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core';
+import type { ArtProvider, ProviderId } from '@wutdo/core';
 import { useEffect, useState } from 'react';
 import type { HubAddress } from './hubLink';
 import type { PageMode } from './PagedReader';
@@ -30,6 +31,9 @@ export interface Settings {
   romm: { url: string; token: string };
   /** RetroAchievements login: username and web API key. Never part of a backup. */
   ra: { username: string; apiKey: string };
+  /** Turned off in Settings > Providers, kept as the off ones so a new site starts on. Saved guides of a site that is off still open. */
+  searchOff: ProviderId[];
+  artOff: ArtProvider[];
   /** Order of the home grid; pinned games lead in both. */
   homeSort: HomeSort;
   fontSize: number;
@@ -78,6 +82,8 @@ const DEFAULTS: Settings = {
   hubCredentials: true,
   romm: { url: '', token: '' },
   ra: { username: '', apiKey: '' },
+  searchOff: [],
+  artOff: [],
   homeSort: 'recent',
   fontSize: DEFAULT_FONT,
   readerMargin: 8,

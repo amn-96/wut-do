@@ -85,6 +85,8 @@ label.outlined { display: block; margin: var(--space-3) 0; font: 500 14px/18px v
 label.outlined input { display: block; width: 100%; height: 56px; margin-top: var(--space-1); padding: 0 var(--space-4); background: none; border: 1px solid var(--md-outline); border-radius: var(--radius-xs); color: var(--text); font: 400 18px var(--font-ui); }
 label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); outline: none; }
 
+.toggle-label { flex: 1; }
+.switch:disabled { opacity: .5; }
 .switch { appearance: none; position: relative; width: 52px; height: 32px; box-sizing: border-box; margin: 0; flex: none; border: 2px solid var(--md-outline); border-radius: var(--radius-full); background: var(--surface-sel); transition: background var(--dur-medium) var(--ease-standard); }
 .switch::before { content: ''; position: absolute; top: 6px; left: 6px; width: 16px; height: 16px; border-radius: 50%; background: var(--md-outline); transition: transform var(--dur-medium) var(--ease-standard), width var(--dur-medium), height var(--dur-medium), background var(--dur-medium); }
 .switch:checked { background: var(--md-primary); border-color: var(--md-primary); }

@@ -105,6 +105,19 @@ describe('libretro in the art order', () => {
       expect(again.asked).toBe(0);
     }
   });
+  it('skips sources that are turned off, and asks them once turned on again', async () => {
+    const romm = source('romm'), box = source('box');
+    const service = new ContentService([site], new MemoryGuideStore(), { http: image, coverArt: romm, libretroArt: box });
+    service.setArtOff(['romm', 'libretro', 'sites']);
+    await service.getGuide({ provider: 'gamefaqs', id: '1', gameId: '1', title: 't', format: 'txt', url: '' });
+    const artAfter = async () => { await service.ensureArt('gamefaqs:1'); return (await service.libraryGames())[0]!.art?.url; };
+    expect(await artAfter()).toBeUndefined();
+    expect(romm.asked + box.asked).toBe(0);
+    service.setArtOff(['romm']);
+    expect(await artAfter()).toBe('box');
+    service.setArtOff([]);
+    expect(await artAfter()).toBe('romm');
+  });
   it('never replaces RomM art, and RomM replaces it', async () => {
     const start = library();
     expect((await start(source(), source('box'))).art.source).toBe('libretro');

@@ -213,6 +213,7 @@ Full screen under a top bar (Back, title). The root lists the pages; each page i
 - Appearance: Appearance (Theme, Color), Performance (Low Performance Mode, Reduce motion), Reader (Background, Text size, Scrollbar side, Multi-page guides), Screen protection (hide controls after, dim after).
 - Hub: connection (server URL, API key, pairing, device name, fetch mode, Test connection). In the web app: Log out and AI prompts.
 - Integrations (not in the web app): Use Hub-Configured Credentials, RomM, RetroAchievements, AI, AI prompts.
+- Providers: Search (a switch per guide site; the last one on cannot be turned off) and Artwork (RomM, libretro-thumbnails, RetroAchievements, Guide sites, in the order they are tried).
 - About: Library (storage, export, import, delete all), version and links, Box art (credit to libretro-thumbnails and a link).
 
 No supporting text under settings (principle 6).

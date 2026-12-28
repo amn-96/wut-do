@@ -1,4 +1,4 @@
-import { type ContentService, DEFAULT_SUMMARY_PROMPT, pairWithHub } from '@wutdo/core';
+import { type ArtProvider, type ContentService, DEFAULT_SUMMARY_PROMPT, pairWithHub } from '@wutdo/core';
 import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
 import { type Dispatch, type ReactNode, type SetStateAction, useEffect, useRef, useState } from 'react';
@@ -13,6 +13,7 @@ import { raClient } from './ra';
 import { rommClient } from './romm';
 import { AppearanceFields } from './Appearance';
 import { Sheet } from './Sheet';
+import { SourceIcon } from './SourceIcon';
 import { FONT_MAX, FONT_MIN, type HubAccounts, type Settings, normalizeServerUrl } from './settings';
 import { Card, Choice, Field, Notice, READER_BGS, Select, Toggle, TopBar, fmt, useGuard } from './ui';
 
@@ -35,13 +36,14 @@ function StorageMeter({ service, refresh }: { service: ContentService; refresh: 
     </>
   );
 }
-export type SettingsView = 'settings' | 'appearance' | 'hub' | 'integrations' | 'about' | 'aiPrompts';
+export type SettingsView = 'settings' | 'appearance' | 'hub' | 'integrations' | 'providers' | 'about' | 'aiPrompts';
 
 const PAGES: Array<{ view: SettingsView; title: string; icon: string }> = [
   { view: 'appearance', title: 'Appearance', icon: 'palette' },
   { view: 'hub', title: 'Hub', icon: 'dns' },
   // The web app only has the hub's: a browser cannot call RomM directly.
   ...(hosted ? [] : [{ view: 'integrations' as const, title: 'Integrations', icon: 'extension' }]),
+  { view: 'providers', title: 'Providers', icon: 'travel_explore' },
   { view: 'about', title: 'About', icon: 'info' },
 ];
 
@@ -90,6 +92,7 @@ export function SettingsPage({ view, ...props }: PageProps & { view: SettingsVie
             {aiPrompts}
           </>
         )}
+        {view === 'providers' && <ProvidersPage sources={props.service.sources()} settings={settings} set={set} />}
         {view === 'about' && <AboutPage service={props.service} />}
         {view === 'aiPrompts' && <AiPromptsPage settings={settings} set={set} />}
       </main>
@@ -126,6 +129,33 @@ function AppearancePage({ settings, set }: { settings: Settings; set: (patch: Pa
           {seconds('chromeHideSec', 'Hide controls after', [[0, 'Never'], [5, '5 s'], [10, '10 s'], [30, '30 s']])}
           {seconds('dimSec', 'Dim screen after', [[0, 'Never'], [30, '30 s'], [60, '1 min'], [120, '2 min'], [300, '5 min']])}
         </Card>
+    </>
+  );
+}
+
+/** In the order they are tried. */
+const ART_PROVIDERS: Array<{ id: ArtProvider; name: string }> = [
+  { id: 'romm', name: 'RomM' },
+  { id: 'libretro', name: 'libretro-thumbnails' },
+  { id: 'retroachievements', name: 'RetroAchievements' },
+  { id: 'sites', name: 'Guide sites' },
+];
+const flip = <T,>(off: T[], id: T, on: boolean) => (on ? off.filter((other) => other !== id) : [...off, id]);
+
+function ProvidersPage({ sources, settings, set }: { sources: ReturnType<ContentService['sources']>; settings: Settings; set: (patch: Partial<Settings>) => void }) {
+  const { searchOff, artOff } = settings;
+  const lastOn = sources.filter(({ id }) => !searchOff.includes(id)).length === 1;
+  return (
+    <>
+      <Card title="Search">
+        {sources.map(({ id, name }) => {
+          const on = !searchOff.includes(id);
+          return <Toggle key={id} icon={<SourceIcon id={id} />} label={name} checked={on} disabled={on && lastOn} onChange={(checked) => set({ searchOff: flip(searchOff, id, checked) })} />;
+        })}
+      </Card>
+      <Card title="Artwork">
+        {ART_PROVIDERS.map(({ id, name }) => <Toggle key={id} label={name} checked={!artOff.includes(id)} onChange={(checked) => set({ artOff: flip(artOff, id, checked) })} />)}
+      </Card>
     </>
   );
 }
