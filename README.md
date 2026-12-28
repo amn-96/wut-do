@@ -21,15 +21,17 @@ Inspired by Pixel Guide and Pocket Codex.
 
 WutDo was built to be self-hosted, and enable some features I personally wanted. It currently supports the following integrations. 
 
-- **WutDo Hub.** Runs on your own server and works with your device for a seamless download experience. Every guide you scrape is cached on the hub, so you can (nearly) instantly send it to your other devices without hammering guide sites,keep your progress backed up, and view your offline content cross-platform. 
+- **WutDo Hub.** Runs on your own server and works with your device for a seamless download experience. Every guide you scrape is cached on the hub, so you can (nearly) instantly send it to your other devices without hammering guide sites, keep your progress backed up, and read your guides cross-platform in its installable web app. 
 
 - **Local AI models.** Connect any OpenAI-compatible endpoint for guide summaries and questions. Features are designed to work with smaller local AI models (primarily tested: Gemma 4 12B, Qwen3.6-35B-A3B). Add an embedding model to ask questions like "where do I find this item" and get an answer from the guide, with links to the spots it came from. I recommend [EmbeddingGemma 300M](https://huggingface.co/google/embeddinggemma-300m): it's what this was tested with, it finds the right passages, and it's light enough to run on a CPU.
 
 - **Your own RomM server.** Get rich artwork and find guides for the games straight from your library.
 
+- **RetroAchievements.** Log in to see a game's achievements and grab its set guide.
+
 The app works fine on its own. In my opinion the parts I use most get unlocked by these personal integrations, and there will be more as I think of them.
 
-This is meant as a DIY-friendly alternative offline reader. I've developed the app so far based what *I* wanted to do with it and what *I* host. If you find these things useful, great!
+This is meant as a DIY-friendly alternative offline reader. I've developed the app so far based on what *I* wanted to do with it and what *I* host. If you find these things useful, great!
 
 ## Quickstart
 
@@ -50,13 +52,14 @@ A hub is more reliable because a server has more freedom to drive a headless bro
 - **Offline library.** Guides are saved with their images, grouped by game with box art. Pin games, mark them finished, queue downloads in the background, and back up or restore everything as a file.
 - **A reader built for handhelds.** Text guides as the author wrote them, parsed into sections. I've added some quality of life features: custom brightness within the reader, drag the scrollbar to jump between chapters, add bookmarks, rewrap text to look neater, and of course, it remembers your position. 
 - **Easy on the eyes.** A UI that I hope is easy to use and stays out of the way. The reader has paper, grey and OLED-black backgrounds, and I've thrown in a number of themes including Material You. A "low performance" mode for lower-end devices and OLED burn-in protection, natch.
-- **AI summaries** (optional): Hit that stupid AI button and it'll look at where you are and figure out the key items to get and the steps to follow to complete the section of the game you're on. Every summary you ask for is saved for ~~your embarrassment at asking for help~~ posterity. API Keys are BYOB and this works with any OpenAI-compatible endpoint.
+- **AI summaries** (optional): Hit that stupid AI button, pick Help, and it'll look at where you are and figure out the key items to get and the steps to follow to complete the section of the game you're on. Every summary you ask for is saved for ~~your embarrassment at asking for help~~ posterity. API Keys are BYOB and this works with any OpenAI-compatible endpoint.
 - **Guide search (RAG)** (optional): Ask a question in your own words and get an answer pulled from the guide you're reading, with links that jump to the spots it came from. Answers are saved next to your summaries, so you can reopen them offline. Needs an embedding model on the same endpoint.
 
 <p align="center"><img src="docs/media/guide_search_pwa.png" width="80%" alt="Guide search in the hub's web app on a tablet: a question about the Ancestor's Cave of Rest, the answer, and the guide passages it came from"><br><em>Guide search in the hub's installable web app, on a tablet</em></p>
 
 - **WutDo Hub**: Connect to your own "hub" server to unlock a data-hoarder approved scrape and cache server. This is actually the first thing I designed when I started looking into my own spin on the offline guide apps because I really wanted a 'central server' type of thing for this content. I've got a few more ideas on what to do with this.
 - **RomM** (optional): Link it to your RomM server and you can download guides just by picking a game from your library. The app will also scrape artwork from RomM (sorry no ScreenScraper or other sources yet!).
+- **RetroAchievements** (optional): Long-press a game to see its achievements and set guide (when there is one). It also fills in box art RomM doesn't have, and set guides show up in search even without a login.
 
 Planned and ideas: 
 - RetroAchievements: achievements dropped in the guide near where they can be completed? maybe?
@@ -75,22 +78,26 @@ The hub is a small self-hosted app (one Docker container) that fetches guides wi
 - **Pick up where you left off.** Your place, bookmarks, AI summaries and searches sync between devices and the hub's web app. You can turn it off per game from its menu.
 - **Handles browser-only sites.** A real Chromium behind your own IP handles the sites that block plain requests 
 - **Fetch modes.** Auto, Server, and Device. Auto mode currently uses the hub when it answers and can fallback to the device. It'll normally work in tandem with the webview hax on the android app-side to get you trouble-free one-tap guide downloads (I've tested this on cloudflare challenges on Zelda Dungeon and it worked well). 
-- **Devices and admin page.** Pair each device with a one-time code, so it gets its own key (revokable from the hub). The hub has a very basic admin page you can open in a browser to manage devices, archived guides and scrape settings, and even pre-cache guides.
+- **Web app.** Open `/app/` on your hub and install it on an iPhone, iPad, PC, whatever runs a PWA. Same library, reader, AI features and offline reading, minus the Android-only stuff (overlay, system brightness, Material You).
+- **Set up integrations once.** Put your RomM, RetroAchievements and AI details in the hub's `.env` and every connected device picks them up.
+- **Devices and admin page.** Pair each device with a one-time code, so it gets its own key (revokable from the hub). The admin page at your hub's address shows cache use and metrics, manages devices, archived guides and settings, and can even pre-cache guides.
 - Hardened by default: read-only container, dropped capabilities, rate limits and an allowlist of hosts.
 
 ### Hub quickstart
 
-You need Docker. The hub builds from this repository:
+You need Docker with the compose plugin. The image is published for amd64 and arm64, so there's nothing to clone or build:
 
 ```sh
-git clone https://github.com/amn-96/wut-do.git wutdo && cd wutdo
-cp .env.example .env
-mkdir -p data
-docker compose up -d --build
-docker compose logs hub     # first start prints your admin key
+mkdir wutdo-hub && cd wutdo-hub
+raw=https://raw.githubusercontent.com/amn-96/wut-do/main
+curl -fsSLO $raw/compose.hub.yaml -O $raw/packages/server/seccomp-chromium.json -o .env $raw/.env.example
+mkdir -p data                                   # must be writable by uid 1000, or set PUID/PGID in .env
+# set HUB_USER and HUB_PASSWORD in .env to log in to the admin page and web app
+docker compose -f compose.hub.yaml up -d
+docker compose -f compose.hub.yaml logs hub     # first start prints your admin key
 ```
 
-Then put it behind your reverse proxy and enter its URL and key in the app under Settings > Hub. [Hub guide](docs/HUB.md) covers the proxy, pairing devices and where to host it. ~~I'll set this up as an image soon.~~ done, will update docs in the next beta release accordingly
+Then put it behind your reverse proxy (it only answers over https) and enter its URL and key in the app under Settings > Hub. The [Hub guide](docs/HUB.md) covers the proxy, pairing devices, updating, building from source and where to host it.
 
 ## Currently implemented
 
@@ -102,10 +109,12 @@ Then put it behind your reverse proxy and enter its URL and key in the app under
   - RomM: your own library, with box art.
 - **Reader:** author's contents list, rewrap, find, bookmarks, remembered position, text size, scrollbar chapter jumping, image lightbox, three backgrounds, per-screen brightness, OLED burn-in protection.
 - **Overlay:** press the PiP-looking button while in the reader to activate the overlay mode. This works like Facebook chat heads (remember those??) and can swap your guide between screens at will or, for single screen devices, provide an unobtrusive single press to show and hide your guide.
+- **RetroAchievements:** a game's achievements, set guides, fallback box art.
 - **Library:** per-game records, pins, finished, New badges, re-download, background download queue, storage use, backup and restore.
 - **AI summaries:** any OpenAI-compatible endpoint, saved per guide, key items as tappable chips.
 - **Guide search:** ask a question about the open guide and get an answer with links to its spots. Works with any embedding model on your endpoint; tested with EmbeddingGemma 300M.
-- **Hub:** device pairing, archives, admin page, Auto / On device / Server only fetch modes.
+- **Hub:** device pairing, archives, progress sync, shared integration credentials, admin page, Auto / On device / Server only fetch modes.
+- **Web app:** installable from the hub, with offline reading.
 
 Not yet: gamepad navigation, YouTube walkthroughs. See [the roadmap](docs/ROADMAP.md).
 
@@ -151,6 +160,7 @@ A lot of the planning docs are AI-generated I have not cleaned these up yet. You
 
 - [Architecture](docs/ARCHITECTURE.md): providers, the content layer, fetching and Cloudflare findings.
 - [Design](docs/DESIGN.md): the visual system. [Guiding principles](docs/APP_GUIDING_PRINCIPLES.md): what the app is for.
+- [AI features](docs/AI_FEATURES.md): summaries and search.
 - [Guide search](docs/GUIDE_SEARCH.md): how the RAG works, from splitting to ranking.
 - [Hub](docs/HUB.md): running the self-hosted server. [Hub API](docs/BACKEND_API.md).
 - [Roadmap](docs/ROADMAP.md). [Test fixtures](docs/FIXTURES.md). [Branding](docs/branding/): the icon and its generator.
