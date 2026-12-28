@@ -15,7 +15,7 @@ export const useDownloads = (service: ContentService) => useSyncExternalStore((c
 export const useSyncing = (service: ContentService) => useSyncExternalStore((cb) => service.sync.subscribe(cb), () => service.sync.syncing());
 /** Byte count for display. */
 export const fmt = (n: number) => (n > 2 ** 30 ? `${(n / 2 ** 30).toFixed(1)} GB` : n > 2 ** 20 ? `${(n / 2 ** 20).toFixed(1)} MB` : `${n && Math.max(1, Math.round(n / 1024))} KB`);
-const STORAGE_PARTS: Array<[keyof StorageUse, string]> = [['text', 'Guide text'], ['images', 'Images'], ['covers', 'Cover art'], ['progress', 'Progress'], ['embeddings', 'Search embeddings'], ['other', 'Other']];
+const STORAGE_PARTS: Array<[keyof StorageUse, string]> = [['text', 'Guide text'], ['images', 'Images'], ['covers', 'Cover art'], ['progress', 'Progress'], ['embeddings', 'Game Search Data'], ['other', 'Other']];
 export const StorageParts = ({ use }: { use: StorageUse }) => (
   <dl className="storage-parts">{STORAGE_PARTS.map(([part, label]) => <div key={part}><dt>{label}</dt><dd>{fmt(use[part])}</dd></div>)}</dl>
 );

@@ -97,7 +97,7 @@ export function GameMenu({ game, service, onOpen, onAchievements, onChanged, onC
       {storage && <>
         <h3>Storage <small>{fmt(Object.values(storage).reduce((total, bytes) => total + bytes, 0))}</small></h3>
         <StorageParts use={storage} />
-        {storage.embeddings > 0 && <div className="menu-actions"><button className="tonal" onClick={() => act(() => service.clearSearchData(game.key))}><Icon name="delete" />Clear search data</button></div>}
+        {storage.embeddings > 0 && <div className="menu-actions"><button className="tonal" onClick={() => act(() => service.clearSearchData(game.key))}><Icon name="wutdo_ai_delete" />Clear RAG search data</button></div>}
       </>}
     </Sheet>
     {deleting && <DeleteGame game={game} onCancel={() => setDeleting(false)} onDelete={(keepNotes) => { setDeleting(false); act(() => service.removeGame(game.key, keepNotes), true); }} />}

@@ -9,6 +9,8 @@ const CUSTOM: Record<string, SVGProps<SVGPathElement>> = {
   wutdo_margins: { ...STROKE, d: 'M3 4v16M21 4v16M6 12h5M9 10l2 2-2 2M18 12h-5M15 10l-2 2 2 2' },
   /** Search by meaning: a magnifier with a sparkle. */
   wutdo_ai_search: { ...STROKE, d: 'M11 5a6 6 0 1 0 5.7 7.8M14.6 15.6 20 21M18 2.5c.4 2.4 1.1 3.1 3.5 3.5-2.4.4-3.1 1.1-3.5 3.5-.4-2.4-1.1-3.1-3.5-3.5 2.4-.4 3.1-1.1 3.5-3.5z' },
+  /** Clear search data: a trash can with the same sparkle. */
+  wutdo_ai_delete: { ...STROKE, d: 'M3 8h9M6.5 8V5H11M5 8v11a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2v-6M8.8 12v5M12.3 12v5M18 2.5c.4 2.4 1.1 3.1 3.5 3.5-2.4.4-3.1 1.1-3.5 3.5-.4-2.4-1.1-3.1-3.5-3.5 2.4-.4 3.1-1.1 3.5-3.5z' },
   wutdo_signpost: { ...STROKE, d: 'M12 3v18M8.5 21h7M12 5H6.5L4 7.5 6.5 10H12M12 13h5.5l2.5 2.5-2.5 2.5H12' },
 };
 

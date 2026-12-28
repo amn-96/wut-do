@@ -19,8 +19,11 @@ import { Card, Choice, Field, Notice, READER_BGS, Select, StorageParts, Toggle, 
 
 const WARN_AT = 0.8; // of the storage quota
 
-function StorageBreakdown({ service, refresh, onClearSearch }: { service: ContentService; refresh: unknown; onClearSearch: () => void }) {
-  const [storage, setStorage] = useState<{ use: StorageUse; used: number; quota: number } | null>(null);
+interface LibraryStorage { use: StorageUse; used: number; quota: number }
+
+/** Measured again when `refresh` changes. */
+function useLibraryStorage(service: ContentService, refresh: unknown) {
+  const [storage, setStorage] = useState<LibraryStorage>();
   useEffect(() => {
     (async () => {
       // `navigator.storage` is absent on plain http pages.
@@ -28,8 +31,10 @@ function StorageBreakdown({ service, refresh, onClearSearch }: { service: Conten
       setStorage({ use: await service.storageUse(undefined, used), used, quota });
     })();
   }, [service, refresh]);
-  if (!storage) return null;
-  const { use, used, quota } = storage;
+  return storage;
+}
+
+function StorageBreakdown({ use, used, quota }: LibraryStorage) {
   const pct = quota > 0 ? used / quota : 0;
   return (
     <>
@@ -38,7 +43,6 @@ function StorageBreakdown({ service, refresh, onClearSearch }: { service: Conten
         <div className={`meter${pct >= WARN_AT ? ' warn' : ''}`}><div style={{ width: `${Math.max(1, pct * 100)}%` }} /></div>
       </>}
       <StorageParts use={use} />
-      {use.embeddings > 0 && <div className="menu-actions"><button className="tonal" onClick={onClearSearch}><Icon name="delete" />Clear search data</button></div>}
     </>
   );
 }
@@ -182,13 +186,17 @@ function AboutPage({ service }: { service: ContentService }) {
   const [changelog, setChangelog] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   const backup = async (fn: () => Promise<string>) => { try { setBackupMsg(await fn()); } catch (e) { setBackupMsg(`Failed: ${(e as Error).message}`); } };
+  const storage = useLibraryStorage(service, backupMsg);
   return (
     <>
         <Card title="Library">
-          <StorageBreakdown service={service} refresh={backupMsg} onClearSearch={() => backup(async () => { await service.clearSearchData(); return 'Cleared search data.'; })} />
+          {storage && <StorageBreakdown {...storage} />}
           <div className="actions wide">
             <button className="tonal" onClick={() => backup(async () => { await exportBackup(service); return 'Exported.'; })}><Icon name="download" />Export</button>
             <button className="tonal" onClick={() => picker.current?.click()}><Icon name="upload" />Import</button>
+          </div>
+          <div className="actions wide">
+            <button className="tonal" disabled={!storage?.use.embeddings} onClick={() => backup(async () => { await service.clearSearchData(); return 'Cleared search data.'; })}><Icon name="wutdo_ai_delete" />Clear RAG search data</button>
             <button className="text danger" onClick={() => { if (confirm('Delete all saved guides?')) backup(async () => { await service.clearLibrary(); return 'Deleted all guides.'; }); }}><Icon name="delete" />Delete all</button>
           </div>
           <input ref={picker} type="file" accept=".json,application/json" hidden onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) backup(async () => `Imported ${await importBackup(service, file)} game(s).`); }} />

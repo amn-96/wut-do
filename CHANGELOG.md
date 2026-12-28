@@ -8,7 +8,7 @@ Steam Community guides join the other sources.
 ### Added
 - Steam guides: the top rated English guides for a game, with images, chapters and hidden spoilers, no Steam account needed. A PC game that RomM has matched to Steam goes straight to them.
 - Games without RomM art get box art from libretro-thumbnails, matched by title and platform, with no account or hub needed.
-- The library (Settings > About) and each game's menu show storage by part: guide text, images, cover art, progress, search embeddings and other. Clear search data frees the embeddings and keeps saved answers.
+- The library (Settings > About) and each game's menu show storage by part: guide text, images, cover art, progress, game search data and other. Clear RAG search data frees that space and keeps saved answers.
 - Sort the home screen by Recent or A-Z, and choose which sites are searched and where artwork comes from in Settings > Providers.
 
 ### Changed
