@@ -16,8 +16,9 @@ export const useSyncing = (service: ContentService) => useSyncExternalStore((cb)
 /** Byte count for display. */
 export const fmt = (n: number) => (n > 2 ** 30 ? `${(n / 2 ** 30).toFixed(1)} GB` : n > 2 ** 20 ? `${(n / 2 ** 20).toFixed(1)} MB` : `${n && Math.max(1, Math.round(n / 1024))} KB`);
 const STORAGE_PARTS: Array<[keyof StorageUse, string]> = [['text', 'Guide text'], ['images', 'Images'], ['covers', 'Cover art'], ['progress', 'Progress'], ['embeddings', 'Game Search Data'], ['other', 'Other']];
-export const StorageParts = ({ use }: { use: StorageUse }) => (
-  <dl className="storage-parts">{STORAGE_PARTS.map(([part, label]) => <div key={part}><dt>{label}</dt><dd>{fmt(use[part])}</dd></div>)}</dl>
+/** `onClearSearch` puts a clear button beside the search data, when there is any. */
+export const StorageParts = ({ use, onClearSearch }: { use: StorageUse; onClearSearch?: () => void }) => (
+  <dl className="storage-parts">{STORAGE_PARTS.map(([part, label]) => <div key={part}><dt>{label}{part === 'embeddings' && use.embeddings > 0 && onClearSearch && <button className="tonal" onClick={onClearSearch} aria-label="Clear RAG search data" title="Clear RAG search data"><Icon name="wutdo_ai_delete" /></button>}</dt><dd>{fmt(use[part])}</dd></div>)}</dl>
 );
 export function progressLabel({ done, total, phase, images }: NonNullable<DownloadState['current']>) {
   if (phase === 'hub-found') return 'Found on Hub';
