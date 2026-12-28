@@ -19,6 +19,7 @@ Steam Community guides join the other sources.
 
 ### Fixed
 - With RomM connected, Add Game could only find games in your library. A title it does not have now asks which guide site to search, and a site with no match offers the others.
+- Android: a guide's contents list no longer draws a shadow around every entry.
 
 ## [0.2.0] - 2026-12-27
 Ask questions about a guide, smoother motion across the app, and all hub management on one admin page.

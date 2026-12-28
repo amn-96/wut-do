@@ -164,9 +164,11 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 .tile.offered .meta { padding-right: 4px; }
 .tile .meta b { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font: 600 18px/23px var(--font-ui); color: var(--md-on-surface); }
 .tile .meta .platform { font: 500 14px/18px var(--font-ui); color: var(--md-primary); }
-.tile .sources { display: flex; gap: 6px; margin-top: auto; }
+.tile .sources { display: flex; gap: 5px; margin-top: auto; }
 .source-icon { flex: none; width: 28px; height: 28px; border-radius: 7px; background: #fff; }
 .source-icon.neoseeker { padding: 2px; } .source-icon.zeldadungeon { padding: 3px; background: #24301f; }
+.tile .source-icon { width: 20px; height: 20px; border-radius: 5px; }
+.tile .source-icon.neoseeker, .tile .source-icon.zeldadungeon { padding: 1px; }
 .tile.finished .art { opacity: .55; }
 .tile .more { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; display: grid; place-items: center; border-radius: var(--radius-md); color: var(--md-on-surface-variant); }
 .tile .badge-pin, .tile .badge-done { position: absolute; top: 14px; left: 14px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--md-primary); color: var(--md-on-primary); pointer-events: none; }
@@ -285,14 +287,13 @@ body:has(.scrim, .panel.shown, .lightbox, .overlay) { overflow: hidden; }
 .sheet header h2 { font: 600 19px/26px var(--font-ui); }
 .sheet-body { overflow-y: auto; padding: var(--space-2) var(--space-4) var(--space-4); }
 .contents { list-style: none; margin: 0; padding: 0; }
-.contents .row { margin: 0; border: 0; border-radius: var(--radius-sm); background: none; min-height: var(--target); padding: var(--space-2) var(--space-3); }
+.contents .row { margin: 0; border: 0; border-radius: var(--radius-sm); background: none; box-shadow: none; min-height: var(--target); padding: var(--space-2) var(--space-3); }
 .contents .row.indent { padding-left: var(--space-5); }
 .contents .row.current { background-image: linear-gradient(var(--accent-tint), var(--accent-tint)); }
 .contents .group { margin: var(--space-2) 0 0; padding: var(--space-1) var(--space-3); border: 0; background: none; color: var(--text-dim); font: 500 16px/22px var(--font-ui); }
 .contents .bm { display: flex; align-items: center; }
 /* Web entries only (hub.html, app.html): the Android build keeps its look. Safari tints its status bar and toolbar from the body background. */
 :root[data-web] body:has(.reader) { background: var(--reader-bg); }
-:root[data-web] .contents .row { box-shadow: none; }
 
 /* Side options panel */
 .panel-scrim { position: fixed; inset: 0; z-index: 29; background: color-mix(in srgb, var(--md-scrim) 34%, transparent); opacity: 0; pointer-events: none; transition: opacity var(--dur-long) var(--ease-standard); }
