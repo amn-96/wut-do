@@ -12,6 +12,9 @@ Steam Community guides join the other sources.
 ### Changed
 - Hub archives made by earlier versions are rebuilt, because every source's parser version changed.
 
+### Fixed
+- With RomM connected, Add Game could only find games in your library. A title it does not have now asks which guide site to search, and a site with no match offers the others.
+
 ## [0.2.0] - 2026-12-27
 Ask questions about a guide, smoother motion across the app, and all hub management on one admin page.
 

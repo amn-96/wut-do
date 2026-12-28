@@ -113,7 +113,7 @@ export function RommBrowser({ client, shown, sources, onSearch, onClose }: {
         {current.roms?.items.length === 0 && <Empty icon="videogame_asset" title="No games" />}
         {canLoadMore && <div ref={sentinel} className="skeleton" aria-busy="true"><div /></div>}
       </main>
-      {picked && <SourceSheet rom={picked} sources={sources} onClose={() => setPicked(null)} onPick={(pid) => { setPicked(null); onSearch(pid, picked); }} />}
+      {picked && <SourceSheet title={picked.name} sources={sources} onClose={() => setPicked(null)} onPick={(pid) => { setPicked(null); onSearch(pid, picked); }} />}
     </div>
   );
 }

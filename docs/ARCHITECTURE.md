@@ -190,7 +190,9 @@ call its API) with the token set on the device or copied from the hub at pairing
 - Browser (`web/src/RommBrowser.tsx`): Platforms / Collections, then games; picking one asks which source to search, then opens Add Game with that search run.
 - Add Game (`web/src/Search.tsx`): with RomM connected there is no source picker. A typed search always goes to the RomM library first; tapping a
   game asks which guide site to search (`SourceSheet`), then runs that site's search with the RomM name, ranking results on the game's platform first
-  and marking ones the library holds ("In Library"). The next typed search goes back to RomM. Without RomM, a Source dropdown picks the site before
+  and marking ones the library holds ("In Library"). A title the library does not have goes straight to
+  the `SourceSheet`; below library results, "Search guide sites" opens it for the typed title.
+  The next typed search goes back to RomM. Without RomM, a Source dropdown picks the site before
   searching; RomM is never offered as a source itself.
 
 ## Hub (`packages/server`, Docker app `wutdo-hub`)

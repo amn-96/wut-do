@@ -25,7 +25,10 @@ export function Search({ service, onOpen, initial, library, onQueued }: Props) {
   const [top, setTop] = useState<GuideRef[]>([]);
   const [saved, setSaved] = useState(new Set<string>());
   const [roms, setRoms] = useState<RommRom[]>([]);
-  const [picked, setPicked] = useState<RommRom | null>(null);
+  /** The last title searched in the library, or on a site that had nothing: offered to the guide sites. */
+  const [searched, setSearched] = useState('');
+  /** The game whose site is being chosen: a library game, or just the typed title. */
+  const [picked, setPicked] = useState<{ title: string; rom?: RommRom } | null>(null);
   const [owned, setOwned] = useState(new Set<string>());
   const [busy, setBusy] = useState(false);
   const gamesScrollY = useRef(0);
@@ -42,10 +45,16 @@ export function Search({ service, onOpen, initial, library, onQueued }: Props) {
   /** With RomM connected a typed search always goes to the library first; a picked game then searches its chosen site. */
   const search = (source: ProviderId | typeof LIBRARY = library ? LIBRARY : pid, query = q, rom?: RommRom) => run(async () => {
     setGuides(null); setGame(null);
-    if (source === LIBRARY) { setGames([]); setRoms(await library!.searchRoms(query)); return; }
-    setRoms([]);
+    if (source === LIBRARY) {
+      const owned = await library!.searchRoms(query);
+      setGames([]); setRoms(owned); setSearched(query);
+      if (!owned.length) setPicked({ title: query });
+      return;
+    }
+    setRoms([]); setSearched('');
     const found = (await service.searchGames(source, query, { steam: rom?.steamId })).sort((a, b) => Number(rommSlugs(b.platform).includes(rom?.platformSlug ?? '')) - Number(rommSlugs(a.platform).includes(rom?.platformSlug ?? '')));
     setGames(found);
+    if (!found.length) setSearched(query);
     markOwned(found);
     if (rom && found.length === 1) await showGuides(found[0]!);
   });
@@ -102,18 +111,22 @@ export function Search({ service, onOpen, initial, library, onQueued }: Props) {
       </form>
       <Notice err={err} onRetry={retry} />
       {busy && !games.length && !roms.length && <div className="skeleton" aria-busy="true">{[0, 1, 2, 3].map((i) => <div key={i} />)}<small>First request to a site can take 10s+</small></div>}
-      {!busy && !err && !games.length && !roms.length && <Empty icon="search" title="Find a guide">{library ? 'Search your library, then pick a site.' : 'Pick a source and search for a game.'}</Empty>}
-      {roms.length > 0 && (
-        <section aria-label="Library">
+      {!busy && !err && !games.length && !searched && <Empty icon="search" title="Find a guide">{library ? 'Search your library, then pick a site.' : 'Pick a source and search for a game.'}</Empty>}
+      {searched && (
+        <section aria-label="Results">
+          {!roms.length && <p className="row-meta">No games found.</p>}
           {roms.map((r) => (
-            <button key={r.id} className="row romm-row" disabled={busy} onClick={() => setPicked(r)}>
+            <button key={r.id} className="row romm-row" disabled={busy} onClick={() => setPicked({ title: r.name, rom: r })}>
               <Thumb src={r.coverSmallUrl} icon="videogame_asset" />
               <span className="row-main"><span className="row-title">{r.name}</span><span className="row-meta">{r.platform}</span></span>
             </button>
           ))}
+          <button className="row" disabled={busy} onClick={() => setPicked({ title: searched })}>
+            <span className="row-main"><span className="row-title">Search guide sites for “{searched}”</span></span><Icon name="search" />
+          </button>
         </section>
       )}
-      {picked && <SourceSheet rom={picked} sources={sources} onClose={() => setPicked(null)} onPick={(source) => { setPicked(null); setPid(source); setQ(picked.name); void search(source, picked.name, picked); }} />}
+      {picked && <SourceSheet title={picked.title} sources={sources} onClose={() => setPicked(null)} onPick={(source) => { setPicked(null); setPid(source); setQ(picked.title); void search(source, picked.title, picked.rom); }} />}
       <div className="panes">
         {games.length > 0 && (
           <section className="games-pane" aria-label="Games">
