@@ -2,23 +2,23 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release workflow uses the section matching `VERSION` as the release notes, so add the section in the same commit that bumps `VERSION`.
 
-## [0.3.0] - Unreleased
-Steam Community guides join the other sources.
+## [0.2.1] - 2026-12-28
+Steam guides, box art without RomM, and hub guides that stay listed when the hub is out of reach.
 
 ### Added
-- Steam guides: the top rated English guides for a game, with images, chapters and hidden spoilers, no Steam account needed. A PC game that RomM has matched to Steam goes straight to them.
-- The hub's guide list and RomM logos and covers are saved on the device. While the hub is out of reach its guides show greyed out, and tapping one says why.
-- The library (Settings > About) and each game's menu show storage by part: guide text, images, cover art, progress, game search data and other. Clear RAG search data frees that space and keeps saved answers.
-- Games without RomM art get box art from libretro-thumbnails, with no account or hub needed. Settings > Providers chooses which sites are searched and where artwork comes from, and home sorts by Recent or A-Z.
+- Steam Community guides as a source, no account needed. Games RomM has matched to Steam go straight to their guides.
+- Box art from libretro-thumbnails for games RomM has no cover for.
+- Settings > Providers: choose which sites are searched and where artwork comes from.
+- See what is using storage, for the whole library or one game, and clear guide search data without losing saved answers.
 
 ### Changed
-- Cover art takes about a tenth of the space, including art already saved. libretro-thumbnails box art also replaces saved art that did not come from RomM.
-- Hub archives made by earlier versions are rebuilt, because every source's parser version changed.
-- Guide sites show as logos on game cards and when picking a site to search.
-- The home screen has one layout, with every card the same height. The wide and box layouts are gone, and hub cards no longer repeat the guide's title.
+- Home has a single card layout with guide site logos, sorted by Recent or A-Z. The wide and box layouts are gone.
+- Hub guides stay listed, greyed out, while the hub is unreachable.
+- Covers take about a tenth of the space, including ones already saved, and RomM lists keep their art on the device instead of fetching it each time.
+- **Update the hub and the app together.** Hub guides stay hidden until both are on 0.2.1 and the hub has rebuilt them, which it does by itself.
 
 ### Fixed
-- With RomM connected, Add Game could only find games in your library. A title it does not have now asks which guide site to search, and a site with no match offers the others.
+- Add Game can find games that are not in your RomM library: it asks which guide site to search, and offers the others if that one has no match.
 - Android: a guide's contents list no longer draws a shadow around every entry.
 
 ## [0.2.0] - 2026-12-27

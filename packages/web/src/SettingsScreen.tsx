@@ -210,10 +210,10 @@ function AboutPage({ service }: { service: ContentService }) {
             <button className="tonal" onClick={() => exportLog(fetchLog)}><Icon name="receipt_long" />Export log</button>
           </div>
         </Card>
-        <Card title="Box art">
-          <p className="note">From the libretro-thumbnails project and its contributors. The art belongs to each game's developers and publishers.</p>
-          <div className="actions wide">
-            <button className="tonal" onClick={() => Browser.open({ url: LIBRETRO_THUMBNAILS })}><GitHubMark />libretro-thumbnails</button>
+        <Card title="Attributions">
+          <div className="toggle-row">
+            libretro-thumbnails
+            <button className="tonal" onClick={() => Browser.open({ url: LIBRETRO_THUMBNAILS })} aria-label="libretro-thumbnails on GitHub"><GitHubMark />GitHub</button>
           </div>
         </Card>
       {changelog && <Changelog onClose={() => setChangelog(false)} />}
