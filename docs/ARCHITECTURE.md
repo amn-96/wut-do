@@ -54,7 +54,7 @@ the reader bar; text guides scale from the size at which 80 columns fit, HTML gu
 
 ## Data model
 One `GameRecord` per game (core/src/content/game.ts), keyed `<provider>:<gameId>`; small (no guide bodies), loaded whole, saved whole behind `GameStore`.
-- Identity: `title`, `platform`, `sources` (provider + game id per site). Slots for later phases: `art` (`url` and/or saved `image`, `thumb`, `source`), `meta` (`year`), `achievements`. Art comes from RomM when configured (`source: 'cover'`, never replaced by scraping), else is scraped; the others are empty.
+- Identity: `title`, `platform`, `sources` (provider + game id per site). Slots for later phases: `art` (`url` and/or saved `image`, `thumb`, `source`), `meta` (`year`), `achievements`. Art is described under Box art; the others are empty.
 - `guides: SavedGuide[]`: `key` (`<provider>:<guide id>`), `ref`, `savedAt`, `bytes`, reading state (`lastReadAt`, `position`, `reflow`, `bookmarks`). Guide bodies (text/pages/images with saved assets)
   stay in `GuideStore` keyed by guide key, so the list never loads 400 KB bodies.
 - `lastGuide` (resume target), `pinned`, `finished`. A record outlives its last guide (pin/finished/art are kept); the Library only lists games with saved guides.
@@ -176,6 +176,21 @@ or a cold start still navigates. Ad frames refreshing themselves also cancel loa
 
 YouTube offline download uses yt-dlp on the hub, or on device via `youtubedl-android` (~30-60 MB APK) if standalone matters. Streaming can use the embedded player with no yt-dlp.
 
+## Box art
+
+`ContentService` takes art sources (find + its own HTTP client), tried in this order by `ensureArt`: RomM (`coverArt`, saved as `source: 'cover'`), libretro-thumbnails
+(`libretroArt`, `source: 'libretro'`), RetroAchievements (`fallbackArt`), then the guide site's own. RomM art is never replaced; libretro art replaces anything but RomM's,
+including art already in the library. Home runs `ensureArt` once per game per session, one at a time, with a spinner on the tile. Covers of hub guides that are not saved come from RomM only.
+
+**libretro-thumbnails** (`core/src/content/boxart.ts`) needs no key and no hub. The app ships one index of boxart file names per platform (`web/src/boxart-index/<RomM slug>.json`,
+about 1.9 MB, 520 KB gzipped), each a chunk loaded only when a game on that platform is looked up; the PWA's service worker does not precache them. Images come from
+`raw.githubusercontent.com` on demand (the web app through the hub). Switch and PC have no index, and a game without a platform (Zelda Dungeon) is not looked up.
+- Matching: both sides go through `plainTitle`, then a MiniSearch AND query, typo-tolerant only in words of 6+ letters. A hit must contain exactly the query's numbers,
+  so a sequel never matches another. An exact title wins, then a release outside Japan, then the shortest title. `ALIASES` holds titles filed under another name.
+- The index keeps one file per title (USA, then World, then Europe), without betas, demos, hacks, unlicensed releases or anything in [brackets].
+- **Regenerate** with `npm run boxart-index` (git and network, under a minute) and commit the files. It lists each repo with a blobless clone, not the GitHub API
+  (60 requests an hour), and resolves symlinks: a title that exists only as one is stored as `[title, file]`. A new system is a row in `LIBRETRO_REPOS`.
+
 ## RomM (`core/src/providers/romm`)
 Not a guide site: `RommClient` browses a user's RomM server (platforms, regular + smart collections, paged roms) and matches a home game by name for
 cover art. The app calls RomM directly with native HTTP (`web/src/romm.ts`, CapacitorHttp; RomM sends no CORS headers, so a plain browser build cannot
@@ -184,8 +199,7 @@ call its API) with the token set on the device or copied from the hub at pairing
   anonymous, code single-use for 60 s, 5 tries per minute per IP). The token keeps the scopes picked in that dialog; the app needs `roms.read`,
   `platforms.read`, `collections.read`. RomM's device flow (`/api/auth/device/init`) is not used: its approve page drops the return path when login is OIDC.
   Stored in settings (localStorage), not in backups.
-- Art: `ContentService` takes a `coverArt` source (find + its own HTTP client). `ensureArt` tries it before scraping and it replaces scraped art; home
-  runs it once per game per session, one at a time, with a spinner on the tile. Match: RomM search for the title, then the shortest RomM name containing the
+- Art: the `coverArt` source (see Box art). Match: RomM search for the title, then the shortest RomM name containing the
   whole normalized title (RomM's search is unranked and also hits alternative names), else its first hit.
 - Browser (`web/src/RommBrowser.tsx`): Platforms / Collections, then games; picking one asks which source to search, then opens Add Game with that search run.
 - Add Game (`web/src/Search.tsx`): with RomM connected there is no source picker. A typed search always goes to the RomM library first; tapping a

@@ -85,6 +85,9 @@ export function capAiEntries<T extends ReadingState>(state: T): T {
 
 export interface GameSource { provider: ProviderId; gameId: string }
 
+/** 'cover': from the preferred cover source (RomM), which nothing replaces. 'libretro': libretro-thumbnails, which only 'cover' replaces. Unset: any other. */
+export type ArtSource = 'cover' | 'libretro';
+
 /**
  * Everything the app knows about one game; the unit of the library, of export/import and of the home grid. Small (no guide
  * bodies), so it is loaded whole and saved whole.
@@ -99,8 +102,7 @@ export interface GameRecord {
   /** Cover art: where it came from and/or the saved image. Empty until art is scraped. */
   art?: {
     url?: string; image?: SavedAsset; /** Small copy for grid tiles, so scrolling never decodes the full image. */ thumb?: SavedAsset;
-    /** 'cover': from the preferred cover source (RomM), which scraping never replaces. Unset: scraped from a guide site. */
-    source?: 'cover';
+    source?: ArtSource;
   };
   meta: { year?: string };
   guides: SavedGuide[];

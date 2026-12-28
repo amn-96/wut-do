@@ -58,8 +58,8 @@ A hub is more reliable because a server has more freedom to drive a headless bro
 <p align="center"><img src="docs/media/guide_search_pwa.png" width="80%" alt="Guide search in the hub's web app on a tablet: a question about the Ancestor's Cave of Rest, the answer, and the guide passages it came from"><br><em>Guide search in the hub's installable web app, on a tablet</em></p>
 
 - **WutDo Hub**: Connect to your own "hub" server to unlock a data-hoarder approved scrape and cache server. This is actually the first thing I designed when I started looking into my own spin on the offline guide apps because I really wanted a 'central server' type of thing for this content. I've got a few more ideas on what to do with this.
-- **RomM** (optional): Link it to your RomM server and you can download guides just by picking a game from your library. The app will also scrape artwork from RomM (sorry no ScreenScraper or other sources yet!).
-- **RetroAchievements** (optional): Long-press a game to see its achievements and set guide (when there is one). It also fills in box art RomM doesn't have, and set guides show up in search even without a login.
+- **RomM** (optional): Link it to your RomM server and you can download guides just by picking a game from your library. The app will also scrape artwork from RomM; other games get [libretro-thumbnails box art](#box-art).
+- **RetroAchievements** (optional): Long-press a game to see its achievements and set guide (when there is one). It also fills in box art neither RomM nor libretro-thumbnails has, and set guides show up in search even without a login.
 
 Planned and ideas: 
 - RetroAchievements: achievements dropped in the guide near where they can be completed? maybe?
@@ -111,6 +111,7 @@ Then put it behind your reverse proxy (it only answers over https) and enter its
 - **Reader:** author's contents list, rewrap, find, bookmarks, remembered position, text size, scrollbar chapter jumping, image lightbox, three backgrounds, per-screen brightness, OLED burn-in protection.
 - **Overlay:** press the PiP-looking button while in the reader to activate the overlay mode. This works like Facebook chat heads (remember those??) and can swap your guide between screens at will or, for single screen devices, provide an unobtrusive single press to show and hide your guide.
 - **RetroAchievements:** a game's achievements, set guides, fallback box art.
+- **Box art:** matched by title and platform, no account needed.
 - **Library:** per-game records, pins, finished, New badges, re-download, background download queue, storage use, backup and restore.
 - **AI summaries:** any OpenAI-compatible endpoint, saved per guide, key items as tappable chips.
 - **Guide search:** ask a question about the open guide and get an answer with links to its spots. Works with any embedding model on your endpoint; tested with EmbeddingGemma 300M.
@@ -118,6 +119,10 @@ Then put it behind your reverse proxy (it only answers over https) and enter its
 - **Web app:** installable from the hub, with offline reading.
 
 Not yet: gamepad navigation, YouTube walkthroughs. See [the roadmap](docs/ROADMAP.md).
+
+## Box art
+
+Box art comes from the [libretro-thumbnails](https://github.com/libretro-thumbnails/libretro-thumbnails) project and its contributors. The art itself belongs to each game's developers and publishers.
 
 ## Install
 

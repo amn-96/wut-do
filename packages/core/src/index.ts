@@ -18,6 +18,8 @@ export { SteamProvider } from './providers/steam';
 export { PARSER_STAMPS } from './providers/stamps';
 export * from './content/store';
 export * from './content/service';
+export * from './content/boxart';
+export * from './content/boxartName';
 export * from './content/assets';
 export * from './content/game';
 export * from './content/backup';

@@ -6,7 +6,7 @@ import { packArchive, unpackArchive } from './archive';
 import { type AssetLimits, DEFAULT_ASSET_LIMITS, fetchAssets, fetchGuideWithImages, imageUrls, sizeImages } from './assets';
 import { type Backup, mergeGame } from './backup';
 import type { RaGameProgress } from '../providers/retroachievements';
-import { type Bookmark, type GameRecord, type GuideNotes, type LibraryGame, MemoryRecordStore, type RecordStore, type ReadingPosition, type SavedGuide, type SavedSearch, type SavedSummary, capAiEntries, gameKey, groupLibrary, newGame } from './game';
+import { type ArtSource, type Bookmark, type GameRecord, type GuideNotes, type LibraryGame, MemoryRecordStore, type RecordStore, type ReadingPosition, type SavedGuide, type SavedSearch, type SavedSummary, capAiEntries, gameKey, groupLibrary, newGame } from './game';
 import type { EmbeddingStore } from './retrieval';
 import { type GuideStore, MemoryGuideStore } from './store';
 import { GuideSync, type SyncRecord, type SyncSource, pickState } from './sync';
@@ -56,7 +56,9 @@ export interface ContentServiceOptions {
   notes?: RecordStore<GuideNotes>;
   /** Preferred cover art (RomM): finds an image URL for the game, fetched with its own `http` (never the hub); tried before scraping and replaces scraped art. */
   coverArt?: CoverArtSource;
-  /** Art for a game `coverArt` has none for (RetroAchievements); tried before scraping a guide site, and `coverArt` can still replace it. */
+  /** Box art (libretro-thumbnails) for a game `coverArt` has none for; replaces art that did not come from `coverArt`. */
+  libretroArt?: CoverArtSource;
+  /** Art for a game the sources above have none for (RetroAchievements); tried before scraping a guide site, and both can still replace it. */
   fallbackArt?: CoverArtSource;
   /** The hub's guide archives: the hub's list, uploads, and `fromHub` downloads. */
   hub?: HubArchiveSource;
@@ -106,6 +108,7 @@ export class ContentService {
   private artTail: Promise<unknown> = Promise.resolve();
   private artDone = new Set<string>();
   private coverArt?: CoverArtSource;
+  private libretroArt?: CoverArtSource;
   private fallbackArt?: CoverArtSource;
   private hub?: HubArchiveSource;
   private hubFirst: boolean;
@@ -129,6 +132,7 @@ export class ContentService {
     this.gameStore = opts.games ?? new MemoryRecordStore();
     this.notes = opts.notes ?? new MemoryRecordStore();
     this.coverArt = opts.coverArt;
+    this.libretroArt = opts.libretroArt;
     this.fallbackArt = opts.fallbackArt;
     this.hubCovers = opts.hubCovers ?? new MemoryRecordStore();
     this.hub = opts.hub;
@@ -393,8 +397,8 @@ export class ContentService {
   }
 
   /**
-   * Gives a game its cover art and saves it with the record: the `coverArt` source's (RomM) when it has the game, replacing
-   * scraped art, else scraped by the provider of one of its guides. Runs once per game per session, one game at a time (it
+   * Gives a game its cover art and saves it with the record: the `coverArt` source's (RomM) when it has the game, else
+   * `libretroArt`'s, each replacing the art below it; else `fallbackArt`'s, else scraped by the provider of one of its guides. Runs once per game per session, one game at a time (it
    * costs a page request plus an image), and never throws: a game without art shows its name on a grey tile. Resolves true when
    * art was added. Called when a game is first saved, and lazily from home for games where `wantsArt` holds.
    */
@@ -410,13 +414,14 @@ export class ContentService {
 
   /** Whether `ensureArt` could still improve the game's art this session. */
   wantsArt(game: GameRecord): boolean {
-    return !this.artDone.has(game.key) && (!game.art?.image || (!!this.coverArt && game.art.source !== 'cover'));
+    return !this.artDone.has(game.key) && (!game.art?.image || (!!this.coverArt && game.art.source !== 'cover') || (!!this.libretroArt && !game.art.source));
   }
 
   private async fetchArt(key: string): Promise<boolean> {
     const game = (await this.records()).get(key);
     if (!game || !this.http?.getBytes) return false;
     if (this.coverArt && game.art?.source !== 'cover' && await this.saveArtFrom(key, game, this.coverArt, 'cover')) return true;
+    if (this.libretroArt && !game.art?.source && await this.saveArtFrom(key, game, this.libretroArt, 'libretro')) return true;
     if (game.art?.image) return false;
     if (this.fallbackArt && await this.saveArtFrom(key, game, this.fallbackArt)) return true;
     const ref = game.guides.map((g) => g.ref).find((r) => this.provider(r.provider).fetchArtUrl);
@@ -426,12 +431,12 @@ export class ContentService {
   }
 
   /** A source that fails or has nothing for the game leaves it to the next one. */
-  private async saveArtFrom(key: string, game: GameRecord, art: CoverArtSource, source?: 'cover'): Promise<boolean> {
+  private async saveArtFrom(key: string, game: GameRecord, art: CoverArtSource, source?: ArtSource): Promise<boolean> {
     const url = await art.find(game).catch(() => undefined);
     return !!url && this.saveArt(key, url, art.http, source).catch(() => false);
   }
 
-  private async saveArt(key: string, url: string, http: ByteHttpClient | HttpClient, source?: 'cover'): Promise<boolean> {
+  private async saveArt(key: string, url: string, http: ByteHttpClient | HttpClient, source?: ArtSource): Promise<boolean> {
     const res = await http.getBytes!(url);
     const type = res.type.split(';')[0]!.trim().toLowerCase();
     if (res.status >= 400 || !type.startsWith('image/')) return false;

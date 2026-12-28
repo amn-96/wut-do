@@ -8,6 +8,7 @@ import { createDeviceHttp, log } from './deviceHttp';
 import { Login } from './hub/Login';
 import { type HubCredentials, type HubFeatures, hosted, hubAddress, useHubGrant } from './hubLink';
 import { Home } from './Home';
+import { libretroCoverArt } from './boxart';
 import { GAMES, IndexedDbGuideStore, IndexedDbRecordStore, IndexedDbStateStore, NOTES, embeddings, migrateLegacyData } from './idbStore';
 import { onBackground } from './lifecycle';
 import { hubRaClient, raClient, raConfigured, raCoverArt } from './ra';
@@ -65,6 +66,7 @@ export function App() {
     games: new IndexedDbRecordStore(GAMES),
     notes: new IndexedDbRecordStore(NOTES),
     coverArt: romm && rommCoverArt(romm),
+    libretroArt: libretroCoverArt,
     fallbackArt: ra && raCoverArt(ra),
     hub: hub && new HubArchives(hub.url, hub.key),
     sync: hub && new HubSync(hub.url, hub.key),

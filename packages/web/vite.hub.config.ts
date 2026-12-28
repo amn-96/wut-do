@@ -12,7 +12,9 @@ const appServiceWorker: Plugin = {
   generateBundle: {
     order: 'post',
     handler(_, bundle) {
-      const files = ['/app/', ...ICONS, ...Object.keys(bundle).filter((name) => name.startsWith('assets/')).map((name) => `/${name}`)];
+      // Box art indexes load one platform at a time, and are only any use with a network to fetch the image.
+      const assets = Object.values(bundle).filter((file) => file.fileName.startsWith('assets/') && !(file.type === 'chunk' && file.facadeModuleId?.includes('/boxart-index/')));
+      const files = ['/app/', ...ICONS, ...assets.map((file) => `/${file.fileName}`)];
       const page = bundle['app.html'];
       if (page?.type !== 'asset') throw new Error('app.html is missing from the build');
       const version = createHash('sha256').update(files.join()).update(page.source).digest('hex').slice(0, 12);

@@ -1,7 +1,7 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
-import { type CoverArtSource, FetchHttpClient, type HttpClient, ProxyHttpClient, RetroAchievementsClient } from '@wutdo/core';
-import { createDeviceHttp } from './deviceHttp';
-import { type HubAddress, hosted, hubFetch } from './hubLink';
+import { type CoverArtSource, FetchHttpClient, type HttpClient, RetroAchievementsClient } from '@wutdo/core';
+import { artHttp } from './boxart';
+import { type HubAddress, hubFetch } from './hubLink';
 import type { Settings } from './settings';
 
 /** Not `createDeviceHttp`: its errors and log carry the URL, and RetroAchievements takes the API key in the query string. */
@@ -34,5 +34,5 @@ export const raCoverArt = (client: RetroAchievementsClient): CoverArtSource => (
     const gameId = await client.findGameId(game);
     return gameId ? client.boxArtUrl(gameId) : undefined;
   },
-  http: Capacitor.isNativePlatform() ? createDeviceHttp() : hosted ? new ProxyHttpClient('') : new FetchHttpClient(),
+  http: artHttp(),
 });

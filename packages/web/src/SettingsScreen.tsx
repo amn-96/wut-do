@@ -132,6 +132,7 @@ function AppearancePage({ settings, set }: { settings: Settings; set: (patch: Pa
 
 const APP_ID = 'io.github.amn_96.wutdo';
 const REPO = 'https://github.com/amn-96/wut-do';
+const LIBRETRO_THUMBNAILS = 'https://github.com/libretro-thumbnails/libretro-thumbnails';
 /** Obtainium's redirect page hands the app config to Obtainium, or offers to install it when it is missing. */
 const OBTAINIUM = `https://apps.obtainium.imranr.dev/redirect?r=${encodeURIComponent(`obtainium://app/${encodeURIComponent(JSON.stringify({ id: APP_ID, url: REPO, author: 'amn-96', name: 'WutDo' }))}`)}`;
 
@@ -163,6 +164,12 @@ function AboutPage({ service }: { service: ContentService }) {
             <button className="tonal" onClick={() => setChangelog(true)}><Icon name="history" />Changelog</button>
             {Capacitor.isNativePlatform() && <button className="tonal" onClick={() => Browser.open({ url: OBTAINIUM })}><Icon name="add_to_home_screen" />Add to Obtainium</button>}
             <button className="tonal" onClick={() => exportLog(fetchLog)}><Icon name="receipt_long" />Export log</button>
+          </div>
+        </Card>
+        <Card title="Box art">
+          <p className="note">From the libretro-thumbnails project and its contributors. The art belongs to each game's developers and publishers.</p>
+          <div className="actions wide">
+            <button className="tonal" onClick={() => Browser.open({ url: LIBRETRO_THUMBNAILS })}><GitHubMark />libretro-thumbnails</button>
           </div>
         </Card>
       {changelog && <Changelog onClose={() => setChangelog(false)} />}
