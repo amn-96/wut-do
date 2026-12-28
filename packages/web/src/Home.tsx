@@ -8,36 +8,39 @@ import { Icon } from './Icon';
 import { onForeground } from './lifecycle';
 import { type Position, useLocalUrls } from './position';
 import rommLogo from './romm-logo.svg';
-import type { HomeLayout } from './settings';
+import type { HomeSort } from './settings';
+import { SourceIcon } from './SourceIcon';
 import { makeThumb } from './thumb';
 import { useStretch } from './stretch';
 import { Empty, Notice, ProgressMeter, fmt, progressLabel, useDownloads, useSyncing } from './ui';
 
-/** `onHub`: one of its guides is also on the hub. Cards show that in the card's corner, the art-led layouts on the art. */
-/** `sources`: the guide sites of the game's guides, so two copies of a game from different sites tell apart. */
-function GameTile({ game, sources, artUrl, matching, onHub, syncing, cards, onOpen, onMenu }: { game: LibraryGame; sources: string; artUrl?: string; matching: boolean; onHub: boolean; syncing: boolean; cards: boolean; onOpen: () => void; onMenu: () => void }) {
+type Source = { id: string; name: string };
+const SourceIcons = ({ sources }: { sources: Source[] }) => <span className="sources">{sources.map(({ id, name }) => <SourceIcon key={id} id={id} label={name} />)}</span>;
+
+/** `onHub`: one of its guides is also on the hub. `sources`: the guide sites of the game's guides, so two copies of a game from different sites tell apart. */
+function GameTile({ game, sources, artUrl, matching, onHub, syncing, onOpen, onMenu }: { game: LibraryGame; sources: Source[]; artUrl?: string; matching: boolean; onHub: boolean; syncing: boolean; onOpen: () => void; onMenu: () => void }) {
   const hub = (onHub || syncing) && <span className={`badge-hub${syncing ? ' syncing' : ''}`} title={syncing ? 'Syncing' : 'On the hub'}><Icon name={syncing ? 'sync' : 'cloud'} /></span>;
   return (
     <div className={`tile${artUrl ? '' : ' blank'}${game.finished ? ' finished' : ''}`} onContextMenu={(e) => { e.preventDefault(); onMenu(); }} data-game={game.key}>
       <button className="tile-main" onClick={onOpen} aria-label={`Open ${game.title}`}>
-        <span className="art">{game.guides.some((g) => !g.lastReadAt) && <span className="badge-new">New</span>}{artUrl ? <img src={artUrl} alt="" draggable={false} /> : <span className="name">{game.title}</span>}{matching && <span className="spinner art-busy" aria-label="Finding art" />}{!cards && hub}</span>
-        <span className="meta"><b>{game.title}</b>{game.platform && <small className="platform">{game.platform}</small>}<small>{game.finished ? 'Finished' : sources}</small></span>
+        <span className="art">{game.guides.some((g) => !g.lastReadAt) && <span className="badge-new">New</span>}{artUrl ? <img src={artUrl} alt="" draggable={false} /> : <span className="name">{game.title}</span>}{matching && <span className="spinner art-busy" aria-label="Finding art" />}</span>
+        <span className="meta"><b>{game.title}</b>{game.platform && <small className="platform">{game.platform}</small>}<SourceIcons sources={sources} /></span>
       </button>
       {game.pinned && <span className="badge-pin" title="Pinned"><Icon name="push_pin" /></span>}
       {game.finished && <span className="badge-done" title="Finished"><Icon name="check" /></span>}
-      {cards && hub}
+      {hub}
       <button className="more" onClick={onMenu} aria-label={`${game.title} menu`}><Icon name="more_vert" /></button>
     </div>
   );
 }
 
 /** A guide the hub has and this device does not: tap downloads it from the hub. Art is RomM's, fetched on this device. */
-function HubTile({ guide, sourceName, artUrl, onTap }: { guide: GuideRef; sourceName: (id: string) => string; artUrl?: string; onTap: () => void }) {
+function HubTile({ guide, source, artUrl, onTap }: { guide: GuideRef; source: Source; artUrl?: string; onTap: () => void }) {
   return (
-    <div className={`tile${artUrl ? '' : ' blank'}`} data-game={gameKey(guide)}>
+    <div className={`tile offered${artUrl ? '' : ' blank'}`} data-game={gameKey(guide)}>
       <button className="tile-main" onClick={onTap} aria-label={`Download ${guide.title} from the hub`}>
         <span className="art">{artUrl ? <img src={artUrl} alt="" draggable={false} /> : <span className="name">{guide.gameTitle}</span>}</span>
-        <span className="meta"><b>{guide.gameTitle ?? guide.title}</b>{guide.platform && <small className="platform">{guide.platform}</small>}<small>{guide.title}</small><small>{sourceName(guide.provider)}</small></span>
+        <span className="meta"><b>{guide.gameTitle ?? guide.title}</b>{guide.platform && <small className="platform">{guide.platform}</small>}<SourceIcons sources={[source]} /></span>
       </button>
     </div>
   );
@@ -46,18 +49,18 @@ function HubTile({ guide, sourceName, artUrl, onTap }: { guide: GuideRef; source
 /** Timeouts and refused connections mean the hub is unreachable; anything else is the hub answering with a problem. */
 const hubMessage = (e: unknown) => (e instanceof HubError ? (['timed out', 'no connection'].includes(e.message) ? `Can't reach the hub (${e.message}).` : `The hub said: ${e.message}.`) : String((e as Error).message ?? e));
 
+const SORTS: Record<HomeSort, { icon: string; label: string; next: HomeSort }> = {
+  recent: { icon: 'schedule', label: 'Recent', next: 'title' },
+  title: { icon: 'sort_by_alpha', label: 'A-Z', next: 'recent' },
+};
+const byTitle = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+
 /**
- * Home: the offline games as a grid of art tiles (pinned first, then most recently read). Tap resumes the game's last guide;
+ * Home: the offline games as a grid of cards (pinned first, then most recently read or A-Z). Tap resumes the game's last guide;
  * long-press or the overflow button opens its menu. Art is filled in lazily, one game at a time: RomM's when it has the game,
  * else scraped from a guide site.
  */
-const LAYOUTS: Record<HomeLayout, { icon: string; label: string; next: HomeLayout }> = {
-  wide: { icon: 'grid_view', label: 'Tiles', next: 'box' },
-  box: { icon: 'view_column', label: 'Box art', next: 'cards' },
-  cards: { icon: 'view_agenda', label: 'Cards', next: 'wide' },
-};
-
-export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, onRomm, ra, layout, onLayout }: {
+export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, onRomm, ra, sort, onSort }: {
   service: ContentService;
   /** False while another screen covers home; reloads the list each time it returns. */
   active: boolean;
@@ -70,8 +73,8 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
   onRomm?: () => void;
   /** Set when a RetroAchievements login is entered. */
   ra?: RetroAchievementsClient;
-  layout: HomeLayout;
-  onLayout: (layout: HomeLayout) => void;
+  sort: HomeSort;
+  onSort: (sort: HomeSort) => void;
 }) {
   const [all, setAll] = useState<LibraryGame[] | null>(null);
   const [filter, setFilter] = useState('');
@@ -149,10 +152,12 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
   };
 
   const games = (all ?? []).filter((g) => matchesGame(g.title, filter));
+  if (sort === 'title') games.sort((a, b) => Number(b.pinned) - Number(a.pinned) || byTitle(a.title, b.title));
+  const offered = sort === 'title' ? [...hubGuides].sort((a, b) => byTitle(a.gameTitle ?? a.title, b.gameTitle ?? b.title)) : hubGuides;
   const completed = games.filter((g) => g.finished);
-  const tile = (g: LibraryGame) => <GameTile key={g.key} game={g} sources={[...new Set(g.guides.map((guide) => sourceName(guide.ref.provider)))].join(' · ')} artUrl={artUrls(g.key)} matching={matching === g.key} onHub={g.guides.some((guide) => hubSaved.has(guide.key))} syncing={g.guides.some((guide) => syncing.has(guide.key))} cards={layout === 'cards'} onOpen={() => open(resumeGuide(g))} onMenu={() => setMenuKey(g.key)} />;
+  const tile = (g: LibraryGame) => <GameTile key={g.key} game={g} sources={[...new Set(g.guides.map((guide) => guide.ref.provider))].map(source)} artUrl={artUrls(g.key)} matching={matching === g.key} onHub={g.guides.some((guide) => hubSaved.has(guide.key))} syncing={g.guides.some((guide) => syncing.has(guide.key))} onOpen={() => open(resumeGuide(g))} onMenu={() => setMenuKey(g.key)} />;
   const guides = (all ?? []).flatMap((g) => g.guides);
-  const sourceName = (id: string) => service.sources().find((source) => source.id === id)?.name ?? id;
+  const source = (id: string): Source => service.sources().find((known) => known.id === id) ?? { id, name: id };
   const menuGame = all?.find((g) => g.key === menuKey);
   const raGame = all?.find((g) => g.key === raKey);
   const content = useRef<HTMLDivElement>(null);
@@ -174,7 +179,7 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
             {all && all.length > 0 && <span className="sub">{guides.length} guide{guides.length === 1 ? '' : 's'}</span>}
             <span className="spacer" />
             {all && all.length > 0 && <button className="icon-btn" onClick={() => setFiltering(true)} aria-label="Filter games"><Icon name="search" /></button>}
-            {all && all.length > 0 && <button className="icon-btn" onClick={() => onLayout(LAYOUTS[layout].next)} aria-label={`Layout: ${LAYOUTS[layout].label}`}><Icon name={LAYOUTS[layout].icon} /></button>}
+            {all && all.length > 0 && <button className="icon-btn" onClick={() => onSort(SORTS[sort].next)} aria-label={`Sort: ${SORTS[sort].label}`} title={`Sort: ${SORTS[sort].label}`}><Icon name={SORTS[sort].icon} /></button>}
             {onRomm && <button className="icon-btn" onClick={onRomm} aria-label="RomM library"><img className="romm-logo" src={rommLogo} alt="" draggable={false} /></button>}
           </>
         )}
@@ -185,13 +190,13 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
       <Notice err={err} />
       {all?.length === 0 && <Empty icon="wutdo_logo" title="No games yet">Tap Add Game to find a guide.</Empty>}
       {all && all.length > 0 && games.length === 0 && <Empty icon="filter_list_off" title="No saved games match" />}
-      <div className={`grid ${layout}`}>
+      <div className="grid">
         {games.filter((g) => !g.finished).map(tile)}
       </div>
       {completed.length > 0 && (
         <section aria-label="Completed">
           <h2 className="section-title">Completed</h2>
-          <div className={`grid ${layout}`}>
+          <div className="grid">
             {completed.map(tile)}
           </div>
         </section>
@@ -201,8 +206,8 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
           <h2 className="section-title">Available on the Hub</h2>
           <Notice err={hubErr} onRetry={loadHub} />
           {hubOther > 0 && <p className="note">{hubOther} hub {hubOther === 1 ? 'guide was' : 'guides were'} made by another app version and {hubOther === 1 ? 'is' : 'are'} hidden. Update the app on all devices.</p>}
-          <div className={`grid ${layout}`}>
-            {hubGuides.map((g) => <HubTile key={guideKey(g)} guide={g} sourceName={sourceName} artUrl={hubArtUrls(gameKey(g))} onTap={() => void service.enqueue(g, { fromHub: true })} />)}
+          <div className="grid">
+            {offered.map((g) => <HubTile key={guideKey(g)} guide={g} source={source(g.provider)} artUrl={hubArtUrls(gameKey(g))} onTap={() => void service.enqueue(g, { fromHub: true })} />)}
           </div>
         </section>
       )}

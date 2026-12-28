@@ -54,7 +54,7 @@ the reader bar; text guides scale from the size at which 80 columns fit, HTML gu
 
 ## Data model
 One `GameRecord` per game (core/src/content/game.ts), keyed `<provider>:<gameId>`; small (no guide bodies), loaded whole, saved whole behind `GameStore`.
-- Identity: `title`, `platform`, `sources` (provider + game id per site). Slots for later phases: `art` (`url` and/or saved `image`, `thumb`, `source`), `meta` (`year`), `achievements`. Art comes from RomM when configured (`source: 'cover'`, never replaced by scraping), else is scraped; the others are empty.
+- Identity: `title`, `platform`, `sources` (provider + game id per site). Slots for later phases: `art` (`url` and/or saved `image`, `thumb`, `source`), `meta` (`year`), `achievements`. Art is described under Box art; the others are empty.
 - `guides: SavedGuide[]`: `key` (`<provider>:<guide id>`), `ref`, `savedAt`, `bytes`, reading state (`lastReadAt`, `position`, `reflow`, `bookmarks`). Guide bodies (text/pages/images with saved assets)
   stay in `GuideStore` keyed by guide key, so the list never loads 400 KB bodies.
 - `lastGuide` (resume target), `pinned`, `finished`. A record outlives its last guide (pin/finished/art are kept); the Library only lists games with saved guides.
@@ -122,6 +122,12 @@ homepage `#menu-games` entries (`/<game>-walkthrough/`, interactive maps dropped
 - Newer games (Tears of the Kingdom `/tears-of-the-kingdom-walkthrough/`, Echoes of Wisdom `/echoes-of-wisdom-walkthrough-guide/`) keep the game page on WordPress but list their chapters as MediaWiki pages `/wiki/Walkthrough:<name>` (Echoes of Wisdom: 15 chapters; Tears of the Kingdom: the four temples). Those are the chapters of the same `pages` guide. A wiki page's body is `#mw-content-text` (mobile skin: `mf-section` blocks, images are `.lazy-image-placeholder[data-mw-src]` beside a `<noscript>`); `cleanPage` also drops the edit links, TOC, navbox and the `.infobox` that repeats the chapter list, turns the placeholders into `<img>` and unwraps `a.mw-file-description`. `style.ts` lays the `.gallery` out as a grid. Some wiki pages answer 403 from the hub even when others pass (TotK Wind Temple, 2026-12-16).
 - Not covered: the other `/wiki/` pages (shrines, quests, "More Info" galleries) are not listed as guides; only the `Walkthrough:` chapters are.
   Videos are dropped. Interactive maps are not listed.
+**Steam** (`providers/steam`): Steam Community guides, plain HTTP, no login or key. A game's id is its Steam app id.
+- `searchGames` uses `/actions/SearchApps/<name>` and puts exact titles first. When RomM knows the app id (`KnownIds.steam`; RomM only looks it up for PC platforms) that game is returned without a search.
+- The list is the first page (30) of top rated English guides; the star rating is the score. Titles that announce a video or an interactive map are left out. Any other guide that is only a link fails at download with a message, since the list does not show what a guide holds.
+- A guide is one page; its `.subSection`s become `pages`. *Hollow Knight* 3005043947: 36 sections, 207 images, 11 MB, 23 s through an empty hub cache.
+- Mature games list no guides without the `wants_mature_content` cookie, so the device client and the hub send it (`SITE_COOKIES` in `http.ts`). Guide pages answer 429 to `accept-encoding: identity`, so the hub sends no such header.
+- Art is the app's `library_600x900.jpg` on Steam's CDN; some apps have none.
 **RetroAchievements**: `API_GetGameInfoAndUserProgress` / `API_GetGameList` with the user key.
 **YouTube**: hub `/media/resolve` via yt-dlp; not in the image and not wired in the client.
 **AI**: see `docs/AI_FEATURES.md`.
@@ -170,6 +176,21 @@ or a cold start still navigates. Ad frames refreshing themselves also cancel loa
 
 YouTube offline download uses yt-dlp on the hub, or on device via `youtubedl-android` (~30-60 MB APK) if standalone matters. Streaming can use the embedded player with no yt-dlp.
 
+## Box art
+
+`ContentService` takes art sources (find + its own HTTP client), tried in this order by `ensureArt`: RomM (`coverArt`, saved as `source: 'cover'`), libretro-thumbnails
+(`libretroArt`, `source: 'libretro'`), RetroAchievements (`fallbackArt`), then the guide site's own. RomM art is never replaced; libretro art replaces anything but RomM's,
+including art already in the library. Home runs `ensureArt` once per game per session, one at a time, with a spinner on the tile. Covers of hub guides that are not saved come from RomM only.
+
+**libretro-thumbnails** (`core/src/content/boxart.ts`) needs no key and no hub. The app ships one index of boxart file names per platform (`web/src/boxart-index/<RomM slug>.json`,
+about 1.9 MB, 520 KB gzipped), each a chunk loaded only when a game on that platform is looked up; the PWA's service worker does not precache them. Images come from
+`raw.githubusercontent.com` on demand (the web app through the hub). Switch and PC have no index, and a game without a platform (Zelda Dungeon) is not looked up.
+- Matching: both sides go through `plainTitle`, then a MiniSearch AND query, typo-tolerant only in words of 6+ letters. A hit must contain exactly the query's numbers,
+  so a sequel never matches another. An exact title wins, then a release outside Japan, then the shortest title. `ALIASES` holds titles filed under another name.
+- The index keeps one file per title (USA, then World, then Europe), without betas, demos, hacks, unlicensed releases or anything in [brackets].
+- **Regenerate** with `npm run boxart-index` (git and network, under a minute) and commit the files. It lists each repo with a blobless clone, not the GitHub API
+  (60 requests an hour), and resolves symlinks: a title that exists only as one is stored as `[title, file]`. A new system is a row in `LIBRETRO_REPOS`.
+
 ## RomM (`core/src/providers/romm`)
 Not a guide site: `RommClient` browses a user's RomM server (platforms, regular + smart collections, paged roms) and matches a home game by name for
 cover art. The app calls RomM directly with native HTTP (`web/src/romm.ts`, CapacitorHttp; RomM sends no CORS headers, so a plain browser build cannot
@@ -178,13 +199,14 @@ call its API) with the token set on the device or copied from the hub at pairing
   anonymous, code single-use for 60 s, 5 tries per minute per IP). The token keeps the scopes picked in that dialog; the app needs `roms.read`,
   `platforms.read`, `collections.read`. RomM's device flow (`/api/auth/device/init`) is not used: its approve page drops the return path when login is OIDC.
   Stored in settings (localStorage), not in backups.
-- Art: `ContentService` takes a `coverArt` source (find + its own HTTP client). `ensureArt` tries it before scraping and it replaces scraped art; home
-  runs it once per game per session, one at a time, with a spinner on the tile. Match: RomM search for the title, then the shortest RomM name containing the
+- Art: the `coverArt` source (see Box art). Match: RomM search for the title, then the shortest RomM name containing the
   whole normalized title (RomM's search is unranked and also hits alternative names), else its first hit.
 - Browser (`web/src/RommBrowser.tsx`): Platforms / Collections, then games; picking one asks which source to search, then opens Add Game with that search run.
 - Add Game (`web/src/Search.tsx`): with RomM connected there is no source picker. A typed search always goes to the RomM library first; tapping a
   game asks which guide site to search (`SourceSheet`), then runs that site's search with the RomM name, ranking results on the game's platform first
-  and marking ones the library holds ("In Library"). The next typed search goes back to RomM. Without RomM, a Source dropdown picks the site before
+  and marking ones the library holds ("In Library"). A title the library does not have goes straight to
+  the `SourceSheet`; below library results, "Search guide sites" opens it for the typed title.
+  The next typed search goes back to RomM. Without RomM, a Source dropdown picks the site before
   searching; RomM is never offered as a source itself.
 
 ## Hub (`packages/server`, Docker app `wutdo-hub`)

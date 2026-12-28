@@ -1,10 +1,11 @@
 import { Capacitor } from '@capacitor/core';
+import type { ArtProvider, ProviderId } from '@wutdo/core';
 import { useEffect, useState } from 'react';
 import type { HubAddress } from './hubLink';
 import type { PageMode } from './PagedReader';
 import { FALLBACK_SEED, type PaletteId } from './palette';
 
-export type HomeLayout = 'wide' | 'box' | 'cards';
+export type HomeSort = 'recent' | 'title';
 
 export interface Settings {
   serverUrl: string;
@@ -30,8 +31,11 @@ export interface Settings {
   romm: { url: string; token: string };
   /** RetroAchievements login: username and web API key. Never part of a backup. */
   ra: { username: string; apiKey: string };
-  /** Home grid: 4:3 tiles, 2:3 box-art tiles, or horizontal cards with a 2:3 thumbnail. */
-  homeLayout: HomeLayout;
+  /** Turned off in Settings > Providers, kept as the off ones so a new site starts on. Saved guides of a site that is off still open. */
+  searchOff: ProviderId[];
+  artOff: ArtProvider[];
+  /** Order of the home grid; pinned games lead in both. */
+  homeSort: HomeSort;
   fontSize: number;
   /** Reader side margin in px, so text clears the screen edge on devices without a black bezel. */
   readerMargin: number;
@@ -78,7 +82,9 @@ const DEFAULTS: Settings = {
   hubCredentials: true,
   romm: { url: '', token: '' },
   ra: { username: '', apiKey: '' },
-  homeLayout: 'cards',
+  searchOff: [],
+  artOff: [],
+  homeSort: 'recent',
   fontSize: DEFAULT_FONT,
   readerMargin: 8,
   pageMode: 'contents',

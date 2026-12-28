@@ -14,6 +14,7 @@
     "typecheck": "tsc -b packages/core packages/server packages/web",
     "android": "npm run android -w @wutdo/web",
     "stamp": "node packages/core/scripts/stamp.ts",
+    "boxart-index": "node packages/core/scripts/boxart-index.ts",
     "profile": "node packages/web/scripts/profile.mjs"
   },
   "devDependencies": {

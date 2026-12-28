@@ -1,4 +1,4 @@
-import { type ContentService, DEFAULT_SUMMARY_PROMPT, type StorageUse, pairWithHub } from '@wutdo/core';
+import { type ArtProvider, type ContentService, DEFAULT_SUMMARY_PROMPT, type StorageUse, pairWithHub } from '@wutdo/core';
 import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
 import { type Dispatch, type ReactNode, type SetStateAction, useEffect, useRef, useState } from 'react';
@@ -13,6 +13,7 @@ import { raClient } from './ra';
 import { rommClient } from './romm';
 import { AppearanceFields } from './Appearance';
 import { Sheet } from './Sheet';
+import { SourceIcon } from './SourceIcon';
 import { FONT_MAX, FONT_MIN, type HubAccounts, type Settings, normalizeServerUrl } from './settings';
 import { Card, Choice, Field, Notice, READER_BGS, Select, StorageParts, Toggle, TopBar, fmt, useGuard } from './ui';
 
@@ -41,13 +42,14 @@ function StorageBreakdown({ service, refresh, onClearSearch }: { service: Conten
     </>
   );
 }
-export type SettingsView = 'settings' | 'appearance' | 'hub' | 'integrations' | 'about' | 'aiPrompts';
+export type SettingsView = 'settings' | 'appearance' | 'hub' | 'integrations' | 'providers' | 'about' | 'aiPrompts';
 
 const PAGES: Array<{ view: SettingsView; title: string; icon: string }> = [
   { view: 'appearance', title: 'Appearance', icon: 'palette' },
   { view: 'hub', title: 'Hub', icon: 'dns' },
   // The web app only has the hub's: a browser cannot call RomM directly.
   ...(hosted ? [] : [{ view: 'integrations' as const, title: 'Integrations', icon: 'extension' }]),
+  { view: 'providers', title: 'Providers', icon: 'travel_explore' },
   { view: 'about', title: 'About', icon: 'info' },
 ];
 
@@ -96,6 +98,7 @@ export function SettingsPage({ view, ...props }: PageProps & { view: SettingsVie
             {aiPrompts}
           </>
         )}
+        {view === 'providers' && <ProvidersPage sources={props.service.sources()} settings={settings} set={set} />}
         {view === 'about' && <AboutPage service={props.service} />}
         {view === 'aiPrompts' && <AiPromptsPage settings={settings} set={set} />}
       </main>
@@ -136,8 +139,36 @@ function AppearancePage({ settings, set }: { settings: Settings; set: (patch: Pa
   );
 }
 
+/** In the order they are tried. */
+const ART_PROVIDERS: Array<{ id: ArtProvider; name: string }> = [
+  { id: 'romm', name: 'RomM' },
+  { id: 'libretro', name: 'libretro-thumbnails' },
+  { id: 'retroachievements', name: 'RetroAchievements' },
+  { id: 'sites', name: 'Guide sites' },
+];
+const flip = <T,>(off: T[], id: T, on: boolean) => (on ? off.filter((other) => other !== id) : [...off, id]);
+
+function ProvidersPage({ sources, settings, set }: { sources: ReturnType<ContentService['sources']>; settings: Settings; set: (patch: Partial<Settings>) => void }) {
+  const { searchOff, artOff } = settings;
+  const lastOn = sources.filter(({ id }) => !searchOff.includes(id)).length === 1;
+  return (
+    <>
+      <Card title="Search">
+        {sources.map(({ id, name }) => {
+          const on = !searchOff.includes(id);
+          return <Toggle key={id} icon={<SourceIcon id={id} />} label={name} checked={on} disabled={on && lastOn} onChange={(checked) => set({ searchOff: flip(searchOff, id, checked) })} />;
+        })}
+      </Card>
+      <Card title="Artwork">
+        {ART_PROVIDERS.map(({ id, name }) => <Toggle key={id} label={name} checked={!artOff.includes(id)} onChange={(checked) => set({ artOff: flip(artOff, id, checked) })} />)}
+      </Card>
+    </>
+  );
+}
+
 const APP_ID = 'io.github.amn_96.wutdo';
 const REPO = 'https://github.com/amn-96/wut-do';
+const LIBRETRO_THUMBNAILS = 'https://github.com/libretro-thumbnails/libretro-thumbnails';
 /** Obtainium's redirect page hands the app config to Obtainium, or offers to install it when it is missing. */
 const OBTAINIUM = `https://apps.obtainium.imranr.dev/redirect?r=${encodeURIComponent(`obtainium://app/${encodeURIComponent(JSON.stringify({ id: APP_ID, url: REPO, author: 'amn-96', name: 'WutDo' }))}`)}`;
 
@@ -169,6 +200,12 @@ function AboutPage({ service }: { service: ContentService }) {
             <button className="tonal" onClick={() => setChangelog(true)}><Icon name="history" />Changelog</button>
             {Capacitor.isNativePlatform() && <button className="tonal" onClick={() => Browser.open({ url: OBTAINIUM })}><Icon name="add_to_home_screen" />Add to Obtainium</button>}
             <button className="tonal" onClick={() => exportLog(fetchLog)}><Icon name="receipt_long" />Export log</button>
+          </div>
+        </Card>
+        <Card title="Box art">
+          <p className="note">From the libretro-thumbnails project and its contributors. The art belongs to each game's developers and publishers.</p>
+          <div className="actions wide">
+            <button className="tonal" onClick={() => Browser.open({ url: LIBRETRO_THUMBNAILS })}><GitHubMark />libretro-thumbnails</button>
           </div>
         </Card>
       {changelog && <Changelog onClose={() => setChangelog(false)} />}

@@ -4,7 +4,7 @@ What is built and what is next. Design lives in `docs/ARCHITECTURE.md` and `docs
 The README's "Currently implemented" list is the short version of Done.
 
 ## Done
-- Sources: GameFAQs (ranked search, top picks, text and HTML guides, maps), Neoseeker (text, HTML, galleries, multi-page wikis), Zelda Dungeon, the RetroAchievements set guides, and RomM for your own library.
+- Sources: GameFAQs (ranked search, top picks, text and HTML guides, maps), Neoseeker (text, HTML, galleries, multi-page wikis), Zelda Dungeon, Steam Community, the RetroAchievements set guides, and RomM for your own library.
 - Reader: the author's own contents list, optional rewrap, find, bookmarks, remembered position, chapter scrubbing, image lightbox, three backgrounds, per-screen brightness, OLED burn-in protection.
 - Library: per-game records, pins, finished, background download queue, New badges, backup and restore, keep progress when deleting a guide.
 - Fetching: on the device (hidden WebView for Cloudflare) or through the hub, with Auto, On device and Server only modes.

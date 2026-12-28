@@ -35,6 +35,11 @@ describe('RomM client', () => {
     expect(seen[0]!.headers).toEqual({ authorization: 'Bearer tok' });
   });
 
+  it('passes on the Steam app id RomM matched, and none when it has not', async () => {
+    const { client } = fake({ '/api/roms': () => ({ json: { items: [{ ...rom(1, 'Hades', 'PC', 'win'), steam_id: 1145360 }, { ...rom(2, 'Hades'), steam_id: null }] } }) });
+    expect((await client.searchRoms('Hades')).map((r) => r.steamId)).toEqual([1145360, undefined]);
+  });
+
   it('owns a game only on its own platform, by exact name, and on any platform when the site label is unknown', async () => {
     const { client } = fake({ '/api/roms': () => ({ json: { items: [rom(1, 'The Legend of Zelda: A Link to the Past', 'SNES', 'snes'), rom(2, 'Chrono Trigger', 'DS', 'nds')] } }) });
     expect(await client.owns({ title: 'Legend of Zelda: A Link to the Past', platform: 'SNES' })).toBe(true);

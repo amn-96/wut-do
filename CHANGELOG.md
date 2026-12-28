@@ -3,11 +3,23 @@
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release workflow uses the section matching `VERSION` as the release notes, so add the section in the same commit that bumps `VERSION`.
 
 ## [0.3.0] - Unreleased
-See where the library's storage goes.
+Steam Community guides join the other sources.
 
 ### Added
-- The library (Settings > About) and each game's menu break storage down into guide text, images, cover art, progress, search embeddings and other.
-- Clear search data frees the space search embeddings take. Saved answers stay, and the next search of a guide prepares it again.
+- Steam guides: the top rated English guides for a game, with images, chapters and hidden spoilers, no Steam account needed. A PC game that RomM has matched to Steam goes straight to them.
+- Games without RomM art get box art from libretro-thumbnails, matched by title and platform, with no account or hub needed.
+- The library (Settings > About) and each game's menu show storage by part: guide text, images, cover art, progress, search embeddings and other. Clear search data frees the embeddings and keeps saved answers.
+- Sort the home screen by Recent or A-Z, and choose which sites are searched and where artwork comes from in Settings > Providers.
+
+### Changed
+- Hub archives made by earlier versions are rebuilt, because every source's parser version changed.
+- libretro-thumbnails box art replaces art already in the library that did not come from RomM.
+- Guide sites show as logos on game cards and when picking a site to search.
+- The home screen has one layout, with every card the same height. The wide and box layouts are gone, and hub cards no longer repeat the guide's title.
+
+### Fixed
+- With RomM connected, Add Game could only find games in your library. A title it does not have now asks which guide site to search, and a site with no match offers the others.
+- Android: a guide's contents list no longer draws a shadow around every entry.
 
 ## [0.2.0] - 2026-12-27
 Ask questions about a guide, smoother motion across the app, and all hub management on one admin page.

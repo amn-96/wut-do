@@ -1,5 +1,5 @@
 import { CapacitorHttp, registerPlugin } from '@capacitor/core';
-import { BROWSER_HOSTS, BrowserFetcher, DEFAULT_UA, FallbackHttpClient, type BrowserDriver, type ByteHttpClient, type BytesResponse, type HttpResponse } from '@wutdo/core';
+import { BROWSER_HOSTS, BrowserFetcher, DEFAULT_UA, FallbackHttpClient, SITE_COOKIES, type BrowserDriver, type ByteHttpClient, type BytesResponse, type HttpResponse } from '@wutdo/core';
 
 interface WebViewFetchPlugin {
   open(call: { host: string }): Promise<void>;
@@ -38,7 +38,8 @@ const browser = new BrowserFetcher(webViewDriver, { log });
 class DeviceHttpClient implements ByteHttpClient {
   get(url: string): Promise<HttpResponse> {
     if (BROWSER_HOSTS.includes(new URL(url).hostname)) return browser.get(url);
-    return CapacitorHttp.get({ url, headers: { 'user-agent': DEFAULT_UA }, responseType: 'text' }).then((res) => ({ status: res.status, text: String(res.data), url: res.url }));
+    const cookie = SITE_COOKIES[new URL(url).hostname];
+    return CapacitorHttp.get({ url, headers: { 'user-agent': DEFAULT_UA, ...(cookie && { cookie }) }, responseType: 'text' }).then((res) => ({ status: res.status, text: String(res.data), url: res.url }));
   }
   async getBytes(url: string): Promise<BytesResponse> {
     if (BROWSER_HOSTS.includes(new URL(url).hostname)) return browser.getBytes(url);

@@ -5,7 +5,7 @@
 set -euo pipefail
 : "${KEY:?set KEY to a hub API key}"
 cd "$(dirname "$0")/.."
-F=packages/core/test/fixtures; mkdir -p $F/gamefaqs $F/neoseeker $F/zeldadungeon $F/corpus/src
+F=packages/core/test/fixtures; mkdir -p $F/gamefaqs $F/neoseeker $F/zeldadungeon $F/steam $F/corpus/src
 S=${SERVER:-http://127.0.0.1:8787}
 cap() {
   if [ -s "$2" ] && [ "${FORCE:-}" != 1 ]; then return; fi
@@ -42,6 +42,10 @@ cap "https://www.zeldadungeon.net/echoes-of-wisdom-walkthrough-guide/" $F/zeldad
 cap "https://www.zeldadungeon.net/wiki/Walkthrough:Suthorn_Forest_(Echoes_of_Wisdom)" $F/zeldadungeon/eow-suthorn-forest.html
 cap "https://www.zeldadungeon.net/tears-of-the-kingdom-walkthrough/" $F/zeldadungeon/totk-root.html
 cap "https://www.zeldadungeon.net/wiki/Walkthrough:Fire_Temple_(Tears_of_the_Kingdom)" $F/zeldadungeon/totk-fire-temple.html
+cap "https://steamcommunity.com/actions/SearchApps/Hades" $F/steam/search-hades.json
+cap "https://steamcommunity.com/app/1245620/guides/?browsefilter=toprated&requiredtags%5B%5D=English&p=1" $F/steam/list-elden-ring.html
+cap "https://steamcommunity.com/sharedfiles/filedetails/?id=2763827450" $F/steam/guide-elden-ring.html
+cap "https://steamcommunity.com/sharedfiles/filedetails/?id=3005043947" $F/steam/guide-hollow-knight.html
 # TXT corpus sources (tools/build-corpus.ts turns them into fixtures/corpus/*.txt); the three corpus guides already captured above are read from there.
 C=$F/corpus/src
 cap "https://gamefaqs.gamespot.com/snes/563538-chrono-trigger/faqs/17035" $C/gf-ct-17035.html

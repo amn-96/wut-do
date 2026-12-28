@@ -13,7 +13,7 @@ export type RommTransport = (req: RommRequest) => Promise<{ status: number; json
 
 export interface RommPlatform { id: number; name: string; romCount: number; logoUrl: string }
 export interface RommCollection { id: number; name: string; romCount: number; smart: boolean; coverUrl?: string }
-export interface RommRom { id: number; name: string; platform: string; platformSlug: string; coverSmallUrl?: string; coverLargeUrl?: string }
+export interface RommRom { id: number; name: string; platform: string; platformSlug: string; coverSmallUrl?: string; coverLargeUrl?: string; /** Set by RomM's own Steam lookup, which covers PC games only. */ steamId?: number }
 export type RommScope = { platformId: number } | { collectionId: number; smart: boolean };
 
 const LIST_PARAMS = { with_char_index: 'false', with_rom_id_index: 'false', with_provider_metadata: 'false', order_by: 'name', order_dir: 'asc' };
@@ -26,7 +26,7 @@ export class RommError extends Error {
   constructor(message: string, readonly status?: number) { super(message); }
 }
 
-interface RawRom { id: number; name: string | null; fs_name_no_tags: string; platform_display_name: string; platform_slug: string; path_cover_small: string | null; path_cover_large: string | null }
+interface RawRom { id: number; name: string | null; fs_name_no_tags: string; platform_display_name: string; platform_slug: string; path_cover_small: string | null; path_cover_large: string | null; steam_id?: number | null }
 interface RawCollection { id: number; name: string; rom_count: number; path_cover_small: string | null; path_covers_small: string[] }
 
 export class RommClient {
@@ -91,7 +91,7 @@ export class RommClient {
 
   private search = async (term: string, limit = 20) => (await this.call<{ items: RawRom[] }>('GET', '/api/roms', { ...LIST_PARAMS, search_term: term, limit })).items;
 
-  private rom = (r: RawRom): RommRom => ({ id: r.id, name: r.name ?? r.fs_name_no_tags, platform: r.platform_display_name, platformSlug: r.platform_slug, coverSmallUrl: this.asset(r.path_cover_small), coverLargeUrl: this.asset(r.path_cover_large) });
+  private rom = (r: RawRom): RommRom => ({ id: r.id, name: r.name ?? r.fs_name_no_tags, platform: r.platform_display_name, platformSlug: r.platform_slug, coverSmallUrl: this.asset(r.path_cover_small), coverLargeUrl: this.asset(r.path_cover_large), steamId: r.steam_id ?? undefined });
 
   /** Redeems the code from RomM's Settings > Client API Tokens > Pair device dialog. The token's scopes were chosen there. */
   async exchangePairCode(code: string): Promise<string> {

@@ -17,6 +17,7 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
-    "@orama/orama": "^3.1.18"
+    "@orama/orama": "^3.1.18",
+    "minisearch": "^7.3.0"
   }
 }

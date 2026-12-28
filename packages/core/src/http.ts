@@ -3,6 +3,9 @@ import type { ByteHttpClient, BytesResponse, HttpClient, HttpResponse } from './
 export const DEFAULT_UA =
   'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36';
 
+/** Sent with every request to the site. Steam hides a mature game's guides behind a warning without this one. */
+export const SITE_COOKIES: Record<string, string> = { 'steamcommunity.com': 'wants_mature_content=1' };
+
 export class FetchHttpClient implements HttpClient {
   async get(url: string, opts?: { headers?: Record<string, string> }): Promise<HttpResponse> {
     const res = await fetch(url, { headers: { 'user-agent': DEFAULT_UA, ...opts?.headers }, redirect: 'follow' });
