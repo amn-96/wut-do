@@ -29,6 +29,8 @@ export interface SavedGuide extends ReadingState {
   ref: GuideRef;
   savedAt: number;
   bytes: number;
+  /** The part of `bytes` that is images. */
+  imageBytes?: number;
   /** Image URLs the last download could not save; `ContentService.retryImages` refetches just these. */
   failedImages?: string[];
   /** Pages the last download skipped as blocked; `ContentService.retryPages` refetches just these. */

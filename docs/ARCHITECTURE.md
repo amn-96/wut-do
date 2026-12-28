@@ -47,7 +47,7 @@ Images of 320 px or less render `pixelated` (the pixel-art screenshots stay cris
 
 **Library** (`groupLibrary`, core/src/content/game.ts): games with saved guides, pinned first, then most recently read. Filter matches game titles only; search inside content stays within
 one guide. Re-download is per guide and replaces the saved copy only once the new one has fully arrived. Storage use is read from `navigator.storage.estimate` (secure contexts only, so absent over
-plain-http LAN), `persist()` requested once, warning at 80%. Nothing is ever deleted automatically. Bookmarks are reading positions labelled from the nearest author contents heading or page title.
+plain-http LAN), `persist()` requested once, warning at 80%. `ContentService.storageUse` splits it by part; what the estimate counts beyond them (browser overhead, app files, not yet reclaimed space) is shown as Other. Its image size is `SavedGuide.imageBytes`, measured once for older guides. Nothing is ever deleted automatically. Bookmarks are reading positions labelled from the nearest author contents heading or page title.
 
 **Reader state.** Position is saved per guide in its game record: source line for text guides, page plus fraction for site HTML, so it survives text size, rewrap and rotation. A-/A+ sit in
 the reader bar; text guides scale from the size at which 80 columns fit, HTML guides change size in place (no frame reload, so find marks and position stay).

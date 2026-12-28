@@ -115,6 +115,10 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 .meter { height: 4px; margin: var(--space-2) 0 var(--space-3); border-radius: var(--radius-full); background: var(--surface-sel); overflow: hidden; }
 .meter div { height: 100%; background: var(--accent); }
 .meter.warn div { background: var(--warn); }
+.storage-parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--space-1) var(--space-5); margin: 0 0 var(--space-2); font-size: 16px; line-height: 24px; }
+.storage-parts div { display: flex; justify-content: space-between; gap: var(--space-3); }
+.storage-parts dt { color: var(--text-dim); }
+.storage-parts dd { margin: 0; font-variant-numeric: tabular-nums; }
 
 /* Shell */
 .shell, .overlay, .page { overflow-x: clip; } /* sliding panes start off to one side */

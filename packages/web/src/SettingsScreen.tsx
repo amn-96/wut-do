@@ -1,4 +1,4 @@
-import { type ContentService, DEFAULT_SUMMARY_PROMPT, pairWithHub } from '@wutdo/core';
+import { type ContentService, DEFAULT_SUMMARY_PROMPT, type StorageUse, pairWithHub } from '@wutdo/core';
 import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
 import { type Dispatch, type ReactNode, type SetStateAction, useEffect, useRef, useState } from 'react';
@@ -14,24 +14,30 @@ import { rommClient } from './romm';
 import { AppearanceFields } from './Appearance';
 import { Sheet } from './Sheet';
 import { FONT_MAX, FONT_MIN, type HubAccounts, type Settings, normalizeServerUrl } from './settings';
-import { Card, Choice, Field, Notice, READER_BGS, Select, Toggle, TopBar, fmt, useGuard } from './ui';
+import { Card, Choice, Field, Notice, READER_BGS, Select, StorageParts, Toggle, TopBar, fmt, useGuard } from './ui';
 
 const WARN_AT = 0.8; // of the storage quota
 
-function StorageMeter({ service, refresh }: { service: ContentService; refresh: unknown }) {
-  const [usage, setUsage] = useState<{ saved: number; used: number; quota: number } | null>(null);
+function StorageBreakdown({ service, refresh, onClearSearch }: { service: ContentService; refresh: unknown; onClearSearch: () => void }) {
+  const [storage, setStorage] = useState<{ use: StorageUse; used: number; quota: number } | null>(null);
   useEffect(() => {
     (async () => {
-      const { usage: used = 0, quota = 0 } = await navigator.storage.estimate();
-      setUsage({ saved: await service.libraryBytes(), used, quota });
+      // `navigator.storage` is absent on plain http pages.
+      const { usage: used = 0, quota = 0 } = (await navigator.storage?.estimate()) ?? {};
+      setStorage({ use: await service.storageUse(undefined, used), used, quota });
     })();
   }, [service, refresh]);
-  if (!usage) return null;
-  const pct = usage.quota > 0 ? usage.used / usage.quota : 0;
+  if (!storage) return null;
+  const { use, used, quota } = storage;
+  const pct = quota > 0 ? used / quota : 0;
   return (
     <>
-      <p className="row-meta">{fmt(usage.saved)} saved{usage.quota > 0 && <> · {fmt(usage.used)} of {fmt(usage.quota)} used</>}</p>
-      {usage.quota > 0 && <div className={`meter${pct >= WARN_AT ? ' warn' : ''}`}><div style={{ width: `${Math.max(1, pct * 100)}%` }} /></div>}
+      {quota > 0 && <>
+        <p className="row-meta">{fmt(used)} of {fmt(quota)} used</p>
+        <div className={`meter${pct >= WARN_AT ? ' warn' : ''}`}><div style={{ width: `${Math.max(1, pct * 100)}%` }} /></div>
+      </>}
+      <StorageParts use={use} />
+      {use.embeddings > 0 && <div className="menu-actions"><button className="tonal" onClick={onClearSearch}><Icon name="delete" />Clear search data</button></div>}
     </>
   );
 }
@@ -148,7 +154,7 @@ function AboutPage({ service }: { service: ContentService }) {
   return (
     <>
         <Card title="Library">
-          <StorageMeter service={service} refresh={backupMsg} />
+          <StorageBreakdown service={service} refresh={backupMsg} onClearSearch={() => backup(async () => { await service.clearSearchData(); return 'Cleared search data.'; })} />
           <div className="actions wide">
             <button className="tonal" onClick={() => backup(async () => { await exportBackup(service); return 'Exported.'; })}><Icon name="download" />Export</button>
             <button className="tonal" onClick={() => picker.current?.click()}><Icon name="upload" />Import</button>

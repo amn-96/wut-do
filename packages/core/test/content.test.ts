@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ContentService, MemoryRecordStore, type GameRecord, type Game, type GuideProvider, type GuideRef, type HttpClient, ZeldaDungeonProvider, guideKey, imageUrls, joinPages, localizeImages, nextToFill, toViewDoc } from '../src';
+import { ContentService, MemoryRecordStore, type GameRecord, type Game, type GuideEmbedding, MemoryGuideStore, type GuideProvider, type GuideRef, type HttpClient, ZeldaDungeonProvider, guideKey, imageUrls, joinPages, localizeImages, nextToFill, toViewDoc } from '../src';
 
 const game: Game = { provider: 'neoseeker', id: 'g', title: 'Game', url: 'https://x/g/' };
 const ref: GuideRef = { provider: 'neoseeker', id: '1', gameId: 'g', title: 'Walkthrough', format: 'txt', url: 'https://x/g/faqs/1-a.html' };
@@ -49,7 +49,6 @@ describe('ContentService', () => {
     const lib = await svc.library();
     expect(lib).toHaveLength(1);
     expect(lib[0]).toMatchObject({ key: guideKey(ref), bytes: 12 });
-    expect(await svc.libraryBytes()).toBe(12);
     await svc.removeSaved(lib[0]!.key);
     expect(await svc.library()).toHaveLength(0);
   });
@@ -267,5 +266,58 @@ describe('download order', () => {
     expect(requests.slice(0, 5).map((url) => url.slice(ZD.length))).toEqual(['/zelda-test-walkthrough/', '/zelda-test-walkthrough/one/', '/a.png', '/zelda-test-walkthrough/two/', '/b.png']);
     expect(steps).toEqual(['pages 1/2', 'pages 1/2 img 1/1', 'pages 2/2', 'pages 2/2 img 1/1']);
     expect(Object.keys(content.assets!)).toHaveLength(2);
+  });
+});
+
+describe('storage use', () => {
+  const body = { kind: 'txt' as const, text: 'x'.repeat(100), assets: { 'https://x/a.png': { type: 'image/png', bytes: new Uint8Array(40) } } };
+  const setup = () => {
+    const games = new MemoryRecordStore<GameRecord>();
+    const vectors = new Map<string, GuideEmbedding>();
+    const embeddings = { get: async (key: string) => vectors.get(key), put: async (made: GuideEmbedding) => { vectors.set(made.key, made); }, remove: async (key: string) => { vectors.delete(key); } };
+    const provider: GuideProvider = { ...fake().provider, async fetchGuide() { return structuredClone(body); } };
+    const store = new MemoryGuideStore();
+    const service = () => new ContentService([provider], store, { games, embeddings });
+    return { games, vectors, embeddings, service };
+  };
+
+  it('counts each part of a game and of the library, with the unexplained rest as other', async () => {
+    const { embeddings, service } = setup();
+    const svc = service();
+    await svc.getGuide(ref);
+    await embeddings.put({ key: guideKey(ref), model: 'm', hash: 'h', vectors: new Float32Array(8) });
+    await svc.saveArtThumb('neoseeker:g', { type: 'image/png', bytes: new Uint8Array(1) }); // no art yet, so ignored
+    await svc.savePosition(guideKey(ref), { line: 3 });
+    const game = await svc.storageUse('neoseeker:g');
+    expect(game).toMatchObject({ text: 100, images: 40, covers: 0, embeddings: 32, other: 0 });
+    expect(game.progress).toBeGreaterThan(0);
+    const library = await svc.storageUse(undefined, 10_000);
+    expect(library.other).toBe(10_000 - 100 - 40 - library.progress - 32);
+  });
+
+  it('measures the images of a guide saved before they were recorded', async () => {
+    const { games, service } = setup();
+    await service().getGuide(ref);
+    const [old] = await games.all();
+    delete old!.guides[0]!.imageBytes;
+    await games.put(old!);
+    expect(await service().storageUse('neoseeker:g')).toMatchObject({ text: 100, images: 40 });
+    expect((await games.all())[0]!.guides[0]!.imageBytes).toBe(40);
+  });
+
+  it('clears embeddings and keeps saved answers; progress of a deleted game still counts', async () => {
+    const { vectors, embeddings, service } = setup();
+    const svc = service();
+    await svc.getGuide(ref);
+    await embeddings.put({ key: guideKey(ref), model: 'm', hash: 'h', vectors: new Float32Array(8) });
+    await svc.saveSearch(guideKey(ref), { id: 's', question: 'where?', answer: 'left [1]', passages: [], createdAt: 1 });
+    await svc.clearSearchData();
+    expect(vectors.size).toBe(0);
+    expect((await svc.storageUse()).embeddings).toBe(0);
+    expect((await svc.searches(guideKey(ref)))[0]?.answer).toBe('left [1]');
+    await svc.removeGame('neoseeker:g', true);
+    const after = await svc.storageUse();
+    expect(after).toMatchObject({ text: 0, images: 0 });
+    expect(after.progress).toBeGreaterThan(0);
   });
 });

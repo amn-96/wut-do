@@ -15,9 +15,17 @@ import { type ViewDoc, toViewDoc } from './view';
 export const guideKey = (ref: Pick<GuideRef, 'provider' | 'id'>) => `${ref.provider}:${ref.id}`;
 
 const missingPages = (c: GuideContent) => (c.kind === 'pages' ? c.pages.filter((p) => p.missing).length : 0);
-const byteLength = (c: GuideContent) =>
-  (c.kind === 'txt' ? c.text.length : c.kind === 'html' ? c.html.length : c.kind === 'pages' ? c.pages.reduce((n, p) => n + p.html.length, 0) : 0) +
-  Object.values(c.assets ?? {}).reduce((n, a) => n + a.bytes.length, 0);
+const assetBytes = (assets: GuideContent['assets']) => Object.values(assets ?? {}).reduce((n, a) => n + a.bytes.length, 0);
+/** The sizes kept on a saved guide's record. */
+const sizes = (c: GuideContent) => {
+  const imageBytes = assetBytes(c.assets);
+  const textBytes = c.kind === 'txt' ? c.text.length : c.kind === 'html' ? c.html.length : c.kind === 'pages' ? c.pages.reduce((n, p) => n + p.html.length, 0) : 0;
+  return { bytes: textBytes + imageBytes, imageBytes };
+};
+const jsonLength = (records: unknown[]) => records.reduce<number>((n, record) => n + JSON.stringify(record).length, 0);
+
+/** Bytes per part of what is stored. `other` is sync records and hub covers, plus, for the whole library, what no part explains. */
+export interface StorageUse { text: number; images: number; covers: number; progress: number; embeddings: number; other: number }
 
 /** Pages and images come from scraping; the `hub-` phases from a hub archive (`done`/`total` are bytes while downloading, compressed bytes while unpacking). */
 export type DownloadPhase = 'pages' | 'images' | 'hub-found' | 'hub-download' | 'hub-unpack';
@@ -113,6 +121,7 @@ export class ContentService {
   private hubFoundHoldMs: number;
   private hubArt = new Map<string, Promise<SavedAsset | undefined>>();
   private hubCovers: RecordStore<HubCover>;
+  private syncRecords: RecordStore<SyncRecord>;
   private keptCovers?: Promise<HubCover[]>;
   private downloadTail: Promise<unknown> = Promise.resolve();
   private downloadJobs = new Map<string, { done: Promise<void>; abort: AbortController }>();
@@ -132,11 +141,12 @@ export class ContentService {
     this.fallbackArt = opts.fallbackArt;
     this.hubCovers = opts.hubCovers ?? new MemoryRecordStore();
     this.hub = opts.hub;
+    this.syncRecords = opts.syncRecords ?? new MemoryRecordStore();
     this.embeddings = opts.embeddings;
     this.hubFirst = !!opts.hubFirst;
     this.confirmHubFallback = opts.confirmHubFallback;
     this.hubFoundHoldMs = opts.hubFoundHoldMs ?? 400;
-    this.sync = new GuideSync({ all: () => this.library(), get: (key) => this.savedGuide(key), edit: (key, fn) => this.updateGuide(key, fn) }, opts.syncRecords ?? new MemoryRecordStore(), opts.sync, { now: this.now, log: opts.log });
+    this.sync = new GuideSync({ all: () => this.library(), get: (key) => this.savedGuide(key), edit: (key, fn) => this.updateGuide(key, fn) }, this.syncRecords, opts.sync, { now: this.now, log: opts.log });
   }
 
   get hasHub() { return !!this.hub; }
@@ -284,7 +294,7 @@ export class ContentService {
     const home = opts.libraryKey ?? gameKey(ref);
     await this.update(home, (game) => {
       const prev = game.guides.find((g) => g.key === key) ?? kept;
-      game.guides = [...game.guides.filter((g) => g !== prev), { bookmarks: [], ...prev, key, ref, savedAt: this.now(), bytes: byteLength(content), failedImages, missingPages: missingPages(content), parser: PARSER_STAMPS[ref.provider] }];
+      game.guides = [...game.guides.filter((g) => g !== prev), { bookmarks: [], ...prev, key, ref, savedAt: this.now(), ...sizes(content), failedImages, missingPages: missingPages(content), parser: PARSER_STAMPS[ref.provider] }];
     }, ref);
     if (kept) await this.notes.remove(key);
     void this.ensureArt(home);
@@ -357,7 +367,7 @@ export class ContentService {
     const content = (await this.store.get(key))!;
     const failed = await this.addAssets(content, (await this.savedGuide(key))!.failedImages ?? [], onProgress);
     await this.store.put(key, content);
-    await this.updateGuide(key, (g) => { g.bytes = byteLength(content); g.failedImages = failed; });
+    await this.updateGuide(key, (g) => { Object.assign(g, sizes(content)); g.failedImages = failed; });
     return failed.length;
   }
 
@@ -378,14 +388,14 @@ export class ContentService {
     }
     const failed = await this.addAssets(content, imageUrls({ kind: 'pages', pages: recovered }));
     await this.store.put(key, content);
-    await this.updateGuide(key, (g) => { g.bytes = byteLength(content); g.failedImages = [...(g.failedImages ?? []), ...failed]; g.missingPages = missingPages(content); });
+    await this.updateGuide(key, (g) => { Object.assign(g, sizes(content)); g.failedImages = [...(g.failedImages ?? []), ...failed]; g.missingPages = missingPages(content); });
     return missingPages(content);
   }
 
   /** Saves `urls` into the guide's assets; resolves to the ones that failed. */
   private async addAssets(content: GuideContent, urls: string[], onProgress?: (done: number, total: number) => void): Promise<string[]> {
     const http = this.http!;
-    const used = Object.values(content.assets ?? {}).reduce((n, a) => n + a.bytes.length, 0);
+    const used = assetBytes(content.assets);
     const { assets, failed } = await fetchAssets({ getBytes: (u) => http.getBytes!(u) }, urls, this.limits, onProgress, used);
     content.assets = { ...content.assets, ...assets };
     sizeImages(content);
@@ -472,7 +482,46 @@ export class ContentService {
     for (const key of [...(await this.records()).keys()]) await this.removeGame(key, false);
     for (const n of await this.notes.all()) await this.notes.remove(n.key);
   }
-  async libraryBytes(): Promise<number> { return (await this.library()).reduce((n, g) => n + g.bytes, 0); }
+
+  // ---- storage ----
+  /**
+   * What one game takes up, or the whole library with `browserUsed` (`navigator.storage.estimate().usage`), whose excess over the
+   * measured parts counts as other. Guides are read one at a time.
+   */
+  async storageUse(only?: string, browserUsed = 0): Promise<StorageUse> {
+    const games = [...(await this.records()).values()].filter((game) => !only || game.key === only);
+    const use: StorageUse = { text: 0, images: 0, covers: 0, progress: 0, embeddings: 0, other: 0 };
+    const keys = new Set<string>();
+    for (const game of games) {
+      use.covers += (game.art?.image?.bytes.length ?? 0) + (game.art?.thumb?.bytes.length ?? 0);
+      for (const guide of game.guides) {
+        keys.add(guide.key);
+        const images = guide.imageBytes ?? (await this.measureImages(guide.key));
+        use.images += images;
+        use.text += guide.bytes - images;
+        use.progress += jsonLength([pickState(guide)]);
+        use.embeddings += (await this.embeddings?.get(guide.key))?.vectors.byteLength ?? 0;
+      }
+    }
+    if (!only) use.progress += jsonLength(await this.notes.all());
+    use.other = jsonLength((await this.syncRecords.all()).filter((record) => !only || keys.has(record.key)));
+    for (const cover of await this.hubCovers.all()) if (!only || cover.key === only) use.other += cover.image.bytes.length;
+    if (!only) use.other = Math.max(use.other, browserUsed - use.text - use.images - use.covers - use.progress - use.embeddings);
+    return use;
+  }
+  /** Guides saved before `imageBytes` was recorded: read from the body once, then kept. */
+  private async measureImages(key: string): Promise<number> {
+    const imageBytes = assetBytes((await this.store.get(key))?.assets);
+    await this.updateGuide(key, (g) => { g.imageBytes = imageBytes; });
+    return imageBytes;
+  }
+  /** Drops search embeddings, of one game or all; they are made again at the next search. Saved answers do not need them. */
+  async clearSearchData(only?: string): Promise<void> {
+    for (const game of (await this.records()).values()) {
+      if (only && game.key !== only) continue;
+      for (const guide of game.guides) await this.embeddings?.remove(guide.key);
+    }
+  }
 
   markRead(key: string): Promise<void> { return this.updateGuide(key, (g, game) => { g.lastReadAt = this.now(); game.lastGuide = key; }); }
   /** Counts as reading, so of two devices the one read on last has the newer `lastReadAt`, however long ago the guide was opened there. */

@@ -1,4 +1,4 @@
-import type { ContentService, DownloadState } from '@wutdo/core';
+import type { ContentService, DownloadState, StorageUse } from '@wutdo/core';
 import { type CSSProperties, type ReactNode, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
@@ -14,7 +14,11 @@ export function useGuard() {
 export const useDownloads = (service: ContentService) => useSyncExternalStore((cb) => service.subscribeDownloads(cb), () => service.downloads());
 export const useSyncing = (service: ContentService) => useSyncExternalStore((cb) => service.sync.subscribe(cb), () => service.sync.syncing());
 /** Byte count for display. */
-export const fmt = (n: number) => (n > 2 ** 30 ? `${(n / 2 ** 30).toFixed(1)} GB` : n > 2 ** 20 ? `${(n / 2 ** 20).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+export const fmt = (n: number) => (n > 2 ** 30 ? `${(n / 2 ** 30).toFixed(1)} GB` : n > 2 ** 20 ? `${(n / 2 ** 20).toFixed(1)} MB` : `${n && Math.max(1, Math.round(n / 1024))} KB`);
+const STORAGE_PARTS: Array<[keyof StorageUse, string]> = [['text', 'Guide text'], ['images', 'Images'], ['covers', 'Cover art'], ['progress', 'Progress'], ['embeddings', 'Search embeddings'], ['other', 'Other']];
+export const StorageParts = ({ use }: { use: StorageUse }) => (
+  <dl className="storage-parts">{STORAGE_PARTS.map(([part, label]) => <div key={part}><dt>{label}</dt><dd>{fmt(use[part])}</dd></div>)}</dl>
+);
 export function progressLabel({ done, total, phase, images }: NonNullable<DownloadState['current']>) {
   if (phase === 'hub-found') return 'Found on Hub';
   if (phase === 'hub-download') return `Downloading ${fmt(done)} / ${fmt(total)}`;

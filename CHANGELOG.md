@@ -2,6 +2,13 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release workflow uses the section matching `VERSION` as the release notes, so add the section in the same commit that bumps `VERSION`.
 
+## [0.3.0] - Unreleased
+See where the library's storage goes.
+
+### Added
+- The library (Settings > About) and each game's menu break storage down into guide text, images, cover art, progress, search embeddings and other.
+- Clear search data frees the space search embeddings take. Saved answers stay, and the next search of a guide prepares it again.
+
 ## [0.2.0] - 2026-12-27
 Ask questions about a guide, smoother motion across the app, and all hub management on one admin page.
 

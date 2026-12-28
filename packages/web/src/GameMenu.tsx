@@ -1,9 +1,9 @@
 import { Fragment, useEffect, useState } from 'react';
-import { type ContentService, type GuideRef, type LibraryGame, type SavedGuide, guideKey } from '@wutdo/core';
+import { type ContentService, type GuideRef, type LibraryGame, type SavedGuide, type StorageUse, guideKey } from '@wutdo/core';
 import { Icon } from './Icon';
 import type { Position } from './position';
 import { Sheet } from './Sheet';
-import { Notice, fmt, progressLabel, useDownloads, useGuard } from './ui';
+import { Notice, StorageParts, fmt, progressLabel, useDownloads, useGuard } from './ui';
 
 const day = (t?: number) => (t ? new Date(t).toLocaleDateString() : '');
 
@@ -37,6 +37,8 @@ export function GameMenu({ game, service, onOpen, onAchievements, onChanged, onC
   const [syncOn, setSyncOn] = useState(false);
   const keys = game.guides.map((g) => g.key);
   useEffect(() => { void service.sync.isOn(keys).then(setSyncOn); }, [service, keys.join()]);
+  const [storage, setStorage] = useState<StorageUse>();
+  useEffect(() => { void service.storageUse(game.key).then(setStorage); }, [service, game]);
   const uploadAll = () => act(async () => {
     setUpload('busy');
     try {
@@ -92,6 +94,11 @@ export function GameMenu({ game, service, onOpen, onAchievements, onChanged, onC
           </span>
         </button>
       ))}
+      {storage && <>
+        <h3>Storage <small>{fmt(Object.values(storage).reduce((total, bytes) => total + bytes, 0))}</small></h3>
+        <StorageParts use={storage} />
+        {storage.embeddings > 0 && <div className="menu-actions"><button className="tonal" onClick={() => act(() => service.clearSearchData(game.key))}><Icon name="delete" />Clear search data</button></div>}
+      </>}
     </Sheet>
     {deleting && <DeleteGame game={game} onCancel={() => setDeleting(false)} onDelete={(keepNotes) => { setDeleting(false); act(() => service.removeGame(game.key, keepNotes), true); }} />}
     </>
