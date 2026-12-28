@@ -1,40 +1,9 @@
-import { useState } from 'react';
 import { Icon } from '../Icon';
 import { Notice, fmt, useGuard } from '../ui';
-import { type Metrics, type Tunables, api, usePoll } from './api';
-
-const SETTINGS: Array<[keyof Tunables, string]> = [
-  ['cachePageTtlHours', 'Page cache lifetime (hours)'],
-  ['cacheImageTtlHours', 'Image cache lifetime (hours)'],
-  ['browserImageConcurrency', 'Parallel image fetches per Cloudflare host'],
-  ['browserIdleMs', 'Close idle Chromium after (ms)'],
-  ['ratePerMin', 'Requests per minute (per key and IP)'],
-  ['rateBurst', 'Request burst'],
-];
+import { type Metrics, api, usePoll } from './api';
 
 const Stat = ({ label, value }: { label: string; value: string | number }) => <div className="stat"><b>{value}</b><span className="row-meta">{label}</span></div>;
 const Line = ({ label, value }: { label: string; value: string }) => <div className="row"><span className="row-main"><span className="row-title">{label}</span></span><span className="row-meta">{value}</span></div>;
-
-function Settings() {
-  const stored = usePoll<Tunables>('/settings', 60_000);
-  const [draft, setDraft] = useState<Partial<Record<keyof Tunables, string>>>({});
-  const { err, guard, retry } = useGuard();
-  const save = () => guard(async () => {
-    await api('/settings', { method: 'PUT', body: Object.fromEntries(Object.entries(draft).map(([name, text]) => [name, Number(text)])) });
-    setDraft({});
-    await stored.reload();
-  });
-  return (
-    <>
-      <h3>Settings</h3>
-      <Notice err={err || stored.error} onRetry={err ? retry : undefined} />
-      {stored.value && SETTINGS.map(([name, label]) => (
-        <label key={name} className="outlined">{label}<input type="number" value={draft[name] ?? stored.value![name]} onChange={(e) => setDraft({ ...draft, [name]: e.target.value })} /></label>
-      ))}
-      <div className="actions"><button className="filled" disabled={!Object.keys(draft).length} onClick={save}>Save</button></div>
-    </>
-  );
-}
 
 export function Status() {
   const cache = usePoll<{ entries: number; bytes: number }>('/cache');
@@ -72,7 +41,6 @@ export function Status() {
           {Object.entries(metrics.value.requestsByClient).map(([client, n]) => <Line key={client} label={client} value={String(n)} />)}
         </>
       )}
-      <Settings />
     </section>
   );
 }

@@ -2,27 +2,23 @@ import type { Game, GuideRef } from '@wutdo/core';
 import { useState } from 'react';
 import { Icon } from '../Icon';
 import { Empty, Notice, useGuard } from '../ui';
-import { type PrecacheJob, type SearchHit, api, usePoll } from './api';
+import { type Poll, type PrecacheJob, type SearchHit, type Source, api } from './api';
 import { jobLabel, queuedAhead } from './Jobs';
 
 const SOURCES_KEY = 'hubSources';
 const sameGuide = (a: GuideRef, b: GuideRef) => a.provider === b.provider && a.id === b.id;
 const meta = (guide: GuideRef) => [guide.author, guide.section, guide.size, guide.format, ...(guide.badges ?? [])].filter(Boolean).join(' · ');
 
-export function Browse() {
+export function Browse({ jobs, sources }: { jobs: Poll<PrecacheJob[]>; sources: Source[] }) {
   const [query, setQuery] = useState('');
   const [hits, setHits] = useState<SearchHit[] | null>(null);
   const [game, setGame] = useState<Game>();
   const [guides, setGuides] = useState<GuideRef[]>();
   const [busy, setBusy] = useState(false);
-  const jobs = usePoll<PrecacheJob[]>('/jobs', 2000);
-  const sources = usePoll<Array<{ id: string; name: string }>>('/hub/sources', 600_000);
   const [off, setOff] = useState(new Set<string>(JSON.parse(localStorage.getItem(SOURCES_KEY) ?? '[]')));
   const toggle = (id: string) => { const next = new Set(off); if (!next.delete(id)) next.add(id); localStorage.setItem(SOURCES_KEY, JSON.stringify([...next])); setOff(next); };
-  const picked = sources.value?.filter((s) => !off.has(s.id)).map((s) => s.id) ?? [];
+  const picked = sources.filter((s) => !off.has(s.id)).map((s) => s.id);
   const all = jobs.value ?? [];
-  const queued = all.filter((job) => job.status === 'queued').length;
-  const runningCount = all.filter((job) => job.status === 'running').length;
   const jobFor = (guide: GuideRef) => all.findLast((job) => !job.fillGaps && sameGuide(job.ref, guide));
   const { err, guard, retry } = useGuard();
   const run = (work: () => Promise<void>) => { setBusy(true); return guard(work).finally(() => setBusy(false)); };
@@ -43,7 +39,7 @@ export function Browse() {
         <button className="filled" disabled={busy || !query.trim() || !picked.length}>Search</button>
       </form>
       <div className="actions">
-        {sources.value?.map((s) => <label key={s.id} className="check"><input type="checkbox" checked={!off.has(s.id)} onChange={() => toggle(s.id)} />{s.name}</label>)}
+        {sources.map((s) => <label key={s.id} className="check"><input type="checkbox" checked={!off.has(s.id)} onChange={() => toggle(s.id)} />{s.name}</label>)}
       </div>
       <Notice err={err} onRetry={retry} />
       <div className="hub-panes">
@@ -77,8 +73,6 @@ export function Browse() {
           {guides && !guides.length && <Empty icon="menu_book" title="No guides" />}
         </div>
       </div>
-      <Notice err={jobs.error} />
-      {(runningCount > 0 || queued > 0) && <p className="row-meta" role="status">{runningCount} running, {queued} queued · <a href="/in-progress">In progress</a></p>}
     </section>
   );
 }

@@ -55,7 +55,7 @@ A hub is more reliable because a server has more freedom to drive a headless bro
 - **RomM** (optional): Link it to your RomM server and you can download guides just by picking a game from your library. The app will also scrape artwork from RomM (sorry no ScreenScraper or other sources yet!).
 
 Planned and ideas: 
-- RetroAchievements integration (+ achievements dropped in the guide near where they can be completed? maybe?)
+- RetroAchievements: achievements dropped in the guide near where they can be completed? maybe?
 - (needs the hub) backups
 - more guide sources? (active WIP)
 - launcher integrations? For example, use Cocoon to launch a game on the bottom screen and this app will then launch that game's guide on the top screen if you have it.
@@ -68,10 +68,10 @@ The hub is a small self-hosted app (one Docker container) that fetches guides wi
 
 - **Ready-made copies.** After a device downloads a guide, the hub builds a ready-to-use copy. On some big guides like image-heavy examples from Zelda Dungeon, the hub can deliver you the goods 16x faster than scraping it. So, pull it down once and you'll always have it. Respectful to the site owners and faster for you!
 - **Available on the Hub.** Guides on the hub show on Home with a cloud badge. Tap one to get it, or upload a guide you've already saved. Think of this like a very basic cloud sync. 
-- **Pick up where you left off.** Your place, bookmarks and AI summaries sync between devices and the hub's web reader. You can turn it off per game from its menu.
+- **Pick up where you left off.** Your place, bookmarks and AI summaries sync between devices and the hub's web app. You can turn it off per game from its menu.
 - **Handles browser-only sites.** A real Chromium behind your own IP handles the sites that block plain requests 
 - **Fetch modes.** Auto, Server, and Device. Auto mode currently uses the hub when it answers and can fallback to the device. It'll normally work in tandem with the webview hax on the android app-side to get you trouble-free one-tap guide downloads (I've tested this on cloudflare challenges on Zelda Dungeon and it worked well). 
-- **Devices and admin page.** Pair each device with a one-time code, so it gets its own key (revokable from the hub). The hub has a very basic webUI and you can open it in a browser to manage devices and scrape settings and even pre-cache guides.
+- **Devices and admin page.** Pair each device with a one-time code, so it gets its own key (revokable from the hub). The hub has a very basic admin page you can open in a browser to manage devices, archived guides and scrape settings, and even pre-cache guides.
 - Hardened by default: read-only container, dropped capabilities, rate limits and an allowlist of hosts.
 
 ### Hub quickstart
@@ -94,6 +94,7 @@ Then put it behind your reverse proxy and enter its URL and key in the app under
   - GameFAQs: ranked game search, top guide picks, text guides, maps.
   - Neoseeker: text and HTML guides, map galleries, multi-page wiki walkthroughs (might be slow).
   - Zelda Dungeon: walkthroughs with their images.
+  - Pixel Guides and the RetroAchievements set guides.
   - RomM: your own library, with box art.
 - **Reader:** author's contents list, rewrap, find, bookmarks, remembered position, text size, scrollbar chapter jumping, image lightbox, three backgrounds, per-screen brightness, OLED burn-in protection.
 - **Overlay:** press the PiP-looking button while in the reader to activate the overlay mode. This works like Facebook chat heads (remember those??) and can swap your guide between screens at will or, for single screen devices, provide an unobtrusive single press to show and hide your guide.
@@ -101,7 +102,7 @@ Then put it behind your reverse proxy and enter its URL and key in the app under
 - **AI summaries:** any OpenAI-compatible endpoint, saved per guide, key items as tappable chips.
 - **Hub:** device pairing, archives, admin page, Auto / On device / Server only fetch modes.
 
-Not yet: gamepad navigation, RetroAchievements, YouTube walkthroughs, asking questions about a guide. See [the roadmap](docs/ROADMAP.md).
+Not yet: gamepad navigation, YouTube walkthroughs, asking questions about a guide. See [the roadmap](docs/ROADMAP.md).
 
 ## Install
 

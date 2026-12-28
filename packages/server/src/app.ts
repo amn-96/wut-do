@@ -13,7 +13,6 @@ import { createDevices } from './devices.js';
 import { HttpError, assertAllowed } from './guard.js';
 import { createMetrics } from './metrics.js';
 import { createPrecache } from './precache.js';
-import { WEB_STORES, createWebState } from './webstate.js';
 import { createSettings } from './settings.js';
 import { createSync } from './sync.js';
 import { type Fetchers, createUpstream } from './upstream.js';
@@ -72,29 +71,11 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
   api.post('/logout', (c) => { logout(c); return c.body(null, 204); });
 
   api.use('*', authenticate);
-  // A login is the web app's credential, so it may do what a paired device does, plus keep the web reader's state.
+  // A login is the web app's credential, so it may do what a paired device does.
   const VIEWER_PATHS = ['/session', '/health', '/proxy', '/archives', '/archives/info', '/archives/chunk', '/archives/build', '/jobs', '/ai/hub/chat/completions', '/sync', '/sync/package'].map((path) => `/api/v1${path}`);
-  const VIEWER_PREFIXES = ['/api/v1/webstate/', '/api/v1/romm/', '/api/v1/ra/'];
+  const VIEWER_PREFIXES = ['/api/v1/romm/', '/api/v1/ra/'];
   const viewerMay = (path: string) => VIEWER_PATHS.includes(path) || VIEWER_PREFIXES.some((prefix) => path.startsWith(prefix));
   api.use('*', async (c, next) => (c.get('role') !== 'viewer' || viewerMay(c.req.path) ? next() : c.json({ error: 'admin key required' }, 403)));
-  const webState = createWebState(config.dataDir);
-  const webStore = (name: string) => WEB_STORES.find((known) => known === name);
-  /** GET /webstate/{games|notes|sync}: the web reader's records. PUT /webstate/{store} (a record with `key`) saves one, DELETE /webstate/{store}/{key} drops one. */
-  api.get('/webstate/:store', (c) => { const store = webStore(c.req.param('store')); return store ? c.json(webState.all(store)) : c.notFound(); });
-  api.put('/webstate/:store', async (c) => {
-    const store = webStore(c.req.param('store'));
-    const record = await c.req.json<{ key?: unknown }>().catch(() => undefined);
-    if (!store) return c.notFound();
-    if (typeof record?.key !== 'string') return c.json({ error: 'record needs a key' }, 400);
-    await webState.put(store, record as { key: string });
-    return c.body(null, 204);
-  });
-  api.delete('/webstate/:store/:key', async (c) => {
-    const store = webStore(c.req.param('store'));
-    if (!store) return c.notFound();
-    await webState.remove(store, c.req.param('key'));
-    return c.body(null, 204);
-  });
   const sync = createSync(join(config.dataDir, 'sync'));
   /** GET /sync lists the reading-state packages without their state; GET /sync/package?key= returns one whole. */
   api.get('/sync', (c) => c.json(sync.list()));
@@ -226,6 +207,12 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
     emit('archive.put', { key: info.key, bytes: info.bytes });
     return c.json(info, 201);
   });
+  api.delete('/archives', admin, async (c) => {
+    const key = archiveKey(c);
+    if (!(await archives.remove(key))) return c.json({ error: 'no such archive' }, 404);
+    emit('archive.delete', { key });
+    return c.body(null, 204);
+  });
   /** POST /archives/build {ref}  A device just fetched this guide through /proxy: archive it from the cache, fetching only what is missing. */
   api.post('/archives/build', async (c) => {
     const { ref } = await jsonBody<{ ref?: GuideRef }>(c);
@@ -325,7 +312,7 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
     if (!config.aiBaseUrls.includes(base)) return c.json({ error: 'baseUrl not allowed' }, 403);
     return forwardChat(base, apiKey, chatBody);
   });
-  /** POST /ai/hub/chat/completions  OpenAI chat body, answered by the hub's own model (OPENAI_*): its key and model are filled in here. For the web reader and connected apps. */
+  /** POST /ai/hub/chat/completions  OpenAI chat body, answered by the hub's own model (OPENAI_*): its key and model are filled in here. For connected apps and the web app. */
   api.post('/ai/hub/chat/completions', async (c) => {
     if (!hubAi) return c.json({ error: 'hub AI is not configured' }, 501);
     return forwardChat(config.hubAi.baseUrl, config.hubAi.apiKey, { ...(await jsonBody<Record<string, unknown>>(c)), model: config.hubAi.model });
@@ -334,9 +321,10 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
   const app = new Hono<{ Variables: Variables }>();
   // Liveness only: no auth, no body, nothing about the deployment. For the container healthcheck and uptime monitors.
   app.get('/healthz', (c) => c.text('ok'));
-  // The hub's web pages: static files, no auth (their data calls carry the session or key). Registered before the request log so loading them is not logged or counted.
-  for (const page of ['/', '/library', '/in-progress', '/admin', '/reader/*']) app.get(page, serveStatic({ root: config.uiDir, path: 'hub.html' }));
-  // The installable app. `/app/` is its service worker's scope, so the pages above stay outside it.
+  // The admin page: static files, no auth (its data calls carry the session or key). Registered before the request log so loading it is not logged or counted.
+  app.get('/', (c) => c.redirect('/admin'));
+  app.get('/admin', serveStatic({ root: config.uiDir, path: 'hub.html' }));
+  // The installable app. `/app/` is its service worker's scope, so the page above stays outside it.
   app.get('/app', (c) => c.redirect('/app/'));
   app.get('/app/', serveStatic({ root: config.uiDir, path: 'app.html' }));
   for (const file of ['app/sw.js', 'app/manifest.webmanifest']) app.get(`/${file}`, serveStatic({ root: config.uiDir, path: file }));

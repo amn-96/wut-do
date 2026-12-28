@@ -33,7 +33,7 @@ Fetching a guide always saves it, so "cached" and "downloaded" are the same thin
 (`joinPages`: one document, jump-to menu tracks position). Links between pages of the guide (`findPage`) stay in the reader. Readers never infer structure (heading
 conventions vary too much): navigation is only what the source states (wiki TOC, the author's TOC/anchors). Rendering-only adjustments: spoilers tap to reveal, inline colors authored
 for white pages get lightness flipped for the dark theme (hue kept), dead images hidden. Site HTML renders in an iframe sandboxed without scripts; `allow-same-origin` lets the reader size
-it to its content and intercept links. WebKit (Safari on the hub's web reader) only delivers the reader's listeners with `allow-scripts`, so there the frame's CSP (`script-src 'none'`) is what blocks scripts.
+it to its content and intercept links. WebKit (Safari on the web app) only delivers the reader's listeners with `allow-scripts`, so there the frame's CSP (`script-src 'none'`) is what blocks scripts.
 
 **Images.** Image guides (`kind: 'image'`: GameFAQs maps, Neoseeker gallery maps/charts) are one or more full-size images, fitted to width, tap for actual size. On save,
 ContentService also saves every image the guide shows (`imageUrls`/`fetchAssets`, core/src/content/assets.ts) into `content.assets`, keyed by original URL, via `HttpClient.getBytes`

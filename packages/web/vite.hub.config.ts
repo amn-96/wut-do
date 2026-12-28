@@ -22,7 +22,7 @@ const appServiceWorker: Plugin = {
   },
 };
 
-/** What the hub serves: its web pages (`hub.html`) and the installable app (`app.html`, at /app/), built to dist-hub. In dev, open /app.html; /api goes to a local hub. */
+/** What the hub serves: its admin page (`hub.html`) and the installable app (`app.html`, at /app/), built to dist-hub. In dev, open /app.html; /api goes to a local hub. */
 export default defineConfig({
   plugins: [react(), appServiceWorker],
   publicDir: 'public-hub',

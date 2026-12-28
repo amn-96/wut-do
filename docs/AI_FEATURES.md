@@ -22,7 +22,7 @@ Answers can be wrong; the guide is the source. Parts that are not a walkthrough 
 |---|---|---|
 | Android, "Use Hub-Configured Credentials" on | app > hub > model; app > model when the hub is down | the hub, copied to the device |
 | Android, own server in Settings > Integrations | app > model | the device |
-| Web app and hub web reader | browser > hub > model | the hub |
+| Web app | browser > hub > model | the hub |
 
 Through the hub, the model can stay on the private network: only the hub has to reach it.
 

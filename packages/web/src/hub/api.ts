@@ -26,6 +26,9 @@ export function usePoll<T>(path: string, everyMs = 5000) {
   return { value, error, reload };
 }
 
+export type Poll<T> = ReturnType<typeof usePoll<T>>;
+export interface Session { role: 'admin' | 'device' | 'viewer'; ai: boolean; romm: boolean; ra: boolean }
+export type Source = { id: string; name: string };
 export interface SearchHit { provider: GuideRef['provider']; name: string; games: Game[]; error?: string }
 export interface PrecacheJob { id: number; ref: GuideRef; fillGaps: boolean; source: string; status: 'queued' | 'running' | 'done' | 'failed'; phase?: 'pages' | 'images'; done: number; total: number; pages: number; images: number; failed: string[]; error?: string }
 export interface Metrics {
@@ -38,11 +41,3 @@ export interface Metrics {
 export interface Device { id: string; name: string; pairedAt: number; lastSeenAt: number }
 export interface Tunables { cachePageTtlHours: number; cacheImageTtlHours: number; browserImageConcurrency: number; browserIdleMs: number; ratePerMin: number; rateBurst: number }
 
-/** A `RecordStore` kept on the hub (`/webstate/{store}`), so the web reader's games and notes live there and not in one browser. */
-export class HubRecordStore<T extends { key: string }> {
-  constructor(private store: 'games' | 'notes' | 'sync') {}
-  all() { return api<T[]>(`/webstate/${this.store}`); }
-  // Saved images (cover art) stay out: the hub keeps state, not media, and the reader never shows them.
-  put(record: T) { return api(`/webstate/${this.store}`, { method: 'PUT', body: JSON.parse(JSON.stringify(record, (_, value) => (value?.bytes instanceof Uint8Array ? undefined : value))) }); }
-  remove(key: string) { return api(`/webstate/${this.store}/${encodeURIComponent(key)}`, { method: 'DELETE' }); }
-}

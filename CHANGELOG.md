@@ -3,16 +3,20 @@
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release workflow uses the section matching `VERSION` as the release notes, so add the section in the same commit that bumps `VERSION`.
 
 ## [0.1.10] - 2026-12-27
-Smoother motion across the app.
+Smoother motion across the app, and all hub management on one admin page.
 
 ### Added
 - Drag a bottom sheet up, such as an AI summary, or tap its handle to expand it to nearly the whole screen.
 - Settings pages, RomM folders and Add Game's guide list slide sideways. Add Game grows from its button and popups fade in and out.
+- Delete archived guides from the hub's admin page.
 
 ### Changed
 - Low Performance Mode keeps animations. Only Reduce Motion turns them off.
+- The hub's address now opens a single admin page with Overview, Guides, Devices and Settings tabs.
+- **The hub's `/library`, `/in-progress` and `/reader` pages and the `/webstate` API are gone.** Read in the web app at `/app/`; an existing `webstate.json` is left on disk.
 
 ### Fixed
+- Sync, Pin and Finished fill solid when on, so on and off are distinct on every color.
 - Reduce Motion now stops all movement, including the side panel; the reader bars fade instead of sliding.
 - Settings opens already blurred, instead of showing the page behind it sharply for a moment first.
 

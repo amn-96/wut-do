@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -314,14 +314,10 @@ describe('hub routes', () => {
     expect((await patch({ key: KEY })).status).toBe(400);
   });
 
-  it('is open to the web login, whose records load from a file written before sync', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'hub-'));
-    writeFileSync(join(dir, 'webstate.json'), JSON.stringify({ games: { g: { key: 'g' } }, notes: {} }));
-    startHub({ HUB_USER: 'me', HUB_PASSWORD: 'pw' }, dir);
+  it('is open to the web login', async () => {
+    startHub({ HUB_USER: 'me', HUB_PASSWORD: 'pw' });
     const login = await call('/login', { method: 'POST', body: JSON.stringify({ user: 'me', password: 'pw' }) });
     const web = (path: string, init: RequestInit = {}) => ask(`/api/v1${path}`, { ...init, headers: { cookie: login.headers.get('set-cookie')!.split(';')[0]!, 'content-type': 'application/json' } });
-    expect(await (await web('/webstate/games')).json()).toEqual([{ key: 'g' }]);
-    expect(await (await web('/webstate/sync')).json()).toEqual([]);
     expect(await (await web('/sync/package', { method: 'PATCH', body: JSON.stringify(body) })).json()).toMatchObject({ updatedBy: 'Web' });
     expect((await web('/sync')).status).toBe(200);
     expect((await ask('/api/v1/sync')).status).toBe(401);

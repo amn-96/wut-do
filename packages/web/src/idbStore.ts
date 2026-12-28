@@ -1,7 +1,7 @@
 import { type GameRecord, type GuideContent, type GuideStore, type LegacyData, type RecordStore, gamesFromLegacy } from '@wutdo/core';
 import { hosted } from './hubLink';
 
-// The hub's web reader shares the app's origin and keeps bodies without game records, which the app would take for saved guides.
+// On a hub's origin, `wutdo` can still hold the retired web reader's bodies, which have no game records and would show as saved guides.
 const DB = hosted ? 'wutdo-app' : 'wutdo';
 const BODY = 'body';
 export const GAMES = 'games';

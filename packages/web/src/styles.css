@@ -218,6 +218,7 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 .device-warning .material-symbols-rounded { color: var(--warn); }
 .filled.danger { background: var(--danger-fill); color: var(--on-danger-fill); }
 .tonal.on { background: var(--md-primary-container); color: var(--md-on-primary-container); }
+.tonal[aria-pressed='true'] { background: var(--md-primary); color: var(--md-on-primary); }
 .sheet h3 small { font-weight: 400; }
 .sheet .row .material-symbols-rounded { color: var(--text-dim); }
 
@@ -312,10 +313,10 @@ body:has(.scrim, .panel.shown, .lightbox, .overlay) { overflow: hidden; }
 .panel { position: fixed; top: var(--float); bottom: var(--float); z-index: 30; width: var(--panel-w); max-width: 92vw; display: flex; flex-direction: column; background: color-mix(in srgb, var(--md-surface-container-low) var(--glass-a), transparent); color: var(--md-on-surface); box-shadow: var(--shadow); contain: layout paint; transition: transform var(--dur-long) var(--ease-emph-decel), visibility 0s linear var(--dur-long); visibility: hidden; }
 .panel { right: var(--float); border-radius: var(--radius-xl); transform: translateX(calc(100% + 2 * var(--float))); }
 .panel.shown { transform: none; visibility: visible; transition-delay: 0s; }
-.panel .tabs { flex: none; display: flex; height: 64px; padding: 0 var(--space-2); border-bottom: 1px solid var(--edge); }
-.panel .tabs button { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font: 500 15px/1 var(--font-ui); color: var(--md-on-surface-variant); white-space: nowrap; }
-.panel .tabs button.on { color: var(--md-primary); font-weight: 600; }
-.panel .tabs button.on::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: -1px; height: 3px; border-radius: 3px 3px 0 0; background: var(--md-primary); }
+:is(.panel, .hub) .tabs { flex: none; display: flex; height: 64px; padding: 0 var(--space-2); border-bottom: 1px solid var(--edge); }
+:is(.panel, .hub) .tabs > :is(button, a) { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font: 500 15px/1 var(--font-ui); color: var(--md-on-surface-variant); white-space: nowrap; }
+:is(.panel, .hub) .tabs > .on { color: var(--md-primary); font-weight: 600; }
+:is(.panel, .hub) .tabs > .on::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: -1px; height: 3px; border-radius: 3px 3px 0 0; background: var(--md-primary); }
 .panel-body { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-3); }
 .panel .contents .row { min-height: 56px; padding: 0 var(--space-4); border-radius: var(--radius-full); }
 .panel .contents .row.current { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }

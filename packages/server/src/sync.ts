@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { SyncInfo, SyncPackage, SyncPatch } from '@wutdo/core';
 import { writeAtomic } from './atomic.js';
 
-/** One reading-state package per guide, shared by every device and the web reader, one JSON file each. The hub never reads `state`. */
+/** One reading-state package per guide, shared by every device and the web app, one JSON file each. The hub never reads `state`. */
 export function createSync(dir: string, now = Date.now) {
   const files = existsSync(dir) ? readdirSync(dir).filter((name) => name.endsWith('.json')) : [];
   const packages = new Map(files.map((name) => JSON.parse(readFileSync(join(dir, name), 'utf8')) as SyncPackage).map((pkg) => [pkg.key, pkg]));

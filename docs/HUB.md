@@ -35,7 +35,7 @@ To choose your own key instead, set `API_KEYS=<key>` in `.env` (it appears in `d
 The API answers only over https (`426` otherwise), so devices need a TLS reverse proxy in front that sends `X-Forwarded-Proto`: set `TRUSTED_PROXY=1` in `.env`, and `HUB_BIND` if the proxy
 is on another machine. Without a proxy only the hub's own machine can connect, which in Docker means nothing outside the container.
 
-Every endpoint needs `Authorization: Bearer <key>`. Fetches are limited to the guide and image hosts, and rate limits and failed-auth
+API calls need `Authorization: Bearer <key>` or a web login. Fetches are limited to the guide and image hosts, and rate limits and failed-auth
 throttling are built in.
 
 Raw upstream pages and images are cached in `./data` (mounted at `/data`; `DATA_DIR`), shared by all devices, with no size cap:
@@ -95,9 +95,14 @@ Cloudflare is harsher on datacenter IPs: from a VPS, GameFAQs works and Neoseeke
 
 ## Admin page
 
-Open the hub's own URL in a browser: enter an admin key once, then search games, pre-cache guides into the hub's cache, and see cache size
-(with purge), request metrics, paired devices (list, revoke, generate a pairing code) and the runtime settings. The page does not show
-guides. Develop it with `npm run dev:hub -w @wutdo/web` against `npm run dev:server` (the server serves the built copy from
+Open `https://<hub>/` in a browser, log in with `HUB_USER` / `HUB_PASSWORD`, then enter an admin key once. All instance management is here:
+
+- **Overview:** cache size (with purge) and request metrics.
+- **Guides:** search and pre-cache, jobs, and the archived guides (delete).
+- **Devices:** pairing code, list and revoke.
+- **Settings:** runtime settings, which integrations are configured, appearance, change admin key.
+
+Guides are read in the app or the web app, not here. Develop it with `npm run dev:hub -w @wutdo/web` against `npm run dev:server` (the server serves the built copy from
 `packages/web/dist-hub`, `npm run build:hub -w @wutdo/web`).
 
 ## Responsible use

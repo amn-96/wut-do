@@ -105,7 +105,7 @@ No navigation rail. Structure follows `docs/APP_GUIDING_PRINCIPLES.md`: the home
 - **Add Game**: full screen under a top bar with Back; the search flow of 7.1. Tapping a saved guide opens it. Tapping an unsaved guide queues it and stays on the screen (the row shows queued / progress / failed, tap to retry); downloads run one at a time and add the game to home (art fetched in the background) without opening the reader. While the queue is busy the home FAB shows the guide, progress and "+N queued" and still goes to Add Game. A saved guide never opened is badged New (tile, menu row).
 - **Settings**: full screen with a glass top bar, Back, and a Connection (wifi) button at the right (7.4).
 - **Reader**: full-bleed. Top header, progress line and bottom bar hide on scroll down, return on scroll up or any tap on the text. Side options panel (right edge, by its button; overlays the text, locks page scroll while open): Display (brightness, background, text size, rewrap, page mode), Bookmarks (add at the current line, list, remove). Contents open from the floating bottom bar. Details in 7.2.
-- **Achievements**: per game, placeholder until the integration ships (no screen yet).
+- **Achievements**: per game, a full screen opened from the game menu.
 - Back = Android back / controller B, always one level up.
 - Safe areas: pad with `env(safe-area-inset-*)`; handheld bezels are usually inset-free, but keep it.
 - Height budget (dp, assuming a 360-540dp-high window; see open questions): app screens 100% minus a 56dp top app bar, which collapses on scroll (M3 "small, scroll-away"). No persistent bottom bars on any screen except the reader's own bar.
@@ -209,16 +209,12 @@ Goal: ~95% of window height is reading area when the bar is hidden; >= 88% when 
 
 ### 7.4 Settings
 
-Full screen under a glass top bar (Back, title; Connection icon `wifi` at the right). Cards (`surface-container-low`, radius 20,
-section title in `primary`), in this order:
-1. Appearance: Theme (Light / Dark / System), Color (Material You, pastels, monochrome; radio rows with swatches), Reader background.
-2. Performance: Low Performance Mode, Reduce motion.
-3. Reader: background, text size, Scrollbar side, Multi-page guides.
-4. Screen protection: hide controls after, dim after.
-5. Library: export / import, delete all.
-6. Integrations (placeholders until wired): RetroAchievements, RomM, AI.
+Full screen under a top bar (Back, title). The root lists the pages; each page is cards with the section title in `primary`.
+- Appearance: Appearance (Theme, Color), Performance (Low Performance Mode, Reduce motion), Reader (Background, Text size, Scrollbar side, Multi-page guides), Screen protection (hide controls after, dim after).
+- Hub: connection (server URL, API key, pairing, device name, fetch mode, Test connection). In the web app: Log out and AI prompts.
+- Integrations (not in the web app): Use Hub-Configured Credentials, RomM, RetroAchievements, AI, AI prompts.
+- About: Library (storage, export, import, delete all), version and links.
 
-Connection (hub URL, API key, fetch mode, Test connection) lives in a sheet behind the wifi icon: it is set once and forgotten.
 No supporting text under settings (principle 6).
 
 ## 8. Handheld-specific rules (checklist)

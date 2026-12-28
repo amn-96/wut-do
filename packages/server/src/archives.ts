@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdir, open, readFile, readdir, rename, writeFile } from 'node:fs/promises';
+import { mkdir, open, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { GuideRef } from '@wutdo/core';
 
@@ -48,5 +48,13 @@ export function createArchives(dir: string, now = Date.now) {
     }
   }
 
-  return { put, info, list, chunk };
+  /** False when there is no such archive. The listing entry goes first, as a file without one does not exist. */
+  async function remove(key: string): Promise<boolean> {
+    if (!(await info(key))) return false;
+    await rm(infoPath(key));
+    await rm(gzPath(key));
+    return true;
+  }
+
+  return { put, info, list, chunk, remove };
 }

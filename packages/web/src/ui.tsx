@@ -88,6 +88,7 @@ export const TopBar = ({ title, onBack, children }: { title: string; onBack: () 
   <header className="top-bar"><button className="icon-btn" onClick={onBack} aria-label="Back"><Icon name="arrow_back" /></button><h1>{title}</h1>{children}</header>
 );
 
+export const Card = ({ title, children }: { title: string; children: ReactNode }) => <section className="card"><h2>{title}</h2>{children}</section>;
 export const Field = ({ label, children }: { label: string; children: ReactNode }) => <div className="setting-field"><div className="label">{label}</div>{children}</div>;
 export const Toggle = ({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) => (
   <label className="toggle-row">{label}<Switch checked={checked} onChange={onChange} label={label} /></label>

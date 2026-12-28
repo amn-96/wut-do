@@ -177,10 +177,11 @@ describe('hub access', () => {
     writeFileSync(join(uiDir, 'hub.html'), '<title>hub page</title>');
     writeFileSync(join(uiDir, 'assets', 'hub.js'), 'console.log(1)');
     const { app } = hub({ UI_DIR: uiDir });
-    for (const path of ['/', '/library', '/in-progress', '/admin', '/reader/gamefaqs/55027']) {
-      const page = await app.request(path);
-      expect([page.status, await page.text()], path).toEqual([200, '<title>hub page</title>']);
-    }
+    const page = await app.request('/admin');
+    expect([page.status, await page.text()]).toEqual([200, '<title>hub page</title>']);
+    const root = await app.request('/');
+    expect([root.status, root.headers.get('location')]).toEqual([302, '/admin']);
+    for (const path of ['/library', '/in-progress', '/reader/gamefaqs/55027']) expect((await app.request(path)).status, path).toBe(404);
     expect((await app.request('/assets/hub.js')).status).toBe(200);
     writeFileSync(join(uiDir, 'app.html'), '<title>app</title>');
     expect((await app.request('/app')).headers.get('location')).toBe('/app/');
@@ -204,24 +205,23 @@ describe('hub access', () => {
     expect((await ask('/session', undefined, { headers: { cookie: `${cookie.split('=')[0]}=forged` } })).status).toBe(401);
   });
 
-  it('a login keeps the web reader\'s records on the hub, across restarts', async () => {
-    const env = { HUB_USER: 'me', HUB_PASSWORD: 'pw', DATA_DIR: mkdtempSync(join(tmpdir(), 'hub-')) };
+  it('lets only the admin key delete an archive', async () => {
     const json = { 'content-type': 'application/json' };
-    const signIn = async (ask: ReturnType<typeof hub>['ask']) => {
-      const cookie = (await ask('/login', undefined, { method: 'POST', body: JSON.stringify({ user: 'me', password: 'pw' }), headers: json })).headers.get('set-cookie')!.split(';')[0]!;
-      return (path: string, init: RequestInit = {}) => ask(path, undefined, { ...init, headers: { cookie, ...json, ...init.headers } });
-    };
-    const before = await signIn(hub(env).ask);
-    const game = { key: 'zeldadungeon:test', guides: [{ key: 'g1', position: { line: 42 }, bookmarks: [{ id: 'b', label: 'Boss' }] }] };
-    expect((await before('/webstate/games', { method: 'PUT', body: JSON.stringify(game) })).status).toBe(204);
-    expect((await before('/webstate/notes', { method: 'PUT', body: JSON.stringify({ key: 'gone' }) })).status).toBe(204);
-    expect((await before('/webstate/notes/gone', { method: 'DELETE' })).status).toBe(204);
-    expect((await before('/webstate/games', { method: 'PUT', body: '{}' })).status).toBe(400);
-    expect((await before('/webstate/devices')).status).toBe(404);
+    const { ask, admin } = hub({ HUB_USER: 'me', HUB_PASSWORD: 'pw' });
+    const ref = { provider: 'zeldadungeon', id: 'test' };
+    await ask('/archives', ADMIN, { method: 'PUT', body: new Uint8Array([0x1f, 0x8b, 0]), headers: { 'x-archive-ref': encodeURIComponent(JSON.stringify(ref)) } });
+    const { code } = await admin<{ code: string }>('/pair/code', { method: 'POST' });
+    const { key } = (await (await ask('/pair', undefined, { method: 'POST', body: JSON.stringify({ code, name: 'Duo' }), headers: json })).json()) as { key: string };
+    const cookie = (await ask('/login', undefined, { method: 'POST', body: JSON.stringify({ user: 'me', password: 'pw' }), headers: json })).headers.get('set-cookie')!.split(';')[0]!;
+    const target = '/archives?key=zeldadungeon:test';
+    expect((await ask(target, key, { method: 'DELETE' })).status).toBe(403);
+    expect((await ask(target, undefined, { method: 'DELETE', headers: { cookie } })).status).toBe(403);
+    expect(await admin('/archives')).toHaveLength(1);
 
-    const after = await signIn(hub(env).ask);
-    expect(await (await after('/webstate/games')).json()).toEqual([game]);
-    expect(await (await after('/webstate/notes')).json()).toEqual([]);
+    expect((await ask(target, ADMIN, { method: 'DELETE' })).status).toBe(204);
+    expect(await admin('/archives')).toEqual([]);
+    expect((await ask('/archives/info?key=zeldadungeon:test', ADMIN)).status).toBe(404);
+    expect((await ask(target, ADMIN, { method: 'DELETE' })).status).toBe(404);
   });
 
   it('login is off without HUB_PASSWORD', async () => {

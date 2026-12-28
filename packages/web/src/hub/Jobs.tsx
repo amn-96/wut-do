@@ -1,5 +1,5 @@
 import { Empty, Notice } from '../ui';
-import { type PrecacheJob, usePoll } from './api';
+import type { Poll, PrecacheJob } from './api';
 
 const active = (job: PrecacheJob) => job.status === 'queued' || job.status === 'running';
 
@@ -13,8 +13,7 @@ export const jobLabel = (job: PrecacheJob, ahead = 0) =>
 export const queuedAhead = (jobs: PrecacheJob[], job: PrecacheJob) => jobs.filter((other) => other.status === 'queued' && other.id < job.id).length;
 
 /** Every pre-cache and archive build since the hub started, attributed to the device (or Hub) that asked. */
-export function Jobs() {
-  const jobs = usePoll<PrecacheJob[]>('/jobs', 2000);
+export function Jobs({ jobs }: { jobs: Poll<PrecacheJob[]> }) {
   const all = jobs.value ?? [];
   const row = (job: PrecacheJob) => (
     <div key={job.id} className="row">
