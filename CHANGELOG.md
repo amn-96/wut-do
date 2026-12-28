@@ -2,6 +2,16 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release workflow uses the section matching `VERSION` as the release notes, so add the section in the same commit that bumps `VERSION`.
 
+## [0.3.0] - Unreleased
+Steam Community guides join the other sources.
+
+### Added
+- Steam guides: the top rated English guides for a game, with their images, chapters and hidden spoilers. No Steam account is needed, and mature games are included.
+- A PC game that RomM has matched to Steam goes straight to its Steam guides. Any library game with a single match on the chosen site now opens that match's guide list directly.
+
+### Changed
+- Hub archives made by earlier versions are rebuilt, because every source's parser version changed.
+
 ## [0.2.0] - 2026-12-27
 Ask questions about a guide, smoother motion across the app, and all hub management on one admin page.
 

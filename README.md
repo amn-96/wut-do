@@ -105,6 +105,7 @@ Then put it behind your reverse proxy (it only answers over https) and enter its
   - GameFAQs: ranked game search, top guide picks, text guides, maps.
   - Neoseeker: text and HTML guides, map galleries, multi-page wiki walkthroughs (might be slow).
   - Zelda Dungeon: walkthroughs with their images.
+  - Steam: top rated community guides with their images, no account needed.
   - Pixel Guides and the RetroAchievements set guides.
   - RomM: your own library, with box art.
 - **Reader:** author's contents list, rewrap, find, bookmarks, remembered position, text size, scrollbar chapter jumping, image lightbox, three backgrounds, per-screen brightness, OLED burn-in protection.

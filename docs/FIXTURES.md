@@ -8,6 +8,8 @@ a FAQ list linking a wiki walkthrough, a walkthrough root (TOC) and one walkthro
 
 Zelda Dungeon (`fixtures/zeldadungeon`): homepage (game menu), ALttP game page and chapter 2 (Eastern Palace, 256x224 PNG screenshots), BotW game page (with sub-guides) and chapter 1 (81 screenshots), one PNG, one JPEG and one heart GIF; OoT root and Forest Temple, BotW shrine list and one shrine guide.
 
+Steam (`fixtures/steam`): search for *Hades*, the *Elden Ring* guide list, an *Elden Ring* guide with spoilers (2763827450) and the long *Hollow Knight* guide (3005043947).
+
 ## TXT corpus (`fixtures/corpus/*.txt`)
 Plain text of real guides as the providers extract it (`fetchGuide(...).text`), for `declaredToc` regression (`test/text.test.ts`). Built from
 the captured pages above plus: GameFAQs SNES Chrono Trigger 17035; Neoseeker Castlevania DoS 1542480 (Julius Mode); Neoseeker Parasite Eve

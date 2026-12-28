@@ -34,7 +34,7 @@ export function RommBrowser({ client, shown, sources, onSearch, onClose }: {
   client: RommClient;
   shown: boolean;
   sources: Array<{ id: ProviderId; name: string }>;
-  onSearch: (pid: ProviderId, query: string) => void;
+  onSearch: (pid: ProviderId, rom: RommRom) => void;
   onClose: () => void;
 }) {
   const [stack, setStack] = useState<Level[]>([{ kind: 'root' }]);
@@ -113,7 +113,7 @@ export function RommBrowser({ client, shown, sources, onSearch, onClose }: {
         {current.roms?.items.length === 0 && <Empty icon="videogame_asset" title="No games" />}
         {canLoadMore && <div ref={sentinel} className="skeleton" aria-busy="true"><div /></div>}
       </main>
-      {picked && <SourceSheet rom={picked} sources={sources} onClose={() => setPicked(null)} onPick={(pid) => { setPicked(null); onSearch(pid, picked.name); }} />}
+      {picked && <SourceSheet rom={picked} sources={sources} onClose={() => setPicked(null)} onPick={(pid) => { setPicked(null); onSearch(pid, picked); }} />}
     </div>
   );
 }

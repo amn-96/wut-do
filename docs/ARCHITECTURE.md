@@ -122,6 +122,12 @@ homepage `#menu-games` entries (`/<game>-walkthrough/`, interactive maps dropped
 - Newer games (Tears of the Kingdom `/tears-of-the-kingdom-walkthrough/`, Echoes of Wisdom `/echoes-of-wisdom-walkthrough-guide/`) keep the game page on WordPress but list their chapters as MediaWiki pages `/wiki/Walkthrough:<name>` (Echoes of Wisdom: 15 chapters; Tears of the Kingdom: the four temples). Those are the chapters of the same `pages` guide. A wiki page's body is `#mw-content-text` (mobile skin: `mf-section` blocks, images are `.lazy-image-placeholder[data-mw-src]` beside a `<noscript>`); `cleanPage` also drops the edit links, TOC, navbox and the `.infobox` that repeats the chapter list, turns the placeholders into `<img>` and unwraps `a.mw-file-description`. `style.ts` lays the `.gallery` out as a grid. Some wiki pages answer 403 from the hub even when others pass (TotK Wind Temple, 2026-12-16).
 - Not covered: the other `/wiki/` pages (shrines, quests, "More Info" galleries) are not listed as guides; only the `Walkthrough:` chapters are.
   Videos are dropped. Interactive maps are not listed.
+**Steam** (`providers/steam`): Steam Community guides, plain HTTP, no login or key. A game's id is its Steam app id.
+- `searchGames` uses `/actions/SearchApps/<name>` and puts exact titles first. When RomM knows the app id (`KnownIds.steam`; RomM only looks it up for PC platforms) that game is returned without a search.
+- The list is the first page (30) of top rated English guides; the star rating is the score. Titles that announce a video or an interactive map are left out. Any other guide that is only a link fails at download with a message, since the list does not show what a guide holds.
+- A guide is one page; its `.subSection`s become `pages`. *Hollow Knight* 3005043947: 36 sections, 207 images, 11 MB, 23 s through an empty hub cache.
+- Mature games list no guides without the `wants_mature_content` cookie, so the device client and the hub send it (`SITE_COOKIES` in `http.ts`). Guide pages answer 429 to `accept-encoding: identity`, so the hub sends no such header.
+- Art is the app's `library_600x900.jpg` on Steam's CDN; some apps have none.
 **RetroAchievements**: `API_GetGameInfoAndUserProgress` / `API_GetGameList` with the user key.
 **YouTube**: hub `/media/resolve` via yt-dlp; not in the image and not wired in the client.
 **AI**: see `docs/AI_FEATURES.md`.

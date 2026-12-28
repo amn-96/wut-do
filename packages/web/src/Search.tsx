@@ -6,7 +6,7 @@ import { SourceSheet, Thumb } from './RommParts';
 import { Empty, Notice, Select, progressLabel, useDownloads, useGuard } from './ui';
 
 /** `initial` (from the RomM browser) picks the source and runs the search on open. */
-interface Props { service: ContentService; onOpen: (ref: GuideRef) => Promise<void>; initial?: { pid: ProviderId; query: string };
+interface Props { service: ContentService; onOpen: (ref: GuideRef) => Promise<void>; initial?: { pid: ProviderId; rom: RommRom };
   /** A game's walkthrough started downloading: the screen can close, home's FAB shows the progress. */
   onQueued: () => void;
   /** Set when RomM is connected: searched first, with cover art, and marks site results the library already holds. */
@@ -18,7 +18,7 @@ const meta = (g: GuideRef) => [g.platform, g.author, g.size, g.format, ...(g.bad
 export function Search({ service, onOpen, initial, library, onQueued }: Props) {
   const sources = service.sources();
   const [pid, setPid] = useState<ProviderId>(initial?.pid ?? sources[0]!.id);
-  const [q, setQ] = useState(initial?.query ?? '');
+  const [q, setQ] = useState(initial?.rom.name ?? '');
   const [games, setGames] = useState<Game[]>([]);
   const [game, setGame] = useState<Game | null>(null);
   const [guides, setGuides] = useState<GuideRef[] | null>(null);
@@ -38,17 +38,18 @@ export function Search({ service, onOpen, initial, library, onQueued }: Props) {
     setOwned(new Set());
     found.forEach((g) => void library?.owns(g).then((yes) => yes && setOwned((all) => new Set(all).add(g.id)), () => undefined));
   };
-  /** `platformSlug` (a picked library game's) lists the site results for that platform first; other labels stay below it. */
+  /** `rom` (a picked library game) lists the site results for its platform first, and opens the site's only match straight away. */
   /** With RomM connected a typed search always goes to the library first; a picked game then searches its chosen site. */
-  const search = (source: ProviderId | typeof LIBRARY = library ? LIBRARY : pid, query = q, platformSlug?: string) => run(async () => {
+  const search = (source: ProviderId | typeof LIBRARY = library ? LIBRARY : pid, query = q, rom?: RommRom) => run(async () => {
     setGuides(null); setGame(null);
     if (source === LIBRARY) { setGames([]); setRoms(await library!.searchRoms(query)); return; }
     setRoms([]);
-    const found = (await service.searchGames(source, query)).sort((a, b) => Number(rommSlugs(b.platform).includes(platformSlug!)) - Number(rommSlugs(a.platform).includes(platformSlug!)));
+    const found = (await service.searchGames(source, query, { steam: rom?.steamId })).sort((a, b) => Number(rommSlugs(b.platform).includes(rom?.platformSlug ?? '')) - Number(rommSlugs(a.platform).includes(rom?.platformSlug ?? '')));
     setGames(found);
     markOwned(found);
+    if (rom && found.length === 1) await showGuides(found[0]!);
   });
-  useEffect(() => { if (initial) void search(initial.pid); }, []);
+  useEffect(() => { if (initial) void search(initial.pid, initial.rom.name, initial.rom); }, []);
   const showGuides = async (g: Game) => {
     setGame(g);
     const all = await service.listGuides(g);
@@ -112,7 +113,7 @@ export function Search({ service, onOpen, initial, library, onQueued }: Props) {
           ))}
         </section>
       )}
-      {picked && <SourceSheet rom={picked} sources={sources} onClose={() => setPicked(null)} onPick={(source) => { setPicked(null); setPid(source); setQ(picked.name); void search(source, picked.name, picked.platformSlug); }} />}
+      {picked && <SourceSheet rom={picked} sources={sources} onClose={() => setPicked(null)} onPick={(source) => { setPicked(null); setPid(source); setQ(picked.name); void search(source, picked.name, picked); }} />}
       <div className="panes">
         {games.length > 0 && (
           <section className="games-pane" aria-label="Games">

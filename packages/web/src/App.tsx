@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core';
-import { ContentService, type GuideOptions, type GuideRef, HubArchives, HubFirstHttpClient, HubSync, type ProviderId, ProxyHttpClient, type SavedGuide, type ViewDoc, createProviders, gameKey, guideKey } from '@wutdo/core';
+import { ContentService, type GuideOptions, type GuideRef, HubArchives, HubFirstHttpClient, HubSync, type ProviderId, ProxyHttpClient, type RommRom, type SavedGuide, type ViewDoc, createProviders, gameKey, guideKey } from '@wutdo/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { IdleDim, useBurnInShift } from './burnin';
@@ -83,7 +83,7 @@ export function App() {
   const signedIn = hosted && !!features;
   useEffect(() => { if (signedIn) void navigator.storage?.persist?.(); }, [signedIn]);
   /** Add Game opened from the RomM browser: back returns there, and the browser stays mounted underneath. */
-  const [addFrom, setAddFrom] = useState<{ pid: ProviderId; query: string } | null>(null);
+  const [addFrom, setAddFrom] = useState<{ pid: ProviderId; rom: RommRom } | null>(null);
   const [rommOpen, setRommOpen] = useState(false);
   const parent = (v: View): View => (v === 'aiPrompts' ? (hosted ? 'hub' : 'integrations') : v === 'add' && addFrom ? 'romm' : isSettings(v) && v !== 'settings' ? 'settings' : 'home');
 
@@ -101,7 +101,7 @@ export function App() {
     else if (tile || isOverlay(to) || isOverlay(view)) transition(back ? 'close' : 'open', show, tile);
     else show();
   };
-  const searchFromRomm = (pid: ProviderId, query: string) => { setAddFrom({ pid, query }); go('add'); };
+  const searchFromRomm = (pid: ProviderId, rom: RommRom) => { setAddFrom({ pid, rom }); go('add'); };
   // Back from a sub-screen goes to its parent. At home (and in the reader and RomM browser, which handle their own) the system default applies.
   const subScreen = view !== 'home' && view !== 'romm' && !open;
   useEffect(() => {

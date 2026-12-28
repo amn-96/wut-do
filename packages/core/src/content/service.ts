@@ -1,4 +1,4 @@
-import type { ByteHttpClient, FetchGuideOptions, Game, GuideContent, GuidePage, GuideProvider, GuideRef, HttpClient, ProviderId, SavedAsset } from '../types';
+import type { ByteHttpClient, FetchGuideOptions, Game, GuideContent, GuidePage, GuideProvider, GuideRef, HttpClient, KnownIds, ProviderId, SavedAsset } from '../types';
 import { ProviderError } from '../types';
 import { type HubArchiveSource, HubError } from '../hub';
 import { PARSER_STAMPS } from '../providers/stamps';
@@ -145,10 +145,10 @@ export class ContentService {
     return this.providers.map((p) => ({ id: p.id, name: p.name }));
   }
 
-  searchGames(provider: ProviderId, query: string): Promise<Game[]> {
+  searchGames(provider: ProviderId, query: string, known: KnownIds = {}): Promise<Game[]> {
     const q = query.trim();
     if (!q) return Promise.resolve([]);
-    return this.memo(`search:${provider}:${q.toLowerCase()}`, () => this.provider(provider).searchGames(q));
+    return this.memo(`search:${provider}:${known.steam ?? ''}:${q.toLowerCase()}`, () => this.provider(provider).searchGames(q, known));
   }
 
   listGuides(game: Game): Promise<GuideRef[]> {

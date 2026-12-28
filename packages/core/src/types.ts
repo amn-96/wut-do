@@ -1,6 +1,6 @@
 import type { ViewDoc } from './content/view';
 
-export type ProviderId = 'gamefaqs' | 'neoseeker' | 'zeldadungeon' | 'pixelguides' | 'retroachievements' | 'youtube';
+export type ProviderId = 'gamefaqs' | 'neoseeker' | 'zeldadungeon' | 'pixelguides' | 'retroachievements' | 'steam' | 'youtube';
 
 export interface HttpResponse {
   status: number;
@@ -116,10 +116,14 @@ export interface FetchGuideOptions {
   onPage?: (page: GuidePage) => Promise<void>;
 }
 
+/** The game's ids elsewhere, when the caller has them (from RomM). */
+export interface KnownIds { steam?: number }
+
 export interface GuideProvider {
   readonly id: ProviderId;
   readonly name: string;
-  searchGames(query: string): Promise<Game[]>;
+  /** With an id in `known` that belongs to this site, just that game. */
+  searchGames(query: string, known?: KnownIds): Promise<Game[]>;
   listGuides(game: Game): Promise<GuideRef[]>;
   fetchGuide(ref: GuideRef, opts?: FetchGuideOptions): Promise<GuideContent>;
   /** Absolute URL of the game's box/cover art on the site's game page, for the game one of its guides belongs to. Sites without art omit this. */
