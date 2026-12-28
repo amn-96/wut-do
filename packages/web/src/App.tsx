@@ -16,6 +16,7 @@ import { Reader } from './Reader';
 import { RommBrowser } from './RommBrowser';
 import { hubRommClient, rommClient, rommConfigured, rommCoverArt } from './romm';
 import { Search } from './Search';
+import { shrinkArt } from './thumb';
 import { SettingsPage, type SettingsView } from './SettingsScreen';
 import { type HubAccounts, useSettings } from './settings';
 import { useApplyTheme } from './theme';
@@ -73,6 +74,7 @@ export function App() {
     syncRecords: new IndexedDbStateStore('sync:'),
     hubCovers: new IndexedDbStateStore('cover:'),
     hubLists: new IndexedDbStateStore('hublist:'),
+    shrinkArt,
     embeddings,
     log,
     hubFirst: fetchMode !== 'device',

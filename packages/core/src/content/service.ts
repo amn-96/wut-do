@@ -86,6 +86,8 @@ export interface ContentServiceOptions {
   syncRecords?: RecordStore<SyncRecord>;
   /** Covers of hub guides that are not saved here, so they are searched for once and not on every start. */
   hubCovers?: RecordStore<HubCover>;
+  /** Scales art down before it is saved; unset, it is saved as fetched. */
+  shrinkArt?: (image: SavedAsset) => Promise<SavedAsset>;
   /** The last archive list of each hub, so its guides can be shown while it is out of reach. */
   hubLists?: RecordStore<HubList>;
   /** Vectors for guide search; a deleted guide takes its own along. */
@@ -93,7 +95,7 @@ export interface ContentServiceOptions {
   log?: (line: string) => void;
 }
 
-export interface HubCover { /** `gameKey` */ key: string; image: SavedAsset }
+export interface HubCover { /** `gameKey` */ key: string; image: SavedAsset; small?: boolean }
 export interface HubList { /** The hub's address. */ key: string; infos: HubArchiveInfo[] }
 export interface HubGuides { notSaved: GuideRef[]; saved: Set<string>; otherParser: number }
 
@@ -133,6 +135,7 @@ export class ContentService {
   private hubCovers: RecordStore<HubCover>;
   private syncRecords: RecordStore<SyncRecord>;
   private hubLists: RecordStore<HubList>;
+  private shrinkArt: (image: SavedAsset) => Promise<SavedAsset>;
   private keptCovers?: Promise<HubCover[]>;
   private downloadTail: Promise<unknown> = Promise.resolve();
   private downloadJobs = new Map<string, { done: Promise<void>; abort: AbortController }>();
@@ -151,6 +154,7 @@ export class ContentService {
     this.artSources = { romm: opts.coverArt, libretro: opts.libretroArt, retroachievements: opts.fallbackArt };
     this.hubCovers = opts.hubCovers ?? new MemoryRecordStore();
     this.hubLists = opts.hubLists ?? new MemoryRecordStore();
+    this.shrinkArt = opts.shrinkArt ?? (async (image) => image);
     this.hub = opts.hub;
     this.syncRecords = opts.syncRecords ?? new MemoryRecordStore();
     this.embeddings = opts.embeddings;
@@ -368,7 +372,12 @@ export class ContentService {
   /** The saved cover of a hub guide, without looking one up. */
   async keptHubCover(ref: GuideRef): Promise<SavedAsset | undefined> {
     const key = gameKey(ref);
-    return (await (this.keptCovers ??= this.hubCovers.all())).find((cover) => cover.key === key)?.image;
+    const kept = (await (this.keptCovers ??= this.hubCovers.all())).find((cover) => cover.key === key);
+    if (kept && !kept.small) {
+      Object.assign(kept, { image: await this.shrinkArt(kept.image), small: true });
+      await this.hubCovers.put(kept);
+    }
+    return kept?.image;
   }
 
   /** RomM cover for a game that is not saved here (a hub guide). A game without one is looked up again next session. */
@@ -380,8 +389,10 @@ export class ContentService {
         const kept = await this.keptHubCover(ref);
         if (kept || !art) return kept;
         const url = await art.find(newGame(ref));
-        const image = url ? await fetchImage(art.http, url) : undefined;
-        if (image) await this.hubCovers.put({ key, image });
+        const full = url ? await fetchImage(art.http, url) : undefined;
+        if (!full) return undefined;
+        const image = await this.shrinkArt(full);
+        await this.hubCovers.put({ key, image, small: true });
         return image;
       })().catch(() => undefined));
     }
@@ -481,13 +492,20 @@ export class ContentService {
   }
 
   private async saveArt(key: string, url: string, http: ByteHttpClient | HttpClient, source?: ArtSource): Promise<boolean> {
-    const image = await fetchImage(http, url);
-    if (!image) return false;
-    await this.update(key, (g) => { g.art = { url, image, ...(source && { source }) }; });
+    const full = await fetchImage(http, url);
+    if (!full) return false;
+    const image = await this.shrinkArt(full);
+    await this.update(key, (g) => { g.art = { url, image, small: true, ...(source && { source }) }; });
     return true;
   }
 
-  saveArtThumb(key: string, thumb: SavedAsset): Promise<void> { return this.update(key, (g) => { if (g.art) g.art.thumb = thumb; }); }
+  /** Shrinks art that an older version, or a backup from one, saved full size. */
+  async shrinkSavedArt(key: string): Promise<void> {
+    const art = (await this.records()).get(key)!.art!;
+    const image = await this.shrinkArt(art.image!);
+    // Unless new art was saved meanwhile.
+    await this.update(key, (g) => { if (g.art === art) g.art = { url: art.url, source: art.source, image, small: true }; });
+  }
 
   // ---- offline guide list and per-game state ----
   /** Every saved guide, newest download first. */
@@ -531,7 +549,7 @@ export class ContentService {
     const use: StorageUse = { text: 0, images: 0, covers: 0, progress: 0, embeddings: 0, other: 0 };
     const keys = new Set<string>();
     for (const game of games) {
-      use.covers += (game.art?.image?.bytes.length ?? 0) + (game.art?.thumb?.bytes.length ?? 0);
+      use.covers += game.art?.image?.bytes.length ?? 0;
       for (const guide of game.guides) {
         keys.add(guide.key);
         const images = guide.imageBytes ?? (await this.measureImages(guide.key));

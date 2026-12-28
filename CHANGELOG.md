@@ -7,15 +7,13 @@ Steam Community guides join the other sources.
 
 ### Added
 - Steam guides: the top rated English guides for a game, with images, chapters and hidden spoilers, no Steam account needed. A PC game that RomM has matched to Steam goes straight to them.
-- RomM platform logos, collection covers and game covers are saved on the device as they come into view, shrunk to the size the list shows.
-- "Available on the Hub" shows right away from the last list, with its art. While the hub is out of reach those guides are greyed out, and tapping one says why.
-- Games without RomM art get box art from libretro-thumbnails, matched by title and platform, with no account or hub needed.
+- The hub's guide list and RomM logos and covers are saved on the device. While the hub is out of reach its guides show greyed out, and tapping one says why.
 - The library (Settings > About) and each game's menu show storage by part: guide text, images, cover art, progress, game search data and other. Clear RAG search data frees that space and keeps saved answers.
-- Sort the home screen by Recent or A-Z, and choose which sites are searched and where artwork comes from in Settings > Providers.
+- Games without RomM art get box art from libretro-thumbnails, with no account or hub needed. Settings > Providers chooses which sites are searched and where artwork comes from, and home sorts by Recent or A-Z.
 
 ### Changed
+- Cover art takes about a tenth of the space, including art already saved. libretro-thumbnails box art also replaces saved art that did not come from RomM.
 - Hub archives made by earlier versions are rebuilt, because every source's parser version changed.
-- libretro-thumbnails box art replaces art already in the library that did not come from RomM.
 - Guide sites show as logos on game cards and when picking a site to search.
 - The home screen has one layout, with every card the same height. The wide and box layouts are gone, and hub cards no longer repeat the guide's title.
 

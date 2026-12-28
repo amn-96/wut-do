@@ -1,6 +1,6 @@
 import type { SavedAsset } from '@wutdo/core';
 
-const THUMB_HEIGHT_PX = 360; // a tile's 2:3 art box is about 168 CSS px high, 336 device px on the Duo
+const ART_HEIGHT_PX = 512; // about twice a tile's art box (132 CSS px high, 264 device px on the Duo)
 const ROW_THUMB_PX = 88; // a list row's 44 CSS px square on the Duo
 
 async function toWebp(source: CanvasImageSource, width: number, height: number, quality: number): Promise<SavedAsset> {
@@ -12,9 +12,11 @@ async function toWebp(source: CanvasImageSource, width: number, height: number, 
   return { type: blob.type, bytes: new Uint8Array(await blob.arrayBuffer()) };
 }
 
-export async function makeThumb({ type, bytes }: SavedAsset): Promise<SavedAsset> {
-  const bitmap = await createImageBitmap(new Blob([bytes as BlobPart], { type }), { resizeHeight: THUMB_HEIGHT_PX });
-  return toWebp(bitmap, bitmap.width, bitmap.height, 0.85);
+/** A game's cover as kept for its tile. */
+export async function shrinkArt({ type, bytes }: SavedAsset): Promise<SavedAsset> {
+  const bitmap = await createImageBitmap(new Blob([bytes as BlobPart], { type }));
+  const scale = Math.min(1, ART_HEIGHT_PX / bitmap.height);
+  return toWebp(bitmap, Math.round(bitmap.width * scale), Math.round(bitmap.height * scale), 0.85);
 }
 
 /** For a list row's square: `cover` fills it, `contain` fits inside. Takes SVG too, which `createImageBitmap` cannot read from a blob. */

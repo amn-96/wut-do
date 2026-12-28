@@ -10,7 +10,6 @@ import { type Position, useLocalUrls } from './position';
 import rommLogo from './romm-logo.svg';
 import type { HomeSort } from './settings';
 import { SourceIcon } from './SourceIcon';
-import { makeThumb } from './thumb';
 import { useStretch } from './stretch';
 import { Empty, Notice, ProgressMeter, Toast, fmt, progressLabel, useDownloads, useSyncing } from './ui';
 
@@ -154,7 +153,7 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
           setMatching(g.key);
           if (await service.ensureArt(g.key)) { changed = true; continue; }
         }
-        if (g.art?.image && !g.art.thumb) { await service.saveArtThumb(g.key, await makeThumb(g.art.image)); changed = true; }
+        if (g.art?.image && !g.art.small) { await service.shrinkSavedArt(g.key); changed = true; }
       }
       if (stale) return;
       setMatching(null);
@@ -162,7 +161,7 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
     })();
     return () => { stale = true; };
   }, [active, all, service, reload]);
-  const arts = useMemo(() => Object.fromEntries((all ?? []).flatMap((g) => (g.art?.image ? [[g.key, g.art.thumb ?? g.art.image]] : []))), [all]);
+  const arts = useMemo(() => Object.fromEntries((all ?? []).flatMap((g) => (g.art?.image ? [[g.key, g.art.image]] : []))), [all]);
   const artUrls = useLocalUrls(arts);
 
   const open = async (guide: SavedGuide, pos?: Position) => {

@@ -103,7 +103,7 @@ export interface GameRecord {
   sources: GameSource[];
   /** Cover art: where it came from and/or the saved image. Empty until art is scraped. */
   art?: {
-    url?: string; image?: SavedAsset; /** Small copy for grid tiles, so scrolling never decodes the full image. */ thumb?: SavedAsset;
+    url?: string; image?: SavedAsset; /** `image` has been through `shrinkArt`; unset on art an older version saved full size. */ small?: boolean;
     source?: ArtSource;
   };
   meta: { year?: string };

@@ -183,7 +183,7 @@ describe('game art', () => {
     await svc.getGuide(ref('2', 'ct', 'Chrono Trigger'));
     await svc.ensureArt('neoseeker:ct');
     const [game] = await svc.libraryGames();
-    expect(game!.art).toEqual({ url: 'https://x/box.png', image: { type: 'image/png', bytes: png } });
+    expect(game!.art).toEqual({ url: 'https://x/box.png', image: { type: 'image/png', bytes: png }, small: true });
     expect(calls).toEqual({ art: 1, bytes: 1 });
   });
 
@@ -219,6 +219,19 @@ describe('game art', () => {
     const [game] = await again.libraryGames();
     expect(game!.art).toMatchObject({ url: 'https://romm/cover.png', source: 'cover' });
     expect(again.wantsArt(game!)).toBe(false);
+  });
+
+  it('saves only the shrunk copy, converting art an older version saved full size', async () => {
+    const full = { type: 'image/png', bytes: new Uint8Array([1, 2, 3, 4]) }, small = { type: 'image/webp', bytes: new Uint8Array([9]) };
+    const games = new MemoryRecordStore<GameRecord>(), hubCovers = new MemoryRecordStore<HubCover>();
+    const old: GameRecord = { key: 'neoseeker:old', title: 'Old', sources: [], guides: [], meta: {}, pinned: false, finished: false, art: { url: 'u', image: full, source: 'cover', thumb: full } as GameRecord['art'] };
+    await games.put(old);
+    await hubCovers.put({ key: 'neoseeker:ct', image: full });
+    const svc = new ContentService([], new MemoryGuideStore(), { games, hubCovers, shrinkArt: async () => small });
+    await svc.shrinkSavedArt(old.key);
+    expect((await games.all())[0]!.art).toEqual({ url: 'u', image: small, source: 'cover', small: true });
+    expect(await svc.keptHubCover(ref('1', 'ct', 'Chrono Trigger'))).toEqual(small);
+    expect(await hubCovers.all()).toEqual([{ key: 'neoseeker:ct', image: small, small: true }]);
   });
 
   it('looks a hub guide\'s cover up once and keeps it for the next app start', async () => {

@@ -286,7 +286,6 @@ describe('storage use', () => {
     const svc = service();
     await svc.getGuide(ref);
     await embeddings.put({ key: guideKey(ref), model: 'm', hash: 'h', vectors: new Float32Array(8) });
-    await svc.saveArtThumb('neoseeker:g', { type: 'image/png', bytes: new Uint8Array(1) }); // no art yet, so ignored
     await svc.savePosition(guideKey(ref), { line: 3 });
     const game = await svc.storageUse('neoseeker:g');
     expect(game).toMatchObject({ text: 100, images: 40, covers: 0, embeddings: 32, other: 0 });
