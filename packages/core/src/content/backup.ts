@@ -25,7 +25,7 @@ export function parseBackup(text: string): Backup {
   if (!['wutdo-backup', 'game-guide-duo-backup', 'guide-shelf-backup'].includes(backup?.format) || backup.version !== 1) throw new Error('Not a WutDo backup file');
   return backup;
 }
-/** Same guide on both sides: newest download wins the copy, most recently read wins the reading state, bookmarks and summaries are unioned. */
+/** Same guide on both sides: newest download wins the copy, most recently read wins the reading state, bookmarks and AI entries are unioned. */
 function mergeGuide(mine: SavedGuide, theirs: SavedGuide): SavedGuide {
   const copy = theirs.savedAt > mine.savedAt ? theirs : mine;
   return { ...copy, ...mergeState(undefined, mine, theirs) };

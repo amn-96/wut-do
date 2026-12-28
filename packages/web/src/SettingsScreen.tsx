@@ -3,7 +3,7 @@ import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
 import { type Dispatch, type ReactNode, type SetStateAction, useEffect, useRef, useState } from 'react';
 import { exportBackup, exportLog, importBackup } from './backupFile';
-import { ask, hubReached, lastAiRequest } from './ai';
+import { ask, embedTexts, hubReached, lastAiRequest } from './ai';
 import { fetchLog } from './deviceHttp';
 import { api } from './hub/api';
 import { hosted } from './hubLink';
@@ -348,7 +348,7 @@ function RaCard({ own, fromHub, set }: { own: Settings['ra']; fromHub?: Settings
 
 function AiCard({ own, fromHub, set }: { own: Settings['ai']; fromHub?: Settings['ai']; set: (patch: Partial<Settings['ai']>) => void }) {
   const ai = fromHub ?? own;
-  const { baseUrl, apiKey, model } = ai;
+  const { baseUrl, apiKey, model, embeddingModel = '' } = ai;
   const hub = fromHub?.hub;
   const [msg, setMsg] = useState('');
   const [showKey, setShowKey] = useState(false);
@@ -362,7 +362,7 @@ function AiCard({ own, fromHub, set }: { own: Settings['ai']; fromHub?: Settings
   }, [hub]);
   const test = async () => {
     setMsg('Testing...');
-    try { await ask(ai, [{ role: 'user', content: 'Reply with the single word OK.' }], false); setMsg('Connected.'); } catch (e) { setMsg((e as Error).message); }
+    try { await ask(ai, [{ role: 'user', content: 'Reply with the single word OK.' }], false); if (embeddingModel) await embedTexts(ai, ['OK']); setMsg('Connected.'); } catch (e) { setMsg((e as Error).message); }
     setViaHub(lastAiRequest?.viaHub);
   };
   return (
@@ -370,6 +370,7 @@ function AiCard({ own, fromHub, set }: { own: Settings['ai']; fromHub?: Settings
       <Field label="Server URL">{urlInput(baseUrl, (v) => set({ baseUrl: v }), !!fromHub)}</Field>
       <Field label="API key">{keyInput(apiKey, (v) => set({ apiKey: v }), showKey && !fromHub, () => setShowKey(!showKey), !!fromHub)}</Field>
       <Field label="Model name"><input className="input" value={model} disabled={!!fromHub} onChange={(e) => set({ model: e.target.value.trim() })} autoCapitalize="off" autoCorrect="off" spellCheck={false} /></Field>
+      <Field label="Embedding model name (optional, for guide search)"><input className="input" value={embeddingModel} disabled={!!fromHub} onChange={(e) => set({ embeddingModel: e.target.value.trim() })} autoCapitalize="off" autoCorrect="off" spellCheck={false} /></Field>
       <p className="note">Any OpenAI-compatible server; the URL ends in /v1. The key can't be blank: use "noop" if your server doesn't check one.</p>
       <div className="actions">
         <button className="filled" disabled={!baseUrl || !apiKey || !model} onClick={test}>{(!hub || viaHub !== undefined) && <Icon name={hub && viaHub ? 'dns' : 'network_check'} />}Test</button>

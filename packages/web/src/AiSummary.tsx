@@ -4,14 +4,14 @@ import { Sheet } from './Sheet';
 import type { CurrentSummary } from './summaries';
 
 /** Selector of the floating button the sheet shrinks into and opens out of. */
-export const SUMMARY_FAB = '.ai-fab';
+export const AI_FAB = '.ai-fab';
 
 /** The model's step-by-step reading of the section the reader is in. Key items found in the guide are buttons that jump to them. */
 export function AiSummary({ summary, fromFab, onFind, onRegenerate, onMinimize, onDismiss }: { summary: CurrentSummary; fromFab: boolean; onFind: (item: string) => void; onRegenerate: () => void; onMinimize: () => void; onDismiss: () => void }) {
   const { status, reply, error, linked, trimmed } = summary;
   const parsed = reply ? parseSummary(reply) : undefined;
   return (
-    <Sheet title={`How to get through: ${summary.title}`} onClose={onMinimize} onX={onDismiss} shrinkTo={SUMMARY_FAB} growFrom={fromFab}>
+    <Sheet title={`How to get through: ${summary.title}`} onClose={onMinimize} onX={onDismiss} shrinkTo={AI_FAB} growFrom={fromFab}>
       {status === 'working' && <p className="ai-working"><span className="spinner" />Reading the guide…</p>}
       {status === 'done' && (parsed ? <Summary {...parsed} linked={linked} onFind={onFind} /> : <p className="ai-reply">{reply || 'The model returned nothing.'}</p>)}
       {status === 'failed' && <p className="note" role="alert">{error}</p>}

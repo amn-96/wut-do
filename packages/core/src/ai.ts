@@ -30,6 +30,19 @@ export async function chat(cfg: AiConfig, messages: ChatMessage[], fetchImpl: ty
   return j.choices?.[0]?.message?.content ?? '';
 }
 
+/** One vector per input, in order. */
+export async function embed(cfg: AiConfig, inputs: string[], fetchImpl: typeof fetch = fetch): Promise<number[][]> {
+  const res = await fetchImpl(`${cfg.baseUrl.replace(/\/+$/, '')}/embeddings`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(cfg.apiKey ? { authorization: `Bearer ${cfg.apiKey}` } : {}) },
+    body: JSON.stringify({ model: cfg.model, input: inputs }),
+  });
+  if (!res.ok) throw new Error(`Embedding endpoint HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  const { data: rows } = (await res.json()) as { data?: Array<{ index: number; embedding: number[] }> };
+  if (rows?.length !== inputs.length || !rows.every((row) => row.embedding?.length)) throw new Error(`"${cfg.model}" did not return embeddings. Is it an embedding model?`);
+  return rows.sort((a, b) => a.index - b.index).map((row) => row.embedding);
+}
+
 /** Stream tokens from an SSE chat completion. */
 export async function* chatStream(cfg: AiConfig, messages: ChatMessage[], fetchImpl: typeof fetch = fetch): AsyncGenerator<string> {
   const { url, init } = chatRequest(cfg, messages, true);

@@ -14,7 +14,7 @@ h3 { font: 500 16px/22px var(--font-ui); color: var(--text-dim); margin: var(--s
 @font-face { font-family: "Material Symbols Rounded"; font-display: block; src: url("./icons.woff2") format("woff2"); } /* built by scripts/subset-icons.mjs */
 .material-symbols-rounded { font-family: "Material Symbols Rounded"; font-style: normal; font-size: 24px; line-height: 1; letter-spacing: normal; text-transform: none; display: inline-block; white-space: nowrap; direction: ltr; -webkit-font-smoothing: antialiased; font-feature-settings: "liga"; flex: none; }
 .note, .row-meta { font-size: 16px; line-height: 20px; color: var(--text-dim); }
-.note { padding: var(--space-2) 0; }
+.note { padding: var(--space-2) 0; overflow-wrap: anywhere; }
 
 /* Buttons and controls */
 .icon-btn { position: relative; width: 44px; height: 44px; flex: none; display: inline-grid; place-items: center; border-radius: var(--radius-md); color: var(--md-on-surface-variant); }
@@ -406,6 +406,11 @@ input[type="search"]::-webkit-search-cancel-button { display: none; }
 .menu button:active { background-image: linear-gradient(var(--state-press), var(--state-press)); }
 :root[data-perf="low"] .menu { border: 1px solid var(--edge); }
 textarea.input.prompt { height: 220px; padding: 10px 12px; font: 400 15px/1.4 var(--font-ui); resize: none; }
+.guide-ask { display: flex; gap: var(--space-2); align-items: flex-end; margin-bottom: var(--space-3); }
+.guide-ask .input { flex: 1; min-width: 0; height: auto; min-height: 44px; padding: 10px 12px; line-height: 22px; resize: none; field-sizing: content; }
+.asked { margin: 0 0 var(--space-3); font: 600 17px/22px var(--font-ui); white-space: pre-wrap; overflow-wrap: anywhere; }
+.passages { list-style: none; margin: var(--space-3) 0 0; padding: 0; }
+.cited { flex: none; padding: 2px 10px; border-radius: var(--radius-full); background: var(--md-secondary-container); color: var(--md-on-secondary-container); font-size: 14px; line-height: 20px; }
 .ai-working { display: flex; align-items: center; gap: var(--space-2); color: var(--text-dim); }
 .ai-reply { white-space: pre-wrap; user-select: text; font-size: 17px; line-height: 1.5; }
 .ai-reply h3 { margin: var(--space-3) 0 var(--space-1); font-size: 15px; letter-spacing: .04em; text-transform: uppercase; color: var(--md-primary); }
@@ -424,7 +429,8 @@ textarea.input.prompt { height: 220px; padding: 10px 12px; font: 400 15px/1.4 va
 .summaries { list-style: none; display: grid; gap: var(--space-2); padding: 0; }
 .summary-card { position: relative; border-radius: var(--radius-lg); background: var(--md-surface-container-high); }
 .summary-card .open { display: grid; gap: 4px; width: 100%; padding: var(--space-3) 52px var(--space-3) var(--space-3); text-align: left; }
-.summary-card .open b { font: 600 16px/20px var(--font-ui); }
+.summary-card .open b { font: 600 16px/20px var(--font-ui); overflow-wrap: anywhere; }
+.summary-card .open b .material-symbols-rounded { display: inline-block; vertical-align: -4px; margin-right: 6px; font-size: 20px; color: var(--md-primary); }
 .summary-card .open span { font-size: 15px; line-height: 20px; color: var(--md-on-surface-variant); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .summary-card .open small { color: var(--text-dim); }
 .summary-card .icon-btn { position: absolute; top: 2px; right: 2px; }

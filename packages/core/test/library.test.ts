@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ContentService, MemoryRecordStore, type GameRecord, MemoryGuideStore, type GuideProvider, type GuideRef, type ByteHttpClient, type HttpClient, type HubCover, type LegacyData, resumeGuide, gamesFromLegacy, mergeGame, parseBackup, serializeBackup } from '../src';
+import { ContentService, MemoryRecordStore, type GameRecord, MemoryGuideStore, type GuideProvider, type GuideRef, type ByteHttpClient, type HttpClient, type HubCover, type LegacyData, resumeGuide, gamesFromLegacy, mergeGame, mergeState, parseBackup, serializeBackup } from '../src';
 
 const ref = (id: string, gameId: string, gameTitle: string): GuideRef => ({ provider: 'neoseeker', id, gameId, gameTitle, title: `Guide ${id}`, format: 'txt', url: `https://x/${id}` });
 const provider: GuideProvider = {
@@ -120,6 +120,43 @@ describe('backup', () => {
 
     await b.svc.removeSummary('neoseeker:1', 'y');
     expect((await b.svc.summaries('neoseeker:1')).map((x) => x.id)).toEqual(['z', 'x']);
+  });
+
+  it('keeps searches with their links: asking again replaces the answer, and they survive a backup and a delete that keeps progress', async () => {
+    const a = await seeded();
+    const passage = { heading: 'Cave', snippet: 'go left', pos: { page: 2, frac: 0.4 }, quote: 'go left', used: true };
+    const search = (id: string, question: string, answer: string, createdAt: number) => ({ id, question, answer, passages: [passage], createdAt });
+    await a.svc.saveSearch('neoseeker:1', search('x', 'Where is the bow?', 'In a cave.', 1));
+    await a.svc.saveSearch('neoseeker:1', search('y', 'Who is Magus?', 'A wizard.', 2));
+    await a.svc.saveSearch('neoseeker:1', search('z', 'where is the bow?', 'Go left.', 3));
+    const kept = [search('x', 'where is the bow?', 'Go left.', 3), search('y', 'Who is Magus?', 'A wizard.', 2)];
+    expect(await a.svc.searches('neoseeker:1')).toEqual(kept);
+
+    const b = newService(5000);
+    await b.svc.importBackup(parseBackup(serializeBackup(await a.svc.exportGames())));
+    expect(await b.svc.searches('neoseeker:1')).toEqual(kept);
+
+    await a.svc.removeGame('neoseeker:ct', true);
+    await a.svc.getGuide(ref('1', 'ct', 'Chrono Trigger'));
+    expect(await a.svc.searches('neoseeker:1')).toEqual(kept);
+    await a.svc.removeSearch('neoseeker:1', 'x');
+    expect((await a.svc.searches('neoseeker:1')).map((s) => s.id)).toEqual(['y']);
+  });
+
+  it('keeps the newest 75 AI entries, summaries and searches together, also when two devices merge', async () => {
+    const summary = (n: number) => ({ id: `s${n}`, title: 't', reply: '{}', linked: [], pos: {}, createdAt: n });
+    const search = (n: number) => ({ id: `q${n}`, question: `q${n}`, answer: 'a', passages: [], createdAt: n });
+    const { svc } = await seeded();
+    for (let n = 1; n <= 40; n++) { await svc.saveSummary('neoseeker:1', summary(n * 2)); await svc.saveSearch('neoseeker:1', search(n * 2 + 1)); }
+    const [summaries, searches] = [await svc.summaries('neoseeker:1'), await svc.searches('neoseeker:1')];
+    expect(summaries.length + searches.length).toBe(75);
+    expect([summaries.at(-1)!.createdAt, searches.at(-1)!.createdAt]).toEqual([8, 7]);
+
+    const phone = { bookmarks: [], summaries: Array.from({ length: 50 }, (_, i) => summary(i)) };
+    const handheld = { bookmarks: [], searches: Array.from({ length: 50 }, (_, i) => search(i + 100)) };
+    const merged = mergeState(undefined, phone, handheld);
+    expect([merged.summaries!.length, merged.searches!.length, merged.summaries![0]!.id]).toEqual([25, 50, 's25']);
+    expect(mergeState(undefined, handheld, phone)).toEqual(merged);
   });
 
   it('mergeGame fills blanks from the import but keeps local title and art', () => {

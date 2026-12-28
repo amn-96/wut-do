@@ -23,7 +23,7 @@ WutDo was built to be self-hosted, and enable some features I personally wanted.
 
 - **WutDo Hub.** Runs on your own server and works with your device for a seamless download experience. Every guide you scrape is cached on the hub, so you can (nearly) instantly send it to your other devices without hammering guide sites,keep your progress backed up, and view your offline content cross-platform. 
 
-- **Local AI models.** Connect any OpenAI-compatible endpoint for guide summaries. Features are designed to work with smaller local AI models (primarily tested: Gemma 4 12B, Qwen3.6-35B-A3B). RAG-powered content retrieval (ask a question like "where do I find this item" and the LLM will tell you) is *coming soon*.
+- **Local AI models.** Connect any OpenAI-compatible endpoint for guide summaries and questions. Features are designed to work with smaller local AI models (primarily tested: Gemma 4 12B, Qwen3.6-35B-A3B). Add an embedding model to ask questions like "where do I find this item" and get an answer from the guide, with links to the spots it came from.
 
 - **Your own RomM server.** Get rich artwork and find guides for the games straight from your library.
 
@@ -68,7 +68,7 @@ The hub is a small self-hosted app (one Docker container) that fetches guides wi
 
 - **Ready-made copies.** After a device downloads a guide, the hub builds a ready-to-use copy. On some big guides like image-heavy examples from Zelda Dungeon, the hub can deliver you the goods 16x faster than scraping it. So, pull it down once and you'll always have it. Respectful to the site owners and faster for you!
 - **Available on the Hub.** Guides on the hub show on Home with a cloud badge. Tap one to get it, or upload a guide you've already saved. Think of this like a very basic cloud sync. 
-- **Pick up where you left off.** Your place, bookmarks and AI summaries sync between devices and the hub's web app. You can turn it off per game from its menu.
+- **Pick up where you left off.** Your place, bookmarks, AI summaries and searches sync between devices and the hub's web app. You can turn it off per game from its menu.
 - **Handles browser-only sites.** A real Chromium behind your own IP handles the sites that block plain requests 
 - **Fetch modes.** Auto, Server, and Device. Auto mode currently uses the hub when it answers and can fallback to the device. It'll normally work in tandem with the webview hax on the android app-side to get you trouble-free one-tap guide downloads (I've tested this on cloudflare challenges on Zelda Dungeon and it worked well). 
 - **Devices and admin page.** Pair each device with a one-time code, so it gets its own key (revokable from the hub). The hub has a very basic admin page you can open in a browser to manage devices, archived guides and scrape settings, and even pre-cache guides.
@@ -100,9 +100,10 @@ Then put it behind your reverse proxy and enter its URL and key in the app under
 - **Overlay:** press the PiP-looking button while in the reader to activate the overlay mode. This works like Facebook chat heads (remember those??) and can swap your guide between screens at will or, for single screen devices, provide an unobtrusive single press to show and hide your guide.
 - **Library:** per-game records, pins, finished, New badges, re-download, background download queue, storage use, backup and restore.
 - **AI summaries:** any OpenAI-compatible endpoint, saved per guide, key items as tappable chips.
+- **Guide search:** ask a question about the open guide and get an answer with links to its spots (needs an embedding model).
 - **Hub:** device pairing, archives, admin page, Auto / On device / Server only fetch modes.
 
-Not yet: gamepad navigation, YouTube walkthroughs, asking questions about a guide. See [the roadmap](docs/ROADMAP.md).
+Not yet: gamepad navigation, YouTube walkthroughs. See [the roadmap](docs/ROADMAP.md).
 
 ## Install
 

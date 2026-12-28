@@ -197,7 +197,7 @@ describe('hub access', () => {
     expect(ok.status).toBe(204);
     const cookie = ok.headers.get('set-cookie')!.split(';')[0]!;
     const asViewer = (path: string, init: RequestInit = {}) => ask(path, undefined, { ...init, headers: { cookie, ...init.headers } });
-    expect(await (await asViewer('/session')).json()).toEqual({ role: 'viewer', ai: false, romm: false, ra: false });
+    expect(await (await asViewer('/session')).json()).toEqual({ role: 'viewer', ai: false, embeddingModel: '', romm: false, ra: false });
     for (const path of ['/archives', '/jobs', '/health', '/proxy?url=https://www.zeldadungeon.net/']) expect((await asViewer(path)).status, path).toBe(200);
     for (const [path, init] of [['/hub/metrics', {}], ['/devices', {}], ['/cache', { method: 'DELETE' }], ['/settings', {}], ['/pair/code', { method: 'POST' }]] as const) {
       expect((await asViewer(path, init)).status, path).toBe(403);
@@ -246,17 +246,22 @@ describe('hub access', () => {
       return new Response('{"choices":[]}', { headers: { 'content-type': 'application/json' } });
     }) as typeof fetch;
     try {
-      const { ask } = hub({ HUB_USER: 'me', HUB_PASSWORD: 'pw', OPENAI_BASE_URL: 'http://ai.test/v1/', OPENAI_API_KEY: 'sk-hub', OPENAI_MODEL: 'm1' });
+      const { ask } = hub({ HUB_USER: 'me', HUB_PASSWORD: 'pw', OPENAI_BASE_URL: 'http://ai.test/v1/', OPENAI_API_KEY: 'sk-hub', OPENAI_MODEL: 'm1', OPENAI_EMBEDDING_MODEL: 'e1' });
       const json = { 'content-type': 'application/json' };
       const cookie = (await ask('/login', undefined, { method: 'POST', body: JSON.stringify({ user: 'me', password: 'pw' }), headers: json })).headers.get('set-cookie')!.split(';')[0]!;
-      expect(await (await ask('/session', undefined, { headers: { cookie } })).json()).toEqual({ role: 'viewer', ai: true, romm: false, ra: false });
+      expect(await (await ask('/session', undefined, { headers: { cookie } })).json()).toEqual({ role: 'viewer', ai: true, embeddingModel: 'e1', romm: false, ra: false });
       const res = await ask('/ai/hub/chat/completions', undefined, { method: 'POST', body: JSON.stringify({ model: 'x', messages: [] }), headers: { cookie, ...json } });
       expect(res.status).toBe(200);
-      expect(seen).toEqual([{ url: 'http://ai.test/v1/chat/completions', auth: 'Bearer sk-hub', body: { model: 'm1', messages: [] } }]);
+      expect((await ask('/ai/hub/embeddings', undefined, { method: 'POST', body: JSON.stringify({ model: 'x', input: ['q'] }), headers: { cookie, ...json } })).status).toBe(200);
+      expect(seen).toEqual([
+        { url: 'http://ai.test/v1/chat/completions', auth: 'Bearer sk-hub', body: { model: 'm1', messages: [] } },
+        { url: 'http://ai.test/v1/embeddings', auth: 'Bearer sk-hub', body: { model: 'e1', input: ['q'] } },
+      ]);
     } finally {
       globalThis.fetch = realFetch;
     }
     expect((await hub().ask('/ai/hub/chat/completions', ADMIN, { method: 'POST', body: '{}', headers: { 'content-type': 'application/json' } })).status).toBe(501);
+    expect((await hub({ OPENAI_BASE_URL: 'http://ai.test/v1', OPENAI_MODEL: 'm1' }).ask('/ai/hub/embeddings', ADMIN, { method: 'POST', body: '{}', headers: { 'content-type': 'application/json' } })).status).toBe(501);
   });
 
   it('matches a game title in RomM with the hub\'s token, and links its page', async () => {
@@ -283,7 +288,7 @@ describe('hub access', () => {
     const { ask, admin } = hub({ HUB_USER: 'me', HUB_PASSWORD: 'pw', ROMM_URL: 'http://romm.test', ROMM_API_TOKEN: 'rt', OPENAI_BASE_URL: 'http://ai.test/v1', OPENAI_MODEL: 'm1' });
     const { code } = await admin<{ code: string }>('/pair/code', { method: 'POST' });
     const { key } = (await (await ask('/pair', undefined, { method: 'POST', body: JSON.stringify({ code, name: 'Duo' }), headers: json })).json()) as { key: string };
-    expect(await (await ask('/credentials', key)).json()).toEqual({ romm: { url: 'http://romm.test', token: 'rt' }, ai: { baseUrl: 'http://ai.test/v1', apiKey: '', model: 'm1' } });
+    expect(await (await ask('/credentials', key)).json()).toEqual({ romm: { url: 'http://romm.test', token: 'rt' }, ai: { baseUrl: 'http://ai.test/v1', apiKey: '', model: 'm1', embeddingModel: '' } });
     const cookie = (await ask('/login', undefined, { method: 'POST', body: JSON.stringify({ user: 'me', password: 'pw' }), headers: json })).headers.get('set-cookie')!.split(';')[0]!;
     expect((await ask('/credentials', undefined, { headers: { cookie } })).status).toBe(403);
   });
@@ -324,7 +329,7 @@ describe('hub access', () => {
       const { code } = await admin<{ code: string }>('/pair/code', { method: 'POST' });
       const { key } = (await (await ask('/pair', undefined, { method: 'POST', body: JSON.stringify({ code, name: 'Duo' }), headers: { 'content-type': 'application/json' } })).json()) as { key: string };
       const session = await (await ask('/session', key)).text();
-      expect(JSON.parse(session)).toEqual({ role: 'device', ai: false, romm: true, ra: true });
+      expect(JSON.parse(session)).toEqual({ role: 'device', ai: false, embeddingModel: '', romm: true, ra: true });
 
       expect((await ask('/romm/api/roms?search_term=zelda&limit=5', key)).status).toBe(200);
       expect(asked.at(-1)).toMatchObject({ url: { href: 'http://romm.test/api/roms?search_term=zelda&limit=5' }, auth: 'Bearer romm-secret' });

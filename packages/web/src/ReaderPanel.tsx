@@ -1,4 +1,4 @@
-import { type Bookmark, type SavedSummary, type ViewDoc, parseSummary } from '@wutdo/core';
+import type { Bookmark, ViewDoc } from '@wutdo/core';
 import { useState } from 'react';
 import { Icon } from './Icon';
 import type { PageMode } from './PagedReader';
@@ -6,6 +6,9 @@ import type { ContentsEntry } from './Sheet';
 import type { Position } from './position';
 import { FONT_MAX, FONT_MIN, MARGIN_MAX, MARGIN_STEP, type Settings } from './settings';
 import { Choice, Field, READER_BGS, Select, Switch } from './ui';
+
+/** A saved summary or answer, as listed in the panel. */
+export interface AiEntry { id: string; icon: string; title: string; text: string; createdAt: number; disabled: boolean; onOpen: () => void; onRemove: () => void }
 
 /** What the reader owns: settings it can change and the bookmarks of the open guide. */
 export interface PanelProps {
@@ -16,8 +19,8 @@ export interface PanelProps {
   onAddBookmark: () => void;
   onRemoveBookmark: (id: string) => void;
   onJump: (pos: Position) => void;
-  /** Saved AI summaries; absent for guides that have no text to summarize. */
-  summaries?: { saved: SavedSummary[]; onOpen: (s: SavedSummary) => void; onRemove: (id: string) => void };
+  /** Newest first; absent for guides that have no text for a model to read. */
+  ai?: AiEntry[];
 }
 
 /** What only the inner reader knows: its contents list (shown from the bottom bar), the rewrap toggle (text) and page mode (multi-page). */
@@ -27,7 +30,7 @@ export interface PanelExtras {
   pageMode?: { value: PageMode; set: (m: PageMode) => void };
 }
 
-const TABS = [{ id: 'display', label: 'Display', icon: 'tune' }, { id: 'bookmarks', label: 'Bookmarks', icon: 'bookmarks' }, { id: 'summaries', label: 'Summaries', icon: 'wutdo_signpost' }] as const;
+const TABS = [{ id: 'display', label: 'Display', icon: 'tune' }, { id: 'bookmarks', label: 'Bookmarks', icon: 'bookmarks' }, { id: 'ai', label: 'AI Content', icon: 'smart_toy' }] as const;
 
 /**
  * Side options panel: display options and bookmarks. Mounted on the right edge, by its button, and overlays the text
@@ -36,7 +39,7 @@ const TABS = [{ id: 'display', label: 'Display', icon: 'tune' }, { id: 'bookmark
 export function ReaderPanel({ panel, rewrap, pageMode, shown, onClose }: PanelExtras & { panel: PanelProps; shown: boolean; onClose: () => void }) {
   const { kind, settings, set, bookmarks } = panel;
   const [tab, setTab] = useState<(typeof TABS)[number]['id']>('display');
-  const tabs = TABS.filter((t) => (t.id !== 'bookmarks' || kind !== 'image') && (t.id !== 'summaries' || panel.summaries));
+  const tabs = TABS.filter((t) => (t.id !== 'bookmarks' || kind !== 'image') && (t.id !== 'ai' || panel.ai));
   const active = tabs.some((t) => t.id === tab) ? tab : 'display';
   const font = (size: number) => set({ fontSize: Math.min(FONT_MAX, Math.max(FONT_MIN, size)) });
 
@@ -47,7 +50,7 @@ export function ReaderPanel({ panel, rewrap, pageMode, shown, onClose }: PanelEx
       <header className="tabs" role="tablist">
         {tabs.map((t) => (
           <button key={t.id} role="tab" aria-selected={t.id === active} className={t.id === active ? 'on' : ''} onClick={() => setTab(t.id)}>
-            <Icon name={t.icon} /><span>{t.id === 'bookmarks' && bookmarks.length > 0 ? `${t.label} ${bookmarks.length}` : t.id === 'summaries' && panel.summaries!.saved.length > 0 ? `${t.label} ${panel.summaries!.saved.length}` : t.label}</span>
+            <Icon name={t.icon} /><span>{t.id === 'bookmarks' && bookmarks.length > 0 ? `${t.label} ${bookmarks.length}` : t.id === 'ai' && panel.ai!.length > 0 ? `${t.label} ${panel.ai!.length}` : t.label}</span>
           </button>
         ))}
       </header>
@@ -101,16 +104,16 @@ export function ReaderPanel({ panel, rewrap, pageMode, shown, onClose }: PanelEx
             )}
           </>
         )}
-        {active === 'summaries' && panel.summaries && (
-          panel.summaries.saved.length === 0 ? <p className="note">No summaries yet. Tap the sparkle in the top bar to summarize where you are.</p> : (
-            <ul className="summaries">{panel.summaries.saved.map((s) => (
-              <li key={s.id} className="summary-card">
-                <button className="open" onClick={() => { panel.summaries!.onOpen(s); onClose(); }}>
-                  <b>{s.title}</b>
-                  <span>{parseSummary(s.reply)?.summary ?? s.reply}</span>
-                  <small>{new Date(s.createdAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</small>
+        {active === 'ai' && panel.ai && (
+          panel.ai.length === 0 ? <p className="note">Nothing here yet. Tap the sparkle in the top bar: Search answers a question about this guide, Help summarizes where you are.</p> : (
+            <ul className="summaries">{panel.ai.map((entry) => (
+              <li key={entry.id} className="summary-card">
+                <button className="open" disabled={entry.disabled} onClick={() => { entry.onOpen(); onClose(); }}>
+                  <b><Icon name={entry.icon} />{entry.title}</b>
+                  <span>{entry.text}</span>
+                  <small>{new Date(entry.createdAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</small>
                 </button>
-                <button className="icon-btn" onClick={() => { if (confirm(`Delete the summary of ${s.title}?`)) panel.summaries!.onRemove(s.id); }} aria-label={`Delete summary of ${s.title}`}><Icon name="close" /></button>
+                <button className="icon-btn" onClick={() => { if (confirm(`Delete "${entry.title}"?`)) entry.onRemove(); }} aria-label={`Delete ${entry.title}`}><Icon name="close" /></button>
               </li>
             ))}</ul>
           )

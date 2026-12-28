@@ -38,3 +38,4 @@ export function createProviders(http: HttpClient): GuideProvider[] {
 }
 export * from './browser';
 export * from './content/section';
+export * from './content/retrieval';

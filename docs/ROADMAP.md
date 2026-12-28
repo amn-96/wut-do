@@ -9,15 +9,15 @@ The README's "Currently implemented" list is the short version of Done.
 - Library: per-game records, pins, finished, background download queue, New badges, backup and restore, keep progress when deleting a guide.
 - Fetching: on the device (hidden WebView for Cloudflare) or through the hub, with Auto, On device and Server only modes.
 - Hub: Docker image with headless Chromium, device pairing, admin page, a raw-response cache, and ready-made guide archives that other devices unpack instead of scraping.
-- Reading state (place, bookmarks, AI summaries) synced between devices and the web app through the hub.
+- Reading state (place, bookmarks, AI summaries and searches) synced between devices and the web app through the hub.
 - AI summaries from any OpenAI-compatible endpoint, saved per guide.
+- AI search inside a guide: questions answered from its passages, with links to their spots.
 - RetroAchievements: a game's achievements and your progress, from its long-press menu.
 - The app as an installable, offline web app served by the hub at `/app/`; RomM, RetroAchievements and AI credentials inherited from the hub.
 
 ## Next
 - Fix AI summaries on non-walkthrough sections: the model flags whether the section is a walkthrough, and only then is the steps layout used.
 - Game-first search: pick a game, then pick a source. Partly done: with RomM connected the library is searched first; without RomM the source is still picked first.
-- AI search over a guide: chunk guides by section with embeddings, a semantic search box in the reader, then questions with cited spots.
 - Gamepad navigation: D-pad focus app-wide, button glyphs, hotkeys, L/R scrolling in the reader.
 - Stale hub archives: show them to the user, and have the hub refuse uploads built by a different parser. Partly done: older-parser archives show as rebuilding on the admin page and the hub rebuilds them at startup; uploads with another parser stamp are still accepted.
 - Searches: a new search should replace a pending one. The hub client's timeouts are done.
@@ -29,7 +29,7 @@ The README's "Currently implemented" list is the short version of Done.
 - Device mode: reuse the WebView's Cloudflare cookies for native HTTP (faster downloads).
 - Hub: server-side game metadata (ScreenScraper or RomM). Partly done: RomM cover art and links are on the hub; no ScreenScraper.
 - Local AI with guide images in the context; per-site rules for summary item links.
-- Hybrid keyword and vector ranking for AI search.
+- AI search: an embedding model on the device.
 - A Flutter rebuild for a more native feel. The Capacitor app has to be solid first, and the core tests act as the port's spec.
 - Store the AI, RomM and hub keys in the Android Keystore instead of localStorage (backups never include settings).
 - Right-stick scrolling of the bottom screen while a game runs on the top screen.

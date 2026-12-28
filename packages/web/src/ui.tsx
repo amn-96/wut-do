@@ -80,6 +80,27 @@ export function Select<T extends string>({ value, options, onChange, label }: { 
   );
 }
 
+export interface MenuAction { icon: string; label: string; onPick: () => void; disabled?: boolean }
+
+/** An icon button that opens a menu of actions under it. */
+export function MenuButton({ icon, label, actions }: { icon: string; label: string; actions: MenuAction[] }) {
+  const button = useRef<HTMLButtonElement>(null);
+  const [at, setAt] = useState<DOMRect | null>(null);
+  return (
+    <>
+      <button ref={button} className={`icon-btn${at ? ' on' : ''}`} aria-haspopup="menu" aria-expanded={!!at} aria-label={label} onClick={() => setAt(button.current!.getBoundingClientRect())}><Icon name={icon} /></button>
+      {at && createPortal(
+        <div className="menu-scrim" onClick={() => setAt(null)}>
+          <ul className="menu" role="menu" aria-label={label} style={{ top: at.bottom + 4, right: innerWidth - at.right, minWidth: 180 }} onClick={(e) => e.stopPropagation()}>
+            {actions.map((action) => <li key={action.label} role="none"><button role="menuitem" disabled={action.disabled} onClick={() => { setAt(null); action.onPick(); }}><Icon name={action.icon} />{action.label}</button></li>)}
+          </ul>
+        </div>,
+        document.body,
+      )}
+    </>
+  );
+}
+
 export const Switch = ({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) => (
   <input type="checkbox" role="switch" className="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-label={label} />
 );

@@ -9,7 +9,7 @@ export const hubAddress = (s: Pick<Settings, 'serverUrl' | 'serverApiKey'>): Hub
   hosted ? { url: '', key: '' } : s.serverUrl && s.serverApiKey ? { url: s.serverUrl, key: s.serverApiKey } : undefined;
 
 /** Integrations the hub supplies to the web app, which reaches them through the hub. */
-export interface HubFeatures { ai?: boolean; romm?: boolean; ra?: boolean }
+export interface HubFeatures { ai?: boolean; embeddingModel?: string; romm?: boolean; ra?: boolean }
 /** The hub's integration accounts, as a paired device keeps them. */
 export type HubCredentials = Partial<Pick<Settings, 'romm' | 'ra' | 'ai'>>;
 

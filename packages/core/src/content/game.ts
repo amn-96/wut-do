@@ -20,6 +20,7 @@ export interface ReadingState {
   reflow?: boolean;
   bookmarks: Bookmark[];
   summaries?: SavedSummary[];
+  searches?: SavedSearch[];
 }
 
 /** A downloaded guide and the user's reading state in it. The body lives in `GuideStore`, keyed by `key` (`<provider>:<guide id>`). */
@@ -46,6 +47,38 @@ export interface SavedSummary {
   /** Where the reader was, so the summary can be regenerated for the same spot. */
   pos: ReadingPosition;
   createdAt: number;
+}
+
+/** Where an answer came from: enough to show the passage and jump to it without the guide's embeddings. */
+export interface SavedPassage {
+  heading: string;
+  snippet: string;
+  pos: ReadingPosition;
+  /** Site HTML: words at the spot for find to land on, since `pos.frac` is only a guess there. */
+  quote?: string;
+  /** The answer cites it. */
+  used: boolean;
+}
+
+/** A question asked about a guide, with its answer. */
+export interface SavedSearch {
+  id: string;
+  question: string;
+  answer: string;
+  passages: SavedPassage[];
+  createdAt: number;
+}
+
+/** Most AI entries kept per guide, summaries and searches together. */
+export const MAX_AI_ENTRIES = 75;
+
+/** `state` without its oldest AI entries past the limit. */
+export function capAiEntries<T extends ReadingState>(state: T): T {
+  const entries = [...(state.summaries ?? []), ...(state.searches ?? [])];
+  if (entries.length <= MAX_AI_ENTRIES) return state;
+  // Ties go by id, so every device drops the same ones.
+  const kept = new Set(entries.sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? -1 : 1)).slice(0, MAX_AI_ENTRIES));
+  return { ...state, summaries: state.summaries?.filter((entry) => kept.has(entry)), searches: state.searches?.filter((entry) => kept.has(entry)) };
 }
 
 export interface GameSource { provider: ProviderId; gameId: string }

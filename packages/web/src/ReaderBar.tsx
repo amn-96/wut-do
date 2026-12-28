@@ -9,6 +9,7 @@ import { type Chapters, ScrubBar, useMaxScroll } from './ScrubBar';
 import { motionOff } from './transition';
 import type { Settings } from './settings';
 import { onBack as onBackButton } from './back';
+import { type MenuAction, MenuButton } from './ui';
 import { FoldButton } from './OverlayUi';
 
 /** `scope` confines the first match shown to a section of the guide (see `SectionScope`); without it the first match is the first in the guide. */
@@ -20,12 +21,12 @@ export interface Pager { prev?: () => void; next?: () => void }
 /** What every reader shares: the title, how to leave, bar behavior, and what the options panel needs. */
 /**
  * `ai` is absent when no AI endpoint is set up or the guide has no text. `findReq` opens find with that text, landing in `scope` (a new `n`
- * asks again). `floating` is the minimized summary: its button shows while `shown`.
+ * asks again). `floating` is the minimized summary or search: its button shows while `shown`.
  */
 export interface Chrome {
-  title: string; onBack: () => void; mode: Settings['readerBar']; panel: PanelProps; ai?: () => void;
+  title: string; onBack: () => void; mode: Settings['readerBar']; panel: PanelProps; ai?: MenuAction[];
   findReq?: { q: string; n: number; scope?: SectionScope };
-  floating?: { shown: boolean; working: boolean; onOpen: () => void };
+  floating?: { icon: string; label: string; shown: boolean; working: boolean; onOpen: () => void };
 }
 
 /** A tap on the reading area toggles the bar. Frames report their own taps, since those never reach the document. */
@@ -101,7 +102,7 @@ export function ReaderBar({ chrome, find, extras, chapters, pager }: { chrome: C
       if (Date.now() - wokeAt.current < 500) return;
       if (mode !== 'always') setVisible((v) => !v);
     };
-    const onClick = (e: MouseEvent) => { if (!(e.target as Element).closest('a, button, input, select, summary, header, aside, nav, img, .scrim, .scrub, .lightbox, .panel-scrim')) onTap(); };
+    const onClick = (e: MouseEvent) => { if (!(e.target as Element).closest('a, button, input, select, summary, header, aside, nav, img, .scrim, .menu-scrim, .scrub, .lightbox, .panel-scrim')) onTap(); };
     const onFrameTap = () => onTap();
     window.addEventListener('scroll', onScroll, { passive: true });
     document.addEventListener('click', onClick);
@@ -131,7 +132,7 @@ export function ReaderBar({ chrome, find, extras, chapters, pager }: { chrome: C
       )}
       {!finding && <span className="percent" ref={percent} />}
       {find && <button className="icon-btn" onClick={() => (finding ? closeFind() : setFinding(true))} aria-label={finding ? 'Close find' : 'Find in guide'}><Icon name={finding ? 'close' : 'search'} /></button>}
-      {!finding && chrome.ai && <button className="icon-btn" onClick={chrome.ai} aria-label="Explain this part"><Icon name="auto_awesome" /></button>}
+      {!finding && chrome.ai && <MenuButton icon="auto_awesome" label="AI" actions={chrome.ai} />}
       {!finding && panel.kind !== 'image' && <button className="icon-btn" onClick={panel.onAddBookmark} aria-label="Bookmark here"><Icon name="bookmark_add" /></button>}
       {!finding && <FoldButton />}
       {!finding && <button className={`icon-btn${panelOpen ? ' on' : ''}`} onClick={() => setPanelOpen(true)} aria-label="Reader options"><Icon name="view_sidebar" /></button>}
@@ -151,8 +152,8 @@ export function ReaderBar({ chrome, find, extras, chapters, pager }: { chrome: C
       </Sheet>
     )}
     {chrome.floating && (
-      <button className={`ai-fab ${panel.settings.scrollbarSide}${chrome.floating.shown && visible && !idle ? '' : ' hidden'}`} onClick={chrome.floating.onOpen} aria-label="Open summary" inert={!chrome.floating.shown || !visible || idle}>
-        {chrome.floating.working ? <span className="spinner" /> : <Icon name="wutdo_signpost" />}
+      <button className={`ai-fab ${panel.settings.scrollbarSide}${chrome.floating.shown && visible && !idle ? '' : ' hidden'}`} onClick={chrome.floating.onOpen} aria-label={chrome.floating.label} inert={!chrome.floating.shown || !visible || idle}>
+        {chrome.floating.working ? <span className="spinner" /> : <Icon name={chrome.floating.icon} />}
       </button>
     )}
     <ReaderPanel {...extras} panel={panel} shown={panelOpen && !idle} onClose={closePanel} />

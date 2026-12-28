@@ -1,16 +1,18 @@
-import { type Bookmark, type ContentService, type SavedGuide, type SectionScope, type ViewDoc, scopeOf } from '@wutdo/core';
+import { type Bookmark, type ContentService, type SavedGuide, type SectionScope, type SavedSearch, type SavedSummary, type ViewDoc, parseSummary, scopeOf } from '@wutdo/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AiSummary } from './AiSummary';
 import { wrap } from './FindBar';
+import { GuideSearch } from './GuideSearch';
 import { HtmlFrame, fracInFrame, scrollToFrac, scrollToInFrame } from './HtmlFrame';
 import { ImageReader } from './ImageReader';
 import { PagedReader } from './PagedReader';
 import { type Chrome, ReaderBar } from './ReaderBar';
-import type { PanelProps } from './ReaderPanel';
+import type { AiEntry, PanelProps } from './ReaderPanel';
 import { scrubbing } from './ScrubBar';
 import { setScreenBrightness } from './brightness';
 import { TextReader } from './TextReader';
 import { focusMark, markAll } from './find';
+import { useGuideSearch } from './passages';
 import { onBackground } from './lifecycle';
 import { type Jump, type Position, useLocalUrls } from './position';
 import { type Settings, aiConfigured } from './settings';
@@ -35,7 +37,7 @@ const PLACE_PAUSE_MS = 10_000;
 const PLACE_GAP_MS = 5 * 60_000;
 
 /** Renders any ViewDoc. Knows nothing about which site the guide came from. */
-export function Reader({ doc, saved, title, guideKey, service, settings, setSettings, onBack }: { doc: ViewDoc; saved?: SavedGuide; title: string; guideKey: string; service: ContentService; settings: Settings; setSettings: (s: Settings) => void; /** `synced` settles when the reading state has reached the hub, or failed to. */ onBack: (synced: Promise<void>) => void }) {
+export function Reader({ doc, saved, title, guideKey, service, settings, setSettings, onAiSettings, onBack }: { doc: ViewDoc; saved?: SavedGuide; title: string; guideKey: string; service: ContentService; settings: Settings; setSettings: (s: Settings) => void; /** Leaves the guide for the AI settings; absent where there are none. */ onAiSettings?: () => void; /** `synced` settles when the reading state has reached the hub, or failed to. */ onBack: (synced: Promise<void>) => void }) {
   const initial = saved?.position;
   const here = useRef<Position>(initial ?? {});
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -71,19 +73,36 @@ export function Reader({ doc, saved, title, guideKey, service, settings, setSett
   useEffect(() => { service.markRead(guideKey); service.bookmarks(guideKey).then(setBookmarks); }, [service, guideKey]);
   const addBookmark = async (pos: Position) => { await service.addBookmark(guideKey, { label: labelFor(doc, pos), pos }); setBookmarks(await service.bookmarks(guideKey)); };
   const removeBookmark = async (id: string) => { await service.removeBookmark(guideKey, id); setBookmarks(await service.bookmarks(guideKey)); };
-  const summaries = useSummaries({ service, guideKey, guideTitle: title, doc, settings, here });
+  const [saidByAi, setSaidByAi] = useState<{ summaries: SavedSummary[]; searches: SavedSearch[] }>({ summaries: [], searches: [] });
+  const refreshAi = useCallback(async () => setSaidByAi({ summaries: await service.summaries(guideKey), searches: await service.searches(guideKey) }), [service, guideKey]);
+  useEffect(() => { void refreshAi(); }, [refreshAi]);
+  const summaries = useSummaries({ service, guideKey, guideTitle: title, doc, settings, here, onChange: refreshAi });
+  const guideSearch = useGuideSearch({ service, guideKey, guideTitle: title, doc, settings, onChange: refreshAi });
+  // One AI job at a time: nothing else opens while one runs, and opening one replaces the other's finished sheet.
+  const aiBusy = summaries.current?.status === 'working' || guideSearch.working;
+  const openSummary = (start: () => void) => { guideSearch.dismiss(); start(); };
+  const openSearch = (start: () => void) => { summaries.dismiss(); start(); };
+  const aiEntries: AiEntry[] = [
+    ...saidByAi.summaries.map((s) => ({ id: s.id, icon: 'wutdo_signpost', title: s.title, text: parseSummary(s.reply)?.summary ?? s.reply, createdAt: s.createdAt, disabled: aiBusy, onOpen: () => openSummary(() => summaries.show(s)), onRemove: () => summaries.remove(s.id) })),
+    ...saidByAi.searches.map((s) => ({ id: s.id, icon: 'wutdo_ai_search', title: s.question, text: s.answer, createdAt: s.createdAt, disabled: aiBusy, onOpen: () => openSearch(() => guideSearch.showSaved(s)), onRemove: () => guideSearch.remove(s) })),
+  ].sort((a, b) => b.createdAt - a.createdAt);
   const local = useLocalUrls(doc.assets);
     const panel: PanelProps = {
     kind: doc.kind, settings, set: (patch) => setSettings({ ...settings, ...patch }), bookmarks,
     onAddBookmark: () => addBookmark(here.current), onRemoveBookmark: removeBookmark, onJump: (pos) => setJump({ pos, n: Date.now() }),
-    summaries: doc.kind === 'image' ? undefined : { saved: summaries.saved, onOpen: summaries.show, onRemove: summaries.remove },
+    ai: doc.kind === 'image' ? undefined : aiEntries,
   };
   const [findReq, setFindReq] = useState<Chrome['findReq']>();
   const aiOn = aiConfigured(settings) && doc.kind !== 'image';
   const chrome: Chrome = {
     title, onBack: close, mode: settings.readerBar, panel, findReq,
-    ai: aiOn ? summaries.start : undefined,
-    floating: summaries.current ? { shown: !summaries.open, working: summaries.current.status === 'working', onOpen: summaries.reopen } : undefined,
+    ai: aiOn ? [
+      { icon: 'wutdo_ai_search', label: 'Search', disabled: aiBusy, onPick: () => openSearch(guideSearch.show) },
+      { icon: 'priority_high', label: 'Help', disabled: aiBusy, onPick: () => openSummary(summaries.start) },
+      { icon: 'database', label: guideSearch.embedded ? 'Re-embed' : 'Embed', disabled: aiBusy, onPick: () => openSearch(guideSearch.embedGuide) },
+    ] : undefined,
+    floating: summaries.current ? { icon: 'wutdo_signpost', label: 'Open summary', shown: !summaries.open, working: aiBusy, onOpen: summaries.reopen }
+      : guideSearch.current ? { icon: 'wutdo_ai_search', label: 'Open search', shown: !guideSearch.open, working: aiBusy, onOpen: guideSearch.reopen } : undefined,
   };
   return (
     <div className="reader" style={{ paddingInline: settings.readerMargin }}>
@@ -95,6 +114,24 @@ export function Reader({ doc, saved, title, guideKey, service, settings, setSett
         <ImageReader images={doc.images} local={local} chrome={chrome} />
       ) : (
         <HtmlReader html={doc.html} local={local} css={doc.css} fontSize={settings.fontSize} initial={initial} onPosition={save} chrome={chrome} jump={jump} />
+      )}
+      {guideSearch.open && (
+        <GuideSearch
+          state={guideSearch.state}
+          draft={guideSearch.draft}
+          onDraft={guideSearch.setDraft}
+          available={guideSearch.available}
+          fromFab={guideSearch.fromFab}
+          onSearch={guideSearch.search}
+          onOpenPassage={(passage) => {
+            guideSearch.minimize();
+            if (passage.quote) setFindReq({ q: passage.quote, n: Date.now(), scope: doc.kind === 'pages' ? { page: passage.pos.page } : undefined });
+            else setJump({ pos: passage.pos, n: Date.now() });
+          }}
+          onSettings={onAiSettings && (() => { void flush(); onAiSettings(); })}
+          onMinimize={guideSearch.minimize}
+          onDismiss={guideSearch.dismiss}
+        />
       )}
       {summaries.current && summaries.open && (
         <AiSummary

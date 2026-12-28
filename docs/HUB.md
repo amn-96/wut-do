@@ -67,7 +67,7 @@ Android app's interface without on-device fetching and the Android-only features
 ## Integrations
 
 Set these in the hub's `.env` and every connected app uses them: `ROMM_URL` and `ROMM_API_TOKEN`, `RA_USERNAME` and
-`RA_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_API_KEY` and `OPENAI_MODEL`.
+`RA_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_MODEL` and, for guide search, `OPENAI_EMBEDDING_MODEL`.
 
 - **Android app:** pairing over https copies the credentials to the device, which then calls RomM and RetroAchievements directly, with or without the hub. `ROMM_URL` must therefore be
   an address the device can reach. AI goes through the hub, and directly to the model only when the hub is down (`docs/AI_FEATURES.md`). Changes in `.env` arrive the next time the app starts with the hub in reach. Untick Settings > Integrations > Use Hub-Configured Credentials to use the device's own.

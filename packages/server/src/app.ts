@@ -72,7 +72,7 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
 
   api.use('*', authenticate);
   // A login is the web app's credential, so it may do what a paired device does.
-  const VIEWER_PATHS = ['/session', '/health', '/proxy', '/archives', '/archives/info', '/archives/chunk', '/archives/build', '/jobs', '/ai/hub/chat/completions', '/sync', '/sync/package'].map((path) => `/api/v1${path}`);
+  const VIEWER_PATHS = ['/session', '/health', '/proxy', '/archives', '/archives/info', '/archives/chunk', '/archives/build', '/jobs', '/ai/hub/chat/completions', '/ai/hub/embeddings', '/sync', '/sync/package'].map((path) => `/api/v1${path}`);
   const VIEWER_PREFIXES = ['/api/v1/romm/', '/api/v1/ra/'];
   const viewerMay = (path: string) => VIEWER_PATHS.includes(path) || VIEWER_PREFIXES.some((prefix) => path.startsWith(prefix));
   api.use('*', async (c, next) => (c.get('role') !== 'viewer' || viewerMay(c.req.path) ? next() : c.json({ error: 'admin key required' }, 403)));
@@ -95,7 +95,7 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
   const romm = config.romm.url ? new RommClient(rommTransport, config.romm.url, config.romm.token) : undefined;
   const hubRa = !!(config.ra.username && config.ra.apiKey);
   /** GET /session  The caller's role and the integrations the hub supplies. */
-  api.get('/session', (c) => c.json({ role: c.get('role'), ai: hubAi, romm: !!romm, ra: hubRa }));
+  api.get('/session', (c) => c.json({ role: c.get('role'), ai: hubAi, embeddingModel: hubAi ? config.hubAi.embeddingModel : '', romm: !!romm, ra: hubRa }));
   /**
    * GET /credentials  The hub's integration accounts, for a paired device to keep so its integrations work without the hub. Not for logins: a browser goes through the hub.
    * For AI, devices try /ai/hub first: the model may be reachable from the hub alone.
@@ -291,13 +291,13 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
     }
   });
 
-  const forwardChat = async (base: string, apiKey: string | undefined, chatBody: Record<string, unknown>) => {
-    const upstream = await fetch(`${base}/chat/completions`, {
+  const forwardAi = async (endpoint: 'chat/completions' | 'embeddings', base: string, apiKey: string | undefined, body: Record<string, unknown>) => {
+    const upstream = await fetch(`${base}/${endpoint}`, {
       method: 'POST',
       redirect: 'error',
       signal: AbortSignal.timeout(config.aiTimeoutMs),
       headers: { 'content-type': 'application/json', ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) },
-      body: JSON.stringify(chatBody),
+      body: JSON.stringify(body),
     });
     return new Response(upstream.body, { status: upstream.status, headers: { 'content-type': upstream.headers.get('content-type') ?? 'application/json' } });
   };
@@ -310,12 +310,17 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
     const { baseUrl, apiKey, ...chatBody } = await jsonBody<{ baseUrl?: string; apiKey?: string } & Record<string, unknown>>(c);
     const base = baseUrl?.replace(/\/+$/, '') ?? '';
     if (!config.aiBaseUrls.includes(base)) return c.json({ error: 'baseUrl not allowed' }, 403);
-    return forwardChat(base, apiKey, chatBody);
+    return forwardAi('chat/completions', base, apiKey, chatBody);
   });
   /** POST /ai/hub/chat/completions  OpenAI chat body, answered by the hub's own model (OPENAI_*): its key and model are filled in here. For connected apps and the web app. */
   api.post('/ai/hub/chat/completions', async (c) => {
     if (!hubAi) return c.json({ error: 'hub AI is not configured' }, 501);
-    return forwardChat(config.hubAi.baseUrl, config.hubAi.apiKey, { ...(await jsonBody<Record<string, unknown>>(c)), model: config.hubAi.model });
+    return forwardAi('chat/completions', config.hubAi.baseUrl, config.hubAi.apiKey, { ...(await jsonBody<Record<string, unknown>>(c)), model: config.hubAi.model });
+  });
+  /** POST /ai/hub/embeddings  OpenAI embeddings body, answered by OPENAI_EMBEDDING_MODEL on the same server. */
+  api.post('/ai/hub/embeddings', async (c) => {
+    if (!hubAi || !config.hubAi.embeddingModel) return c.json({ error: 'hub embedding model is not configured' }, 501);
+    return forwardAi('embeddings', config.hubAi.baseUrl, config.hubAi.apiKey, { ...(await jsonBody<Record<string, unknown>>(c)), model: config.hubAi.embeddingModel });
   });
 
   const app = new Hono<{ Variables: Variables }>();

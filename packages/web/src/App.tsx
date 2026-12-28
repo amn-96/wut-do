@@ -8,7 +8,7 @@ import { createDeviceHttp, log } from './deviceHttp';
 import { Login } from './hub/Login';
 import { type HubCredentials, type HubFeatures, hosted, hubAddress, useHubGrant } from './hubLink';
 import { Home } from './Home';
-import { GAMES, IndexedDbGuideStore, IndexedDbRecordStore, IndexedDbStateStore, NOTES, migrateLegacyData } from './idbStore';
+import { GAMES, IndexedDbGuideStore, IndexedDbRecordStore, IndexedDbStateStore, NOTES, embeddings, migrateLegacyData } from './idbStore';
 import { onBackground } from './lifecycle';
 import { hubRaClient, raClient, raConfigured, raCoverArt } from './ra';
 import { Reader } from './Reader';
@@ -18,7 +18,7 @@ import { Search } from './Search';
 import { SettingsPage, type SettingsView } from './SettingsScreen';
 import { type HubAccounts, useSettings } from './settings';
 import { useApplyTheme } from './theme';
-import { slide, transition } from './transition';
+import { animationDone, slide, transition } from './transition';
 import { TopBar } from './ui';
 import { onBack } from './back';
 
@@ -39,7 +39,7 @@ export function App() {
   // Credentials only ever travel over https; the hub refuses to send them otherwise.
   const { grant: credentials } = useHubGrant<HubCredentials>(!hosted && hub?.url.startsWith('https://') ? hub : undefined, '/credentials');
   const fromHub = useMemo<HubAccounts>(() => {
-    if (hosted) return hub && features?.ai ? { ai: hubAiConfig(hub) } : {};
+    if (hosted) return hub && features?.ai ? { ai: hubAiConfig(hub, features.embeddingModel) } : {};
     // A blank key would read as not set up.
     return credentials?.ai ? { ...credentials, ai: { ...credentials.ai, apiKey: credentials.ai.apiKey || 'noop', hub } } : credentials ?? {};
   }, [features, credentials, hub]);
@@ -70,6 +70,7 @@ export function App() {
     sync: hub && new HubSync(hub.url, hub.key),
     syncRecords: new IndexedDbStateStore('sync:'),
     hubCovers: new IndexedDbStateStore('cover:'),
+    embeddings,
     log,
     hubFirst: fetchMode !== 'device',
     confirmHubFallback: http instanceof HubFirstHttpClient ? async (reason) => {
@@ -119,7 +120,7 @@ export function App() {
   if (hosted && !features) return <Login onIn={reloadFeatures} />;
   return (
     <>
-      {open && <Reader service={service} doc={open.doc} saved={open.saved} title={open.ref.title} guideKey={guideKey(open.ref)} settings={settings} setSettings={(next) => setSettings({ ...next, romm: stored.romm, ra: stored.ra, ai: stored.ai })} onBack={closeGuide} />}
+      {open && <Reader service={service} doc={open.doc} saved={open.saved} title={open.ref.title} guideKey={guideKey(open.ref)} settings={settings} setSettings={(next) => setSettings({ ...next, romm: stored.romm, ra: stored.ra, ai: stored.ai })} onAiSettings={hosted ? undefined : async () => { await closeGuide(); await animationDone; go('integrations'); }} onBack={closeGuide} />}
       <div className="shell" hidden={!!open}>
         <Home service={service} active={view === 'home' && !open} shown={view !== 'add'} onOpenGuide={openGuide} onAdd={() => go('add')} onSettings={() => go('settings')} onRomm={romm && (() => go('romm'))} ra={ra} layout={settings.homeLayout} onLayout={(homeLayout) => setSettings((s) => ({ ...s, homeLayout }))} />
         {view === 'add' && <><TopBar title="Add Game" onBack={() => go(parent('add'))} /><Search service={service} onOpen={openGuide} initial={addFrom ?? undefined} library={romm} onQueued={() => go('home', () => document.querySelector('.fab'))} /></>}

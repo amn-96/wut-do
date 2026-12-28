@@ -17,9 +17,9 @@ export interface Settings {
   fetchMode: 'auto' | 'device' | 'server';
   /** Skips the caveats popup when switching to on-device fetching. */
   hideDeviceWarning: boolean;
-  /** OpenAI-compatible endpoint. All three are required; servers that take no key accept any placeholder such as "noop". */
+  /** OpenAI-compatible endpoint. URL, key and model are required; servers that take no key accept any placeholder such as "noop". */
   /** `hub` is set on the hub's own account: requests go through that hub while it answers. */
-  ai: { baseUrl: string; apiKey: string; model: string; hub?: HubAddress };
+  ai: { baseUrl: string; apiKey: string; model: string; /** On the same server; guide search needs it, summaries do not. */ embeddingModel?: string; hub?: HubAddress };
   /** The instruction a summary is asked against, edited in Settings for tuning; null keeps the built-in one. */
   aiSummaryPrompt: string | null;
   /** Most guide text a summary request carries, in characters (~4 per token); size it to the model's context window. */

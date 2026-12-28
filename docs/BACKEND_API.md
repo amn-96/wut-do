@@ -12,7 +12,7 @@ healthcheck and uptime monitors; it reveals no version, config or dependency sta
   at once: add the new key, move clients over, then delete the old one and restart (revocation = removing the line).
 - Two roles. **Admin** keys come from `API_KEYS`/`API_KEYS_FILE` and may call everything. **Device** keys are issued by pairing (below) and may call
   everything else; admin endpoints (`/pair/code`, `/devices`, `/cache`, `/settings`, `/hub/*`, `DELETE /archives`) answer `403 {"error":"admin key required"}`.
-- **Viewer**: a dashboard session from `POST /login {"user","password"}` (`HUB_USER` / `HUB_PASSWORD`; `501` while `HUB_PASSWORD` is unset, `401` and a failed-auth count on a wrong pair). `204` sets an HttpOnly, SameSite=Strict signed cookie good for 30 days; changing the password ends every session. `POST /logout` clears it. It is what the web app signs in with, so a session may call `/session`, `/health`, `/proxy`, `/archives*`, `/jobs`, `/romm/*`, `/ra/*`, `/ai/hub/chat/completions` and `/sync*`; everything else is `403`, as is `DELETE /archives`. A valid bearer key wins over the cookie.
+- **Viewer**: a dashboard session from `POST /login {"user","password"}` (`HUB_USER` / `HUB_PASSWORD`; `501` while `HUB_PASSWORD` is unset, `401` and a failed-auth count on a wrong pair). `204` sets an HttpOnly, SameSite=Strict signed cookie good for 30 days; changing the password ends every session. `POST /logout` clears it. It is what the web app signs in with, so a session may call `/session`, `/health`, `/proxy`, `/archives*`, `/jobs`, `/romm/*`, `/ra/*`, `/ai/hub/chat/completions`, `/ai/hub/embeddings` and `/sync*`; everything else is `403`, as is `DELETE /archives`. A valid bearer key wins over the cookie.
 - Keys are SHA-256 hashed and compared with `timingSafeEqual` against every configured key. Wrong or missing: `401`.
 - Rate limits are token buckets per key and per client IP (`RATE_BURST` default 1000, refill `RATE_PER_MIN` default 3000; an image-heavy guide is hundreds of requests in seconds): `429` with
   `Retry-After`. An IP with more than `AUTH_FAILURES_PER_10_MIN` (10) failed keys gets `429` for everything until it refills.
@@ -43,6 +43,7 @@ healthcheck and uptime monitors; it reveals no version, config or dependency sta
 | `UI_DIR` | `packages/web/dist-hub` | the built hub web pages (see Hub web pages) |
 | `HUB_USER`, `HUB_PASSWORD` | unset (login off) | dashboard login (role viewer, see Auth) |
 | `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_MODEL` | unset (off) | the hub's own OpenAI-compatible model for the web app and connected devices; `POST /ai/hub/chat/completions` (any role) forwards an OpenAI chat body with this key and model. The key never reaches the browser |
+| `OPENAI_EMBEDDING_MODEL` | unset (guide search off) | embedding model on the same server; `POST /ai/hub/embeddings` (any role) forwards an OpenAI embeddings body with it, `501` when unset |
 | `RA_USERNAME`, `RA_API_KEY` | unset (off) | RetroAchievements account for connected apps (see Integrations) |
 | `ROMM_URL`, `ROMM_API_TOKEN` | unset (off) | RomM library for connected apps (see Integrations) and the admin page's covers: `GET /romm/match?title=` (any role) returns `{name, coverUrl?, url}` (the game's RomM page) or `404`; the token stays on the hub, covers load straight from RomM (they are public) |
 | `DATA_DIR` | `./data` (image: `/data`, a volume) | the cache lives in `<DATA_DIR>/cache` |
@@ -66,8 +67,8 @@ HTML answer to it (a challenge) comes back as `403`. Image hosts (`faqs.neoseeke
 
 ## Integrations: GET /session, GET /romm/*, GET /ra/{endpoint}.php
 Any role unless noted. `/romm/*` and `/ra/*` are for the web app: the hub adds its own credentials.
-- `GET /session` returns `{"role","ai","romm","ra"}`: which integrations the hub supplies.
-- `GET /credentials` (device or admin key, `403` for a login) returns the accounts themselves, `{"romm"?:{"url","token"},"ra"?:{"username","apiKey"},"ai"?:{"baseUrl","apiKey","model"}}`. The Android app keeps a copy and calls RomM and RetroAchievements directly; for AI it uses `/ai/hub` and calls the model directly only when the hub is down.
+- `GET /session` returns `{"role","ai","embeddingModel","romm","ra"}`: which integrations the hub supplies. `embeddingModel` is the model's name (`""` when unset), so clients can tell when a guide's vectors came from another model.
+- `GET /credentials` (device or admin key, `403` for a login) returns the accounts themselves, `{"romm"?:{"url","token"},"ra"?:{"username","apiKey"},"ai"?:{"baseUrl","apiKey","model","embeddingModel"}}`. The Android app keeps a copy and calls RomM and RetroAchievements directly; for AI it uses `/ai/hub` and calls the model directly only when the hub is down.
 - `GET /romm/api/{platforms|collections|collections/smart|roms}` is forwarded to RomM with the hub's token; `GET /romm/assets/...` (public covers) without it. Other paths are `404`.
 - `GET /ra/{API_GetGame|API_GetGameList|API_GetGameInfoAndUserProgress|API_GetUserProfile}.php` is forwarded to RetroAchievements with `z`, `y` and `u` replaced by the hub's account. Others are `404`.
 - `501` when not configured. `502` when the service refuses the hub's credentials.
@@ -92,7 +93,7 @@ Any key (device or admin) or a login, except `DELETE` (admin only). Other device
 - `POST /archives/build {"ref"}`: `202` with the queued job (it shows in `GET /jobs`). The job parses the guide from the hub's cache, taking cached copies however old and fetching only what is not cached (evicted entries, images that failed before), so a guide the device just fetched through `/proxy` costs the site nothing. The app sends this after it fetched a guide through the hub in Auto or Server only mode, and not after the user chose to download on-device, since the hub would then have to scrape the whole guide again.
 
 ## Reading-state sync: GET /sync, GET /sync/package, PATCH /sync/package
-Any key or a dashboard login. One package per guide, shared by every device: place, rewrap, bookmarks and AI summaries. The hub stores `state` without reading it, so new fields need no hub change. Files: `<DATA_DIR>/sync/<sha256 of key>.json`. How devices merge: `docs/ARCHITECTURE.md`.
+Any key or a dashboard login. One package per guide, shared by every device: place, rewrap, bookmarks, AI summaries and searches. The hub stores `state` without reading it, so new fields need no hub change. Files: `<DATA_DIR>/sync/<sha256 of key>.json`. How devices merge: `docs/ARCHITECTURE.md`.
 - `GET /sync` returns `[{"key","id","rev","updatedAt","updatedBy"}]`. `id` is set when the package is created, `rev` changes on every write, `updatedBy` is the device name, `Web` or `Admin`.
 - `GET /sync/package?key=` returns those fields plus `{"format":"wutdo-sync","version":1,"ref","state"}`, or `404`.
 - `PATCH /sync/package` with `{"key","ref","version","state","baseRev"?}`: each field in `state` replaces that field, the others stay. `200` with the entry as listed. `409 {"current": package | null}` when `baseRev` is not the package's `rev` (leave it out only to create one) or `version` is older than the package's. `400` when a field is missing.

@@ -3,14 +3,16 @@
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release workflow uses the section matching `VERSION` as the release notes, so add the section in the same commit that bumps `VERSION`.
 
 ## [0.1.10] - 2026-12-27
-Smoother motion across the app, and all hub management on one admin page.
+Ask questions about a guide, smoother motion across the app, and all hub management on one admin page.
 
 ### Added
+- Ask a question inside a guide: Search in the reader's sparkle menu answers it from the guide and links to the passages it used. Answers are saved and synced like summaries. Needs an embedding model on your AI server (`OPENAI_EMBEDDING_MODEL` on the hub, or Settings > Integrations).
 - Drag a bottom sheet up, such as an AI summary, or tap its handle to expand it to nearly the whole screen.
 - Settings pages, RomM folders and Add Game's guide list slide sideways. Add Game grows from its button and popups fade in and out.
 - Delete archived guides from the hub's admin page.
 
 ### Changed
+- The reader's sparkle button opens a menu; the section summary is now Help. The Summaries tab is now AI Content and lists searches too, 75 entries per guide.
 - Low Performance Mode keeps animations. Only Reduce Motion turns them off.
 - The hub's address now opens a single admin page with Overview, Guides, Devices and Settings tabs.
 - **The hub's `/library`, `/in-progress` and `/reader` pages and the `/webstate` API are gone.** Read in the web app at `/app/`; an existing `webstate.json` is left on disk.

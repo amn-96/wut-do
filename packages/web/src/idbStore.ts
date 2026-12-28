@@ -1,4 +1,4 @@
-import { type GameRecord, type GuideContent, type GuideStore, type LegacyData, type RecordStore, gamesFromLegacy } from '@wutdo/core';
+import { type EmbeddingStore, type GameRecord, type GuideEmbedding, type GuideContent, type GuideStore, type LegacyData, type RecordStore, gamesFromLegacy } from '@wutdo/core';
 import { hosted } from './hubLink';
 
 // On a hub's origin, `wutdo` can still hold the retired web reader's bodies, which have no game records and would show as saved guides.
@@ -62,7 +62,8 @@ export class IndexedDbRecordStore<T extends { key: string }> implements RecordSt
 
 /** Kept in `state` under a prefix: a store of its own would raise the database version, and an older app could then not open the library. */
 export class IndexedDbStateStore<T extends { key: string }> implements RecordStore<T> {
-  constructor(private prefix: 'sync:' | 'cover:') {}
+  constructor(private prefix: 'sync:' | 'cover:' | 'embed:') {}
+  async get(key: string): Promise<T | undefined> { return wrap((await open()).transaction(STATE).objectStore(STATE).get(this.prefix + key)); }
   async all(): Promise<T[]> { return wrap((await open()).transaction(STATE).objectStore(STATE).getAll(IDBKeyRange.bound(this.prefix, `${this.prefix}\uffff`))); }
   async put(record: T): Promise<void> {
     const tx = (await open()).transaction(STATE, 'readwrite');
@@ -75,6 +76,8 @@ export class IndexedDbStateStore<T extends { key: string }> implements RecordSto
     await done(tx);
   }
 }
+
+export const embeddings: EmbeddingStore = new IndexedDbStateStore<GuideEmbedding>('embed:');
 
 const readLocal = <T,>(key: string): Record<string, T> => { try { return JSON.parse(localStorage.getItem(key) ?? '{}'); } catch { return {}; } };
 

@@ -1,5 +1,5 @@
 import { CapacitorHttp, Capacitor } from '@capacitor/core';
-import { type ChatExtra, type ChatMessage, chat } from '@wutdo/core';
+import { type ChatExtra, type ChatMessage, chat, embed } from '@wutdo/core';
 import type { HubAddress } from './hubLink';
 import type { Settings } from './settings';
 
@@ -13,8 +13,8 @@ const nativeFetch = (connectTimeout: number): typeof fetch => async (url, init) 
   return new Response(typeof res.data === 'string' ? res.data : JSON.stringify(res.data), { status: res.status });
 };
 
-/** The hub's own model: the hub fills in the real key and model name. The web app has no key and is let in by its login cookie, but `aiConfigured` wants one. */
-export const hubAiConfig = ({ url, key }: HubAddress): Settings['ai'] => ({ baseUrl: `${url}/api/v1/ai/hub`, apiKey: key || 'session', model: 'hub' });
+/** The hub's own model: the hub fills in the real key and model name (`embeddingModel` is the real one, to tell whose vectors a guide has). The web app has no key and is let in by its login cookie, but `aiConfigured` wants one. */
+export const hubAiConfig = ({ url, key }: HubAddress, embeddingModel?: string): Settings['ai'] => ({ baseUrl: `${url}/api/v1/ai/hub`, apiKey: key || 'session', model: 'hub', embeddingModel });
 
 /** Whether the hub answers. A 5xx is the proxy in front of it speaking for a hub that is down. */
 export const hubReached = ({ url, key }: HubAddress) =>
@@ -25,13 +25,35 @@ export interface AiRequest { messages: ChatMessage[]; trimmed: boolean; viaHub: 
 /** The latest request, shown on the AI prompts page so it is clear what the model was given. */
 export let lastAiRequest: AiRequest | undefined;
 
-/** With `ai.hub` set, the hub is used while it answers. Once it has the request there is no second try, so a slow model is never asked twice. */
-export async function ask({ hub, ...direct }: Settings['ai'], messages: ChatMessage[], trimmed: boolean, extra?: ChatExtra): Promise<string> {
-  const started = Date.now();
+/** With `ai.hub` set, the hub is used while it answers. */
+async function route({ hub, ...direct }: Settings['ai']) {
   const viaHub = !!hub && (await hubReached(hub));
+  return {
+    viaHub,
+    cfg: viaHub ? hubAiConfig(hub, direct.embeddingModel) : direct,
+    fetchImpl: Capacitor.isNativePlatform() ? nativeFetch(hub ? CONNECT_MS : LONG_MS) : undefined,
+  };
+}
+
+/** Once a server has the request there is no second try, so a slow model is never asked twice. */
+export async function ask(ai: Settings['ai'], messages: ChatMessage[], trimmed: boolean, extra?: ChatExtra): Promise<string> {
+  const started = Date.now();
+  const { viaHub, cfg, fetchImpl } = await route(ai);
   const request: AiRequest = (lastAiRequest = { messages, trimmed, viaHub, at: new Date(started) });
-  const cfg = viaHub ? hubAiConfig(hub) : direct;
-  const reply = await chat(cfg, messages, Capacitor.isNativePlatform() ? nativeFetch(hub ? CONNECT_MS : LONG_MS) : undefined, extra);
+  const reply = await chat(cfg, messages, fetchImpl, extra);
   request.ms = Date.now() - started;
   return reply;
+}
+
+/** Small enough for a CPU-only server to answer each request well inside the timeouts. */
+const EMBED_BATCH = 16;
+
+/** One vector per input from `ai.embeddingModel`. `onBatch` hears how many are done and stops the rest by returning false. */
+export async function embedTexts(ai: Settings['ai'], inputs: string[], onBatch: (done: number) => boolean = () => true): Promise<number[][]> {
+  const { cfg, fetchImpl } = await route(ai);
+  const vectors: number[][] = [];
+  while (vectors.length < inputs.length && onBatch(vectors.length)) {
+    vectors.push(...(await embed({ ...cfg, model: ai.embeddingModel! }, inputs.slice(vectors.length, vectors.length + EMBED_BATCH), fetchImpl)));
+  }
+  return vectors;
 }

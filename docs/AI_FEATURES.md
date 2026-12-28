@@ -4,17 +4,33 @@ Optional. They need an OpenAI-compatible model (`/chat/completions`) and a conne
 The AI button is hidden until a model is configured.
 
 ## Section summaries
-The sparkle button in the reader answers "how do I get through this part": key items and where to get them, a short summary, and the steps from where you are.
+Help, in the reader's sparkle menu, answers "how do I get through this part": key items and where to get them, a short summary, and the steps from where you are.
 
 - **What is sent:** the guide's title, the section you are in (its contents entry or page; otherwise the text around you) with a marker at your place, and the instruction. Text only, no images. No other
   guides, account details or reading history.
 - **Long sections** are cut to the part around you. The limit is 24,000 characters by default (Settings > AI prompts).
 - **Key items** found in the section's text become buttons that jump to them. Items the model made up or reworded stay plain text.
 - **Format:** the request asks for JSON (`response_format`). If the model ignores it, its reply is shown as it came.
-- **Saved** per guide, listed in the reader's Summaries tab, included in backups, and synced through the hub. A regenerated summary replaces the old one.
+- **Saved** per guide, listed in the reader's AI Content tab, included in backups, and synced through the hub. A regenerated summary replaces the old one.
 - **Prompt:** editable in Settings > AI prompts, which also shows the last request exactly as sent.
 
 Answers can be wrong; the guide is the source. Parts that are not a walkthrough are still laid out as steps (#46).
+
+## Guide search
+Search, in the same menu, takes a question about the open guide. It lists the passages that match, then answers from them. Passages open at their spot; "Used" marks the ones the answer cites.
+
+- **Needs an embedding model** on the same server and key as the chat model (`OPENAI_EMBEDDING_MODEL` on the hub, or Settings > Integrations). Without one, Search says so; find in guide still works.
+- **Minimizes** like summaries: swiping the sheet down or tapping outside keeps the search, or a half-typed question, in a floating button. The X clears it.
+- **One at a time:** while a summary, search or embedding runs, the menu and saved entries are disabled. Starting or opening another replaces the finished one in the floating button; saved copies stay.
+- **Saved** like summaries, in the same AI Content tab: question, answer, and each passage's heading, snippet and position. A saved search opens and jumps without a model. The same question asked again replaces its old answer. A guide keeps its newest 75 summaries and searches together.
+- **Embedding** happens on a guide's first search, or with Embed in the menu, and is kept on the device. It is not synced or backed up. It is redone when the guide, the model or the passage splitting changes; Re-embed forces it.
+  Speed is the server's: about 75 seconds for a 466 KB guide at 1,700 tokens/s.
+- **Passages** follow the guide's own contents or pages and stay under 512 tokens, llama.cpp's default input limit.
+- **Ranking** merges vectors and keywords; the top 8 passages go to the chat model.
+- **Model name matters:** Gemma, Qwen and Nomic embedding models want their input marked in their own way, chosen by a word in the model name. An alias without it still works, unmarked.
+- **What is sent:** every passage once to the embedding model; each question to both models, with 8 passages to the chat model.
+
+`packages/core/scripts/eval-search.ts` measures how often the right passage is found, on 24 questions about two fixture guides. Run it before changing splitting or ranking.
 
 ## Where requests go
 
@@ -42,7 +58,7 @@ Set `OPENAI_BASE_URL` (ends in `/v1`), `OPENAI_MODEL` and, if the server checks 
 Endpoint details: `POST /ai/hub/chat/completions` in `docs/BACKEND_API.md`. `POST /ai/chat` is a separate passthrough, off by default, that the app does not use.
 
 ## Not built
-Search by meaning and questions about a guide (#40 to #43), images in the context (#37).
+Images in the context (#37), embedding on the device (#56), reranking.
 
 ## Code
-`core/src/content/section.ts` (section, prompt, reply format), `core/src/ai.ts` (client), `web/src/summaries.ts` and `AiSummary.tsx` (UI), `web/src/ai.ts` (transport).
+`core/src/content/section.ts` (section, prompt, reply format), `core/src/ai.ts` (client), `web/src/summaries.ts` and `AiSummary.tsx` (UI), `web/src/ai.ts` (transport). Guide search: `core/src/content/retrieval.ts` (passages, ranking, prompts), `web/src/passages.ts` and `GuideSearch.tsx` (UI).

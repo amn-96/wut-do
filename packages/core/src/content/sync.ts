@@ -1,6 +1,6 @@
 import type { GuideRef } from '../types';
 import { HubError } from '../hub';
-import { type GameRecord, type ReadingState, type RecordStore, type SavedGuide, lastRead } from './game';
+import { type GameRecord, type ReadingState, type RecordStore, type SavedGuide, capAiEntries, lastRead } from './game';
 
 /** Raised only for a breaking change; a new `ReadingState` field is not one. A package with a newer version is left alone. */
 export const SYNC_VERSION = 1;
@@ -11,12 +11,12 @@ export const SYNC_VERSION = 1;
  */
 const RULES = {
   lastReadAt: 'latest', position: 'latest', reflow: 'latest',
-  bookmarks: 'byId', summaries: 'byId',
+  bookmarks: 'byId', summaries: 'byId', searches: 'byId',
 } satisfies Record<keyof ReadingState, 'latest' | 'byId'>;
 
 const FIELDS = Object.keys(RULES) as Array<keyof ReadingState>;
 const LATEST = FIELDS.filter((field) => RULES[field] === 'latest');
-const LISTS = FIELDS.filter((field) => RULES[field] === 'byId') as Array<'bookmarks' | 'summaries'>;
+const LISTS = FIELDS.filter((field) => RULES[field] === 'byId') as Array<'bookmarks' | 'summaries' | 'searches'>;
 const PLACE = ['lastReadAt', 'position'] as const;
 
 type Entry = { id: string; createdAt: number };
@@ -50,7 +50,7 @@ export function mergeState(base: ReadingState | undefined, mine: ReadingState, t
   const newer = (theirs.lastReadAt ?? 0) > (mine.lastReadAt ?? 0) ? theirs : mine;
   const read = !changed(mine) ? theirs : !changed(theirs) ? mine : newer;
   const lists = LISTS.filter((field) => mine[field] || theirs[field]).map((field) => [field, mergeList(base?.[field] ?? [], mine[field] ?? [], theirs[field] ?? [])]);
-  return { bookmarks: [], ...Object.fromEntries(LATEST.map((field) => [field, read[field]])), ...Object.fromEntries(lists) };
+  return capAiEntries({ bookmarks: [], ...Object.fromEntries(LATEST.map((field) => [field, read[field]])), ...Object.fromEntries(lists) });
 }
 
 export interface SyncInfo {

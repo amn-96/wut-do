@@ -6,7 +6,8 @@ import { packArchive, unpackArchive } from './archive';
 import { type AssetLimits, DEFAULT_ASSET_LIMITS, fetchAssets, fetchGuideWithImages, imageUrls, sizeImages } from './assets';
 import { type Backup, mergeGame } from './backup';
 import type { RaGameProgress } from '../providers/retroachievements';
-import { type Bookmark, type GameRecord, type GuideNotes, type LibraryGame, MemoryRecordStore, type RecordStore, type ReadingPosition, type SavedGuide, type SavedSummary, gameKey, groupLibrary, newGame } from './game';
+import { type Bookmark, type GameRecord, type GuideNotes, type LibraryGame, MemoryRecordStore, type RecordStore, type ReadingPosition, type SavedGuide, type SavedSearch, type SavedSummary, capAiEntries, gameKey, groupLibrary, newGame } from './game';
+import type { EmbeddingStore } from './retrieval';
 import { type GuideStore, MemoryGuideStore } from './store';
 import { GuideSync, type SyncRecord, type SyncSource, pickState } from './sync';
 import { type ViewDoc, toViewDoc } from './view';
@@ -74,6 +75,8 @@ export interface ContentServiceOptions {
   syncRecords?: RecordStore<SyncRecord>;
   /** Covers of hub guides that are not saved here, so they are searched for once and not on every start. */
   hubCovers?: RecordStore<HubCover>;
+  /** Vectors for guide search; a deleted guide takes its own along. */
+  embeddings?: EmbeddingStore;
   log?: (line: string) => void;
 }
 
@@ -116,6 +119,7 @@ export class ContentService {
   private downloadState: DownloadState = { queued: [], failed: [] };
   private listeners = new Set<() => void>();
   readonly sync: GuideSync;
+  readonly embeddings?: EmbeddingStore;
 
   constructor(private providers: GuideProvider[], private store: GuideStore = new MemoryGuideStore(), opts: ContentServiceOptions = {}) {
     this.ttl = opts.listTtlMs ?? 10 * 60_000;
@@ -128,6 +132,7 @@ export class ContentService {
     this.fallbackArt = opts.fallbackArt;
     this.hubCovers = opts.hubCovers ?? new MemoryRecordStore();
     this.hub = opts.hub;
+    this.embeddings = opts.embeddings;
     this.hubFirst = !!opts.hubFirst;
     this.confirmHubFallback = opts.confirmHubFallback;
     this.hubFoundHoldMs = opts.hubFoundHoldMs ?? 400;
@@ -445,14 +450,16 @@ export class ContentService {
   async savedGuide(key: string): Promise<SavedGuide | undefined> { return (await this.find(key))?.guide; }
   async removeSaved(key: string): Promise<void> {
     await this.store.remove(key);
+    await this.embeddings?.remove(key);
     const game = (await this.find(key))?.game;
     if (game) await this.update(game.key, (g) => { g.guides = g.guides.filter((x) => x.key !== key); if (g.lastGuide === key) delete g.lastGuide; });
   }
-  /** `keepNotes`: each guide's reading position, bookmarks and summaries stay behind and return if the guide is downloaded again. */
+  /** `keepNotes`: each guide's reading position, bookmarks and AI entries stay behind and return if the guide is downloaded again. */
   async removeGame(key: string, keepNotes: boolean): Promise<void> {
     const game = (await this.records()).get(key);
     for (const g of game?.guides ?? []) {
       await this.store.remove(g.key);
+      await this.embeddings?.remove(g.key);
       if (keepNotes) await this.notes.put({ key: g.key, ...pickState(g) });
       else await this.notes.remove(g.key);
     }
@@ -485,9 +492,21 @@ export class ContentService {
   async summaries(key: string): Promise<SavedSummary[]> { return [...((await this.savedGuide(key))?.summaries ?? [])].sort((a, b) => b.createdAt - a.createdAt); }
   /** Adds the summary, or replaces the one with the same id (a regenerated one). */
   saveSummary(key: string, summary: SavedSummary): Promise<void> {
-    return this.updateGuide(key, (g) => { g.summaries = [...(g.summaries ?? []).filter((s) => s.id !== summary.id), summary]; });
+    return this.updateGuide(key, (g) => { g.summaries = [...(g.summaries ?? []).filter((s) => s.id !== summary.id), summary]; Object.assign(g, capAiEntries(g)); });
   }
   removeSummary(key: string, id: string): Promise<void> { return this.updateGuide(key, (g) => { g.summaries = (g.summaries ?? []).filter((s) => s.id !== id); }); }
+
+  async searches(key: string): Promise<SavedSearch[]> { return [...((await this.savedGuide(key))?.searches ?? [])].sort((a, b) => b.createdAt - a.createdAt); }
+  /** Adds the search; the same question asked again replaces its earlier answer. */
+  saveSearch(key: string, search: SavedSearch): Promise<void> {
+    const asked = search.question.toLowerCase();
+    return this.updateGuide(key, (g) => {
+      const earlier = g.searches?.find((s) => s.question.toLowerCase() === asked);
+      g.searches = [...(g.searches ?? []).filter((s) => s !== earlier), { ...search, id: earlier?.id ?? search.id }];
+      Object.assign(g, capAiEntries(g));
+    });
+  }
+  removeSearch(key: string, id: string): Promise<void> { return this.updateGuide(key, (g) => { g.searches = (g.searches ?? []).filter((s) => s.id !== id); }); }
 
   // ---- backup ----
   /** The given games (all when omitted) with their guide bodies. Settings and credentials are not included. */
