@@ -1,5 +1,4 @@
 import type { Bookmark, ViewDoc } from '@wutdo/core';
-import { useState } from 'react';
 import { Icon } from './Icon';
 import { brightnessSupported } from './brightness';
 import type { PageMode } from './PagedReader';
@@ -32,14 +31,14 @@ export interface PanelExtras {
 }
 
 const TABS = [{ id: 'display', label: 'Display', icon: 'tune' }, { id: 'bookmarks', label: 'Bookmarks', icon: 'bookmarks' }, { id: 'ai', label: 'AI Content', icon: 'smart_toy' }] as const;
+export type PanelTab = (typeof TABS)[number]['id'];
 
 /**
  * Side options panel: display options and bookmarks. Mounted on the right edge, by its button, and overlays the text
  * (ReaderBar decides when it is `shown`).
  */
-export function ReaderPanel({ panel, rewrap, pageMode, shown, onClose }: PanelExtras & { panel: PanelProps; shown: boolean; onClose: () => void }) {
+export function ReaderPanel({ panel, rewrap, pageMode, shown, tab, onTab, onClose }: PanelExtras & { panel: PanelProps; shown: boolean; tab: PanelTab; onTab: (tab: PanelTab) => void; onClose: () => void }) {
   const { kind, settings, set, bookmarks } = panel;
-  const [tab, setTab] = useState<(typeof TABS)[number]['id']>('display');
   const tabs = TABS.filter((t) => (t.id !== 'bookmarks' || kind !== 'image') && (t.id !== 'ai' || panel.ai));
   const active = tabs.some((t) => t.id === tab) ? tab : 'display';
   const font = (size: number) => set({ fontSize: Math.min(FONT_MAX, Math.max(FONT_MIN, size)) });
@@ -50,7 +49,7 @@ export function ReaderPanel({ panel, rewrap, pageMode, shown, onClose }: PanelEx
     <aside className={`panel glass${shown ? ' shown' : ''}`} inert={!shown} aria-label="Reader options">
       <header className="tabs" role="tablist">
         {tabs.map((t) => (
-          <button key={t.id} role="tab" aria-selected={t.id === active} className={t.id === active ? 'on' : ''} onClick={() => setTab(t.id)}>
+          <button key={t.id} role="tab" aria-selected={t.id === active} className={t.id === active ? 'on' : ''} onClick={() => onTab(t.id)}>
             <Icon name={t.icon} /><span>{t.id === 'bookmarks' && bookmarks.length > 0 ? `${t.label} ${bookmarks.length}` : t.id === 'ai' && panel.ai!.length > 0 ? `${t.label} ${panel.ai!.length}` : t.label}</span>
           </button>
         ))}

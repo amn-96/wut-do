@@ -31,7 +31,7 @@ const SCRUBBING = 'data-scrubbing';
 export const scrubbing = () => document.documentElement.hasAttribute(SCRUBBING);
 
 /**
- * A scroll thumb the finger can actually grab, on the options panel's side, in place of the WebView's own thin overlay, with a tick per chapter when the reader has a
+ * A scroll thumb the finger can actually grab, on the options panel's side, in place of the page's own scrollbar, with a tick per chapter when the reader has a
  * contents list. Holding it shows a bubble with the chapter and percent. Everything per frame is a direct transform or text write
  * from a ref, never React state, so a drag costs the scroll itself and nothing else.
  * With `scrollOnRelease` (Low Performance Mode) the page stays put during the drag and jumps once when the finger lifts.

@@ -3,7 +3,7 @@ import { type MouseEvent as TapEvent, useEffect, useRef, useState } from 'react'
 import { useIdle } from './burnin';
 import { FindBar } from './FindBar';
 import { Icon } from './Icon';
-import { type PanelExtras, type PanelProps, ReaderPanel } from './ReaderPanel';
+import { type PanelExtras, type PanelProps, type PanelTab, ReaderPanel } from './ReaderPanel';
 import { ContentsList, Sheet } from './Sheet';
 import { type Chapters, ScrubBar, useMaxScroll } from './ScrubBar';
 import { motionOff } from './transition';
@@ -50,6 +50,7 @@ export function ReaderBar({ chrome, find, extras, chapters, pager }: { chrome: C
   const [visible, setVisible] = useState(mode !== 'hide');
   const [finding, setFinding] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
+  const [panelTab, setPanelTab] = useState<PanelTab>('display');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const progress = useRef<HTMLDivElement>(null);
   const percent = useRef<HTMLSpanElement>(null);
@@ -132,7 +133,7 @@ export function ReaderBar({ chrome, find, extras, chapters, pager }: { chrome: C
       )}
       {!finding && <span className="percent" ref={percent} />}
       {find && <button className="icon-btn" onClick={() => (finding ? closeFind() : setFinding(true))} aria-label={finding ? 'Close find' : 'Find in guide'}><Icon name={finding ? 'close' : 'search'} /></button>}
-      {!finding && chrome.ai && <MenuButton icon="auto_awesome" label="AI" actions={chrome.ai} />}
+      {!finding && chrome.ai && <MenuButton icon="auto_awesome" label="AI" actions={[...chrome.ai, { icon: 'smart_toy', label: 'AI Content', onPick: () => { setPanelTab('ai'); setPanelOpen(true); } }]} />}
       {!finding && panel.kind !== 'image' && <button className="icon-btn" onClick={panel.onAddBookmark} aria-label="Bookmark here"><Icon name="bookmark_add" /></button>}
       {!finding && <FoldButton />}
       {!finding && <button className={`icon-btn${panelOpen ? ' on' : ''}`} onClick={() => setPanelOpen(true)} aria-label="Reader options"><Icon name="view_sidebar" /></button>}
@@ -156,7 +157,7 @@ export function ReaderBar({ chrome, find, extras, chapters, pager }: { chrome: C
         {chrome.floating.working ? <span className="spinner" /> : <Icon name={chrome.floating.icon} />}
       </button>
     )}
-    <ReaderPanel {...extras} panel={panel} shown={panelOpen && !idle} onClose={closePanel} />
+    <ReaderPanel {...extras} panel={panel} shown={panelOpen && !idle} tab={panelTab} onTab={setPanelTab} onClose={closePanel} />
     </>
   );
 }

@@ -11,7 +11,7 @@ Help, in the reader's sparkle menu, answers "how do I get through this part": ke
 - **Long sections** are cut to the part around you. The limit is 24,000 characters by default (Settings > AI prompts).
 - **Key items** found in the section's text become buttons that jump to them. Items the model made up or reworded stay plain text.
 - **Format:** the request asks for JSON (`response_format`). If the model ignores it, its reply is shown as it came.
-- **Saved** per guide, listed in the reader's AI Content tab, included in backups, and synced through the hub. A regenerated summary replaces the old one.
+- **Saved** per guide, listed in the reader's AI Content tab (also in the sparkle menu), included in backups, and synced through the hub. A regenerated summary replaces the old one.
 - **Prompt:** editable in Settings > AI prompts, which also shows the last request exactly as sent.
 
 Answers can be wrong; the guide is the source. Parts that are not a walkthrough are still laid out as steps (#46).
