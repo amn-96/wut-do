@@ -51,6 +51,8 @@ export interface SavedSummary {
 
 /** Where an answer came from: enough to show the passage and jump to it without the guide's embeddings. */
 export interface SavedPassage {
+  /** What the answer calls it, as in "[2]". Missing on answers saved before 0.2.0, whose numbers cannot be traced. */
+  n?: number;
   heading: string;
   snippet: string;
   pos: ReadingPosition;

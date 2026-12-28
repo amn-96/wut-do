@@ -91,7 +91,7 @@ export function useGuideSearch({ service, guideKey, guideTitle, doc, settings: {
       if (!vectors || !update({ status: 'searching' })) return;
       const questionVector = packVectors(await embedTexts(ai, [questionInput(model!, question)]));
       const found = (await rankChunks(parts, vectors, question, questionVector)).map((i) => parts[i]!);
-      const passages = found.map((chunk) => passageOf(doc, chunk, question));
+      const passages = found.map((chunk, i) => passageOf(doc, chunk, question, i + 1));
       if (!update({ status: 'answering', passages })) return;
       const reply = await ask(ai, answerMessages(guideTitle, question, found), false, ANSWER_FORMAT);
       const { answer, sources } = parseAnswer(reply.trim(), found.length);

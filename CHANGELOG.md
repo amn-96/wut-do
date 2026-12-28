@@ -6,7 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release wo
 Ask questions about a guide, smoother motion across the app, and all hub management on one admin page.
 
 ### Added
-- Guide search: ask a question about the open guide and get an answer with links to the passages it came from, saved and synced like summaries. It needs an embedding model on your AI server; EmbeddingGemma 300M is recommended.
+- Guide search: ask a question about the open guide and get an answer with numbered links to the passages it came from, saved and synced like summaries. It needs an embedding model on your AI server; EmbeddingGemma 300M is recommended.
 - Drag a bottom sheet up, such as an AI summary, or tap its handle to expand it to nearly the whole screen.
 - Settings pages, RomM folders and Add Game's guide list slide sideways. Add Game grows from its button and popups fade in and out.
 - Delete archived guides from the hub's admin page.

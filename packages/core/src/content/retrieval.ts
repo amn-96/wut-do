@@ -99,7 +99,8 @@ export function chunkQuote(doc: ViewDoc, chunk: GuideChunk, question: string): s
 }
 
 /** What is kept of a passage found for `question`: a snippet from the line that fits best, and how to get back to it. */
-export const passageOf = (doc: ViewDoc, chunk: GuideChunk, question: string): SavedPassage => ({
+export const passageOf = (doc: ViewDoc, chunk: GuideChunk, question: string, n: number): SavedPassage => ({
+  n,
   heading: chunk.heading,
   snippet: chunkFocus(chunk, question).replace(/[^\p{L}\p{N}\s]{3,}/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 160),
   pos: chunk.pos,
@@ -183,7 +184,7 @@ export const ANSWER_FORMAT = {
   },
 };
 
-const ANSWER_PROMPT = 'The user is playing a video game and asks a question about it. Answer only from the numbered passages of the game guide below, in one to three short sentences. In "sources", list the numbers of the passages the answer comes from. If the passages do not answer the question, say so and leave "sources" empty.';
+const ANSWER_PROMPT = 'The user is playing a video game and asks a question about it. Answer only from the numbered passages of the game guide below, in one to three short sentences, each followed by the number of its passage in brackets, like [2]. In "sources", list the numbers of the passages the answer comes from. If the passages do not answer the question, say so and leave "sources" empty.';
 
 export function answerMessages(gameTitle: string, question: string, passages: GuideChunk[]): ChatMessage[] {
   const numbered = passages.map(({ heading, text }, i) => `[${i + 1}]${heading && ` ${heading}`}\n${text}`).join('\n\n');
@@ -193,11 +194,16 @@ export function answerMessages(gameTitle: string, question: string, passages: Gu
   ];
 }
 
-/** The reply with `sources` as indices into the passages sent. A reply that ignored the format is shown as it came, without sources. */
+/** The answer cut at its citations, "[2]" or "[2, 7]": text, and the passage numbers of each. */
+export const citationParts = (answer: string): Array<string | number[]> => answer.split(/\[(\d+(?:\s*,\s*\d+)*)\]/).map((part, i) => (i % 2 ? part.split(',').map(Number) : part));
+
+/** The reply with `sources` as indices into the passages sent, those cited in the text included. A reply that ignored the format is shown as it came. */
 export function parseAnswer(reply: string, passageCount: number): GuideAnswer {
+  let parsed: GuideAnswer = { answer: reply, sources: [] };
   try {
-    const { answer, sources } = JSON.parse(reply) as { answer: string; sources: number[] };
-    if (typeof answer === 'string' && Array.isArray(sources)) return { answer, sources: [...new Set(sources)].map((n) => n - 1).filter((i) => i >= 0 && i < passageCount) };
+    const { answer, sources } = JSON.parse(reply) as GuideAnswer;
+    if (typeof answer === 'string' && Array.isArray(sources)) parsed = { answer, sources };
   } catch { /* not JSON */ }
-  return { answer: reply, sources: [] };
+  const cited = citationParts(parsed.answer).flatMap((part) => (typeof part === 'string' ? [] : part));
+  return { answer: parsed.answer, sources: [...new Set([...parsed.sources, ...cited])].map((n) => n - 1).filter((i) => i >= 0 && i < passageCount) };
 }

@@ -17,7 +17,7 @@ Help, in the reader's sparkle menu, answers "how do I get through this part": ke
 Answers can be wrong; the guide is the source. Parts that are not a walkthrough are still laid out as steps (#46).
 
 ## Guide search
-Search, in the same menu, takes a question about the open guide. It lists the passages that match, then answers from them. Passages open at their spot; "Used" marks the ones the answer cites.
+Search, in the same menu, takes a question about the open guide. It lists the passages that match, then answers from them. Passages open at their spot; "Used" marks the ones the answer cites, and the numbered chips in the answer open them too.
 
 - **Needs an embedding model** on the same server and key as the chat model (`OPENAI_EMBEDDING_MODEL` on the hub, or Settings > Integrations). Without one, Search says so; find in guide still works.
   EmbeddingGemma 300M is recommended and tested. Keep "gemma" in the name your server gives it (see Model name below).

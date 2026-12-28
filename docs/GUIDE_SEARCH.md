@@ -49,6 +49,7 @@ interface GuideEmbedding {
 interface SavedSearch {
   id: string; question: string; answer: string; createdAt: number;
   passages: Array<{
+    n?: number;             // what the answer calls it, as in "[2]"
     heading: string;
     snippet: string;        // up to 160 characters, from the line that fits the question best
     pos: ReadingPosition;   // line for text guides; page and fraction for site HTML
@@ -98,7 +99,7 @@ Vectors find passages that mean the same thing in other words ("the dinosaur" fi
 
 ## The answer
 
-One chat call gets the question and the 8 numbered passages. It must answer from them in one to three sentences, or say they don't cover it. A JSON schema asks for `{ answer, sources }`; `sources` become the "Used" marks. A model that ignores the schema still gets its reply shown, without marks.
+One chat call gets the question and the 8 numbered passages. It must answer from them in one to three sentences, or say they don't cover it. A JSON schema asks for `{ answer, sources }`; `sources` become the "Used" marks. The answer cites passages in its text as "[2]", which the app turns into chips that jump there; those count as used too. A model that ignores the schema still gets its reply shown.
 
 Eight passages are at most about 3,400 estimated tokens, so a small context window is enough.
 

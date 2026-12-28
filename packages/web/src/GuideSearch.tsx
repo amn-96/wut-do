@@ -1,4 +1,5 @@
-import type { SavedPassage } from '@wutdo/core';
+import { type SavedPassage, citationParts } from '@wutdo/core';
+import { Fragment } from 'react';
 import { AI_FAB } from './AiSummary';
 import type { GuideSearchState } from './passages';
 import { Icon } from './Icon';
@@ -41,13 +42,13 @@ export function GuideSearch({ state, draft, onDraft, available, fromFab, onSearc
       {status === 'searching' && <p className="ai-working"><span className="spinner" />Searching…</p>}
       {status === 'answering' && <p className="ai-working"><span className="spinner" />Reading the passages…</p>}
       {status === 'failed' && <p className="note" role="alert">{error}</p>}
-      {answer && <p className="ai-reply">{answer}</p>}
+      {answer && <p className="ai-reply"><Cited answer={answer} passages={passages} onOpen={onOpenPassage} /></p>}
       {passages.length > 0 && (
         <ul className="passages" aria-label="Passages">
           {passages.map((passage, i) => (
             <li key={i}>
               <button className="row" onClick={() => onOpenPassage(passage)}>
-                <span className="row-main"><span className="row-title">{passage.heading || 'In this guide'}</span><span className="row-meta">{passage.snippet}</span></span>
+                <span className="row-main"><span className="row-title">{passage.n && `${passage.n}. `}{passage.heading || 'In this guide'}</span><span className="row-meta">{passage.snippet}</span></span>
                 {passage.used && <span className="cited">Used</span>}
               </button>
             </li>
@@ -57,3 +58,13 @@ export function GuideSearch({ state, draft, onDraft, available, fromFab, onSearc
     </Sheet>
   );
 }
+
+/** The answer with its "[2]"s as chips that open that passage. Numbers that lead nowhere stay text. */
+const Cited = ({ answer, passages, onOpen }: { answer: string; passages: SavedPassage[]; onOpen: (passage: SavedPassage) => void }) => citationParts(answer).map((part, i) => (
+  <Fragment key={i}>
+    {typeof part === 'string' ? part : part.map((n) => {
+      const passage = passages.find((p) => p.n === n);
+      return passage ? <button key={n} className="ai-chip cite" onClick={() => onOpen(passage)} aria-label={`Go to passage ${n}`}>{n}</button> : `[${n}]`;
+    })}
+  </Fragment>
+));

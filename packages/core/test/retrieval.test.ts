@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ContentService, type GuideEmbedding, MemoryGuideStore, answerMessages, chunkFocus, chunkGuide, chunkQuote, documentInputs, embed, inputsHash, packVectors, parseAnswer, rankChunks, toViewDoc } from '../src';
+import { ContentService, type GuideEmbedding, MemoryGuideStore, answerMessages, chunkFocus, chunkGuide, chunkQuote, citationParts, documentInputs, embed, inputsHash, packVectors, parseAnswer, rankChunks, toViewDoc } from '../src';
 
 const CORPUS = new URL('./fixtures/corpus/', import.meta.url);
 const pages = toViewDoc({ kind: 'pages', pages: [
@@ -85,5 +85,12 @@ describe('answers', () => {
     expect(user!.content).toContain('[1] Cave\nleft\n\n[2]\nright');
     expect(parseAnswer('{"answer":"Right.","sources":[2,2,9]}', 2)).toEqual({ answer: 'Right.', sources: [1] });
     expect(parseAnswer('Go right.', 2)).toEqual({ answer: 'Go right.', sources: [] });
+  });
+
+  it('finds the citations in an answer, and counts them as sources', () => {
+    expect(citationParts('Take the key [2], then the door [3, 1].')).toEqual(['Take the key ', [2], ', then the door ', [3, 1], '.']);
+    expect(citationParts('Press [A] twice.')).toEqual(['Press [A] twice.']);
+    expect(parseAnswer('{"answer":"Left [1], right [2][9].","sources":[2]}', 2).sources).toEqual([1, 0]);
+    expect(parseAnswer('Go right [2].', 2).sources).toEqual([1]);
   });
 });
