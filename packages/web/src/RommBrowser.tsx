@@ -2,7 +2,7 @@ import type { ProviderId, RommClient, RommCollection, RommPlatform, RommRom, Rom
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from './Icon';
 import { slide } from './transition';
-import { SourceSheet, Thumb } from './RommParts';
+import { CachedThumb, SourceSheet, Thumb } from './RommParts';
 import { Empty, Notice, TopBar, useGuard } from './ui';
 import { onBack } from './back';
 
@@ -99,11 +99,11 @@ export function RommBrowser({ client, shown, sources, onSearch, onClose }: {
         )}
         {!loaded && !err && <div className="skeleton" aria-busy="true">{[0, 1, 2, 3, 4].map((i) => <div key={i} />)}</div>}
         {current.platforms?.map((p) => (
-          <Row key={p.id} thumb={<Thumb src={p.logoUrl} icon="stadia_controller" fit="contain" />} name={p.name} meta={`${p.romCount} games`} chevron
+          <Row key={p.id} thumb={<CachedThumb cacheKey={`platform:${p.id}`} url={p.logoUrl} icon="stadia_controller" fit="contain" />} name={p.name} meta={`${p.romCount} games`} chevron
             onClick={() => push({ kind: 'roms', title: p.name, scope: { platformId: p.id }, showPlatform: false })} />
         ))}
         {current.collections?.map((c) => (
-          <Row key={`${c.smart}${c.id}`} thumb={<Thumb src={c.coverUrl} icon="collections_bookmark" />} name={c.name} meta={`${c.romCount} games${c.smart ? ' · smart' : ''}`} chevron
+          <Row key={`${c.smart}${c.id}`} thumb={<CachedThumb cacheKey={`collection:${c.smart}:${c.id}`} url={c.coverUrl} icon="collections_bookmark" />} name={c.name} meta={`${c.romCount} games${c.smart ? ' · smart' : ''}`} chevron
             onClick={() => push({ kind: 'roms', title: c.name, scope: { collectionId: c.id, smart: c.smart }, showPlatform: true })} />
         ))}
         {current.collections?.length === 0 && <Empty icon="collections_bookmark" title="No collections" />}

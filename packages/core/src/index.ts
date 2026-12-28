@@ -21,6 +21,7 @@ export * from './content/service';
 export * from './content/boxart';
 export * from './content/boxartName';
 export * from './content/assets';
+export * from './content/images';
 export * from './content/game';
 export * from './content/backup';
 export * from './content/sync';

@@ -1,6 +1,6 @@
 import type { ByteHttpClient, FetchGuideOptions, Game, GuideContent, GuidePage, GuideProvider, GuideRef, HttpClient, KnownIds, ProviderId, SavedAsset } from '../types';
 import { ProviderError } from '../types';
-import { type HubArchiveSource, HubError } from '../hub';
+import { type HubArchiveInfo, type HubArchiveSource, HubError } from '../hub';
 import { PARSER_STAMPS } from '../providers/stamps';
 import { packArchive, unpackArchive } from './archive';
 import { type AssetLimits, DEFAULT_ASSET_LIMITS, fetchAssets, fetchGuideWithImages, imageUrls, sizeImages } from './assets';
@@ -8,6 +8,7 @@ import { type Backup, mergeGame } from './backup';
 import type { RaGameProgress } from '../providers/retroachievements';
 import { type ArtSource, type Bookmark, type GameRecord, type GuideNotes, type LibraryGame, MemoryRecordStore, type RecordStore, type ReadingPosition, type SavedGuide, type SavedSearch, type SavedSummary, capAiEntries, gameKey, groupLibrary, newGame } from './game';
 import type { EmbeddingStore } from './retrieval';
+import { fetchImage } from './images';
 import { type GuideStore, MemoryGuideStore } from './store';
 import { GuideSync, type SyncRecord, type SyncSource, pickState } from './sync';
 import { type ViewDoc, toViewDoc } from './view';
@@ -85,12 +86,16 @@ export interface ContentServiceOptions {
   syncRecords?: RecordStore<SyncRecord>;
   /** Covers of hub guides that are not saved here, so they are searched for once and not on every start. */
   hubCovers?: RecordStore<HubCover>;
+  /** The last archive list of each hub, so its guides can be shown while it is out of reach. */
+  hubLists?: RecordStore<HubList>;
   /** Vectors for guide search; a deleted guide takes its own along. */
   embeddings?: EmbeddingStore;
   log?: (line: string) => void;
 }
 
 export interface HubCover { /** `gameKey` */ key: string; image: SavedAsset }
+export interface HubList { /** The hub's address. */ key: string; infos: HubArchiveInfo[] }
+export interface HubGuides { notSaved: GuideRef[]; saved: Set<string>; otherParser: number }
 
 /** Where art can come from: `coverArt`, `libretroArt`, `fallbackArt` and the guide sites. */
 export type ArtProvider = 'romm' | 'libretro' | 'retroachievements' | 'sites';
@@ -127,6 +132,7 @@ export class ContentService {
   private hubArt = new Map<string, Promise<SavedAsset | undefined>>();
   private hubCovers: RecordStore<HubCover>;
   private syncRecords: RecordStore<SyncRecord>;
+  private hubLists: RecordStore<HubList>;
   private keptCovers?: Promise<HubCover[]>;
   private downloadTail: Promise<unknown> = Promise.resolve();
   private downloadJobs = new Map<string, { done: Promise<void>; abort: AbortController }>();
@@ -144,6 +150,7 @@ export class ContentService {
     this.notes = opts.notes ?? new MemoryRecordStore();
     this.artSources = { romm: opts.coverArt, libretro: opts.libretroArt, retroachievements: opts.fallbackArt };
     this.hubCovers = opts.hubCovers ?? new MemoryRecordStore();
+    this.hubLists = opts.hubLists ?? new MemoryRecordStore();
     this.hub = opts.hub;
     this.syncRecords = opts.syncRecords ?? new MemoryRecordStore();
     this.embeddings = opts.embeddings;
@@ -339,11 +346,29 @@ export class ContentService {
    * those it has; `otherParser` counts archives hidden because other parser code built them (another app version). Throws `HubError`
    * with the reason when the hub cannot be reached.
    */
-  async hubGuides(): Promise<{ notSaved: GuideRef[]; saved: Set<string>; otherParser: number }> {
-    const local = new Set((await this.library()).map((g) => g.key));
+  async hubGuides(): Promise<HubGuides> {
     const infos = await this.hub!.list();
+    await this.hubLists.put({ key: this.hub!.base, infos });
+    return this.offers(infos);
+  }
+
+  /** `hubGuides` as the hub last answered, for when it is out of reach. Undefined without a hub or before it ever answered. */
+  async keptHubGuides(): Promise<HubGuides | undefined> {
+    const kept = this.hub && (await this.hubLists.all()).find((list) => list.key === this.hub!.base);
+    // Archives this app version cannot read are not reported from a kept list: the hub may have rebuilt them since.
+    return kept && { ...(await this.offers(kept.infos)), otherParser: 0 };
+  }
+
+  private async offers(infos: HubArchiveInfo[]): Promise<HubGuides> {
+    const local = new Set((await this.library()).map((g) => g.key));
     const usable = infos.filter((info) => info.parser === PARSER_STAMPS[info.ref.provider]);
     return { notSaved: usable.filter((info) => !local.has(info.key)).map((info) => info.ref), saved: new Set(usable.filter((info) => local.has(info.key)).map((info) => info.key)), otherParser: infos.length - usable.length };
+  }
+
+  /** The saved cover of a hub guide, without looking one up. */
+  async keptHubCover(ref: GuideRef): Promise<SavedAsset | undefined> {
+    const key = gameKey(ref);
+    return (await (this.keptCovers ??= this.hubCovers.all())).find((cover) => cover.key === key)?.image;
   }
 
   /** RomM cover for a game that is not saved here (a hub guide). A game without one is looked up again next session. */
@@ -352,14 +377,11 @@ export class ContentService {
     if (!this.hubArt.has(key)) {
       const art = this.art('romm');
       this.hubArt.set(key, (async () => {
-        const kept = (await (this.keptCovers ??= this.hubCovers.all())).find((cover) => cover.key === key);
-        if (kept || !art) return kept?.image;
+        const kept = await this.keptHubCover(ref);
+        if (kept || !art) return kept;
         const url = await art.find(newGame(ref));
-        const res = url ? await art.http.getBytes(url) : undefined;
-        const type = res?.type.split(';')[0]!.trim().toLowerCase();
-        if (!res || res.status >= 400 || !type!.startsWith('image/')) return undefined;
-        const image = { type: type!, bytes: res.bytes };
-        await this.hubCovers.put({ key, image });
+        const image = url ? await fetchImage(art.http, url) : undefined;
+        if (image) await this.hubCovers.put({ key, image });
         return image;
       })().catch(() => undefined));
     }
@@ -459,10 +481,9 @@ export class ContentService {
   }
 
   private async saveArt(key: string, url: string, http: ByteHttpClient | HttpClient, source?: ArtSource): Promise<boolean> {
-    const res = await http.getBytes!(url);
-    const type = res.type.split(';')[0]!.trim().toLowerCase();
-    if (res.status >= 400 || !type.startsWith('image/')) return false;
-    await this.update(key, (g) => { g.art = { url, image: { type, bytes: res.bytes }, ...(source && { source }) }; });
+    const image = await fetchImage(http, url);
+    if (!image) return false;
+    await this.update(key, (g) => { g.art = { url, image, ...(source && { source }) }; });
     return true;
   }
 

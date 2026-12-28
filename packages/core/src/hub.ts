@@ -25,6 +25,8 @@ export interface HubArchiveInfo {
 
 /** What the app needs from the hub's guide archives; `HubArchives` is the real one. */
 export interface HubArchiveSource {
+  /** The hub's address. */
+  readonly base: string;
   list(): Promise<HubArchiveInfo[]>;
   /** Undefined when the hub has no archive for the guide. */
   info(key: string): Promise<HubArchiveInfo | undefined>;
@@ -40,7 +42,7 @@ export class HubError extends Error {}
 const CHUNK_BYTES = 1024 * 1024;
 
 class HubApi {
-  constructor(private base: string, private apiKey: string) {}
+  constructor(readonly base: string, private apiKey: string) {}
 
   /** A `404`, and any status in `expected`, is returned for the caller to read; other failures throw `HubError`. */
   protected async call(path: string, timeoutMs: number, init: RequestInit = {}, expected: number[] = []): Promise<Response> {

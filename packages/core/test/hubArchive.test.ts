@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ContentService, type GuideContent, type GuideProvider, type GuideRef, type HubArchiveInfo, type HubArchiveSource, HubError, PARSER_STAMPS, guideKey, packArchive, unpackArchive } from '../src';
+import { ContentService, type GuideContent, type GuideProvider, type GuideRef, type HubArchiveInfo, type HubArchiveSource, HubError, type HubList, MemoryRecordStore, PARSER_STAMPS, guideKey, packArchive, unpackArchive } from '../src';
 
 const ref: GuideRef = { provider: 'neoseeker', id: '1', gameId: 'g', gameTitle: 'Game', title: 'Walkthrough', format: 'html', url: 'https://x/g/faqs/1' };
 const guide: GuideContent = { kind: 'pages', pages: [{ title: 'One', url: 'https://x/1', html: '<p>one</p>' }, { title: 'Two', url: 'https://x/2', html: '<p>two</p>' }], assets: { 'https://x/a.png': { type: 'image/png', bytes: new Uint8Array([1, 2, 3]) } } };
@@ -16,6 +16,7 @@ function fakeHub(online = true) {
   const builds: string[] = [];
   const down = (): never => { throw new HubError('timed out'); };
   const hub: HubArchiveSource = {
+    base: 'https://hub.test',
     list: async () => (online ? [...files.values()].map((f) => f.info) : down()),
     info: async (key) => (online ? files.get(key)?.info : down()),
     async download(info, onProgress) {
@@ -68,6 +69,22 @@ describe('downloading through the hub', () => {
     expect(theirs.calls.fetch).toBe(0);
     expect(await second.isSaved(ref)).toBe(true);
     expect(await second.hubGuides()).toEqual({ notSaved: [], saved: new Set([guideKey(ref)]), otherParser: 0 });
+  });
+
+  it('keeps the hub list to show while the hub is out of reach, without archives this app version cannot read', async () => {
+    const { hub } = fakeHub();
+    const hubLists = new MemoryRecordStore<HubList>();
+    const start = (source: HubArchiveSource) => new ContentService([], undefined, { hub: source, hubLists });
+    expect(await start(hub).keptHubGuides()).toBeUndefined();
+    await hub.upload(ref, await packArchive(ref, guide), PARSER_STAMPS.neoseeker);
+    await hub.upload({ ...ref, id: '2' }, await packArchive(ref, guide), 'older-parser');
+    await start(hub).hubGuides();
+
+    const offline = start(fakeHub(false).hub);
+    await expect(offline.hubGuides()).rejects.toThrow('timed out');
+    expect(await offline.keptHubGuides()).toEqual({ notSaved: [ref], saved: new Set(), otherParser: 0 });
+    expect(await start({ ...hub, base: 'https://other.test' }).keptHubGuides()).toBeUndefined();
+    expect(await new ContentService([], undefined, { hubLists }).keptHubGuides()).toBeUndefined();
   });
 
   it('scrapes when the hub has no archive and asks the hub to build one, and skips the hub on refresh', async () => {

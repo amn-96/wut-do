@@ -62,7 +62,7 @@ export class IndexedDbRecordStore<T extends { key: string }> implements RecordSt
 
 /** Kept in `state` under a prefix: a store of its own would raise the database version, and an older app could then not open the library. */
 export class IndexedDbStateStore<T extends { key: string }> implements RecordStore<T> {
-  constructor(private prefix: 'sync:' | 'cover:' | 'embed:') {}
+  constructor(private prefix: 'sync:' | 'cover:' | 'embed:' | 'hublist:' | 'thumb:') {}
   async get(key: string): Promise<T | undefined> { return wrap((await open()).transaction(STATE).objectStore(STATE).get(this.prefix + key)); }
   async all(): Promise<T[]> { return wrap((await open()).transaction(STATE).objectStore(STATE).getAll(IDBKeyRange.bound(this.prefix, `${this.prefix}\uffff`))); }
   async put(record: T): Promise<void> {

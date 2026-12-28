@@ -1,7 +1,8 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
-import { type CoverArtSource, FetchHttpClient, RommClient, type RommTransport } from '@wutdo/core';
+import { type CachedImage, type CoverArtSource, FetchHttpClient, RommClient, type RommTransport, cachedImage } from '@wutdo/core';
 import { createDeviceHttp } from './deviceHttp';
 import { type HubAddress, hubFetch } from './hubLink';
+import { IndexedDbStateStore } from './idbStore';
 import type { Settings } from './settings';
 
 const parse = (body: unknown) => {
@@ -26,8 +27,14 @@ export const hubRommClient = (hub: HubAddress) => new RommClient(async ({ url })
 
 export const rommConfigured = (s: Settings) => !!(s.romm.url && s.romm.token);
 
+const assetHttp = () => (Capacitor.isNativePlatform() ? createDeviceHttp() : new FetchHttpClient());
+
+const thumbs = new IndexedDbStateStore<CachedImage>('thumb:');
+/** A platform logo or collection cover, kept on the device. Game covers are not: RomM's small ones run to ~80 KB each, too much for a whole library. */
+export const rommThumb = (key: string, url: string) => cachedImage(thumbs, assetHttp(), key, url);
+
 /** RomM cover art for home tiles: the best name match's large cover, fetched straight from RomM. */
 export const rommCoverArt = (client: RommClient): CoverArtSource => ({
   find: async (game) => (await client.findRom(game.title))?.coverLargeUrl,
-  http: Capacitor.isNativePlatform() ? createDeviceHttp() : new FetchHttpClient(),
+  http: assetHttp(),
 });

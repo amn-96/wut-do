@@ -1,5 +1,5 @@
 import type { ContentService, DownloadState, StorageUse } from '@wutdo/core';
-import { type CSSProperties, type ReactNode, useRef, useState, useSyncExternalStore } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
 
@@ -44,6 +44,16 @@ export const ProgressMeter = ({ done, total }: NonNullable<DownloadState['curren
 export const Notice = ({ err, onRetry }: { err: string; onRetry?: () => void }) => err ? (
   <div className="notice" role="alert"><Icon name="error" /><span>{err}</span>{onRetry && <button className="tonal" onClick={onRetry}>Retry</button>}</div>
 ) : null;
+
+/** M3 snackbar: shows `message` for 4 s. */
+export function Toast({ message, onDone }: { message: string; onDone: () => void }) {
+  useEffect(() => {
+    if (!message) return;
+    const timer = setTimeout(onDone, 4000);
+    return () => clearTimeout(timer);
+  }, [message]);
+  return message ? <div className="toast" role="alert">{message}</div> : null;
+}
 
 export const Empty = ({ icon, title, children }: { icon: string; title: string; children?: ReactNode }) => (
   <div className="empty"><Icon name={icon} /><h2>{title}</h2><p>{children}</p></div>

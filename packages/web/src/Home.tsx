@@ -1,6 +1,6 @@
 import { Achievements } from './Achievements';
 import { PanelMenu } from './OverlayUi';
-import { type ContentService, type GuideRef, HubError, type LibraryGame, type RetroAchievementsClient, type SavedGuide, type SavedAsset, gameKey, guideKey, matchesGame, resumeGuide } from '@wutdo/core';
+import { type ContentService, type GuideRef, HubError, type HubGuides, type LibraryGame, type RetroAchievementsClient, type SavedGuide, type SavedAsset, gameKey, guideKey, matchesGame, resumeGuide } from '@wutdo/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Downloads } from './Downloads';
 import { GameMenu } from './GameMenu';
@@ -12,7 +12,7 @@ import type { HomeSort } from './settings';
 import { SourceIcon } from './SourceIcon';
 import { makeThumb } from './thumb';
 import { useStretch } from './stretch';
-import { Empty, Notice, ProgressMeter, fmt, progressLabel, useDownloads, useSyncing } from './ui';
+import { Empty, Notice, ProgressMeter, Toast, fmt, progressLabel, useDownloads, useSyncing } from './ui';
 
 type Source = { id: string; name: string };
 const SourceIcons = ({ sources }: { sources: Source[] }) => <span className="sources">{sources.map(({ id, name }) => <SourceIcon key={id} id={id} label={name} />)}</span>;
@@ -34,12 +34,12 @@ function GameTile({ game, sources, artUrl, matching, onHub, syncing, onOpen, onM
   );
 }
 
-/** A guide the hub has and this device does not: tap downloads it from the hub. Art is RomM's, fetched on this device. */
-function HubTile({ guide, source, artUrl, onTap }: { guide: GuideRef; source: Source; artUrl?: string; onTap: () => void }) {
+/** A guide the hub has and this device does not: tap downloads it from the hub. Art is RomM's, fetched on this device. `offline`: listed from memory, greyed. */
+function HubTile({ guide, source, artUrl, offline, checking, onTap }: { guide: GuideRef; source: Source; artUrl?: string; offline: boolean; checking: boolean; onTap: () => void }) {
   return (
-    <div className={`tile offered${artUrl ? '' : ' blank'}`} data-game={gameKey(guide)}>
+    <div className={`tile offered${artUrl ? '' : ' blank'}${offline ? ' offline' : ''}`} data-game={gameKey(guide)}>
       <button className="tile-main" onClick={onTap} aria-label={`Download ${guide.title} from the hub`}>
-        <span className="art">{artUrl ? <img src={artUrl} alt="" draggable={false} /> : <span className="name">{guide.gameTitle}</span>}</span>
+        <span className="art">{artUrl ? <img src={artUrl} alt="" draggable={false} /> : <span className="name">{guide.gameTitle}</span>}{checking && <span className="spinner art-busy" aria-label="Connecting to hub" />}</span>
         <span className="meta"><b>{guide.gameTitle ?? guide.title}</b>{guide.platform && <small className="platform">{guide.platform}</small>}<SourceIcons sources={[source]} /></span>
       </button>
     </div>
@@ -53,6 +53,7 @@ const SORTS: Record<HomeSort, { icon: string; label: string; next: HomeSort }> =
   recent: { icon: 'schedule', label: 'Recent', next: 'title' },
   title: { icon: 'sort_by_alpha', label: 'A-Z', next: 'recent' },
 };
+const NO_GUIDES: GuideRef[] = [];
 const byTitle = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
 
 /**
@@ -97,24 +98,46 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
     const remove = onForeground(sync);
     return () => { window.removeEventListener('online', sync); remove(); };
   }, [active, service]);
-  const [hubGuides, setHubGuides] = useState<GuideRef[]>([]);
-  const [hubSaved, setHubSaved] = useState<Set<string>>(new Set());
-  const [hubErr, setHubErr] = useState('');
-  const [hubOther, setHubOther] = useState(0);
+  const [hubList, setHubList] = useState<HubGuides>();
+  const [hubErr, setHubErr] = useState<unknown>();
   const [hubArts, setHubArts] = useState<Record<string, SavedAsset>>({});
-  const loadHub = useCallback(() => {
-    if (!service.hasHub) return;
-    service.hubGuides().then(({ notSaved, saved, otherParser }) => { setHubErr(''); setHubGuides(notSaved); setHubSaved(saved); setHubOther(otherParser); }, (e) => { setHubGuides([]); setHubSaved(new Set()); setHubErr(hubMessage(e)); });
+  const [checking, setChecking] = useState('');
+  const [toast, setToast] = useState('');
+  const hubGuides = hubList?.notSaved ?? NO_GUIDES;
+  const hubOther = hubList?.otherParser ?? 0;
+  /** Resolves to what went wrong, undefined when the hub answered. */
+  const loadHub = useCallback(async (): Promise<unknown> => {
+    if (!service.hasHub) { setHubList(undefined); setHubErr(undefined); return; }
+    try {
+      setHubList(await service.hubGuides());
+      setHubErr(undefined);
+    } catch (e) {
+      setHubList(await service.keptHubGuides());
+      setHubErr(e);
+      return e;
+    }
   }, [service]);
+  useEffect(() => { void service.keptHubGuides().then((kept) => setHubList((shown) => shown ?? kept)); }, [service]);
   const savedKeys = all?.flatMap((g) => g.guides.map((guide) => guide.key)).sort().join();
-  useEffect(() => { if (active && savedKeys !== undefined) loadHub(); }, [active, loadHub, savedKeys]);
+  useEffect(() => { if (active && savedKeys !== undefined) void loadHub(); }, [active, loadHub, savedKeys]);
+  const tapHub = async (guide: GuideRef) => {
+    setToast('');
+    setChecking(guideKey(guide));
+    const failure = await loadHub();
+    setChecking('');
+    if (failure) setToast(`Cannot connect to hub. (${failure instanceof HubError ? failure.message : 'bad response'})`);
+    else void service.enqueue(guide, { fromHub: true });
+  };
   useEffect(() => {
     let stale = false;
     (async () => {
-      for (const guide of hubGuides) {
-        const cover = await service.hubCover(guide);
-        if (stale) return;
-        if (cover) setHubArts((arts) => ({ ...arts, [gameKey(guide)]: cover }));
+      // Saved covers first: a RomM search that hangs away from home must not hold them back.
+      for (const find of [(guide: GuideRef) => service.keptHubCover(guide), (guide: GuideRef) => service.hubCover(guide)]) {
+        for (const guide of hubGuides) {
+          const cover = await find(guide);
+          if (stale) return;
+          if (cover) setHubArts((arts) => ({ ...arts, [gameKey(guide)]: cover }));
+        }
       }
     })();
     return () => { stale = true; };
@@ -155,7 +178,7 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
   if (sort === 'title') games.sort((a, b) => Number(b.pinned) - Number(a.pinned) || byTitle(a.title, b.title));
   const offered = sort === 'title' ? [...hubGuides].sort((a, b) => byTitle(a.gameTitle ?? a.title, b.gameTitle ?? b.title)) : hubGuides;
   const completed = games.filter((g) => g.finished);
-  const tile = (g: LibraryGame) => <GameTile key={g.key} game={g} sources={[...new Set(g.guides.map((guide) => guide.ref.provider))].map(source)} artUrl={artUrls(g.key)} matching={matching === g.key} onHub={g.guides.some((guide) => hubSaved.has(guide.key))} syncing={g.guides.some((guide) => syncing.has(guide.key))} onOpen={() => open(resumeGuide(g))} onMenu={() => setMenuKey(g.key)} />;
+  const tile = (g: LibraryGame) => <GameTile key={g.key} game={g} sources={[...new Set(g.guides.map((guide) => guide.ref.provider))].map(source)} artUrl={artUrls(g.key)} matching={matching === g.key} onHub={g.guides.some((guide) => hubList?.saved.has(guide.key))} syncing={g.guides.some((guide) => syncing.has(guide.key))} onOpen={() => open(resumeGuide(g))} onMenu={() => setMenuKey(g.key)} />;
   const guides = (all ?? []).flatMap((g) => g.guides);
   const source = (id: string): Source => service.sources().find((known) => known.id === id) ?? { id, name: id };
   const menuGame = all?.find((g) => g.key === menuKey);
@@ -201,13 +224,13 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
           </div>
         </section>
       )}
-      {(hubGuides.length > 0 || hubErr || hubOther > 0) && (
+      {(hubGuides.length > 0 || !!hubErr || hubOther > 0) && (
         <section aria-label="Available on the Hub">
           <h2 className="section-title">Available on the Hub</h2>
-          <Notice err={hubErr} onRetry={loadHub} />
+          <Notice err={hubErr && !hubGuides.length ? hubMessage(hubErr) : ''} onRetry={() => void loadHub()} />
           {hubOther > 0 && <p className="note">{hubOther} hub {hubOther === 1 ? 'guide was' : 'guides were'} made by another app version and {hubOther === 1 ? 'is' : 'are'} hidden. Update the app on all devices.</p>}
           <div className="grid">
-            {offered.map((g) => <HubTile key={guideKey(g)} guide={g} source={source(g.provider)} artUrl={hubArtUrls(gameKey(g))} onTap={() => void service.enqueue(g, { fromHub: true })} />)}
+            {offered.map((g) => <HubTile key={guideKey(g)} guide={g} source={source(g.provider)} artUrl={hubArtUrls(gameKey(g))} offline={!!hubErr} checking={checking === guideKey(g)} onTap={() => void tapHub(g)} />)}
           </div>
         </section>
       )}
@@ -223,6 +246,7 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
           <Icon name={downloads.failed.length ? 'error' : 'add'} />{downloads.failed.length ? `${downloads.failed.length} failed` : 'Add Game'}
         </button>
       )}
+      <Toast message={toast} onDone={() => setToast('')} />
       {showDownloads && <Downloads service={service} onAdd={() => { setShowDownloads(false); onAdd(); }} onClose={() => setShowDownloads(false)} />}
       {menuGame && <GameMenu game={menuGame} service={service} onOpen={open} onAchievements={ra && (() => { setMenuKey(null); setRaKey(menuGame.key); })} onChanged={reload} onClose={() => setMenuKey(null)} />}
       {ra && raGame && <Achievements game={raGame} service={service} client={ra} onOpen={(guide) => { setRaKey(null); void open(guide); }} onChanged={reload} onClose={() => setRaKey(null)} />}

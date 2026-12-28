@@ -72,6 +72,7 @@ export function App() {
     sync: hub && new HubSync(hub.url, hub.key),
     syncRecords: new IndexedDbStateStore('sync:'),
     hubCovers: new IndexedDbStateStore('cover:'),
+    hubLists: new IndexedDbStateStore('hublist:'),
     embeddings,
     log,
     hubFirst: fetchMode !== 'device',
