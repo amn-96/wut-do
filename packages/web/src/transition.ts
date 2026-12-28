@@ -13,10 +13,15 @@ const FRAME_WAIT_MS = 150;
 /** Resolves when the running screen animation ends (at once if none). */
 export let animationDone: Promise<unknown> = Promise.resolve();
 
-export const motionOff = () => {
-  const { motion, perf } = document.documentElement.dataset;
-  return motion === 'reduce' || perf === 'low' || matchMedia('(prefers-reduced-motion: reduce)').matches;
-};
+export const motionOff = () => document.documentElement.dataset.motion === 'reduce' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Applies a drill-down change and slides the new `pane` in from the side it lies on. */
+export function slide(nav: 'forward' | 'back', update: () => void, pane: () => Element | null) {
+  flushSync(update);
+  if (motionOff()) return;
+  const ease = getComputedStyle(document.documentElement).getPropertyValue('--ease-emph-decel').trim();
+  pane()?.animate({ opacity: [0, 1], translate: [nav === 'forward' ? '12% 0' : '-12% 0', '0 0'] }, { duration: tokenMs('--dur-long'), easing: ease });
+}
 
 /**
  * Applies a screen change as an open or close animation (styles.css), or at once when motion is turned down. `tile` finds the card

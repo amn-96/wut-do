@@ -412,12 +412,14 @@ function DeviceWarning({ onCancel, onAccept }: { onCancel: () => void; onAccept:
   const [hide, setHide] = useState(false);
   return (
     <Sheet popup title="On-device fetching" onClose={onCancel}>
-      <p className="device-warning"><Icon name="warning" /><span><b>Experimental.</b> Tested only on the Retroid Pocket Duo (Android 16, WebView 133) and may fail. A self-hosted hub is better supported.</span></p>
-      <div className="menu-actions">
-        <label className="check"><input type="checkbox" checked={hide} onChange={(e) => setHide(e.target.checked)} />Don't show again</label>
-        <button className="tonal" onClick={onCancel}>Cancel</button>
-        <button className="tonal on" onClick={() => onAccept(hide)}>Proceed</button>
-      </div>
+      {(close) => <>
+        <p className="device-warning"><Icon name="warning" /><span><b>Experimental.</b> Tested only on the Retroid Pocket Duo (Android 16, WebView 133) and may fail. A self-hosted hub is better supported.</span></p>
+        <div className="menu-actions">
+          <label className="check"><input type="checkbox" checked={hide} onChange={(e) => setHide(e.target.checked)} />Don't show again</label>
+          <button className="tonal" onClick={() => close()}>Cancel</button>
+          <button className="tonal on" onClick={() => onAccept(hide)}>Proceed</button>
+        </div>
+      </>}
     </Sheet>
   );
 }

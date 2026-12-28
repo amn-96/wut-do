@@ -18,7 +18,7 @@ import { Search } from './Search';
 import { SettingsPage, type SettingsView } from './SettingsScreen';
 import { type HubAccounts, useSettings } from './settings';
 import { useApplyTheme } from './theme';
-import { transition } from './transition';
+import { slide, transition } from './transition';
 import { TopBar } from './ui';
 import { onBack } from './back';
 
@@ -94,7 +94,10 @@ export function App() {
       if (to === 'home') { setRommOpen(false); setAddFrom(null); }
       if (to === 'add' || view === 'add') window.scrollTo(0, 0);
     };
-    if (tile || isOverlay(to) || isOverlay(view)) transition(to === parent(view) || to === 'home' ? 'close' : 'open', show, tile);
+    const back = to === parent(view) || to === 'home';
+    if ((view === 'home' && to === 'add') || (view === 'add' && to === 'home')) tile ??= () => document.querySelector('.fab');
+    if (isSettings(view) && isSettings(to)) slide(back ? 'back' : 'forward', show, () => document.querySelector('.settings-page'));
+    else if (tile || isOverlay(to) || isOverlay(view)) transition(back ? 'close' : 'open', show, tile);
     else show();
   };
   const searchFromRomm = (pid: ProviderId, query: string) => { setAddFrom({ pid, query }); go('add'); };
@@ -121,7 +124,7 @@ export function App() {
         <Home service={service} active={view === 'home' && !open} shown={view !== 'add'} onOpenGuide={openGuide} onAdd={() => go('add')} onSettings={() => go('settings')} onRomm={romm && (() => go('romm'))} ra={ra} layout={settings.homeLayout} onLayout={(homeLayout) => setSettings((s) => ({ ...s, homeLayout }))} />
         {view === 'add' && <><TopBar title="Add Game" onBack={() => go(parent('add'))} /><Search service={service} onOpen={openGuide} initial={addFrom ?? undefined} library={romm} onQueued={() => go('home', () => document.querySelector('.fab'))} /></>}
         {romm && rommOpen && <RommBrowser client={romm} shown={view === 'romm'} sources={service.sources()} onSearch={searchFromRomm} onClose={() => go('home')} />}
-        {isSettings(view) && <div key={view} className="overlay glass"><SettingsPage view={view} service={service} settings={base} setSettings={setSettings} hubAccounts={fromHub} onSignOut={reloadFeatures} onOpen={go} onBack={() => go(parent(view))} /></div>}
+        {isSettings(view) && <div key={view} className="overlay glass"><div className="settings-page"><SettingsPage view={view} service={service} settings={base} setSettings={setSettings} hubAccounts={fromHub} onSignOut={reloadFeatures} onOpen={go} onBack={() => go(parent(view))} /></div></div>}
       </div>
       <IdleDim seconds={settings.dimSec} />
     </>

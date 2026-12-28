@@ -125,7 +125,7 @@ No navigation rail. Structure follows `docs/APP_GUIDING_PRINCIPLES.md`: the home
 - **Chip** (format badge, platform): label-medium, height 28, radius 8, `--surface-sel` fill; tinted variants only for state (`--accent-tint` for "top pick", `--md-secondary-container` for "finished"). Non-interactive chips are not focusable.
 - **Selection**: radio rows (3.4).
 - **Search field**: 48dp, radius full, `--md-surface-container-highest` fill, leading icon, clear button 48dp hit area, focus = 2px `--accent` border (no layout shift).
-- **Sheet / dialog**: bottom sheets close by swiping down, tapping away or Back, with no close button (dialogs keep one). The paged reader's contents sheet slides out from behind its bottom bar. Sheet and panel motion is `transform`/`translate`/`opacity` only; anything else repaints every frame on device. Bottom sheet for the game menu; `--surface-raised` + `--glass` where blur is allowed, radius `--radius-lg` top corners, max height 70% of window with scroll inside, scrim `--md-scrim`. Dialogs max 560dp wide, max-height 92dvh, actions right aligned.
+- **Sheet / dialog**: bottom sheets close by swiping down, tapping away or Back, with no close button (dialogs keep one). Dragging a bottom sheet up, or tapping its handle, expands it to nearly the whole screen; swiping down then shrinks it first. The paged reader's contents sheet slides out from behind its bottom bar. Sheet and panel motion is `transform`/`translate`/`opacity` only; anything else repaints every frame on device. Bottom sheet for the game menu; `--surface-raised` + `--glass` where blur is allowed, radius `--radius-lg` top corners, max height 70% of window with scroll inside, scrim `--md-scrim`. Dialogs max 560dp wide, max-height 92dvh, actions right aligned.
 - **Snackbar**: bottom-center, inverse colors (`--text` on `--bg`), 4s, one action. Never covers the reader bar (sits above it, or at the bottom edge when bar is hidden).
 - **Progress**: linear 4dp for downloads (determinate when known, `phase page 3/12 / images 4/20` label); button-embedded fill for re-download (romm_sync `.menu-action.busy` pattern).
 
@@ -142,9 +142,9 @@ No navigation rail. Structure follows `docs/APP_GUIDING_PRINCIPLES.md`: the home
 ## 6. Motion
 
 - Durations: 120ms (state, press), 220ms (chip/segment/collapse), 320ms (sheet, bar hide/show, screen change).
-- Screen transitions: shared-axis horizontal fade+8% slide, 220ms. List -> reader: fade through, no zoom (avoids repaint of a big text surface).
+- Screen transitions: screens grow out of and shrink back into what opened them. Drill-downs (Settings pages, RomM folders, Add Game's guide list) slide sideways (fade+12%). Popups fade and scale.
 - Reader bar hide/show: translateY, 220ms `--ease-standard`. Page-scroll in the reader is instant (never animated; animation hurts reading on low-refresh handheld panels).
-- `@media (prefers-reduced-motion: reduce)` and a Settings toggle ("Reduce motion") disable all but opacity changes.
+- `@media (prefers-reduced-motion: reduce)` and a Settings toggle ("Reduce motion") turn animations off, except that the reader's controls fade (120ms) instead of sliding. Anything dragged still follows the finger. Low Performance Mode keeps animations.
 
 ## 7. Screens
 

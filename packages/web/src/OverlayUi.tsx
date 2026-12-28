@@ -47,11 +47,13 @@ export function FoldButton() {
       <button className="icon-btn" onPointerDown={press} onPointerUp={release} onPointerLeave={release} onPointerCancel={release} onContextMenu={(e) => e.preventDefault()} onClick={tap} aria-label="Fold to overlay"><Icon name="picture_in_picture_alt" /></button>
       {asking && (
         <Sheet popup title="Allow overlay?" onClose={() => setAsking(false)}>
-          <p className="note">Needed to float over games.</p>
-          <div className="menu-actions">
-            <button className="tonal" onClick={() => setAsking(false)}>Cancel</button>
-            <button className="tonal on" onClick={requestOverlayPermission}>Open settings</button>
-          </div>
+          {(close) => <>
+            <p className="note">Needed to float over games.</p>
+            <div className="menu-actions">
+              <button className="tonal" onClick={() => close()}>Cancel</button>
+              <button className="tonal on" onClick={requestOverlayPermission}>Open settings</button>
+            </div>
+          </>}
         </Sheet>
       )}
     </>

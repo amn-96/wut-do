@@ -1,6 +1,7 @@
 import type { ProviderId, RommClient, RommCollection, RommPlatform, RommRom, RommScope } from '@wutdo/core';
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from './Icon';
+import { slide } from './transition';
 import { SourceSheet, Thumb } from './RommParts';
 import { Empty, Notice, TopBar, useGuard } from './ui';
 import { onBack } from './back';
@@ -75,8 +76,9 @@ export function RommBrowser({ client, shown, sources, onSearch, onClose }: {
   // display:none drops a scroller's position, so restore each level's from what onScroll recorded.
   useLayoutEffect(() => { if (shown && scroller.current) scroller.current.scrollTop = scrolls.current[key] ?? 0; }, [shown, key, loaded]);
 
-  const push = (l: Level) => { delete scrolls.current[levelKey(l)]; setStack([...stack, l]); };
-  const back = () => (stack.length > 1 ? setStack(stack.slice(0, -1)) : onClose());
+  const pane = () => scroller.current!.querySelector('.romm-list');
+  const push = (l: Level) => { delete scrolls.current[levelKey(l)]; slide('forward', () => setStack([...stack, l]), pane); };
+  const back = () => (stack.length > 1 ? slide('back', () => setStack(stack.slice(0, -1)), pane) : onClose());
   const latestBack = useRef(back);
   latestBack.current = back;
   useEffect(() => {

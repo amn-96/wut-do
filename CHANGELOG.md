@@ -2,6 +2,20 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release workflow uses the section matching `VERSION` as the release notes, so add the section in the same commit that bumps `VERSION`.
 
+## [0.1.10] - 2026-12-27
+Smoother motion across the app.
+
+### Added
+- Drag a bottom sheet up, such as an AI summary, or tap its handle to expand it to nearly the whole screen.
+- Settings pages, RomM folders and Add Game's guide list slide sideways. Add Game grows from its button and popups fade in and out.
+
+### Changed
+- Low Performance Mode keeps animations. Only Reduce Motion turns them off.
+
+### Fixed
+- Reduce Motion now stops all movement, including the side panel; the reader bars fade instead of sliding.
+- Settings opens already blurred, instead of showing the page behind it sharply for a moment first.
+
 ## [0.1.9] - 2026-12-27
 Read offline on any device with the new web app, and set up your integrations once on the hub.
 

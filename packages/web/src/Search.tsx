@@ -1,6 +1,7 @@
 import { type ContentService, type Game, type GuideRef, type ProviderId, type RommClient, type RommRom, guideKey, rommSlugs } from '@wutdo/core';
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from './Icon';
+import { slide } from './transition';
 import { SourceSheet, Thumb } from './RommParts';
 import { Empty, Notice, Select, progressLabel, useDownloads, useGuard } from './ui';
 
@@ -53,10 +54,10 @@ export function Search({ service, onOpen, initial, library, onQueued }: Props) {
     const all = await service.listGuides(g);
     setTop(await service.topGuides(g));
     gamesScrollY.current = window.scrollY;
-    setGuides(all);
+    slide('forward', () => setGuides(all), () => document.querySelector('.guides-pane'));
     window.scrollTo(0, 0);
   };
-  const backToGames = () => { setGuides(null); requestAnimationFrame(() => window.scrollTo(0, gamesScrollY.current)); };
+  const backToGames = () => { slide('back', () => setGuides(null), () => document.querySelector('.games-pane')); window.scrollTo(0, gamesScrollY.current); };
   const tap = (g: GuideRef) => (saved.has(guideKey(g)) ? run(() => onOpen(g)) : void service.enqueue(g));
   /** A game with a single walkthrough opens or downloads it directly; its other guides are behind the row's menu. */
   const pick = (g: Game) => run(async () => {

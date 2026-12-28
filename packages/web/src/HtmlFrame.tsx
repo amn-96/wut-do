@@ -263,11 +263,13 @@ export function HtmlFrame({ html, bodies, local, css: providerCss, fontSize, onL
       <iframe ref={ref} className="html-guide" sandbox={SANDBOX} srcDoc={srcDoc} title="guide" />
       {external && (
         <Sheet popup title="Open link?" onClose={() => setExternal(undefined)}>
-          <p><strong>{external.host}</strong>{external.pathname}{external.search}</p>
-          <div className="menu-actions">
-            <button className="tonal" onClick={() => setExternal(undefined)}>Cancel</button>
-            <button className="tonal on" onClick={() => { Browser.open({ url: external.href }); setExternal(undefined); }}>Open</button>
-          </div>
+          {(close) => <>
+            <p><strong>{external.host}</strong>{external.pathname}{external.search}</p>
+            <div className="menu-actions">
+              <button className="tonal" onClick={() => close()}>Cancel</button>
+              <button className="tonal on" onClick={() => { Browser.open({ url: external.href }); setExternal(undefined); }}>Open</button>
+            </div>
+          </>}
         </Sheet>
       )}
       {zoomed && <Lightbox {...zoomed} onClose={() => setZoomed(undefined)} />}
