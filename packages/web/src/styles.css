@@ -149,46 +149,33 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 .app-bar .sub { margin-left: var(--space-2); font-size: 14.5px; color: var(--md-on-surface-variant); white-space: nowrap; }
 .app-bar .spacer { flex: 1; }
 .app-bar .field { flex: 1; height: 40px; }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: var(--space-3); padding-top: 67px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--space-3); padding-top: 67px; }
 .home .empty { padding-top: 67px; }
-.grid.wide { grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); }
 .section-title { padding: var(--space-5) 2px var(--space-3); font: 500 16px/22px var(--font-ui); color: var(--md-primary); }
 .section-title + .grid { padding-top: 0; }
-.grid.cards { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+/* M3 filled cards: a tonal surface with no outline, 2:3 art on the left */
 .tile { position: relative; min-width: 0; }
-.tile-main { display: block; width: 100%; text-align: left; }
-.tile .art { position: relative; display: grid; place-items: center; aspect-ratio: 2 / 3; overflow: hidden; border-radius: 16px; background: var(--md-surface-container-highest); border: 1px solid var(--edge); }
+.tile-main { display: flex; gap: var(--space-4); width: 100%; height: 100%; padding: 10px; text-align: left; border-radius: var(--radius-lg); background: var(--md-surface-container-high); }
+.tile-main:active { background-image: linear-gradient(var(--state-press), var(--state-press)); }
+.tile .art { position: relative; flex: none; align-self: flex-start; display: grid; place-items: center; width: 88px; aspect-ratio: 2 / 3; overflow: hidden; border-radius: var(--radius-sm); background: var(--md-surface-container-highest); }
 .tile .art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.tile .art .name { padding: var(--space-3); text-align: center; font: 600 17px/22px var(--font-ui); color: var(--md-on-surface); overflow-wrap: anywhere; }
-.tile .meta { display: block; padding: 6px 2px 0; }
-.tile .meta b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 15.5px/20px var(--font-ui); }
-.tile .meta small { font-size: 14px; color: var(--md-on-surface-variant); }
-.tile .meta .platform { display: none; }
-.wide .tile .art { aspect-ratio: 4 / 3; }
-
-/* Cards: M3 filled cards, a tonal surface with no outline, 2:3 art on the left */
-.cards .tile-main { display: flex; gap: var(--space-4); align-items: stretch; padding: 10px; border-radius: var(--radius-lg); background: var(--md-surface-container-high); }
-.cards .tile-main:active { background-image: linear-gradient(var(--state-press), var(--state-press)); }
-.cards .tile .art { flex: none; width: 88px; border: 0; border-radius: var(--radius-sm); }
-.cards .tile .art .name { padding: var(--space-1); font-size: 13px; line-height: 16px; }
-.cards .tile .meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 4px 40px 4px 0; }
-.cards .tile .meta b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font: 600 18px/23px var(--font-ui); color: var(--md-on-surface); }
-.cards .tile .meta .platform { display: block; font: 500 14px/18px var(--font-ui); color: var(--md-primary); }
-.cards .tile .meta small:last-child { margin-top: auto; align-self: flex-start; padding: 2px 10px; border-radius: var(--radius-sm); background: var(--md-secondary-container); color: var(--md-on-secondary-container); font: 500 13.5px/18px var(--font-ui); }
-.cards .tile .more { top: 8px; right: 8px; color: var(--md-on-surface-variant); background: none; }
-.cards .tile .badge-pin, .cards .tile .badge-done { top: 14px; left: 14px; }
-.cards .tile .badge-pin + .badge-done { left: 44px; }
-.cards .tile .art .art-busy { right: 6px; top: 6px; }
+.tile .art .name { padding: var(--space-1); text-align: center; font: 600 13px/16px var(--font-ui); color: var(--md-on-surface); overflow-wrap: anywhere; }
+.tile .meta { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 4px 40px 4px 0; }
+.tile.offered .meta { padding-right: 4px; }
+.tile .meta b { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font: 600 18px/23px var(--font-ui); color: var(--md-on-surface); }
+.tile .meta .platform { font: 500 14px/18px var(--font-ui); color: var(--md-primary); }
+.tile .sources { display: flex; gap: 6px; margin-top: auto; }
+.source-icon { flex: none; width: 28px; height: 28px; border-radius: 7px; background: #fff; }
+.source-icon.neoseeker { padding: 2px; } .source-icon.zeldadungeon { padding: 3px; background: #24301f; }
 .tile.finished .art { opacity: .55; }
-.tile .more { position: absolute; top: 4px; right: 4px; width: 36px; height: 36px; display: grid; place-items: center; border-radius: var(--radius-md); color: #fff; background: rgb(0 0 0 / .35); }
-.tile .badge-pin, .tile .badge-done { position: absolute; top: 6px; left: 6px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--md-primary); color: var(--md-on-primary); pointer-events: none; }
-.tile .badge-pin + .badge-done { left: 36px; }
+.tile .more { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; display: grid; place-items: center; border-radius: var(--radius-md); color: var(--md-on-surface-variant); }
+.tile .badge-pin, .tile .badge-done { position: absolute; top: 14px; left: 14px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--md-primary); color: var(--md-on-primary); pointer-events: none; }
+.tile .badge-pin + .badge-done { left: 44px; }
 .tile .badge-pin .material-symbols-rounded, .tile .badge-done .material-symbols-rounded { font-size: 16px; }
-.tile .badge-hub { z-index: 1; position: absolute; right: 6px; bottom: 6px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--md-primary); color: var(--md-on-primary); pointer-events: none; }
+.tile .badge-hub { z-index: 1; position: absolute; right: 14px; bottom: 14px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--md-primary); color: var(--md-on-primary); pointer-events: none; }
 .tile .badge-hub .material-symbols-rounded { font-size: 16px; }
 /* Reversed: the glyph's arrows point counterclockwise. */
 .tile .badge-hub.syncing .material-symbols-rounded { font-size: 18px; animation: spin 1s linear infinite reverse; }
-.cards .tile .badge-hub { right: 14px; bottom: 14px; }
 .tile .art .badge-new, .chip.new { background: var(--md-tertiary, var(--md-primary)); color: var(--md-on-tertiary, var(--md-on-primary)); }
 .tile .art .badge-new { z-index: 1; position: absolute; left: 6px; bottom: 6px; padding: 0 8px; border-radius: var(--radius-full); font: 600 14px/22px var(--font-ui); }
 .fab.busy { max-width: calc(100vw - 2 * var(--space-4)); height: 66px; padding-bottom: 10px; text-align: left; }
@@ -252,7 +239,7 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 .ra-row .row-meta { font-size: 14px; line-height: 18px; color: var(--md-on-surface-variant); }
 .ra-row > .material-symbols-rounded { color: var(--md-primary); font-variation-settings: "FILL" 1; }
 .romm-logo { width: 26px; height: 26px; }
-.tile .art .art-busy { position: absolute; z-index: 1; top: 12px; right: 48px; width: 18px; height: 18px; border-width: 2.5px; color: #fff; opacity: .85; filter: drop-shadow(0 0 2px rgb(0 0 0 / .6)); }
+.tile .art .art-busy { position: absolute; z-index: 1; top: 6px; right: 6px; width: 18px; height: 18px; border-width: 2.5px; color: #fff; opacity: .85; filter: drop-shadow(0 0 2px rgb(0 0 0 / .6)); }
 .preview { margin: var(--space-2) 0; padding: var(--space-2); font-family: var(--font-mono); line-height: var(--reader-lh-mono); background: var(--reader-bg); color: var(--reader-fg); border-radius: var(--radius-sm); }
 
 /* Reader */

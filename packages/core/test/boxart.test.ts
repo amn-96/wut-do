@@ -7,7 +7,7 @@ import { MemoryGuideStore } from '../src/content/store';
 import type { ByteHttpClient, GuideProvider } from '../src/types';
 
 const INDEXES: Record<string, BoxArtEntry[]> = {
-  gba: ['Pokemon - Emerald Version (USA, Europe)', 'Castlevania - Aria of Sorrow (USA)', 'Metroid Fusion (USA)', 'Metroid Fusion - Special Edition (USA)', 'Wario Land 4 (Japan)', 'Wario Land 4 Advance (USA)', 'Tom _ Jerry - The Magic Ring (USA)', ['Ah Nanjarin (Japan)', 'Annanjarin (Japan)']],
+  gba: ['Pokemon - Emerald Version (USA, Europe)', 'Castlevania - Aria of Sorrow (USA)', 'Metroid Fusion (USA)', 'Metroid Fusion - Special Edition (USA)', 'Wario Land 4 (Japan)', 'Wario Land 4 Advance (USA)', 'Tom _ Jerry - The Magic Ring (USA)', ['Ah Nanjarin (Japan)', 'Annanjarin (Japan)'], 'Annanjarin (Japan)'],
   psx: ['Resident Evil (USA)', 'Resident Evil 2 (USA) (Disc 1)', 'Resident Evil 3 - Nemesis (USA)'],
   ngc: ['Hall of Fame (USA)'],
   snes: ['Final Fantasy III (USA)', 'Final Fantasy VI (Japan)'],
@@ -36,6 +36,10 @@ describe('libretro box art matching', () => {
     expect(await find('Resident Evil 4', 'PS1')).toBeUndefined();
     expect(await find('Resident Evil II', 'PS1')).toBe('Resident Evil 2 (USA) (Disc 1)');
     expect(await find('Resident Evil', 'PS1')).toBe('Resident Evil (USA)');
+  });
+  it('takes only the exact title for a one-word name', async () => {
+    expect(await find('Castlevania', 'GBA')).toBeUndefined();
+    expect(await find('Annanjarin', 'GBA')).toBe('Annanjarin (Japan)');
   });
   it('allows a typo in a long word but not in a short one', async () => {
     expect(await find('Castlevania: Aria of Sorow', 'GBA')).toBeUndefined();

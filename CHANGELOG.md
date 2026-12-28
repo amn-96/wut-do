@@ -9,10 +9,13 @@ Steam Community guides join the other sources.
 - Steam guides: the top rated English guides for a game, with their images, chapters and hidden spoilers. No Steam account is needed, and mature games are included.
 - A PC game that RomM has matched to Steam goes straight to its Steam guides. Any library game with a single match on the chosen site now opens that match's guide list directly.
 - Games without RomM art get box art from libretro-thumbnails, matched by title and platform, with no account or hub needed.
+- Sort the home screen by Recent or A-Z. Pinned games stay first in both.
 
 ### Changed
 - Hub archives made by earlier versions are rebuilt, because every source's parser version changed.
 - libretro-thumbnails box art replaces art already in the library that did not come from RomM.
+- Guide sites show as logos on game cards and when picking a site to search.
+- The home screen has one layout, with every card the same height. The wide and box layouts are gone, and hub cards no longer repeat the guide's title.
 
 ### Fixed
 - With RomM connected, Add Game could only find games in your library. A title it does not have now asks which guide site to search, and a site with no match offers the others.

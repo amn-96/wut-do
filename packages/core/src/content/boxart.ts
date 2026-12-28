@@ -36,7 +36,9 @@ export function libretroArt(load: (slug: string) => Promise<BoxArtEntry[]>, http
         // Fuzzy on short words matches unrelated titles (Halo, Hall of Fame).
         const hits = (await indexes.get(slug)!).search(query, { combineWith: 'AND', fuzzy: (word) => (word.length > 5 ? 0.2 : false) })
           // A sequel number is never a typo.
-          .filter((hit) => numbers(hit.title) === numbers(query));
+          .filter((hit) => numbers(hit.title) === numbers(query))
+          // One word is usually a series, and any entry in it would match.
+          .filter((hit) => query.includes(' ') || hit.title === query);
         const rank = (hit: (typeof hits)[number]) => [Number(hit.title !== query), Number(/\(Japan\)/.test(hit.file)), hit.title.length] as const;
         const [best] = hits.sort((a, b) => {
           const [x, y] = [rank(a), rank(b)];
