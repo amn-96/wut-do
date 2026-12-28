@@ -185,7 +185,7 @@ Goal: ~95% of window height is reading area when the bar is hidden; >= 88% when 
 - Display: Background (radio rows with swatches), Text size (stepper), Brightness (slider + System), Rewrap (switch).
 - Contents: the author's sections (text) or pages (multi-page, with the Pages / Scroll switch on top); current entry highlighted with `--accent-tint`; tap jumps.
 - Bookmarks: "Bookmark here" at the current line, then the list (tap jumps, trash removes). Image guides have no bookmarks and no text size.
-- Brightness is per screen and per app: a native plugin (`ScreenBrightnessPlugin.java`) sets the Activity window's `screenBrightness`, so it only touches the display the app is on, only while the app is in front. Leaving the reader or pausing the app restores the system value (`BRIGHTNESS_OVERRIDE_NONE`); returning reapplies it. A value of "System" sends no override. No-op in a browser.
+- Brightness is per screen and per app: a native plugin (`ScreenBrightnessPlugin.java`) sets the Activity window's `screenBrightness`, so it only touches the display the app is on, only while the app is in front. Leaving the reader or pausing the app restores the system value (`BRIGHTNESS_OVERRIDE_NONE`); returning reapplies it. A value of "System" sends no override. The slider is shown only in the Android app.
 
 **Find**: replaces the title area in the bar with an input + "3 / 17" + prev/next (48dp); closes with B or X; matches `--reader-hit`, current `--reader-hit-cur`. Soft keyboard covers half the screen, so the text region scrolls to keep the current hit in the visible top half (`visualViewport`-aware).
 

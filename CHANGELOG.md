@@ -2,17 +2,17 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release workflow uses the section matching `VERSION` as the release notes, so add the section in the same commit that bumps `VERSION`.
 
-## [0.1.10] - 2026-12-27
+## [0.2.0] - 2026-12-27
 Ask questions about a guide, smoother motion across the app, and all hub management on one admin page.
 
 ### Added
-- Ask a question inside a guide: Search in the reader's sparkle menu answers it from the guide and links to the passages it used. Answers are saved and synced like summaries. Needs an embedding model on your AI server (`OPENAI_EMBEDDING_MODEL` on the hub, or Settings > Integrations).
+- Guide search: ask a question about the open guide and get an answer with links to the passages it came from, saved and synced like summaries. It needs an embedding model on your AI server; EmbeddingGemma 300M is recommended.
 - Drag a bottom sheet up, such as an AI summary, or tap its handle to expand it to nearly the whole screen.
 - Settings pages, RomM folders and Add Game's guide list slide sideways. Add Game grows from its button and popups fade in and out.
 - Delete archived guides from the hub's admin page.
 
 ### Changed
-- The reader's sparkle button opens a menu; the section summary is now Help. The Summaries tab is now AI Content and lists searches too, 75 entries per guide.
+- The reader's sparkle button opens a menu, where the section summary is now Help, and one AI job runs at a time. The Summaries tab is now AI Content and lists searches too, keeping the newest 75 entries per guide.
 - Low Performance Mode keeps animations. Only Reduce Motion turns them off.
 - The hub's address now opens a single admin page with Overview, Guides, Devices and Settings tabs.
 - **The hub's `/library`, `/in-progress` and `/reader` pages and the `/webstate` API are gone.** Read in the web app at `/app/`; an existing `webstate.json` is left on disk.
@@ -21,6 +21,7 @@ Ask questions about a guide, smoother motion across the app, and all hub managem
 - Sync, Pin and Finished fill solid when on, so on and off are distinct on every color.
 - Reduce Motion now stops all movement, including the side panel; the reader bars fade instead of sliding.
 - Settings opens already blurred, instead of showing the page behind it sharply for a moment first.
+- The web app no longer shows a brightness slider, which did nothing: browsers can't change screen brightness.
 
 ## [0.1.9] - 2026-12-27
 Read offline on any device with the new web app, and set up your integrations once on the hub.

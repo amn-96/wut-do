@@ -1,6 +1,7 @@
 import type { Bookmark, ViewDoc } from '@wutdo/core';
 import { useState } from 'react';
 import { Icon } from './Icon';
+import { brightnessSupported } from './brightness';
 import type { PageMode } from './PagedReader';
 import type { ContentsEntry } from './Sheet';
 import type { Position } from './position';
@@ -57,15 +58,17 @@ export function ReaderPanel({ panel, rewrap, pageMode, shown, onClose }: PanelEx
       <div className="panel-body">
         {active === 'display' && (
           <>
-            <Field label="Brightness">
-              <div className="slider-row">
-                <div className="bright">
-                  <input type="range" min={0.02} max={1} step={0.01} value={settings.brightness ?? 1} onChange={(e) => set({ brightness: Number(e.target.value) })} aria-label="Brightness" />
-                  <Icon name="brightness_low" />
+            {brightnessSupported && (
+              <Field label="Brightness">
+                <div className="slider-row">
+                  <div className="bright">
+                    <input type="range" min={0.02} max={1} step={0.01} value={settings.brightness ?? 1} onChange={(e) => set({ brightness: Number(e.target.value) })} aria-label="Brightness" />
+                    <Icon name="brightness_low" />
+                  </div>
+                  <button className={`chip-btn${settings.brightness === null ? ' on' : ''}`} aria-pressed={settings.brightness === null} onClick={() => set({ brightness: null })}>{settings.brightness === null ? 'System' : `${Math.round(settings.brightness * 100)}%`}</button>
                 </div>
-                <button className={`chip-btn${settings.brightness === null ? ' on' : ''}`} aria-pressed={settings.brightness === null} onClick={() => set({ brightness: null })}>{settings.brightness === null ? 'System' : `${Math.round(settings.brightness * 100)}%`}</button>
-              </div>
-            </Field>
+              </Field>
+            )}
             <Field label="Background"><Select label="Background" value={settings.readerTheme} onChange={(readerTheme) => set({ readerTheme })} options={[...READER_BGS]} /></Field>
             {kind !== 'image' && (
               <div className="pair">
