@@ -70,7 +70,7 @@ Set these in the hub's `.env` and every connected app uses them: `ROMM_URL` and 
 `RA_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_MODEL` and, for guide search, `OPENAI_EMBEDDING_MODEL`.
 
 - **Android app:** pairing over https copies the credentials to the device, which then calls RomM and RetroAchievements directly, with or without the hub. `ROMM_URL` must therefore be
-  an address the device can reach. AI goes through the hub, and directly to the model only when the hub is down (`docs/AI_FEATURES.md`). Changes in `.env` arrive the next time the app starts with the hub in reach. Untick Settings > Integrations > Use Hub-Configured Credentials to use the device's own.
+  an address the device can reach. AI goes through the hub, and directly to the model only when the hub is down (`docs/AI_FEATURES.md`). Changes in `.env` arrive the next time the app starts with the hub in reach. Untick Settings > Integrations > Use Hub-Configured Credentials to use the device's own, or tick Use My Own AI Server under AI Providers to do so for AI alone.
 - **Web app:** its calls go through the hub, which keeps the credentials.
 
 Everyone connected shares these accounts. Revoking a device deletes its copy only once that app next reaches the hub; to cut off a lost device, also rotate the tokens.

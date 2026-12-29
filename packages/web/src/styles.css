@@ -182,6 +182,10 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 .tile .source-icon { width: 20px; height: 20px; border-radius: 5px; }
 .tile .source-icon.neoseeker, .tile .source-icon.zeldadungeon { padding: 1px; }
 .tile.finished .art { opacity: .55; }
+.settings .grid { padding-top: 0; }
+.tile .meta small { font: 500 14px/18px var(--font-ui); color: var(--md-on-surface-variant); overflow-wrap: anywhere; }
+.tile .meta .store-where { display: flex; align-items: center; gap: var(--space-1); margin-top: auto; }
+.tile .meta .store-where .material-symbols-rounded { font-size: 18px; }
 .tile .more { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; display: grid; place-items: center; border-radius: var(--radius-md); color: var(--md-on-surface-variant); }
 .tile .badge-pin, .tile .badge-done { position: absolute; top: 14px; left: 14px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--md-primary); color: var(--md-on-primary); pointer-events: none; }
 .tile .badge-pin + .badge-done { left: 44px; }

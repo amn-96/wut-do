@@ -8,18 +8,18 @@ Help, in the reader's sparkle menu, answers "how do I get through this part": ke
 
 - **What is sent:** the guide's title, the section you are in (its contents entry or page; otherwise the text around you) with a marker at your place, and the instruction. Text only, no images. No other
   guides, account details or reading history.
-- **Long sections** are cut to the part around you. The limit is 24,000 characters by default (Settings > AI prompts).
+- **Long sections** are cut to the part around you. The limit is 24,000 characters by default (Settings > Integrations > AI Providers > AI prompts).
 - **Key items** found in the section's text become buttons that jump to them. Items the model made up or reworded stay plain text.
 - **Format:** the request asks for JSON (`response_format`). If the model ignores it, its reply is shown as it came.
 - **Saved** per guide, listed in the reader's AI Content tab (also in the sparkle menu), included in backups, and synced through the hub. A regenerated summary replaces the old one.
-- **Prompt:** editable in Settings > AI prompts, which also shows the last request exactly as sent.
+- **Prompt:** editable in Settings > Integrations > AI Providers > AI prompts, which also shows the last request exactly as sent.
 
 Answers can be wrong; the guide is the source. Parts that are not a walkthrough are still laid out as steps (#46).
 
 ## Guide search
 Search, in the same menu, takes a question about the open guide. It lists the passages that match, then answers from them. Passages open at their spot; "Used" marks the ones the answer cites, and the numbered chips in the answer open them too.
 
-- **Needs an embedding model** on the same server and key as the chat model (`OPENAI_EMBEDDING_MODEL` on the hub, or Settings > Integrations). The Android app can use an [on-device one](#on-this-device) instead. Without either, Search says so; find in guide still works.
+- **Needs an embedding model** on the same server and key as the chat model (`OPENAI_EMBEDDING_MODEL` on the hub, or Settings > Integrations > AI Providers). The Android app can use an [on-device one](#on-this-device) instead. Without either, Search says so; find in guide still works.
   EmbeddingGemma 300M is recommended and tested. Keep "gemma" in the name your server gives it (see Model name below).
 - **Minimizes** like summaries: swiping the sheet down or tapping outside keeps the search, or a half-typed question, in a floating button. The X clears it.
 - **One at a time:** while a summary, search or embedding runs, the menu and saved entries are disabled. Starting or opening another replaces the finished one in the floating button; saved copies stay.
@@ -34,12 +34,12 @@ Search, in the same menu, takes a question about the open guide. It lists the pa
 `packages/core/scripts/eval-search.ts` measures how often the right passage is found, on 24 questions about two fixture guides. Run it before changing splitting or ranking. How it all works, and what else was considered: [Guide search](GUIDE_SEARCH.md).
 
 ## On this device
-The Android app can run the embedding model itself, so guide search works offline. It is EmbeddingGemma 2 270M, downloaded from [litert-community](https://huggingface.co/litert-community/embeddinggemma-2-text-270m-litert-lm) in Settings > Integrations, and not part of the APK. Answers still need a chat model; without one that is configured and reachable, search shows the passages and stops. Summaries always need one.
+The Android app can run the embedding model itself, so guide search works offline. It is EmbeddingGemma 2 270M, downloaded from [litert-community](https://huggingface.co/litert-community/embeddinggemma-2-text-270m-litert-lm) in Settings > Integrations > AI Providers, and not part of the APK. Answers still need a chat model; without one that is configured and reachable, search shows the passages and stops. Summaries always need one.
 
 - **Files:** one for CPU and GPU (157 MB), and one for the NPU on chips that have a build (about 180-200 MB). Either can be deleted and downloaded again.
-- **NPU:** choosing it first embeds a test sentence and compares it with a known vector, and each launch repeats that before using it. If the NPU fails, the CPU is used until the next launch, if its file is there. If it crashed the app, it stays off until chosen again.
+- **NPU:** its download brings the CPU/GPU file along as a fallback unless you skip it in the dialog. Choosing it first embeds a test sentence and compares it with a known vector, and each launch repeats that before using it. If the NPU fails, the CPU is used until the next launch, if its file is there. If it crashed the app, it stays off until chosen again.
 - **Search model:** "This device" embeds passages and questions here and sends neither out for embedding. The chat model still gets the question and the top 8 passages. "Server" uses the server, and the device when the server can't be reached. The app allows 5 seconds to connect to any server.
-- **Stored apart** from server vectors, so a guide can have both. Vectors made by another file (such as the CPU one after an NPU one) are made again.
+- **Stored apart** from server vectors, so a guide can have both. Vectors made by another file (such as the CPU one after an NPU one) are made again. Settings > Integrations > AI Providers > Advanced Management lists both kinds per guide and deletes them one at a time; saved answers stay.
 - **Speed test** times each installed backend and compares GPU and NPU vectors with the CPU's. The numbers also go to the log (Settings > About > Export log).
 
 ## Where requests go
@@ -47,15 +47,17 @@ The Android app can run the embedding model itself, so guide search works offlin
 | | Path | Address and key are on |
 |---|---|---|
 | Android, "Use Hub-Configured Credentials" on | app > hub > model; app > model when the hub is down | the hub, copied to the device |
-| Android, own server in Settings > Integrations | app > model | the device |
+| Android, own server in Settings > Integrations > AI Providers | app > model | the device |
 | Web app | browser > hub > model | the hub |
+
+"Use My Own AI Server", on the AI Providers page, takes the second row for AI alone while the hub's other accounts stay in use. It shows when the hub has AI set up and "Use Hub-Configured Credentials" is on.
 
 Through the hub, the model can stay on the private network: only the hub has to reach it.
 
 Android checks that the hub answers (5 seconds) before each request. If it does not, the app calls the model directly, with 5 seconds to connect; that works only where the device can reach the model's
 address. If the hub answers but the model fails, the error is shown and nothing is retried, so a slow model is never asked twice. With your own server there is no hub check.
 
-The Test button in Settings > Integrations > Local AI shows the route: a server icon for the hub, the network icon for direct, and none until the hub has been checked, which happens when the page opens.
+The Test button in Settings > Integrations > AI Providers > Local AI shows the route: a server icon for the hub, the network icon for direct, and none until the hub has been checked, which happens when the page opens.
 The icon is only the route; "Connected." means the model replied.
 
 ## Setting up the hub's model

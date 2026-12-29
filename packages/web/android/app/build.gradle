@@ -58,6 +58,8 @@ android {
         jniLibs {
             // Compresses the libraries in the APK, and extracts them on install: the Hexagon skels are opened by path.
             useLegacyPackaging = true
+            // Handhelds are ARM; LiteRT's x86_64 builds would only serve emulators.
+            excludes += ['lib/x86/**', 'lib/x86_64/**']
             // Ahead-of-time compiled models run on the Hexagon (HTP) runtime alone: no on-device compiler, DSP or GPU
             // backends, and skels only for the V73, V75, V79 and V81 chips.
             excludes += ['**/libLiteRtCompilerPlugin_Qualcomm.so', '**/libQnnHtpPrepare.so', '**/libQnnDsp*.so', '**/libQnnGpu.so',

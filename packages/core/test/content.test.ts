@@ -313,6 +313,17 @@ describe('storage use', () => {
     await svc.clearSearchData();
     expect((await svc.storageUse()).embeddings).toBe(0);
   });
+
+  it('lists each store of a guide on its own and deletes one without the other', async () => {
+    const stores = [setup().embeddings, setup().embeddings];
+    const svc = new ContentService([fake().provider], new MemoryGuideStore(), { embeddings: stores[0]!, localEmbeddings: stores[1]! });
+    await svc.openGuide(ref);
+    for (const store of stores) await store.put({ key: guideKey(ref), model: 'm', hash: 'h', vectors: new Float32Array(8) });
+    const listed = await svc.searchStores();
+    expect(listed.map(({ guide, onDevice, bytes }) => [guide.key, onDevice, bytes])).toEqual([[guideKey(ref), false, 32], [guideKey(ref), true, 32]]);
+    await listed[0]!.remove();
+    expect((await svc.searchStores()).map((store) => store.onDevice)).toEqual([true]);
+  });
   it('clears embeddings and keeps saved answers; progress of a deleted game still counts', async () => {
     const { vectors, embeddings, service } = setup();
     const svc = service();

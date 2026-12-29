@@ -27,6 +27,8 @@ const jsonLength = (records: unknown[]) => records.reduce<number>((n, record) =>
 
 /** Bytes per part of what is stored. `other` is sync records and hub covers, plus, for the whole library, what no part explains. */
 export interface StorageUse { text: number; images: number; covers: number; progress: number; embeddings: number; other: number }
+/** One guide's search data in one store; `remove` drops that alone. */
+export interface SearchStore { game: LibraryGame; guide: SavedGuide; onDevice: boolean; bytes: number; remove: () => Promise<void> }
 
 /** Pages and images come from scraping; the `hub-` phases from a hub archive (`done`/`total` are bytes while downloading, compressed bytes while unpacking). */
 export type DownloadPhase = 'pages' | 'images' | 'hub-found' | 'hub-download' | 'hub-unpack';
@@ -574,6 +576,19 @@ export class ContentService {
     const imageBytes = assetBytes((await this.store.get(key))?.assets);
     await this.updateGuide(key, (g) => { g.imageBytes = imageBytes; });
     return imageBytes;
+  }
+  /** Every guide's search data, the server model's and the on-device one's apart. */
+  async searchStores(): Promise<SearchStore[]> {
+    const found: SearchStore[] = [];
+    for (const game of await this.libraryGames()) {
+      for (const guide of game.guides) {
+        for (const [store, onDevice] of [[this.embeddings, false], [this.localEmbeddings, true]] as const) {
+          const kept = await store?.get(guide.key);
+          if (kept) found.push({ game, guide, onDevice, bytes: kept.vectors.byteLength, remove: () => store!.remove(guide.key) });
+        }
+      }
+    }
+    return found;
   }
   private async removeEmbeddings(key: string): Promise<void> {
     await this.embeddings?.remove(key);

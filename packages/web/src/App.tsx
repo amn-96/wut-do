@@ -17,7 +17,7 @@ import { RommBrowser } from './RommBrowser';
 import { hubRommClient, rommClient, rommConfigured, rommCoverArt } from './romm';
 import { Search } from './Search';
 import { shrinkArt } from './thumb';
-import { SettingsPage, type SettingsView } from './SettingsScreen';
+import { PAGES, SettingsPage, type SettingsView } from './SettingsScreen';
 import { type HubAccounts, useSettings } from './settings';
 import { useApplyTheme } from './theme';
 import { animationDone, slide, transition } from './transition';
@@ -45,7 +45,7 @@ export function App() {
     // A blank key would read as not set up.
     return credentials?.ai ? { ...credentials, ai: { ...credentials.ai, apiKey: credentials.ai.apiKey || 'noop', hub } } : credentials ?? {};
   }, [features, credentials, hub]);
-  const settings = hosted || base.hubCredentials ? { ...base, ...fromHub } : base;
+  const settings = hosted || base.hubCredentials ? { ...base, ...fromHub, ...(base.ownAi && { ai: base.ai }) } : base;
   useApplyTheme(settings);
   useBurnInShift();
   const [view, setView] = useState<View>('home');
@@ -86,14 +86,14 @@ export function App() {
     } : undefined,
   }), [http, romm, ra, hub, fetchMode]);
   useEffect(() => service.setArtOff(settings.artOff), [service, settings.artOff]);
-  const sources = service.sources().filter((source) => !settings.searchOff.includes(source.id));
+  const sources = service.sources();
   useEffect(() => onBackground(() => service.sync.pause()), [service]);
   const signedIn = hosted && !!features;
   useEffect(() => { if (signedIn) void navigator.storage?.persist?.(); }, [signedIn]);
   /** Add Game opened from the RomM browser: back returns there, and the browser stays mounted underneath. */
   const [addFrom, setAddFrom] = useState<{ pid: ProviderId; rom: RommRom } | null>(null);
   const [rommOpen, setRommOpen] = useState(false);
-  const parent = (v: View): View => (v === 'aiPrompts' ? (hosted ? 'hub' : 'integrations') : v === 'add' && addFrom ? 'romm' : isSettings(v) && v !== 'settings' ? 'settings' : 'home');
+  const parent = (v: View): View => (v === 'add' && addFrom ? 'romm' : isSettings(v) ? PAGES[v].parent : 'home');
 
   /** `tile` is what the screen shrinks into when it closes. */
   const go = (to: View, tile?: () => Element | null) => {
@@ -128,7 +128,7 @@ export function App() {
   if (hosted && !features) return <Login onIn={reloadFeatures} />;
   return (
     <>
-      {open && <Reader service={service} doc={open.doc} saved={open.saved} title={open.ref.title} guideKey={guideKey(open.ref)} settings={settings} setSettings={(next) => setSettings({ ...next, romm: stored.romm, ra: stored.ra, ai: stored.ai })} onAiSettings={hosted ? undefined : async () => { await closeGuide(); await animationDone; go('integrations'); }} onBack={closeGuide} />}
+      {open && <Reader service={service} doc={open.doc} saved={open.saved} title={open.ref.title} guideKey={guideKey(open.ref)} settings={settings} setSettings={(next) => setSettings({ ...next, romm: stored.romm, ra: stored.ra, ai: stored.ai })} onAiSettings={hosted ? undefined : async () => { await closeGuide(); await animationDone; go('aiProviders'); }} onBack={closeGuide} />}
       <div className="shell" hidden={!!open}>
         <Home service={service} active={view === 'home' && !open} shown={view !== 'add'} onOpenGuide={openGuide} onAdd={() => go('add')} onSettings={() => go('settings')} onRomm={romm && (() => go('romm'))} ra={ra} sort={settings.homeSort} onSort={(homeSort) => setSettings((s) => ({ ...s, homeSort }))} />
         {view === 'add' && <><TopBar title="Add Game" onBack={() => go(parent('add'))} /><Search service={service} sources={sources} onOpen={openGuide} initial={addFrom ?? undefined} library={romm} onQueued={() => go('home', () => document.querySelector('.fab'))} /></>}

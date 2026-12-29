@@ -14,7 +14,7 @@ import { raClient } from './ra';
 import { rommClient } from './romm';
 import { AppearanceFields } from './Appearance';
 import { Sheet } from './Sheet';
-import { SourceIcon } from './SourceIcon';
+import { SearchStores } from './SearchStores';
 import { FONT_MAX, FONT_MIN, type HubAccounts, type Settings, normalizeServerUrl } from './settings';
 import { Card, Choice, Field, Notice, ProgressMeter, READER_BGS, Select, StorageParts, Toggle, TopBar, fmt, useGuard } from './ui';
 
@@ -47,16 +47,19 @@ function StorageBreakdown({ use, used, quota }: LibraryStorage) {
     </>
   );
 }
-export type SettingsView = 'settings' | 'appearance' | 'hub' | 'integrations' | 'providers' | 'about' | 'aiPrompts';
+export type SettingsView = 'settings' | 'appearance' | 'hub' | 'integrations' | 'metadata' | 'aiProviders' | 'aiPrompts' | 'about';
 
-const PAGES: Array<{ view: SettingsView; title: string; icon: string }> = [
-  { view: 'appearance', title: 'Appearance', icon: 'palette' },
-  { view: 'hub', title: 'Hub', icon: 'dns' },
-  // The web app only has the hub's: a browser cannot call RomM directly.
-  ...(hosted ? [] : [{ view: 'integrations' as const, title: 'Integrations', icon: 'extension' }]),
-  { view: 'providers', title: 'Providers', icon: 'travel_explore' },
-  { view: 'about', title: 'About', icon: 'info' },
-];
+/** Each page lists the pages under it, in this order. */
+export const PAGES: Record<SettingsView, { title: string; icon?: string; parent: SettingsView | 'home' }> = {
+  settings: { title: 'Settings', parent: 'home' },
+  appearance: { title: 'Appearance', icon: 'palette', parent: 'settings' },
+  hub: { title: 'Hub', icon: 'dns', parent: 'settings' },
+  integrations: { title: 'Integrations', icon: 'extension', parent: 'settings' },
+  about: { title: 'About', icon: 'info', parent: 'settings' },
+  metadata: { title: 'Metadata Providers', icon: 'image', parent: 'integrations' },
+  aiProviders: { title: 'AI Providers', icon: 'smart_toy', parent: 'integrations' },
+  aiPrompts: { title: 'AI prompts', icon: 'auto_awesome', parent: 'aiProviders' },
+};
 
 interface PageProps {
   service: ContentService;
@@ -80,34 +83,57 @@ const NavRow = ({ icon, title, onClick }: { icon: string; title: string; onClick
 /** The settings menu and the pages under it. */
 export function SettingsPage({ view, ...props }: PageProps & { view: SettingsView }) {
   const { settings, setSettings, hubAccounts, onOpen, onBack } = props;
-  const hubHasAny = Object.keys(hubAccounts).length > 0;
-  const fromHub = settings.hubCredentials ? hubAccounts : {};
-  const aiPrompts = <NavRow icon="auto_awesome" title="AI prompts" onClick={() => onOpen('aiPrompts')} />;
   const set = (patch: Partial<Settings>) => setSettings((s) => ({ ...s, ...patch }));
-  const title = PAGES.find((page) => page.view === view)?.title ?? (view === 'aiPrompts' ? 'AI prompts' : 'Settings');
+  const under = (Object.keys(PAGES) as SettingsView[]).filter((page) => PAGES[page].parent === view);
   return (
     <>
-      <TopBar title={title} onBack={onBack} />
+      <TopBar title={PAGES[view].title} onBack={onBack} />
       <main className="screen settings">
-        {view === 'settings' && PAGES.map((page) => <NavRow key={page.view} {...page} onClick={() => onOpen(page.view)} />)}
         {view === 'appearance' && <AppearancePage settings={settings} set={set} />}
-        {view === 'hub' && (hosted
-          ? <><SignOutCard onSignOut={props.onSignOut} />{aiPrompts}</>
-          : <HubCard settings={settings} set={set} />)}
-        {view === 'integrations' && (
+        {view === 'hub' && (hosted ? <SignOutCard onSignOut={props.onSignOut} /> : <HubCard settings={settings} set={set} />)}
+        {view === 'integrations' && !hosted && <HubOverride label="Use Hub-Configured Credentials" disabled={!Object.keys(hubAccounts).length} checked={settings.hubCredentials} onChange={(hubCredentials) => set({ hubCredentials })} />}
+        {view === 'metadata' && <MetadataPage settings={settings} set={set} setSettings={setSettings} hubAccounts={hubAccounts} />}
+        {view === 'aiProviders' && !hosted && (
           <>
-            <label className="check switch-label"><input type="checkbox" disabled={!hubHasAny} checked={hubHasAny && settings.hubCredentials} onChange={(e) => set({ hubCredentials: e.target.checked })} />Use Hub-Configured Credentials</label>
-            <RommCard own={settings.romm} fromHub={fromHub.romm} set={(patch) => setSettings((s) => ({ ...s, romm: { ...s.romm, ...patch } }))} />
-            <RaCard own={settings.ra} fromHub={fromHub.ra} set={(patch) => setSettings((s) => ({ ...s, ra: { ...s.ra, ...patch } }))} />
-            <AiCard own={settings.ai} fromHub={fromHub.ai} set={(patch) => setSettings((s) => ({ ...s, ai: { ...s.ai, ...patch } }))} />
+            {settings.hubCredentials && hubAccounts.ai && <HubOverride label="Use My Own AI Server" checked={settings.ownAi} onChange={(ownAi) => set({ ownAi })} />}
+            <AiCard own={settings.ai} fromHub={settings.hubCredentials && !settings.ownAi ? hubAccounts.ai : undefined} set={(patch) => setSettings((s) => ({ ...s, ai: { ...s.ai, ...patch } }))} />
             {onDevice && <OnDeviceCard own={settings.localAi} set={(patch) => setSettings((s) => ({ ...s, localAi: { ...s.localAi, ...patch } }))} />}
-            {aiPrompts}
           </>
         )}
-        {view === 'providers' && <ProvidersPage sources={props.service.sources()} settings={settings} set={set} />}
         {view === 'about' && <AboutPage service={props.service} />}
         {view === 'aiPrompts' && <AiPromptsPage settings={settings} set={set} />}
+        {under.map((page) => <NavRow key={page} icon={PAGES[page].icon!} title={PAGES[page].title} onClick={() => onOpen(page)} />)}
+        {view === 'aiProviders' && <SearchStores service={props.service} />}
       </main>
+    </>
+  );
+}
+
+const HubOverride = ({ label, checked, disabled, onChange }: { label: string; checked: boolean; disabled?: boolean; onChange: (on: boolean) => void }) => (
+  <label className="check switch-label"><input type="checkbox" disabled={disabled} checked={!disabled && checked} onChange={(e) => onChange(e.target.checked)} />{label}</label>
+);
+
+/** In the order they are tried. */
+const ART_PROVIDERS: Array<{ id: ArtProvider; name: string }> = [
+  { id: 'romm', name: 'RomM' },
+  { id: 'libretro', name: 'libretro-thumbnails' },
+  { id: 'retroachievements', name: 'RetroAchievements' },
+  { id: 'sites', name: 'Guide sites' },
+];
+
+function MetadataPage({ settings, set, setSettings, hubAccounts }: { settings: Settings; set: (patch: Partial<Settings>) => void } & Pick<PageProps, 'setSettings' | 'hubAccounts'>) {
+  const fromHub = settings.hubCredentials ? hubAccounts : {};
+  const { artOff } = settings;
+  return (
+    <>
+      {/* A browser cannot call RomM or RetroAchievements itself: the web app only has the hub's. */}
+      {!hosted && <>
+        <RommCard own={settings.romm} fromHub={fromHub.romm} set={(patch) => setSettings((s) => ({ ...s, romm: { ...s.romm, ...patch } }))} />
+        <RaCard own={settings.ra} fromHub={fromHub.ra} set={(patch) => setSettings((s) => ({ ...s, ra: { ...s.ra, ...patch } }))} />
+      </>}
+      <Card title="Artwork">
+        {ART_PROVIDERS.map(({ id, name }) => <Toggle key={id} label={name} checked={!artOff.includes(id)} onChange={(on) => set({ artOff: on ? artOff.filter((other) => other !== id) : [...artOff, id] })} />)}
+      </Card>
     </>
   );
 }
@@ -141,33 +167,6 @@ function AppearancePage({ settings, set }: { settings: Settings; set: (patch: Pa
           {seconds('chromeHideSec', 'Hide controls after', [[0, 'Never'], [5, '5 s'], [10, '10 s'], [30, '30 s']])}
           {seconds('dimSec', 'Dim screen after', [[0, 'Never'], [30, '30 s'], [60, '1 min'], [120, '2 min'], [300, '5 min']])}
         </Card>
-    </>
-  );
-}
-
-/** In the order they are tried. */
-const ART_PROVIDERS: Array<{ id: ArtProvider; name: string }> = [
-  { id: 'romm', name: 'RomM' },
-  { id: 'libretro', name: 'libretro-thumbnails' },
-  { id: 'retroachievements', name: 'RetroAchievements' },
-  { id: 'sites', name: 'Guide sites' },
-];
-const flip = <T,>(off: T[], id: T, on: boolean) => (on ? off.filter((other) => other !== id) : [...off, id]);
-
-function ProvidersPage({ sources, settings, set }: { sources: ReturnType<ContentService['sources']>; settings: Settings; set: (patch: Partial<Settings>) => void }) {
-  const { searchOff, artOff } = settings;
-  const lastOn = sources.filter(({ id }) => !searchOff.includes(id)).length === 1;
-  return (
-    <>
-      <Card title="Search">
-        {sources.map(({ id, name }) => {
-          const on = !searchOff.includes(id);
-          return <Toggle key={id} icon={<SourceIcon id={id} />} label={name} checked={on} disabled={on && lastOn} onChange={(checked) => set({ searchOff: flip(searchOff, id, checked) })} />;
-        })}
-      </Card>
-      <Card title="Artwork">
-        {ART_PROVIDERS.map(({ id, name }) => <Toggle key={id} label={name} checked={!artOff.includes(id)} onChange={(checked) => set({ artOff: flip(artOff, id, checked) })} />)}
-      </Card>
     </>
   );
 }
@@ -437,7 +436,7 @@ function OnDeviceCard({ own, set }: { own: Settings['localAi']; set: (patch: Par
   const download = useDownload();
   const [changed, setChanged] = useState(0);
   const device = useDeviceAi(`${download?.name} ${changed}`);
-  const [fallback, setFallback] = useState(true);
+  const [confirmNpu, setConfirmNpu] = useState(false);
   const [msg, setMsg] = useState('');
   const [runs, setRuns] = useState<SpeedRun[]>([]);
   const [busy, setBusy] = useState(false);
@@ -483,8 +482,8 @@ function OnDeviceCard({ own, set }: { own: Settings['localAi']; set: (patch: Par
       {modelField('CPU/GPU model', GENERIC_MODEL, () => void downloadModels([GENERIC_MODEL]))}
       {npu && (device.npuLibs || has(npu)) && (
         <>
-          {modelField('NPU model', npu, () => void downloadModels(fallback && !has(GENERIC_MODEL) ? [npu, GENERIC_MODEL] : [npu]))}
-          {!has(npu) && !has(GENERIC_MODEL) && <label className="check switch-label"><input type="checkbox" checked={fallback} onChange={(e) => setFallback(e.target.checked)} />Also get the CPU/GPU model, in case the NPU does not work</label>}
+          {modelField('NPU model', npu, () => (has(GENERIC_MODEL) ? void downloadModels([npu]) : setConfirmNpu(true)))}
+          {confirmNpu && <NpuDownloadDialog onCancel={() => setConfirmNpu(false)} onDownload={(skipFallback) => { setConfirmNpu(false); void downloadModels(skipFallback ? [npu] : [npu, GENERIC_MODEL]); }} />}
         </>
       )}
       {download?.error && <p className="note" role="alert">{download.error}</p>}
@@ -500,6 +499,22 @@ function OnDeviceCard({ own, set }: { own: Settings['localAi']; set: (patch: Par
       {msg && <p className="note" role="status">{msg}</p>}
       {runs.map((run) => <p key={run.backend} className="note">{speedLine(run)}</p>)}
     </Card>
+  );
+}
+
+function NpuDownloadDialog({ onCancel, onDownload }: { onCancel: () => void; onDownload: (skipFallback: boolean) => void }) {
+  const [skip, setSkip] = useState(false);
+  return (
+    <Sheet popup title="Download NPU model" onClose={onCancel}>
+      {(close) => <>
+        <p className="note">The NPU may not work on this device, so the CPU/GPU model ({fmt(GENERIC_MODEL.size)}) is downloaded too, as a fallback.</p>
+        <label className="check switch-label"><input type="checkbox" checked={skip} onChange={(e) => setSkip(e.target.checked)} />Skip it, at my own risk</label>
+        <div className="menu-actions">
+          <button className="tonal" onClick={() => close()}>Cancel</button>
+          <button className="tonal on" onClick={() => onDownload(skip)}>Download</button>
+        </div>
+      </>}
+    </Sheet>
   );
 }
 

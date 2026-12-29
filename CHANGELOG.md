@@ -6,10 +6,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release wo
 Guide search can run its model on the Android device.
 
 ### Added
-- Settings > Integrations > On this device: download an embedding model and search guides offline, on CPU, GPU or (on supported Snapdragon chips) NPU, with a speed test. Without a chat model, search shows the matching passages.
+- Guide search works offline on Android: download an embedding model in Settings > Integrations > AI Providers and run it on CPU, GPU or (on supported Snapdragon chips) NPU, with a speed test. Without a chat model, search shows the matching passages.
+- Advanced Management, under AI Providers, lists each guide's search data and deletes it one at a time. Saved answers stay.
+- Keep your own AI server while the rest comes from the hub: "Use My Own AI Server" in AI Providers.
 
 ### Changed
+- **Settings are reorganized.** Integrations now holds Metadata Providers (RomM, RetroAchievements, artwork sources) and AI Providers (server, on-device model, AI prompts), and the web app shows it too.
 - The Android app gives up connecting to your own AI server after 5 seconds instead of 5 minutes. A slow reply is still waited for.
+
+### Removed
+- The Providers page and its switches for guide sites. Add Game asks which site to search each time.
 
 ## [0.2.1] - 2026-12-28
 Steam guides, box art without RomM, and hub guides that stay listed when the hub is out of reach.

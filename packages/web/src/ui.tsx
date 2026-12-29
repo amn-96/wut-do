@@ -126,8 +126,8 @@ export function MenuButton({ icon, label, actions }: { icon: string; label: stri
   );
 }
 
-export const Switch = ({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) => (
-  <input type="checkbox" role="switch" className="switch" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} aria-label={label} />
+export const Switch = ({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) => (
+  <input type="checkbox" role="switch" className="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-label={label} />
 );
 
 export const TopBar = ({ title, onBack, children }: { title: string; onBack: () => void; children?: ReactNode }) => (
@@ -136,8 +136,8 @@ export const TopBar = ({ title, onBack, children }: { title: string; onBack: () 
 
 export const Card = ({ title, children }: { title: string; children: ReactNode }) => <section className="card"><h2>{title}</h2>{children}</section>;
 export const Field = ({ label, children }: { label: string; children: ReactNode }) => <div className="setting-field"><div className="label">{label}</div>{children}</div>;
-export const Toggle = ({ label, icon, ...control }: { label: string; icon?: ReactNode; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void }) => (
-  <label className="toggle-row">{icon}<span className="toggle-label">{label}</span><Switch {...control} label={label} /></label>
+export const Toggle = ({ label, ...control }: { label: string; checked: boolean; onChange: (v: boolean) => void }) => (
+  <label className="toggle-row"><span className="toggle-label">{label}</span><Switch {...control} label={label} /></label>
 );
 /** Reader backgrounds are fixed neutrals, independent of the app palette (theme.css `--reader-*`). */
 export const READER_BGS = [{ id: 'paper', label: 'Paper', swatch: '#f2f2ee' }, { id: 'grey', label: 'Grey', swatch: '#2d2f33' }, { id: 'oled', label: 'OLED', swatch: '#000' }] as const;

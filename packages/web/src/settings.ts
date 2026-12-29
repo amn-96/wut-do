@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core';
-import type { ArtProvider, Backend, ProviderId } from '@wutdo/core';
+import type { ArtProvider, Backend } from '@wutdo/core';
 import { useEffect, useState } from 'react';
 import type { HubAddress } from './hubLink';
 import type { PageMode } from './PagedReader';
@@ -27,14 +27,14 @@ export interface Settings {
   aiSummaryPrompt: string | null;
   /** Most guide text a summary request carries, in characters (~4 per token); size it to the model's context window. */
   aiMaxChars: number;
-  /** RomM server, its Bearer token (pasted or from pairing) and this install's id for RomM's device list. Never part of a backup. */
   /** Use the integration accounts the paired hub handed out instead of the ones below. */
   hubCredentials: boolean;
+  /** Keeps `ai` below in use while `hubCredentials` is on. */
+  ownAi: boolean;
+  /** RomM server, its Bearer token (pasted or from pairing) and this install's id for RomM's device list. Never part of a backup. */
   romm: { url: string; token: string };
   /** RetroAchievements login: username and web API key. Never part of a backup. */
   ra: { username: string; apiKey: string };
-  /** Turned off in Settings > Providers, kept as the off ones so a new site starts on. Saved guides of a site that is off still open. */
-  searchOff: ProviderId[];
   artOff: ArtProvider[];
   /** Order of the home grid; pinned games lead in both. */
   homeSort: HomeSort;
@@ -83,9 +83,9 @@ const DEFAULTS: Settings = {
   aiSummaryPrompt: null,
   aiMaxChars: 24000,
   hubCredentials: true,
+  ownAi: false,
   romm: { url: '', token: '' },
   ra: { username: '', apiKey: '' },
-  searchOff: [],
   artOff: [],
   homeSort: 'recent',
   fontSize: DEFAULT_FONT,

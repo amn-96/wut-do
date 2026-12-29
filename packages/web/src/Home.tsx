@@ -1,7 +1,7 @@
 import { Achievements } from './Achievements';
 import { PanelMenu } from './OverlayUi';
 import { type ContentService, type GuideRef, HubError, type HubGuides, type LibraryGame, type RetroAchievementsClient, type SavedGuide, type SavedAsset, gameKey, guideKey, matchesGame, resumeGuide } from '@wutdo/core';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Downloads } from './Downloads';
 import { GameMenu } from './GameMenu';
 import { Icon } from './Icon';
@@ -13,6 +13,10 @@ import { SourceIcon } from './SourceIcon';
 import { useStretch } from './stretch';
 import { Empty, Notice, ProgressMeter, Toast, fmt, progressLabel, useDownloads, useSyncing } from './ui';
 
+export const TileArt = ({ url, name, children }: { url?: string; name?: string; children?: ReactNode }) => (
+  <span className="art">{url ? <img src={url} alt="" draggable={false} /> : <span className="name">{name}</span>}{children}</span>
+);
+
 type Source = { id: string; name: string };
 const SourceIcons = ({ sources }: { sources: Source[] }) => <span className="sources">{sources.map(({ id, name }) => <SourceIcon key={id} id={id} label={name} />)}</span>;
 
@@ -22,7 +26,7 @@ function GameTile({ game, sources, artUrl, matching, onHub, syncing, onOpen, onM
   return (
     <div className={`tile${artUrl ? '' : ' blank'}${game.finished ? ' finished' : ''}`} onContextMenu={(e) => { e.preventDefault(); onMenu(); }} data-game={game.key}>
       <button className="tile-main" onClick={onOpen} aria-label={`Open ${game.title}`}>
-        <span className="art">{game.guides.some((g) => !g.lastReadAt) && <span className="badge-new">New</span>}{artUrl ? <img src={artUrl} alt="" draggable={false} /> : <span className="name">{game.title}</span>}{matching && <span className="spinner art-busy" aria-label="Finding art" />}</span>
+        <TileArt url={artUrl} name={game.title}>{game.guides.some((g) => !g.lastReadAt) && <span className="badge-new">New</span>}{matching && <span className="spinner art-busy" aria-label="Finding art" />}</TileArt>
         <span className="meta"><b>{game.title}</b>{game.platform && <small className="platform">{game.platform}</small>}<SourceIcons sources={sources} /></span>
       </button>
       {game.pinned && <span className="badge-pin" title="Pinned"><Icon name="push_pin" /></span>}
@@ -38,7 +42,7 @@ function HubTile({ guide, source, artUrl, offline, checking, onTap }: { guide: G
   return (
     <div className={`tile offered${artUrl ? '' : ' blank'}${offline ? ' offline' : ''}`} data-game={gameKey(guide)}>
       <button className="tile-main" onClick={onTap} aria-label={`Download ${guide.title} from the hub`}>
-        <span className="art">{artUrl ? <img src={artUrl} alt="" draggable={false} /> : <span className="name">{guide.gameTitle}</span>}{checking && <span className="spinner art-busy" aria-label="Connecting to hub" />}</span>
+        <TileArt url={artUrl} name={guide.gameTitle}>{checking && <span className="spinner art-busy" aria-label="Connecting to hub" />}</TileArt>
         <span className="meta"><b>{guide.gameTitle ?? guide.title}</b>{guide.platform && <small className="platform">{guide.platform}</small>}<SourceIcons sources={[source]} /></span>
       </button>
     </div>

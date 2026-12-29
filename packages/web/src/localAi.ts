@@ -74,8 +74,8 @@ export async function withLocalEmbedder<T>(preferred: Backend, work: (embedder: 
   const chosen = pickBackend(preferred, await LocalAi.deviceInfo(), npuDown);
   if (!chosen) {
     throw new Error(preferred === 'npu'
-      ? 'Search on this device is unavailable: the NPU did not start. Download the CPU/GPU model in Settings > Integrations.'
-      : 'No on-device model can run yet. Download the CPU/GPU model in Settings > Integrations.');
+      ? 'Search on this device is unavailable: the NPU did not start. Download the CPU/GPU model in Settings > Integrations > AI Providers.'
+      : 'No on-device model can run yet. In Settings > Integrations > AI Providers, download the CPU/GPU model or choose NPU under Run on.');
   }
   const { backend, model } = chosen;
   const embedBatch = async (inputs: string[]) => {

@@ -211,9 +211,10 @@ Goal: ~95% of window height is reading area when the bar is hidden; >= 88% when 
 
 Full screen under a top bar (Back, title). The root lists the pages; each page is cards with the section title in `primary`.
 - Appearance: Appearance (Theme, Color), Performance (Low Performance Mode, Reduce motion), Reader (Background, Text size, Scrollbar side, Multi-page guides), Screen protection (hide controls after, dim after).
-- Hub: connection (server URL, API key, pairing, device name, fetch mode, Test connection). In the web app: Log out and AI prompts.
-- Integrations (not in the web app): Use Hub-Configured Credentials, RomM, RetroAchievements, AI, AI prompts.
-- Providers: Search (a switch per guide site; the last one on cannot be turned off) and Artwork (RomM, libretro-thumbnails, RetroAchievements, Guide sites, in the order they are tried).
+- Hub: connection (server URL, API key, pairing, device name, fetch mode, Test connection). In the web app: Log out.
+- Integrations: Use Hub-Configured Credentials (not in the web app), then rows for two pages:
+  - Metadata Providers: RomM and RetroAchievements accounts (not in the web app), and Artwork (RomM, libretro-thumbnails, RetroAchievements, Guide sites, in the order they are tried).
+  - AI Providers: Use My Own AI Server (only while hub credentials are on and the hub has AI), the AI server and On this device (neither in the web app), an AI prompts row, and Advanced Management: a game card (art, game, guide, where, size) for each guide's search data in each store, with a sparkle-trash button.
 - About: Library (storage by part; export, import; clear RAG search data, delete all), version and links, Attributions (one line per project: its name, with a GitHub link on the right).
 
 No supporting text under settings (principle 6).
