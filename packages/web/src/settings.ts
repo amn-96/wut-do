@@ -79,7 +79,7 @@ const DEFAULTS: Settings = {
   fetchMode: 'auto',
   hideDeviceWarning: false,
   ai: { baseUrl: '', apiKey: '', model: '' },
-  localAi: { search: 'server', backend: 'cpu' },
+  localAi: { search: 'server', backend: 'gpu' },
   aiSummaryPrompt: null,
   aiMaxChars: 24000,
   hubCredentials: true,

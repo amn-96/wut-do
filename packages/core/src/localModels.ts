@@ -46,10 +46,10 @@ export function installedBackends({ soc, npuLibs, files }: DeviceAi): Array<{ ba
   ];
 }
 
-/** The preferred backend where it can run, else the CPU. The NPU is never picked unasked: it has to pass its test first. */
-export function pickBackend(preferred: Backend, device: DeviceAi, npuDown: boolean) {
-  const usable = installedBackends(device).filter(({ backend }) => backend !== 'npu' || !(npuDown || device.npuCrashed));
-  return usable.find(({ backend }) => backend === preferred) ?? usable.find(({ backend }) => backend === 'cpu');
+/** The preferred backend where it can run, else the GPU, else the CPU. The NPU is never picked unasked: it has to pass its test first. */
+export function pickBackend(preferred: Backend, device: DeviceAi, down: ReadonlySet<Backend>) {
+  const usable = installedBackends(device).filter(({ backend }) => !down.has(backend) && !(backend === 'npu' && device.npuCrashed));
+  return [preferred, 'gpu', 'cpu'].map((wanted) => usable.find(({ backend }) => backend === wanted)).find(Boolean);
 }
 
 export const cosine = (a: number[], b: number[]) => a.reduce((sum, x, i) => sum + x * b[i]!, 0) / (Math.hypot(...a) * Math.hypot(...b));

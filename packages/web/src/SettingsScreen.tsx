@@ -467,7 +467,7 @@ function OnDeviceCard({ own, set }: { own: Settings['localAi']; set: (patch: Par
           <div className="actions"><button className="tonal" onClick={() => void cancelDownload()}><Icon name="close" />Cancel</button><span className="note">{fmt(download.received)} of {fmt(download.total)}</span></div>
         </>
       ) : has(model) ? (
-        <div className="actions"><button className="tonal" disabled={busy} onClick={() => void work(async () => { await removeModel(model); if (model === npu) set({ backend: 'cpu' }); setChanged((n) => n + 1); })}><Icon name="delete" />Delete</button></div>
+        <div className="actions"><button className="tonal" disabled={busy} onClick={() => void work(async () => { await removeModel(model); if (model === npu) set({ backend: 'gpu' }); setChanged((n) => n + 1); })}><Icon name="delete" />Delete</button></div>
       ) : (
         <div className="actions"><button className="filled" disabled={running} onClick={onDownload}><Icon name="download" />Download</button></div>
       )}

@@ -119,6 +119,25 @@ Eight passages are at most about 3,400 estimated tokens, so a small context wind
 
 Speed is the server's. The 455 KB guide took from 75 seconds to about 3.5 minutes on CPUs, depending on the machine and what else it was doing.
 
+## On the device
+
+EmbeddingGemma 2 270M on an AYN Odin 3 (Snapdragon CQ8725S, LiteRT-LM 0.21.0), 2026-12-28. Same two guides and 24 questions: 606 passages, about 185,000 estimated tokens.
+
+| Backend | Tokens/s (about) | Passages/s | Both guides | Vectors top 8 | Merged top 8 |
+|---|---|---|---|---|---|
+| NPU | 11,600 | 39 | 16 s | 22 | 23 |
+| GPU | 5,300 | 18 | 35 s | 20 | 22 |
+| CPU | 1,300 | 4.4 | 142 s | 21 | 22 |
+
+One run each, timing the embedding alone, with the default CPU thread count. Heat and battery were not measured.
+
+- **Quality is the same** within the noise of 24 questions, and as good as the 300M on a server (21).
+- **GPU is the default.** CPU and GPU run the same file and agree (0.999 cosine). A backend that fails hands over to the next: GPU, then CPU.
+- **Loading** took 0.3 s on CPU and NPU and 2.5 s on GPU, the first time. For one question with nothing loaded, the CPU would be quicker.
+- **NPU vectors are not CPU vectors.** On the same input they agree at 0.99 for a long passage, but 0.83 for a sentence and 0.72 for one word. Each still ranks well against its own kind, so a guide is embedded again when the backend's model file changes. The likely cause is how the fixed-size NPU build pads short inputs (not confirmed).
+- **So the NPU test ranks instead of comparing.** Three questions must each put their own passage first by 0.05; the smallest margin seen on any backend was 0.15.
+- **Odin 3 setup:** it ships with the NPU off. Once a root script turns it on, `/dev/fastrpc-cdsp` appears and the app can use the SM8750 build, although the chip reports CQ8725S.
+
 ## Options considered
 
 | Option | Decision |

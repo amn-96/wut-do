@@ -5,17 +5,19 @@ const odin = (...models: Array<typeof GENERIC_MODEL>): DeviceAi => ({ soc: 'CQ87
 const npu = npuModelFor('CQ8725S')!;
 
 describe('choosing what runs the on-device model', () => {
-  it('uses the preferred backend where it can, and falls back to the CPU when the NPU cannot', () => {
+  const npuDown = new Set(['npu'] as const);
+  it('uses the preferred backend where it can, else the GPU, else the CPU', () => {
     const both = odin(GENERIC_MODEL, npu);
-    expect(pickBackend('npu', both, false)).toEqual({ backend: 'npu', model: npu });
-    expect(pickBackend('gpu', both, false)?.backend).toBe('gpu');
-    for (const [device, down] of [[both, true], [{ ...both, npuCrashed: true }, false], [{ ...both, npuLibs: false }, false]] as const) {
-      expect(pickBackend('npu', device, down)).toEqual({ backend: 'cpu', model: GENERIC_MODEL });
+    expect(pickBackend('npu', both, new Set())).toEqual({ backend: 'npu', model: npu });
+    expect(pickBackend('cpu', both, new Set())?.backend).toBe('cpu');
+    for (const [device, down] of [[both, npuDown], [{ ...both, npuCrashed: true }, new Set<never>()], [{ ...both, npuLibs: false }, new Set<never>()]] as const) {
+      expect(pickBackend('npu', device, down)).toEqual({ backend: 'gpu', model: GENERIC_MODEL });
     }
+    expect(pickBackend('gpu', both, new Set(['gpu', 'npu'] as const))?.backend).toBe('cpu');
   });
   it('has nothing to run with only an NPU file that is down or was never chosen', () => {
-    expect(pickBackend('npu', odin(npu), true)).toBeUndefined();
-    expect(pickBackend('cpu', odin(npu), false)).toBeUndefined();
+    expect(pickBackend('npu', odin(npu), npuDown)).toBeUndefined();
+    expect(pickBackend('gpu', odin(npu), new Set())).toBeUndefined();
   });
   it('passes vectors that rank each question\'s own passage first, and fails NaN, zero and muddled ones', () => {
     expect(checkInputs(npu.file)).toHaveLength(CHECK_COUNT * 2);

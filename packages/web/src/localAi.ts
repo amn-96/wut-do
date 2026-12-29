@@ -53,8 +53,8 @@ export function useDeviceAi(refresh?: unknown) {
 }
 
 // ---- embedding ----
-/** Set when the NPU fails, so the CPU is used until the next launch. */
-let npuDown = false;
+/** Backends that failed; left alone until the next launch. */
+const down = new Set<Backend>();
 let npuTested = false;
 
 /** How many of the check's questions the NPU gets right; all of them lets it be used this launch. */
@@ -62,16 +62,16 @@ export async function testNpu({ file }: LocalModel): Promise<number> {
   const score = checkScore((await LocalAi.embed({ file, backend: 'npu', inputs: checkInputs(file) })).vectors);
   log(`NPU test: ${score} of ${CHECK_COUNT}`);
   npuTested = score === CHECK_COUNT;
-  npuDown = !npuTested;
+  if (npuTested) down.delete('npu'); else down.add('npu');
   return score;
 }
 
 /** `model` names what made the vectors. */
 export interface Embedder { model: string; embed(inputs: string[], onBatch?: (done: number) => boolean): Promise<number[][]> }
 
-/** Runs `work` with the on-device model. When the NPU fails, `work` starts over on the CPU, so one guide's vectors never mix models. */
+/** Runs `work` with the on-device model. When the GPU or NPU fails, `work` starts over on the next one, so one guide's vectors never mix models. */
 export async function withLocalEmbedder<T>(preferred: Backend, work: (embedder: Embedder) => Promise<T>): Promise<T> {
-  const chosen = pickBackend(preferred, await LocalAi.deviceInfo(), npuDown);
+  const chosen = pickBackend(preferred, await LocalAi.deviceInfo(), down);
   if (!chosen) {
     throw new Error(preferred === 'npu'
       ? 'Search on this device is unavailable: the NPU did not start. Download the CPU/GPU model in Settings > Integrations > AI Providers.'
@@ -86,14 +86,14 @@ export async function withLocalEmbedder<T>(preferred: Backend, work: (embedder: 
       }
       return (await LocalAi.embed({ file: model.file, backend, inputs })).vectors;
     } catch (e) {
-      if (backend === 'npu') { npuDown = true; log(`NPU failed: ${(e as Error).message}`); }
+      if (backend !== 'cpu') { down.add(backend); log(`${backend.toUpperCase()} failed: ${(e as Error).message}`); }
       throw e;
     }
   };
   try {
     return await work({ model: model.file, embed: (inputs, onBatch) => inBatches(inputs, embedBatch, onBatch) });
   } catch (e) {
-    if (backend === 'npu' && npuDown) return withLocalEmbedder(preferred, work);
+    if (down.has(backend)) return withLocalEmbedder(preferred, work);
     throw e;
   }
 }
