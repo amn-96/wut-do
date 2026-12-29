@@ -15,7 +15,7 @@ export const useDownloads = (service: ContentService) => useSyncExternalStore((c
 export const useSyncing = (service: ContentService) => useSyncExternalStore((cb) => service.sync.subscribe(cb), () => service.sync.syncing());
 /** Byte count for display. */
 export const fmt = (n: number) => (n > 2 ** 30 ? `${(n / 2 ** 30).toFixed(1)} GB` : n > 2 ** 20 ? `${(n / 2 ** 20).toFixed(1)} MB` : `${n && Math.max(1, Math.round(n / 1024))} KB`);
-const STORAGE_PARTS: Array<[keyof StorageUse, string]> = [['text', 'Guide text'], ['images', 'Images'], ['covers', 'Cover art'], ['progress', 'Progress'], ['embeddings', 'Game Search Data'], ['other', 'Other']];
+const STORAGE_PARTS: Array<[keyof StorageUse, string]> = [['text', 'Guide text'], ['images', 'Images'], ['covers', 'Cover art'], ['progress', 'Progress'], ['embeddings', 'Game Search Data'], ['models', 'Search models'], ['other', 'Other']];
 /** Lists the parts that are set. `onClearSearch` puts a clear button under the size of the search data, when there is any. */
 export const StorageParts = ({ use, onClearSearch }: { use: Partial<StorageUse>; onClearSearch?: () => void }) => (
   <dl className="storage-parts">{STORAGE_PARTS.map(([part, label]) => {

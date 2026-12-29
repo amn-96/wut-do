@@ -45,6 +45,9 @@ export async function downloadModels(models: LocalModel[]) {
 export const cancelDownload = () => LocalAi.cancelDownload();
 export const removeModel = ({ file }: LocalModel) => LocalAi.remove({ name: file });
 
+/** Disk the downloaded models take; they are outside the browser's storage estimate. */
+export const modelBytes = async () => (onDevice ? (await LocalAi.deviceInfo()).files.reduce((sum, { size }) => sum + size, 0) : undefined);
+
 /** The device and its installed models, read again when `refresh` changes; undefined in a browser. */
 export function useDeviceAi(refresh?: unknown) {
   const [device, setDevice] = useState<DeviceAi>();
@@ -56,6 +59,9 @@ export function useDeviceAi(refresh?: unknown) {
 /** Backends that failed; left alone until the next launch. */
 const down = new Set<Backend>();
 let npuTested = false;
+
+/** What the next embedding runs on. */
+export const activeBackend = (preferred: Backend, device: DeviceAi) => pickBackend(preferred, device, down)?.backend;
 
 /** How many of the check's questions the NPU gets right; all of them lets it be used this launch. */
 export async function testNpu({ file }: LocalModel): Promise<number> {

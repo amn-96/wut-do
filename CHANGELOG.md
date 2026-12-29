@@ -7,7 +7,7 @@ Fully on-device embedding for RAG guide search (experimental). An on-device LLM 
 
 ### Added
 - **Embed and search guides with no server (Android).** On an AYN Odin 3, a long guide takes about 12 s on the NPU, 26 s on the GPU and under 2 minutes on the CPU (11,600 / 5,300 / 1,300 tokens/s).
-- **NPU acceleration** on supported Snapdragon chips; GPU or CPU everywhere else.
+- **NPU acceleration** on supported Snapdragon chips, used automatically once it passes a quick test; GPU or CPU otherwise.
 - Advanced Management to delete each guide's search data, and a separate "Use My Own AI Server" override.
 
 ### Changed

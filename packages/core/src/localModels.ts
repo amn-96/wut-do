@@ -46,7 +46,7 @@ export function installedBackends({ soc, npuLibs, files }: DeviceAi): Array<{ ba
   ];
 }
 
-/** The preferred backend where it can run, else the GPU, else the CPU. The NPU is never picked unasked: it has to pass its test first. */
+/** The preferred backend where it can run, else the GPU, else the CPU. An NPU picked here still has to pass its test before it embeds. */
 export function pickBackend(preferred: Backend, device: DeviceAi, down: ReadonlySet<Backend>) {
   const usable = installedBackends(device).filter(({ backend }) => !down.has(backend) && !(backend === 'npu' && device.npuCrashed));
   return [preferred, 'gpu', 'cpu'].map((wanted) => usable.find(({ backend }) => backend === wanted)).find(Boolean);

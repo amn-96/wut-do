@@ -26,7 +26,7 @@ const sizes = (c: GuideContent) => {
 const jsonLength = (records: unknown[]) => records.reduce<number>((n, record) => n + JSON.stringify(record).length, 0);
 
 /** Bytes per part of what is stored. `other` is sync records and hub covers, plus, for the whole library, what no part explains. */
-export interface StorageUse { text: number; images: number; covers: number; progress: number; embeddings: number; other: number }
+export interface StorageUse { text: number; images: number; covers: number; progress: number; embeddings: number; other: number; /** On-device models, which only the Android app has. */ models?: number }
 /** One guide's search data in one store; `remove` drops that alone. */
 export interface SearchStore { game: LibraryGame; guide: SavedGuide; onDevice: boolean; bytes: number; remove: () => Promise<void> }
 

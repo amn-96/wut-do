@@ -132,7 +132,7 @@ EmbeddingGemma 2 270M on an AYN Odin 3 (Snapdragon CQ8725S, LiteRT-LM 0.21.0), 2
 One run each, timing the embedding alone, with the default CPU thread count. Heat and battery were not measured.
 
 - **Quality is the same** within the noise of 24 questions, and as good as the 300M on a server (21).
-- **GPU is the default.** CPU and GPU run the same file and agree (0.999 cosine). A backend that fails hands over to the next: GPU, then CPU.
+- **The NPU comes first** where its model is downloaded and it passes its test, then the GPU, then the CPU. CPU and GPU run the same file and agree (0.999 cosine).
 - **Loading** took 0.3 s on CPU and NPU and 2.5 s on GPU, the first time. For one question with nothing loaded, the CPU would be quicker.
 - **NPU vectors are not CPU vectors.** On the same input they agree at 0.99 for a long passage, but 0.83 for a sentence and 0.72 for one word. Each still ranks well against its own kind, so a guide is embedded again when the backend's model file changes. The likely cause is how the fixed-size NPU build pads short inputs (not confirmed).
 - **So the NPU test ranks instead of comparing.** Three questions must each put their own passage first by 0.05; the smallest margin seen on any backend was 0.15.

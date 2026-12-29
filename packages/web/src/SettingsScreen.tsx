@@ -8,7 +8,7 @@ import { fetchLog } from './deviceHttp';
 import { api } from './hub/api';
 import { hosted } from './hubLink';
 import { Icon } from './Icon';
-import { type SpeedRun, cancelDownload, downloadModels, downloading, onDevice, removeModel, speedLine, speedTest, testNpu, useDeviceAi, useDownload } from './localAi';
+import { type SpeedRun, activeBackend, cancelDownload, downloadModels, downloading, modelBytes, onDevice, removeModel, speedLine, speedTest, testNpu, useDeviceAi, useDownload } from './localAi';
 import appVersion from '../../../VERSION?raw';
 import { raClient } from './ra';
 import { rommClient } from './romm';
@@ -29,7 +29,8 @@ function useLibraryStorage(service: ContentService, refresh: unknown) {
     (async () => {
       // `navigator.storage` is absent on plain http pages.
       const { usage: used = 0, quota = 0 } = (await navigator.storage?.estimate()) ?? {};
-      setStorage({ use: await service.storageUse(undefined, used), used, quota });
+      const models = await modelBytes();
+      setStorage({ use: { ...(await service.storageUse(undefined, used)), models }, used: used + (models ?? 0), quota });
     })();
   }, [service, refresh]);
   return storage;
@@ -475,7 +476,7 @@ function OnDeviceCard({ own, set }: { own: Settings['localAi']; set: (patch: Par
           <div className="actions"><button className="tonal" onClick={() => void cancelDownload()}><Icon name="close" />Cancel</button><span className="note">{fmt(download.received)} of {fmt(download.total)}</span></div>
         </>
       ) : has(model) ? (
-        <div className="actions"><button className="tonal" disabled={busy} onClick={() => void work(async () => { await removeModel(model); if (model === npu) set({ backend: 'gpu' }); setChanged((n) => n + 1); })}><Icon name="delete" />Delete</button></div>
+        <div className="actions"><button className="tonal" disabled={busy} onClick={() => void work(async () => { await removeModel(model); setChanged((n) => n + 1); })}><Icon name="delete" />Delete</button></div>
       ) : (
         <div className="actions"><button className="filled" disabled={running} onClick={onDownload}><Icon name="download" />Download</button></div>
       )}
@@ -490,14 +491,15 @@ function OnDeviceCard({ own, set }: { own: Settings['localAi']; set: (patch: Par
       {modelField('CPU/GPU model', GENERIC_MODEL, () => void downloadModels([GENERIC_MODEL]))}
       {npu && (device.npuLibs || has(npu)) && (
         <>
-          {modelField('NPU model', npu, () => (has(GENERIC_MODEL) ? void downloadModels([npu]) : setConfirmNpu(true)))}
+          {modelField('NPU model', npu, () => { set({ backend: 'npu' }); if (has(GENERIC_MODEL)) void downloadModels([npu]); else setConfirmNpu(true); })}
           {confirmNpu && <NpuDownloadDialog onCancel={() => setConfirmNpu(false)} onDownload={(skipFallback) => { setConfirmNpu(false); void downloadModels(skipFallback ? [npu] : [npu, GENERIC_MODEL]); }} />}
         </>
       )}
       {download?.error && <p className="note" role="alert">{download.error}</p>}
       {backends.length > 0 && (
         <>
-          <Field label="Run on"><Choice label="Run on" cols={backends.length} value={own.backend} onChange={chooseBackend} options={backends.map(({ backend }) => ({ id: backend, label: backend.toUpperCase() }))} /></Field>
+          <Field label="Run on"><Choice label="Run on" cols={backends.length} value={activeBackend(own.backend, device) ?? own.backend} onChange={chooseBackend} options={backends.map(({ backend }) => ({ id: backend, label: backend.toUpperCase() }))} /></Field>
+          {backends.some(({ backend }) => backend === 'npu') && <p className="note">The NPU has to pass a quick test before it is used for embedding. If it fails, the GPU is used.</p>}
           <div className="actions">
             <button className="tonal" disabled={busy} onClick={() => { setRuns([]); setMsg(''); void work(() => speedTest(device, (run) => setRuns((done) => [...done, run]))); }}><Icon name="speed" />Speed test</button>
             {busy && <span className="spinner" />}
