@@ -1,4 +1,4 @@
-import { type ArtProvider, type Backend, type ContentService, DEFAULT_SUMMARY_PROMPT, type DeviceAi, GENERIC_MODEL, type StorageUse, installedBackends, npuModelFor, npuTestPasses, pairWithHub } from '@wutdo/core';
+import { type ArtProvider, type Backend, type ContentService, DEFAULT_SUMMARY_PROMPT, type DeviceAi, GENERIC_MODEL, type StorageUse, installedBackends, npuModelFor, CHECK_COUNT, pairWithHub } from '@wutdo/core';
 import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
 import { type Dispatch, type ReactNode, type SetStateAction, useEffect, useRef, useState } from 'react';
@@ -452,10 +452,10 @@ function OnDeviceCard({ own, set }: { own: Settings['localAi']; set: (patch: Par
     if (backend !== 'npu') return set({ backend });
     setMsg('Testing the NPU...');
     void work(async () => {
-      const similarity = await testNpu(npu!);
-      const passed = npuTestPasses(similarity);
+      const score = await testNpu(npu!);
+      const passed = score === CHECK_COUNT;
       if (passed) set({ backend });
-      setMsg(`NPU test ${passed ? 'passed' : 'failed'}: similarity ${similarity.toFixed(4)}.`);
+      setMsg(`NPU test ${passed ? 'passed' : 'failed'}: ${score} of ${CHECK_COUNT} questions found their passage.`);
       setChanged((n) => n + 1);
     });
   };

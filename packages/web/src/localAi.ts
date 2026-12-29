@@ -1,5 +1,5 @@
 import { Capacitor, type PluginListenerHandle, registerPlugin } from '@capacitor/core';
-import { type Backend, type DeviceAi, GENERIC_MODEL, type LocalModel, TEST_SENTENCE, TEST_VECTOR, cosine, documentInputs, installedBackends, localModelUrl, npuTestPasses, pickBackend } from '@wutdo/core';
+import { type Backend, type DeviceAi, GENERIC_MODEL, type LocalModel, CHECK_COUNT, checkInputs, checkScore, cosine, documentInputs, installedBackends, localModelUrl, pickBackend } from '@wutdo/core';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { inBatches } from './ai';
 import { log } from './deviceHttp';
@@ -57,13 +57,13 @@ export function useDeviceAi(refresh?: unknown) {
 let npuDown = false;
 let npuTested = false;
 
-/** How close the NPU's vector of the test sentence is to the reference; passing lets it be used this launch. */
+/** How many of the check's questions the NPU gets right; all of them lets it be used this launch. */
 export async function testNpu({ file }: LocalModel): Promise<number> {
-  const similarity = cosine((await LocalAi.embed({ file, backend: 'npu', inputs: [TEST_SENTENCE] })).vectors[0]!, TEST_VECTOR);
-  log(`NPU test: similarity ${similarity.toFixed(4)}`);
-  npuTested = npuTestPasses(similarity);
+  const score = checkScore((await LocalAi.embed({ file, backend: 'npu', inputs: checkInputs(file) })).vectors);
+  log(`NPU test: ${score} of ${CHECK_COUNT}`);
+  npuTested = score === CHECK_COUNT;
   npuDown = !npuTested;
-  return similarity;
+  return score;
 }
 
 /** `model` names what made the vectors. */
@@ -109,12 +109,12 @@ const SPEED_TEXT = [
 /** As long as a typical guide passage (~1,000 characters), each one different. */
 const SPEED_PASSAGES = Array.from({ length: 32 }, (_, i) => ({ heading: `Walkthrough > Area ${i + 1}`, text: Array.from({ length: 5 }, (_, n) => SPEED_TEXT[(i + n * (1 + (i % 4))) % SPEED_TEXT.length]).join(' '), pos: {} }));
 
-export interface SpeedRun { backend: Backend; loadMs?: number; perSecond?: number; similarity?: number; cpuAgreement?: number; error?: string }
+export interface SpeedRun { backend: Backend; loadMs?: number; perSecond?: number; score?: number; cpuAgreement?: number; error?: string }
 
-export const speedLine = ({ backend, loadMs, perSecond, similarity, cpuAgreement, error }: SpeedRun) => `${backend.toUpperCase()}: ${error ?? [
+export const speedLine = ({ backend, loadMs, perSecond, score, cpuAgreement, error }: SpeedRun) => `${backend.toUpperCase()}: ${error ?? [
   loadMs ? `load ${(loadMs / 1000).toFixed(1)} s` : 'already loaded',
   `${perSecond!.toFixed(1)} passages/s`,
-  `test similarity ${similarity!.toFixed(4)}`,
+  `test ${score} of ${CHECK_COUNT}`,
   ...(cpuAgreement === undefined ? [] : [`agrees with CPU ${cpuAgreement.toFixed(4)}`]),
 ].join(', ')}`;
 
@@ -125,11 +125,11 @@ export async function speedTest(device: DeviceAi, onRun: (run: SpeedRun) => void
   for (const { backend, model } of installedBackends(device)) {
     const run: SpeedRun = { backend };
     try {
-      const first = await LocalAi.embed({ file: model.file, backend, inputs: [TEST_SENTENCE] });
+      const first = await LocalAi.embed({ file: model.file, backend, inputs: checkInputs(model.file) });
       const { vectors, ms } = await LocalAi.embed({ file: model.file, backend, inputs });
       run.loadMs = first.loadMs;
       run.perSecond = (inputs.length / ms) * 1000;
-      run.similarity = cosine(first.vectors[0]!, TEST_VECTOR);
+      run.score = checkScore(first.vectors);
       if (backend === 'cpu') cpuVectors = vectors;
       else if (cpuVectors) run.cpuAgreement = vectors.reduce((sum, vector, i) => sum + cosine(vector, cpuVectors![i]!), 0) / vectors.length;
     } catch (e) {
