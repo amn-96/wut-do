@@ -192,3 +192,5 @@ The dev and performance target for this app is the Retroid Pocket Duo. I have a 
 ## License
 
 [AGPL-3.0](LICENSE). If you run a modified hub for other people, offer them its source.
+
+**Additional permission under GNU AGPL version 3, section 7:** if you modify this program, or any covered work, by linking or combining it with the Qualcomm AI Engine Direct (QNN) runtime libraries, the licensors grant you additional permission to convey the resulting work. Those libraries remain under [Qualcomm's own licence](#third-party-components).
