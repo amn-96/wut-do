@@ -183,6 +183,12 @@ This is currently in early beta stage, so I haven't spend the usual time I do to
 ### Testing and Verification
 The dev and performance target for this app is the Retroid Pocket Duo. I have a couple other android devices I'll test it on a little. Initial looks on the Odin 3 and RG476h (GammaOS) seem to have held up well. Testing will continue to primarily be on the Duo since that's my only dual screen. 
 
+## Third-party components
+
+- **Qualcomm AI Engine Direct (QNN) runtime**, in the Android APK for NPU acceleration: © Qualcomm Technologies, Inc., proprietary, redistributed in object code under the [Qualcomm AI Stack License](https://softwarecenter.qualcomm.com/api/download/software/licenses/ai_model_hub/v1/LICENSE.pdf). It is not covered by WutDo's AGPL licence.
+- **LiteRT and LiteRT-LM** (Google), Apache 2.0.
+- **EmbeddingGemma 2** (Google), Apache 2.0, downloaded on request and not part of the APK.
+
 ## License
 
 [AGPL-3.0](LICENSE). If you run a modified hub for other people, offer them its source.

@@ -174,6 +174,7 @@ function AppearancePage({ settings, set }: { settings: Settings; set: (patch: Pa
 const APP_ID = 'io.github.amn_96.wutdo';
 const REPO = 'https://github.com/amn-96/wut-do';
 const LIBRETRO_THUMBNAILS = 'https://github.com/libretro-thumbnails/libretro-thumbnails';
+const QNN_LICENSE = 'https://softwarecenter.qualcomm.com/api/download/software/licenses/ai_model_hub/v1/LICENSE.pdf';
 /** Obtainium's redirect page hands the app config to Obtainium, or offers to install it when it is missing. */
 const OBTAINIUM = `https://apps.obtainium.imranr.dev/redirect?r=${encodeURIComponent(`obtainium://app/${encodeURIComponent(JSON.stringify({ id: APP_ID, url: REPO, author: 'amn-96', name: 'WutDo' }))}`)}`;
 
@@ -216,6 +217,13 @@ function AboutPage({ service }: { service: ContentService }) {
             libretro-thumbnails
             <button className="tonal" onClick={() => Browser.open({ url: LIBRETRO_THUMBNAILS })} aria-label="libretro-thumbnails on GitHub"><GitHubMark />GitHub</button>
           </div>
+          {Capacitor.isNativePlatform() && <>
+            <div className="toggle-row">
+              Qualcomm AI Engine Direct
+              <button className="tonal" onClick={() => Browser.open({ url: QNN_LICENSE })} aria-label="Qualcomm AI Engine Direct licence"><Icon name="description" />Licence</button>
+            </div>
+            <p className="note">NPU runtime © Qualcomm Technologies, Inc. Proprietary, under Qualcomm's own licence.</p>
+          </>}
         </Card>
       {changelog && <Changelog onClose={() => setChangelog(false)} />}
     </>
@@ -475,7 +483,7 @@ function OnDeviceCard({ own, set }: { own: Settings['localAi']; set: (patch: Par
   );
 
   return (
-    <Card title="On this device">
+    <Card title="On this device (experimental)">
       <Field label="Search model"><Choice label="Search model" cols={2} value={own.search} onChange={(search) => set({ search })} options={[{ id: 'server', label: 'Server', icon: 'dns' }, { id: 'device', label: 'This device', icon: 'smartphone' }]} /></Field>
       <p className="row-meta">Chip: {device.soc}{npu && !device.npuLibs && ', NPU libraries not found'}</p>
       {device.npuCrashed && <p className="note" role="alert">The NPU took the app down last time, so it is not used. Choose NPU below to try it again.</p>}
