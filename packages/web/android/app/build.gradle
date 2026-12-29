@@ -54,6 +54,16 @@ android {
             if (System.getenv('WUTDO_KEYSTORE')) signingConfig signingConfigs.release
         }
     }
+    packaging {
+        jniLibs {
+            // Compresses the libraries in the APK, and extracts them on install: the Hexagon skels are opened by path.
+            useLegacyPackaging = true
+            // Ahead-of-time compiled models run on the Hexagon (HTP) runtime alone: no on-device compiler, DSP or GPU
+            // backends, and skels only for the V73, V75, V79 and V81 chips.
+            excludes += ['**/libLiteRtCompilerPlugin_Qualcomm.so', '**/libQnnHtpPrepare.so', '**/libQnnDsp*.so', '**/libQnnGpu.so',
+                         '**/libQnnHtpV{68,69,85}*.so']
+        }
+    }
 }
 
 dependencies {
@@ -63,6 +73,10 @@ dependencies {
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation "androidx.webkit:webkit:$androidxWebkitVersion"
     implementation project(':capacitor-android')
+    implementation "com.google.ai.edge.litertlm:litertlm-android:0.21.0"
+    // Qualcomm's NPU libraries stay out of release builds.
+    debugImplementation "com.google.ai.edge.litert:litert-npu-runtime-qualcomm:2.5.0"
+    debugImplementation "com.qualcomm.qti:qnn-runtime:2.53.0"
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

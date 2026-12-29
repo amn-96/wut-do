@@ -92,6 +92,8 @@ export interface ContentServiceOptions {
   hubLists?: RecordStore<HubList>;
   /** Vectors for guide search; a deleted guide takes its own along. */
   embeddings?: EmbeddingStore;
+  /** The same, made by the on-device model: a guide can have both. */
+  localEmbeddings?: EmbeddingStore;
   log?: (line: string) => void;
 }
 
@@ -143,6 +145,7 @@ export class ContentService {
   private listeners = new Set<() => void>();
   readonly sync: GuideSync;
   readonly embeddings?: EmbeddingStore;
+  readonly localEmbeddings?: EmbeddingStore;
 
   constructor(private providers: GuideProvider[], private store: GuideStore = new MemoryGuideStore(), opts: ContentServiceOptions = {}) {
     this.ttl = opts.listTtlMs ?? 10 * 60_000;
@@ -158,6 +161,7 @@ export class ContentService {
     this.hub = opts.hub;
     this.syncRecords = opts.syncRecords ?? new MemoryRecordStore();
     this.embeddings = opts.embeddings;
+    this.localEmbeddings = opts.localEmbeddings;
     this.hubFirst = !!opts.hubFirst;
     this.confirmHubFallback = opts.confirmHubFallback;
     this.hubFoundHoldMs = opts.hubFoundHoldMs ?? 400;
@@ -516,7 +520,7 @@ export class ContentService {
   async savedGuide(key: string): Promise<SavedGuide | undefined> { return (await this.find(key))?.guide; }
   async removeSaved(key: string): Promise<void> {
     await this.store.remove(key);
-    await this.embeddings?.remove(key);
+    await this.removeEmbeddings(key);
     const game = (await this.find(key))?.game;
     if (game) await this.update(game.key, (g) => { g.guides = g.guides.filter((x) => x.key !== key); if (g.lastGuide === key) delete g.lastGuide; });
   }
@@ -525,7 +529,7 @@ export class ContentService {
     const game = (await this.records()).get(key);
     for (const g of game?.guides ?? []) {
       await this.store.remove(g.key);
-      await this.embeddings?.remove(g.key);
+      await this.removeEmbeddings(g.key);
       if (keepNotes) await this.notes.put({ key: g.key, ...pickState(g) });
       else await this.notes.remove(g.key);
     }
@@ -556,7 +560,7 @@ export class ContentService {
         use.images += images;
         use.text += guide.bytes - images;
         use.progress += jsonLength([pickState(guide)]);
-        use.embeddings += (await this.embeddings?.get(guide.key))?.vectors.byteLength ?? 0;
+        for (const store of [this.embeddings, this.localEmbeddings]) use.embeddings += (await store?.get(guide.key))?.vectors.byteLength ?? 0;
       }
     }
     if (!only) use.progress += jsonLength(await this.notes.all());
@@ -571,11 +575,15 @@ export class ContentService {
     await this.updateGuide(key, (g) => { g.imageBytes = imageBytes; });
     return imageBytes;
   }
+  private async removeEmbeddings(key: string): Promise<void> {
+    await this.embeddings?.remove(key);
+    await this.localEmbeddings?.remove(key);
+  }
   /** Drops search embeddings, of one game or all; they are made again at the next search. Saved answers do not need them. */
   async clearSearchData(only?: string): Promise<void> {
     for (const game of (await this.records()).values()) {
       if (only && game.key !== only) continue;
-      for (const guide of game.guides) await this.embeddings?.remove(guide.key);
+      for (const guide of game.guides) await this.removeEmbeddings(guide.key);
     }
   }
 

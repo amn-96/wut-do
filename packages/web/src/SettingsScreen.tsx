@@ -1,4 +1,4 @@
-import { type ArtProvider, type ContentService, DEFAULT_SUMMARY_PROMPT, type StorageUse, pairWithHub } from '@wutdo/core';
+import { type ArtProvider, type Backend, type ContentService, DEFAULT_SUMMARY_PROMPT, type DeviceAi, GENERIC_MODEL, type StorageUse, installedBackends, npuModelFor, npuTestPasses, pairWithHub } from '@wutdo/core';
 import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
 import { type Dispatch, type ReactNode, type SetStateAction, useEffect, useRef, useState } from 'react';
@@ -8,6 +8,7 @@ import { fetchLog } from './deviceHttp';
 import { api } from './hub/api';
 import { hosted } from './hubLink';
 import { Icon } from './Icon';
+import { type SpeedRun, cancelDownload, downloadModels, downloading, onDevice, removeModel, speedLine, speedTest, testNpu, useDeviceAi, useDownload } from './localAi';
 import appVersion from '../../../VERSION?raw';
 import { raClient } from './ra';
 import { rommClient } from './romm';
@@ -15,7 +16,7 @@ import { AppearanceFields } from './Appearance';
 import { Sheet } from './Sheet';
 import { SourceIcon } from './SourceIcon';
 import { FONT_MAX, FONT_MIN, type HubAccounts, type Settings, normalizeServerUrl } from './settings';
-import { Card, Choice, Field, Notice, READER_BGS, Select, StorageParts, Toggle, TopBar, fmt, useGuard } from './ui';
+import { Card, Choice, Field, Notice, ProgressMeter, READER_BGS, Select, StorageParts, Toggle, TopBar, fmt, useGuard } from './ui';
 
 const WARN_AT = 0.8; // of the storage quota
 
@@ -99,6 +100,7 @@ export function SettingsPage({ view, ...props }: PageProps & { view: SettingsVie
             <RommCard own={settings.romm} fromHub={fromHub.romm} set={(patch) => setSettings((s) => ({ ...s, romm: { ...s.romm, ...patch } }))} />
             <RaCard own={settings.ra} fromHub={fromHub.ra} set={(patch) => setSettings((s) => ({ ...s, ra: { ...s.ra, ...patch } }))} />
             <AiCard own={settings.ai} fromHub={fromHub.ai} set={(patch) => setSettings((s) => ({ ...s, ai: { ...s.ai, ...patch } }))} />
+            {onDevice && <OnDeviceCard own={settings.localAi} set={(patch) => setSettings((s) => ({ ...s, localAi: { ...s.localAi, ...patch } }))} />}
             {aiPrompts}
           </>
         )}
@@ -427,6 +429,76 @@ function AiCard({ own, fromHub, set }: { own: Settings['ai']; fromHub?: Settings
         <button className="filled" disabled={!baseUrl || !apiKey || !model} onClick={test}>{(!hub || viaHub !== undefined) && <Icon name={hub && viaHub ? 'dns' : 'network_check'} />}Test</button>
         {msg && <span className="note" role="status">{msg}</span>}
       </div>
+    </Card>
+  );
+}
+
+function OnDeviceCard({ own, set }: { own: Settings['localAi']; set: (patch: Partial<Settings['localAi']>) => void }) {
+  const download = useDownload();
+  const [changed, setChanged] = useState(0);
+  const device = useDeviceAi(`${download?.name} ${changed}`);
+  const [fallback, setFallback] = useState(true);
+  const [msg, setMsg] = useState('');
+  const [runs, setRuns] = useState<SpeedRun[]>([]);
+  const [busy, setBusy] = useState(false);
+  if (!device) return null;
+  const npu = npuModelFor(device.soc);
+  const has = (model: typeof GENERIC_MODEL) => device.files.some((file) => file.name === model.file);
+  const backends = installedBackends(device);
+  const running = downloading();
+
+  const work = async (job: () => Promise<void>) => { setBusy(true); try { await job(); } catch (e) { setMsg((e as Error).message); } setBusy(false); };
+  const chooseBackend = (backend: Backend) => {
+    setMsg('');
+    if (backend !== 'npu') return set({ backend });
+    setMsg('Testing the NPU...');
+    void work(async () => {
+      const similarity = await testNpu(npu!);
+      const passed = npuTestPasses(similarity);
+      if (passed) set({ backend });
+      setMsg(`NPU test ${passed ? 'passed' : 'failed'}: similarity ${similarity.toFixed(4)}.`);
+      setChanged((n) => n + 1);
+    });
+  };
+  const modelField = (title: string, model: typeof GENERIC_MODEL, onDownload: () => void) => (
+    <Field label={`${title} · ${fmt(model.size)}`}>
+      {download?.name === model.file && !download.error ? (
+        <>
+          <ProgressMeter done={download.received} total={download.total} />
+          <div className="actions"><button className="tonal" onClick={() => void cancelDownload()}><Icon name="close" />Cancel</button><span className="note">{fmt(download.received)} of {fmt(download.total)}</span></div>
+        </>
+      ) : has(model) ? (
+        <div className="actions"><button className="tonal" disabled={busy} onClick={() => void work(async () => { await removeModel(model); if (model === npu) set({ backend: 'cpu' }); setChanged((n) => n + 1); })}><Icon name="delete" />Delete</button></div>
+      ) : (
+        <div className="actions"><button className="filled" disabled={running} onClick={onDownload}><Icon name="download" />Download</button></div>
+      )}
+    </Field>
+  );
+
+  return (
+    <Card title="On this device">
+      <Field label="Search model"><Choice label="Search model" cols={2} value={own.search} onChange={(search) => set({ search })} options={[{ id: 'server', label: 'Server', icon: 'dns' }, { id: 'device', label: 'This device', icon: 'smartphone' }]} /></Field>
+      <p className="row-meta">Chip: {device.soc}{npu && !device.npuLibs && ', NPU libraries not found'}</p>
+      {device.npuCrashed && <p className="note" role="alert">The NPU took the app down last time, so it is not used. Choose NPU below to try it again.</p>}
+      {modelField('CPU/GPU model', GENERIC_MODEL, () => void downloadModels([GENERIC_MODEL]))}
+      {npu && (device.npuLibs || has(npu)) && (
+        <>
+          {modelField('NPU model', npu, () => void downloadModels(fallback && !has(GENERIC_MODEL) ? [npu, GENERIC_MODEL] : [npu]))}
+          {!has(npu) && !has(GENERIC_MODEL) && <label className="check switch-label"><input type="checkbox" checked={fallback} onChange={(e) => setFallback(e.target.checked)} />Also get the CPU/GPU model, in case the NPU does not work</label>}
+        </>
+      )}
+      {download?.error && <p className="note" role="alert">{download.error}</p>}
+      {backends.length > 0 && (
+        <>
+          <Field label="Run on"><Choice label="Run on" cols={backends.length} value={own.backend} onChange={chooseBackend} options={backends.map(({ backend }) => ({ id: backend, label: backend.toUpperCase() }))} /></Field>
+          <div className="actions">
+            <button className="tonal" disabled={busy} onClick={() => { setRuns([]); setMsg(''); void work(() => speedTest(device, (run) => setRuns((done) => [...done, run]))); }}><Icon name="speed" />Speed test</button>
+            {busy && <span className="spinner" />}
+          </div>
+        </>
+      )}
+      {msg && <p className="note" role="status">{msg}</p>}
+      {runs.map((run) => <p key={run.backend} className="note">{speedLine(run)}</p>)}
     </Card>
   );
 }

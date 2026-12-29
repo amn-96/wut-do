@@ -1,7 +1,7 @@
 # AI features
 
 Optional. They need an OpenAI-compatible model (`/chat/completions`) and a connection to it; everything already generated is saved with the guide and reads offline.
-The AI button is hidden until a model is configured.
+The AI button is hidden until a model is configured, or an [on-device one](#on-this-device) is downloaded.
 
 ## Section summaries
 Help, in the reader's sparkle menu, answers "how do I get through this part": key items and where to get them, a short summary, and the steps from where you are.
@@ -19,7 +19,7 @@ Answers can be wrong; the guide is the source. Parts that are not a walkthrough 
 ## Guide search
 Search, in the same menu, takes a question about the open guide. It lists the passages that match, then answers from them. Passages open at their spot; "Used" marks the ones the answer cites, and the numbered chips in the answer open them too.
 
-- **Needs an embedding model** on the same server and key as the chat model (`OPENAI_EMBEDDING_MODEL` on the hub, or Settings > Integrations). Without one, Search says so; find in guide still works.
+- **Needs an embedding model** on the same server and key as the chat model (`OPENAI_EMBEDDING_MODEL` on the hub, or Settings > Integrations). The Android app can use an [on-device one](#on-this-device) instead. Without either, Search says so; find in guide still works.
   EmbeddingGemma 300M is recommended and tested. Keep "gemma" in the name your server gives it (see Model name below).
 - **Minimizes** like summaries: swiping the sheet down or tapping outside keeps the search, or a half-typed question, in a floating button. The X clears it.
 - **One at a time:** while a summary, search or embedding runs, the menu and saved entries are disabled. Starting or opening another replaces the finished one in the floating button; saved copies stay.
@@ -32,6 +32,15 @@ Search, in the same menu, takes a question about the open guide. It lists the pa
 - **What is sent:** every passage once to the embedding model; each question to both models, with 8 passages to the chat model.
 
 `packages/core/scripts/eval-search.ts` measures how often the right passage is found, on 24 questions about two fixture guides. Run it before changing splitting or ranking. How it all works, and what else was considered: [Guide search](GUIDE_SEARCH.md).
+
+## On this device
+The Android app can run the embedding model itself, so guide search works offline. It is EmbeddingGemma 2 270M, downloaded from [litert-community](https://huggingface.co/litert-community/embeddinggemma-2-text-270m-litert-lm) in Settings > Integrations, and not part of the APK. Answers still need a chat model; without one that is configured and reachable, search shows the passages and stops. Summaries always need one.
+
+- **Files:** one for CPU and GPU (157 MB), and one for the NPU on chips that have a build (about 180-200 MB). Either can be deleted and downloaded again.
+- **NPU:** choosing it first embeds a test sentence and compares it with a known vector, and each launch repeats that before using it. If the NPU fails, the CPU is used until the next launch, if its file is there. If it crashed the app, it stays off until chosen again.
+- **Search model:** "This device" embeds passages and questions here and sends neither out for embedding. The chat model still gets the question and the top 8 passages. "Server" uses the server, and the device when the server can't be reached. The app allows 5 seconds to connect to any server.
+- **Stored apart** from server vectors, so a guide can have both. Vectors made by another file (such as the CPU one after an NPU one) are made again.
+- **Speed test** times each installed backend and compares GPU and NPU vectors with the CPU's. The numbers also go to the log (Settings > About > Export log).
 
 ## Where requests go
 
@@ -59,7 +68,7 @@ Set `OPENAI_BASE_URL` (ends in `/v1`), `OPENAI_MODEL` and, if the server checks 
 Endpoint details: `POST /ai/hub/chat/completions` in `docs/BACKEND_API.md`. `POST /ai/chat` is a separate passthrough, off by default, that the app does not use.
 
 ## Not built
-Images in the context (#37), embedding on the device (#56), reranking.
+Images in the context (#37), answers from a model on the device, reranking.
 
 ## Code
-`core/src/content/section.ts` (section, prompt, reply format), `core/src/ai.ts` (client), `web/src/summaries.ts` and `AiSummary.tsx` (UI), `web/src/ai.ts` (transport). Guide search: `core/src/content/retrieval.ts` (passages, ranking, prompts), `web/src/passages.ts` and `GuideSearch.tsx` (UI).
+`core/src/content/section.ts` (section, prompt, reply format), `core/src/ai.ts` (client), `web/src/summaries.ts` and `AiSummary.tsx` (UI), `web/src/ai.ts` (transport). Guide search: `core/src/content/retrieval.ts` (passages, ranking, prompts), `web/src/passages.ts` and `GuideSearch.tsx` (UI). On-device model: `core/src/localModels.ts`, `web/src/localAi.ts`, `LocalAiPlugin` in the Android project.

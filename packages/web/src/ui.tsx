@@ -37,7 +37,7 @@ export function progressLabel({ done, total, phase, images }: NonNullable<Downlo
   if (!total) return 'starting…';
   return phase === 'images' ? `images ${done}/${total}` : `page ${done}/${total}${images ? ` · images ${images.done}/${images.total}` : ''}`;
 }
-export const ProgressMeter = ({ done, total }: NonNullable<DownloadState['current']>) => (
+export const ProgressMeter = ({ done, total }: { done: number; total: number }) => (
   <div className="meter" role="progressbar" aria-valuenow={done} aria-valuemax={total}><div style={{ width: `${total ? (done / total) * 100 : 0}%` }} /></div>
 );
 

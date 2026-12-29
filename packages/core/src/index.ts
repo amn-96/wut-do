@@ -3,6 +3,7 @@ export * from './http';
 export * from './hub';
 export * from './html';
 export * from './ai';
+export * from './localModels';
 export * from './text/reflow';
 export * from './text/toc';
 export * from './text/search';

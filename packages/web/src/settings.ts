@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core';
-import type { ArtProvider, ProviderId } from '@wutdo/core';
+import type { ArtProvider, Backend, ProviderId } from '@wutdo/core';
 import { useEffect, useState } from 'react';
 import type { HubAddress } from './hubLink';
 import type { PageMode } from './PagedReader';
@@ -21,6 +21,8 @@ export interface Settings {
   /** OpenAI-compatible endpoint. URL, key and model are required; servers that take no key accept any placeholder such as "noop". */
   /** `hub` is set on the hub's own account: requests go through that hub while it answers. */
   ai: { baseUrl: string; apiKey: string; model: string; /** On the same server; guide search needs it, summaries do not. */ embeddingModel?: string; hub?: HubAddress };
+  /** On-device embedding (Android): whether guide search prefers it to the server, and what it runs on. */
+  localAi: { search: 'server' | 'device'; backend: Backend };
   /** The instruction a summary is asked against, edited in Settings for tuning; null keeps the built-in one. */
   aiSummaryPrompt: string | null;
   /** Most guide text a summary request carries, in characters (~4 per token); size it to the model's context window. */
@@ -77,6 +79,7 @@ const DEFAULTS: Settings = {
   fetchMode: 'auto',
   hideDeviceWarning: false,
   ai: { baseUrl: '', apiKey: '', model: '' },
+  localAi: { search: 'server', backend: 'cpu' },
   aiSummaryPrompt: null,
   aiMaxChars: 24000,
   hubCredentials: true,

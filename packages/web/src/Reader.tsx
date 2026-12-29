@@ -93,12 +93,13 @@ export function Reader({ doc, saved, title, guideKey, service, settings, setSett
     ai: doc.kind === 'image' ? undefined : aiEntries,
   };
   const [findReq, setFindReq] = useState<Chrome['findReq']>();
-  const aiOn = aiConfigured(settings) && doc.kind !== 'image';
+  // Search works with an on-device model alone; summaries need a chat model.
+  const chatOn = aiConfigured(settings);
   const chrome: Chrome = {
     title, onBack: close, mode: settings.readerBar, panel, findReq,
-    ai: aiOn ? [
+    ai: doc.kind !== 'image' && (chatOn || guideSearch.installed) ? [
       { icon: 'wutdo_ai_search', label: 'Search', disabled: aiBusy, onPick: () => openSearch(guideSearch.show) },
-      { icon: 'priority_high', label: 'Help', disabled: aiBusy, onPick: () => openSummary(summaries.start) },
+      ...(chatOn ? [{ icon: 'priority_high', label: 'Help', disabled: aiBusy, onPick: () => openSummary(summaries.start) }] : []),
       { icon: 'database', label: guideSearch.embedded ? 'Re-embed' : 'Embed', disabled: aiBusy, onPick: () => openSearch(guideSearch.embedGuide) },
     ] : undefined,
     floating: summaries.current ? { icon: 'wutdo_signpost', label: 'Open summary', shown: !summaries.open, working: aiBusy, onOpen: summaries.reopen }

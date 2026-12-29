@@ -11,6 +11,16 @@ export interface ChatMessage { role: 'system' | 'user' | 'assistant'; content: s
 /** Extra request fields, e.g. `response_format`. */
 export type ChatExtra = Record<string, unknown>;
 
+/** No reply from the server, or from a proxy in front of a server that is down, as opposed to the server answering with an error. */
+export class UnreachableError extends Error {}
+
+async function post(endpoint: string, url: string, init: RequestInit, fetchImpl: typeof fetch) {
+  const res = await fetchImpl(url, init).catch((e: Error) => { throw new UnreachableError(e.message); });
+  if (res.ok) return res;
+  const Failure = [502, 503, 504].includes(res.status) ? UnreachableError : Error;
+  throw new Failure(`${endpoint} HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
+}
+
 export function chatRequest(cfg: AiConfig, messages: ChatMessage[], stream: boolean, extra: ChatExtra = {}): { url: string; init: RequestInit } {
   return {
     url: `${cfg.baseUrl.replace(/\/+$/, '')}/chat/completions`,
@@ -24,20 +34,18 @@ export function chatRequest(cfg: AiConfig, messages: ChatMessage[], stream: bool
 
 export async function chat(cfg: AiConfig, messages: ChatMessage[], fetchImpl: typeof fetch = fetch, extra: ChatExtra = {}): Promise<string> {
   const { url, init } = chatRequest(cfg, messages, false, extra);
-  const res = await fetchImpl(url, init);
-  if (!res.ok) throw new Error(`AI endpoint HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  const res = await post('AI endpoint', url, init, fetchImpl);
   const j = (await res.json()) as { choices?: { message?: { content?: string } }[] };
   return j.choices?.[0]?.message?.content ?? '';
 }
 
 /** One vector per input, in order. */
 export async function embed(cfg: AiConfig, inputs: string[], fetchImpl: typeof fetch = fetch): Promise<number[][]> {
-  const res = await fetchImpl(`${cfg.baseUrl.replace(/\/+$/, '')}/embeddings`, {
+  const res = await post('Embedding endpoint', `${cfg.baseUrl.replace(/\/+$/, '')}/embeddings`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...(cfg.apiKey ? { authorization: `Bearer ${cfg.apiKey}` } : {}) },
     body: JSON.stringify({ model: cfg.model, input: inputs }),
-  });
-  if (!res.ok) throw new Error(`Embedding endpoint HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  }, fetchImpl);
   const { data: rows } = (await res.json()) as { data?: Array<{ index: number; embedding: number[] }> };
   if (rows?.length !== inputs.length || !rows.every((row) => row.embedding?.length)) throw new Error(`"${cfg.model}" did not return embeddings. Is it an embedding model?`);
   return rows.sort((a, b) => a.index - b.index).map((row) => row.embedding);

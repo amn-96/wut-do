@@ -9,7 +9,7 @@ import { Login } from './hub/Login';
 import { type HubCredentials, type HubFeatures, hosted, hubAddress, useHubGrant } from './hubLink';
 import { Home } from './Home';
 import { libretroCoverArt } from './boxart';
-import { GAMES, IndexedDbGuideStore, IndexedDbRecordStore, IndexedDbStateStore, NOTES, embeddings, migrateLegacyData } from './idbStore';
+import { GAMES, IndexedDbGuideStore, IndexedDbRecordStore, IndexedDbStateStore, NOTES, embeddings, localEmbeddings, migrateLegacyData } from './idbStore';
 import { onBackground } from './lifecycle';
 import { hubRaClient, raClient, raConfigured, raCoverArt } from './ra';
 import { Reader } from './Reader';
@@ -76,6 +76,7 @@ export function App() {
     hubLists: new IndexedDbStateStore('hublist:'),
     shrinkArt,
     embeddings,
+    localEmbeddings,
     log,
     hubFirst: fetchMode !== 'device',
     confirmHubFallback: http instanceof HubFirstHttpClient ? async (reason) => {

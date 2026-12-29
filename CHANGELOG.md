@@ -2,6 +2,15 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release workflow uses the section matching `VERSION` as the release notes, so add the section in the same commit that bumps `VERSION`.
 
+## [0.2.2]
+Guide search can run its model on the Android device.
+
+### Added
+- Settings > Integrations > On this device: download an embedding model and search guides offline, on CPU, GPU or (on supported Snapdragon chips) NPU, with a speed test. Without a chat model, search shows the matching passages.
+
+### Changed
+- The Android app gives up connecting to your own AI server after 5 seconds instead of 5 minutes. A slow reply is still waited for.
+
 ## [0.2.1] - 2026-12-28
 Steam guides, box art without RomM, and hub guides that stay listed when the hub is out of reach.
 

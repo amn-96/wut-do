@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ContentService, type GuideEmbedding, MemoryGuideStore, answerMessages, chunkFocus, chunkGuide, chunkQuote, citationParts, documentInputs, embed, inputsHash, packVectors, parseAnswer, rankChunks, toViewDoc } from '../src';
+import { ContentService, type GuideEmbedding, MemoryGuideStore, answerMessages, chunkFocus, chunkGuide, chunkQuote, citationParts, documentInputs, UnreachableError, embed, inputsHash, packVectors, parseAnswer, rankChunks, toViewDoc } from '../src';
 
 const CORPUS = new URL('./fixtures/corpus/', import.meta.url);
 const pages = toViewDoc({ kind: 'pages', pages: [
@@ -70,6 +70,13 @@ describe('embedding a guide', () => {
     const chunk = { heading: 'H', text: 'one', pos: {} };
     const hashes = [documentInputs('embeddinggemma', [chunk]), documentInputs('qwen3-embedding', [chunk]), documentInputs('embeddinggemma', [{ ...chunk, text: 'two' }])].map(inputsHash);
     expect(new Set(hashes).size).toBe(3);
+  });
+  it('tells an unreachable server from one that answers with an error', async () => {
+    const cfg = { baseUrl: 'http://ai/v1', model: 'm' };
+    const failure = (fetchImpl: typeof fetch) => embed(cfg, ['a'], fetchImpl).catch((e: unknown) => e instanceof UnreachableError);
+    expect(await failure(async () => { throw new TypeError('fetch failed'); })).toBe(true);
+    expect(await failure(async () => new Response('', { status: 502 }))).toBe(true);
+    expect(await failure(async () => new Response('', { status: 400 }))).toBe(false);
   });
   it('is deleted with the guide', async () => {
     const kept = new Map<string, GuideEmbedding>([['gamefaqs:1', { key: 'gamefaqs:1', model: 'm', hash: 'h', vectors: new Float32Array(1) }]]);

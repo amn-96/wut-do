@@ -3,17 +3,19 @@ import { Fragment } from 'react';
 import { AI_FAB } from './AiSummary';
 import type { GuideSearchState } from './passages';
 import { Icon } from './Icon';
+import { onDevice } from './localAi';
 import { Sheet } from './Sheet';
 
 /** Ask a question about the open guide: the passages that match, then an answer drawn from them. Passages jump to their spot. A saved search shows the same without a model. */
 export function GuideSearch({ state, draft, onDraft, available, fromFab, onSearch, onOpenPassage, onSettings, onMinimize, onDismiss }: { state: GuideSearchState; /** The question box; kept outside so minimizing does not lose it. */ draft: string; onDraft: (question: string) => void; available: boolean; fromFab: boolean; onSearch: (question: string) => void; onOpenPassage: (passage: SavedPassage) => void; /** Absent where the model is set on the hub alone. */ onSettings?: () => void; onMinimize: () => void; onDismiss: () => void }) {
   const { status, progress, passages, answer, error } = state;
   const busy = ['embedding', 'searching', 'answering'].includes(status);
+  const settingsButton = onSettings && <div className="menu-actions"><button className="tonal" onClick={onSettings}><Icon name="settings" />Open settings</button></div>;
   if (!available && !answer) {
     return (
       <Sheet title="Search this guide" onClose={onMinimize}>
-        <p className="note" role="alert">Guide search needs an embedding model. {onSettings ? 'Add its name in Settings > Integrations, or set OPENAI_EMBEDDING_MODEL on the hub.' : 'Set OPENAI_EMBEDDING_MODEL on the hub.'}</p>
-        {onSettings && <div className="menu-actions"><button className="tonal" onClick={onSettings}><Icon name="settings" />Open settings</button></div>}
+        <p className="note" role="alert">Guide search needs an embedding model. {onDevice ? 'Download the on-device model in Settings > Integrations, or name a server model there.' : onSettings ? 'Add its name in Settings > Integrations, or set OPENAI_EMBEDDING_MODEL on the hub.' : 'Set OPENAI_EMBEDDING_MODEL on the hub.'}</p>
+        {settingsButton}
       </Sheet>
     );
   }
@@ -41,7 +43,7 @@ export function GuideSearch({ state, draft, onDraft, available, fromFab, onSearc
       )}
       {status === 'searching' && <p className="ai-working"><span className="spinner" />Searching…</p>}
       {status === 'answering' && <p className="ai-working"><span className="spinner" />Reading the passages…</p>}
-      {status === 'failed' && <p className="note" role="alert">{error}</p>}
+      {status === 'failed' && <><p className="note" role="alert">{error}</p>{settingsButton}</>}
       {answer && <p className="ai-reply"><Cited answer={answer} passages={passages} onOpen={onOpenPassage} /></p>}
       {passages.length > 0 && (
         <ul className="passages" aria-label="Passages">

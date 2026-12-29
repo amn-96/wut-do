@@ -7,8 +7,8 @@ const CONNECT_MS = 5_000;
 const LONG_MS = 5 * 60_000; // a local model can think for minutes; CapacitorHttp gives up after 10 s by default
 
 /** A fetch for the app's WebView: the AI server sends no CORS headers (and may be plain http), so go through native HTTP. */
-const nativeFetch = (connectTimeout: number): typeof fetch => async (url, init) => {
-  const res = await CapacitorHttp.request({ url: String(url), method: init?.method, headers: init?.headers as Record<string, string>, data: JSON.parse(String(init?.body)), responseType: 'text', connectTimeout, readTimeout: LONG_MS });
+const nativeFetch: typeof fetch = async (url, init) => {
+  const res = await CapacitorHttp.request({ url: String(url), method: init?.method, headers: init?.headers as Record<string, string>, data: JSON.parse(String(init?.body)), responseType: 'text', connectTimeout: CONNECT_MS, readTimeout: LONG_MS });
   // Capacitor parses a JSON reply whatever responseType says.
   return new Response(typeof res.data === 'string' ? res.data : JSON.stringify(res.data), { status: res.status });
 };
@@ -31,7 +31,7 @@ async function route({ hub, ...direct }: Settings['ai']) {
   return {
     viaHub,
     cfg: viaHub ? hubAiConfig(hub, direct.embeddingModel) : direct,
-    fetchImpl: Capacitor.isNativePlatform() ? nativeFetch(hub ? CONNECT_MS : LONG_MS) : undefined,
+    fetchImpl: Capacitor.isNativePlatform() ? nativeFetch : undefined,
   };
 }
 
@@ -48,12 +48,17 @@ export async function ask(ai: Settings['ai'], messages: ChatMessage[], trimmed: 
 /** Small enough for a CPU-only server to answer each request well inside the timeouts. */
 const EMBED_BATCH = 16;
 
-/** One vector per input from `ai.embeddingModel`. `onBatch` hears how many are done and stops the rest by returning false. */
-export async function embedTexts(ai: Settings['ai'], inputs: string[], onBatch: (done: number) => boolean = () => true): Promise<number[][]> {
-  const { cfg, fetchImpl } = await route(ai);
+/** Embeds `inputs` a batch at a time. `onBatch` hears how many are done and stops the rest by returning false. */
+export async function inBatches(inputs: string[], embedBatch: (batch: string[]) => Promise<number[][]>, onBatch: (done: number) => boolean = () => true): Promise<number[][]> {
   const vectors: number[][] = [];
   while (vectors.length < inputs.length && onBatch(vectors.length)) {
-    vectors.push(...(await embed({ ...cfg, model: ai.embeddingModel! }, inputs.slice(vectors.length, vectors.length + EMBED_BATCH), fetchImpl)));
+    vectors.push(...(await embedBatch(inputs.slice(vectors.length, vectors.length + EMBED_BATCH))));
   }
   return vectors;
+}
+
+/** One vector per input from `ai.embeddingModel`. */
+export async function embedTexts(ai: Settings['ai'], inputs: string[], onBatch?: (done: number) => boolean): Promise<number[][]> {
+  const { cfg, fetchImpl } = await route(ai);
+  return inBatches(inputs, (batch) => embed({ ...cfg, model: ai.embeddingModel! }, batch, fetchImpl), onBatch);
 }

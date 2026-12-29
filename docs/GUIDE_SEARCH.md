@@ -132,7 +132,7 @@ Speed is the server's. The 455 KB guide took from 75 seconds to about 3.5 minute
 | Chonkie for splitting | No. Covers only the splitting by size, and knows nothing of guide sections or jump positions. |
 | Vector database, or Orama's own vector search | No need at a few hundred vectors. |
 | Embedding when a guide is downloaded | No. It would need the server at that moment and spend time on guides never searched. First search or the Embed button instead. |
-| Model on the device | Later. About 180-330 MB as an optional download; answers would still need the chat model. |
+| Model on the device | Optional on Android ([On this device](AI_FEATURES.md#on-this-device)); vectors under `embed-local:<guide key>`. Answers still need the chat model. |
 
 **Models.** Any embedding model on an OpenAI-compatible endpoint works. EmbeddingGemma 300M is recommended: 768 dimensions, about 330 MB, and about three times as fast as Qwen3-Embedding 0.6B on the same CPU (different server software, so a rough comparison). Nomic Embed v1.5 has a prompt but has not been tested.
 

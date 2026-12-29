@@ -304,6 +304,15 @@ describe('storage use', () => {
     expect((await games.all())[0]!.guides[0]!.imageBytes).toBe(40);
   });
 
+  it('counts and clears the on-device vectors along with the server ones', async () => {
+    const stores = [setup().embeddings, setup().embeddings];
+    const svc = new ContentService([fake().provider], new MemoryGuideStore(), { embeddings: stores[0]!, localEmbeddings: stores[1]! });
+    await svc.openGuide(ref);
+    for (const store of stores) await store.put({ key: guideKey(ref), model: 'm', hash: 'h', vectors: new Float32Array(8) });
+    expect((await svc.storageUse()).embeddings).toBe(64);
+    await svc.clearSearchData();
+    expect((await svc.storageUse()).embeddings).toBe(0);
+  });
   it('clears embeddings and keeps saved answers; progress of a deleted game still counts', async () => {
     const { vectors, embeddings, service } = setup();
     const svc = service();

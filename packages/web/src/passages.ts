@@ -1,7 +1,8 @@
-import { ANSWER_FORMAT, type ContentService, type GuideChunk, type GuideEmbedding, type SavedPassage, type SavedSearch, type ViewDoc, answerMessages, chunkGuide, documentInputs, inputsHash, packVectors, parseAnswer, passageOf, questionInput, rankChunks } from '@wutdo/core';
+import { ANSWER_FORMAT, type ContentService, type EmbeddingStore, type GuideChunk, type SavedPassage, type SavedSearch, UnreachableError, type ViewDoc, answerMessages, chunkGuide, documentInputs, inputsHash, installedBackends, packVectors, parseAnswer, passageOf, questionInput, rankChunks } from '@wutdo/core';
 import { useEffect, useRef, useState } from 'react';
 import { ask, embedTexts } from './ai';
-import type { Settings } from './settings';
+import { type Embedder, onDevice, useDeviceAi, withLocalEmbedder } from './localAi';
+import { type Settings, aiConfigured } from './settings';
 import { newId } from './summaries';
 
 export interface GuideSearchState {
@@ -19,19 +20,25 @@ const IDLE: GuideSearchState = { status: 'idle', progress: 0, question: '', pass
 
 /**
  * Search by meaning in the open guide. Its vectors are made on the first search (or by `embedGuide`) and again when the guide or the
- * model changed. Answers are saved with the guide; `onChange` hears when the saved ones change. `current` is whether there is
+ * model changed, by the server or the on-device model, each with a store of its own. Without a chat model it stops at the passages. Answers are saved with the guide; `onChange` hears when the saved ones change. `current` is whether there is
  * anything to come back to: hiding the sheet then minimizes it to its floating button and work goes on; dismissing clears it.
  */
-export function useGuideSearch({ service, guideKey, guideTitle, doc, settings: { ai }, onChange }: { service: ContentService; guideKey: string; guideTitle: string; doc: ViewDoc; settings: Settings; onChange: () => void }) {
+export function useGuideSearch({ service, guideKey, guideTitle, doc, settings, onChange }: { service: ContentService; guideKey: string; guideTitle: string; doc: ViewDoc; settings: Settings; onChange: () => void }) {
   const [state, setState] = useState(IDLE);
   const [draft, setDraft] = useState('');
   const [open, setOpen] = useState(false);
   const [fromFab, setFromFab] = useState(false);
-  const [embedding, setEmbedding] = useState<GuideEmbedding>();
+  const [embedded, setEmbedded] = useState(false);
   const chunks = useRef<GuideChunk[]>(undefined);
   const job = useRef(0);
-  const model = ai.embeddingModel;
-  useEffect(() => { void service.embeddings?.get(guideKey).then(setEmbedding); }, [service, guideKey]);
+  const { ai, localAi } = settings;
+  const device = useDeviceAi();
+  const installed = !!device && installedBackends(device).length > 0;
+  const preferDevice = onDevice && localAi.search === 'device';
+  const server = !!(ai.baseUrl && ai.embeddingModel);
+  const available = preferDevice || server || installed;
+  const preferred = preferDevice ? service.localEmbeddings : service.embeddings;
+  useEffect(() => { void preferred?.get(guideKey).then((kept) => setEmbedded(!!kept)); }, [preferred, guideKey]);
   useEffect(() => () => { job.current++; }, []);
 
   /** Runs `work` as the only job; a newer one (or closing the guide) silences it. */
@@ -47,25 +54,39 @@ export function useGuideSearch({ service, guideKey, guideTitle, doc, settings: {
     try { await work(update); } catch (e) { update({ status: 'failed', error: (e as Error).message }); }
   };
 
+  /** Runs `work` with the preferred model and its store; a server that cannot be reached hands over to an installed on-device model. */
+  const withEmbedder = async <T,>(work: (embedder: Embedder, store: EmbeddingStore) => Promise<T>): Promise<T> => {
+    if (!preferDevice && server) {
+      try {
+        return await work({ model: ai.embeddingModel!, embed: (inputs, onBatch) => embedTexts(ai, inputs, onBatch) }, service.embeddings!);
+      } catch (e) {
+        if (!(e instanceof UnreachableError && installed)) throw e;
+      }
+    }
+    return withLocalEmbedder(localAi.backend, (embedder) => work(embedder, service.localEmbeddings!));
+  };
+
   /** The guide's vectors, made now if there are none that fit; undefined when the job was dropped meanwhile. */
-  const vectorsFor = async (parts: GuideChunk[], update: (patch: Partial<GuideSearchState>) => boolean, again = false) => {
-    const inputs = documentInputs(model!, parts);
+  const vectorsFor = async (embedder: Embedder, store: EmbeddingStore, parts: GuideChunk[], update: (patch: Partial<GuideSearchState>) => boolean, again = false) => {
+    const { model } = embedder;
+    const inputs = documentInputs(model, parts);
     const hash = inputsHash(inputs);
-    if (!again && embedding?.model === model && embedding?.hash === hash) return embedding!.vectors;
-    const embedded = await embedTexts(ai, inputs, (done) => update({ status: 'embedding', progress: done / inputs.length }));
-    if (embedded.length < inputs.length) return undefined;
-    const made = { key: guideKey, model: model!, hash, vectors: packVectors(embedded) };
-    await service.embeddings?.put(made);
-    setEmbedding(made);
-    return made.vectors;
+    const kept = await store.get(guideKey);
+    if (!again && kept?.model === model && kept.hash === hash) return kept.vectors;
+    const made = await embedder.embed(inputs, (done) => update({ status: 'embedding', progress: done / inputs.length }));
+    if (made.length < inputs.length) return undefined;
+    const vectors = packVectors(made);
+    await store.put({ key: guideKey, model, hash, vectors });
+    if (store === preferred) setEmbedded(true);
+    return vectors;
   };
 
   const clear = () => { job.current++; setState(IDLE); setDraft(''); };
   const dismiss = () => { clear(); setOpen(false); };
-  const show = () => { if (!model) clear(); setFromFab(false); setOpen(true); };
+  const show = () => { if (!available) clear(); setFromFab(false); setOpen(true); };
 
   return {
-    state, draft, setDraft, open, fromFab, embedded: !!embedding, available: !!model,
+    state, draft, setDraft, open, fromFab, embedded, installed, available,
     current: state.status !== 'idle' || !!state.answer || !!draft.trim(),
     working: ['embedding', 'searching', 'answering'].includes(state.status),
     show, dismiss,
@@ -79,21 +100,32 @@ export function useGuideSearch({ service, guideKey, guideTitle, doc, settings: {
     },
     embedGuide: () => {
       show();
-      if (!model) return;
+      if (!available) return;
       void run('', async (update) => {
-        await vectorsFor((chunks.current ??= chunkGuide(doc)), update, true);
+        await withEmbedder((embedder, store) => vectorsFor(embedder, store, (chunks.current ??= chunkGuide(doc)), update, true));
         update({ status: 'idle' });
       });
     },
     search: (question: string) => run(question, async (update) => {
       const parts = (chunks.current ??= chunkGuide(doc));
-      const vectors = await vectorsFor(parts, update);
-      if (!vectors || !update({ status: 'searching' })) return;
-      const questionVector = packVectors(await embedTexts(ai, [questionInput(model!, question)]));
-      const found = (await rankChunks(parts, vectors, question, questionVector)).map((i) => parts[i]!);
+      const found = await withEmbedder(async (embedder, store) => {
+        const vectors = await vectorsFor(embedder, store, parts, update);
+        if (!vectors || !update({ status: 'searching' })) return undefined;
+        const questionVector = packVectors(await embedder.embed([questionInput(embedder.model, question)]));
+        return (await rankChunks(parts, vectors, question, questionVector)).map((i) => parts[i]!);
+      });
+      if (!found) return;
       const passages = found.map((chunk, i) => passageOf(doc, chunk, question, i + 1));
-      if (!update({ status: 'answering', passages })) return;
-      const reply = await ask(ai, answerMessages(guideTitle, question, found), false, ANSWER_FORMAT);
+      const answering = aiConfigured(settings);
+      if (!update({ status: answering ? 'answering' : 'idle', passages }) || !answering) return;
+      let reply: string;
+      try {
+        reply = await ask(ai, answerMessages(guideTitle, question, found), false, ANSWER_FORMAT);
+      } catch (e) {
+        if (!(e instanceof UnreachableError)) throw e;
+        update({ status: 'idle' });
+        return;
+      }
       const { answer, sources } = parseAnswer(reply.trim(), found.length);
       const marked = passages.map((passage, i) => ({ ...passage, used: sources.includes(i) })).sort((a, b) => Number(b.used) - Number(a.used));
       // Saved even if the reader has moved on: a slow model's answer took minutes to get.

@@ -19,6 +19,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ScrollbarPlugin.class);
         registerPlugin(ExitReasonsPlugin.class);
         registerPlugin(OverlayPlugin.class);
+        registerPlugin(LocalAiPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // Its stretch effect takes the app's fixed bars with it; stretch.ts redoes it on the content alone.
