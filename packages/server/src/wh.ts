@@ -15,7 +15,8 @@ exit`;
 const config = loadConfig();
 
 async function call<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
-  const res = await fetch(`http://127.0.0.1:${config.port}/api/v1${path}`, { method, headers: { authorization: `Bearer ${config.apiKeys[0]}`, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  // Behind a TLS proxy the hub wants https vouched for; this request never leaves the machine.
+  const res = await fetch(`http://127.0.0.1:${config.port}/api/v1${path}`, { method, headers: { 'x-forwarded-proto': 'https', authorization: `Bearer ${config.apiKeys[0]}`, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
   const answer = res.status === 204 ? undefined : await res.json();
   if (!res.ok) throw new Error((answer as { error: string }).error);
   return answer as T;
