@@ -65,3 +65,4 @@ cap "${PARSE}Pok%C3%A9mon_Red_and_Blue%2FPart_1" $F/bulbapedia/rb-part1.json
 cap "${PARSE}Pok%C3%A9mon_HeartGold_and_SoulSilver%2FPart_3" $F/bulbapedia/hgss-part3.json
 cap "${PARSE}Pok%C3%A9mon_Sword_and_Shield" $F/bulbapedia/swsh-root.json
 cap "${PARSE}Detective_Pikachu" $F/bulbapedia/detective-pikachu.json
+cap "${PARSE}Pok%C3%A9mon_Platinum%2FPart_3" $F/bulbapedia/plat-part3.json

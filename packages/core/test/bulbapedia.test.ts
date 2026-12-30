@@ -54,6 +54,17 @@ describe.skipIf(!HAVE)('BulbapediaProvider (real fixtures)', () => {
     expect(urls.every((u) => u.startsWith('https://archives.bulbagarden.net/media/'))).toBe(true);
   });
 
+  it('drops spacer rows and empty move slots, keeping every row with content', async () => {
+    answers['Walkthrough:Pokémon_Platinum/Part_3'] = fx('plat-part3.json');
+    const page = await provider().fetchPage({} as never, { title: 'Part 3', url: 'https://bulbapedia.bulbagarden.net/wiki/Walkthrough:Pok%C3%A9mon_Platinum/Part_3' });
+    const doc = await parseHtml(`<body>${page.html}</body>`);
+    const blank = (n: Element) => !n.textContent!.trim() && !n.querySelector('img');
+    expect(Array.from(doc.querySelectorAll('tr, .PKMNmovebox')).filter(blank)).toHaveLength(0);
+    expect(doc.querySelectorAll('.PKMNmovebox').length).toBeGreaterThan(10);
+    expect(page.html).toContain('Big Pearl');
+    expect(page.html).toContain('Youngster Jonathon');
+  });
+
   it('keeps trainer tables of a later game, and DLC chapters under their own name', async () => {
     answers['Walkthrough:Pokémon_Sword_and_Shield'] = fx('swsh-root.json');
     answers['Walkthrough:Pokémon_Sword_and_Shield/Part_1'] = fx('hgss-part3.json');

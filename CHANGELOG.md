@@ -8,6 +8,9 @@ Pokémon walkthroughs from Bulbapedia.
 ### Added
 - Bulbapedia as a guide source: each Pokémon game's walkthrough downloads as one chaptered guide with its images, readable offline. Downloads are paced, so a long game takes a few minutes.
 
+### Changed
+- A guide page's heading stays on one line; the full title is in Contents.
+
 ## [0.2.2] - 2026-12-28
 Fully on-device embedding for RAG guide search (experimental). An on-device LLM for the answers is planned.
 

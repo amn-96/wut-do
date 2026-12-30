@@ -30,7 +30,7 @@ const css = (fontSize: number) => `
   table { border-collapse: collapse; display: block; max-width: 100%; overflow-x: auto; margin: 0 0 1em; }
   th, td { border: 1px solid var(--hairline); padding: 4px 6px; vertical-align: top; } th { background: var(--surface-sel); }
   pre { overflow-x: auto; background: var(--reader-code-bg); padding: 8px; font-size: 0.8em; border-radius: 10px; }
-  .gs-page-title { font-size: 1.4em; border-bottom: 1px solid var(--hairline); padding-bottom: 4px; margin-top: 1.5em; }
+  .gs-page-title { font-size: 1.4em; border-bottom: 1px solid var(--hairline); padding-bottom: 4px; margin-top: 1.5em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .gs-page:first-child .gs-page-title { margin-top: 0; }
   .thumb, .thumbinner { max-width: 100%; } .alert { border-left: 3px solid var(--reader-dim); padding: 4px 10px; margin: 0 0 1em; }
   .gs-spoiler:not(.gs-shown) { background: var(--surface-sel); color: transparent !important; border-radius: 3px; cursor: pointer; }

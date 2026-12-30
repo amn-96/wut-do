@@ -144,6 +144,8 @@ function clean(doc: Document, url: string): string {
   body.querySelectorAll('.WTName').forEach((n) => n.closest('.roundy')?.remove());
   body.querySelectorAll('a[href="/wiki/Bulbapedia:Project_Walkthroughs"]').forEach((n) => n.closest('table')?.remove());
   stripPaint(body);
+  // Spacer rows and unused move slots would show as empty boxes once the site's colours are gone.
+  body.querySelectorAll('tr, .PKMNmovebox').forEach((n) => { if (!n.textContent!.trim() && !n.querySelector('img')) n.remove(); });
   body.querySelectorAll('a.mw-file-description').forEach((a) => a.replaceWith(...Array.from(a.childNodes)));
   body.querySelectorAll('img, [typeof]').forEach((el) => {
     for (const attr of Array.from(el.attributes)) if (/^(data-|typeof$|loading$|decoding$)/.test(attr.name)) el.removeAttribute(attr.name);
