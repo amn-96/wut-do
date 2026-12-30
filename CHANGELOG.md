@@ -3,7 +3,7 @@
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release workflow uses the section matching `VERSION` as the release notes, so add the section in the same commit that bumps `VERSION`.
 
 ## [0.3.0-rc.3] - 2026-12-30
-The hub's web app works better over a slow connection.
+The Pokédex gets sprites and a scroll bar, and the hub's web app works better over a slow connection.
 
 ### Added
 
