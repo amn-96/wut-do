@@ -103,3 +103,7 @@ id,identifier,species_id,height,weight,base_experience,order,is_default
 10149,marowak-totem,105,17,980,149,166,0
 10190,eternatus-eternamax,890,1000,0,563,1080,0
 10296,floette-mega,670,2,1008,,,0
+658,greninja,658,15,400,239,788,1
+10116,greninja-battle-bond,658,15,400,239,789,0
+10117,greninja-ash,658,15,400,288,790,0
+10294,greninja-mega,658,15,400,,,0

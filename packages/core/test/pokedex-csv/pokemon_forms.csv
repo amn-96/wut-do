@@ -134,3 +134,7 @@ id,identifier,form_identifier,pokemon_id,introduced_in_version_group_id,is_defau
 10268,marowak-totem,totem,10149,18,1,0,0,3,171
 10359,eternatus-eternamax,eternamax,10190,20,1,0,0,2,1292
 10521,floette-mega,mega,10296,31,1,1,1,7,960
+658,greninja,,658,15,1,0,0,1,877
+10218,greninja-battle-bond,battle-bond,10116,17,1,0,0,2,878
+10219,greninja-ash,ash,10117,17,1,1,0,3,879
+10519,greninja-mega,mega,10294,31,1,1,1,4,880

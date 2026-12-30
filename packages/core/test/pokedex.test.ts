@@ -169,6 +169,17 @@ describe('pokedex', () => {
     ['Marowak', "Doesn't evolve in Let's Go. In-game trade at Fuchsia City"],
   ])('evolves Alolan %s the Let\'s Go way', (name, method) => expect(into('lgpe', name, DEX_PATCHES, 'Alolan Form')).toEqual([method]));
 
+  it.each([['sv', ['', 'Battle Bond Greninja']], ['za', ['', 'Mega Greninja']]])('lists ability-only forms in %s only if it has abilities', (game, forms) => {
+    expect(find(game, 'Greninja').forms.map((f) => f.label)).toEqual(forms);
+  });
+
+  it.each([
+    ['bdsp', ['']],
+    ['usum', ['', 'Alolan Form']],
+  ])('evolves regional forms in %s only where the game has them', (game, forms) => {
+    expect(find(game, 'Persian').chain.map((e) => e.form)).toEqual(forms);
+  });
+
   it('notes forms a game has but never gave out', () => {
     const eternal = (game: string) => find(game, 'Floette').forms.find((f) => f.label === 'Eternal Flower');
     expect(eternal('xy')!.note).toBe('Never released for this game.');

@@ -2,7 +2,7 @@ import type { HttpClient } from '../types';
 
 export const POKEAPI_COMMIT = 'acf7a9d3a061c6865648e8dc6ce970ae664962fc';
 /** A stored pack with another value is rebuilt: raise the number when the pack's shape or the builder's output changes. */
-export const DEX_VERSION = `3:${POKEAPI_COMMIT}`;
+export const DEX_VERSION = `4:${POKEAPI_COMMIT}`;
 
 export const DEX_FILES = [
   'version_groups', 'pokemon', 'pokemon_species', 'pokemon_species_names', 'pokemon_dex_numbers', 'pokemon_forms', 'pokemon_form_names',
@@ -164,8 +164,9 @@ export function buildPokedex(csv: DexCsv): DexPack {
   /** What tells a species' forms apart, to leave out the cosmetic ones. */
   const seen = new Map<string, Set<string>>();
   const isDefault = (row: Row) => row.is_default === '1' && row.pokemon_id === speciesOf.get(row.pokemon_id!);
-  // Default forms first: the others are measured against them.
-  for (const row of [...forms].sort((a, b) => Number(isDefault(b)) - Number(isDefault(a)))) {
+  const isPowerConstruct = (row: Row) => row.form_identifier!.endsWith('power-construct');
+  // Default forms first, as the others are measured against them. Power Construct last, so its plain twin is the one kept where abilities don't count.
+  for (const row of [...forms].sort((a, b) => Number(isDefault(b)) - Number(isDefault(a)) || Number(isPowerConstruct(a)) - Number(isPowerConstruct(b)))) {
     const pokemon = row.pokemon_id!, species = speciesOf.get(pokemon)!, id = row.form_identifier!;
     // Gigantamax and Totem forms are a size, not a form to look up.
     if (/gmax|totem/.test(id)) continue;
@@ -190,7 +191,7 @@ export function buildPokedex(csv: DexCsv): DexPack {
     } else if (!seen.get(species)!.has(traits) && !form.types.includes(10001)) {
       seen.get(species)!.add(traits);
       const name = formName.get(row.id!) || pokemonName.get(row.id!)!;
-      form.label = id.endsWith('power-construct') ? `${name} (Power Construct)` : formsOf.get(species)!.some((f) => f.label === name) ? pokemonName.get(row.id!)! : name;
+      form.label = isPowerConstruct(row) ? `${name} (Power Construct)` : formsOf.get(species)!.some((f) => f.label === name) ? pokemonName.get(row.id!)! : name;
       formsOf.get(species)!.push(form);
     }
   }

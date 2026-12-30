@@ -137,14 +137,19 @@ export function dexDetail(pack: DexPack, gameId: string, id: number, patches = D
   const chain = family.flatMap((to) => {
     const from = family.find((s) => s.id === to.from);
     if (!from) return [];
-    return [...new Set(to.evolutions.map((e) => e.form))].flatMap((form) => {
+    const regions = new Set([from, to].flatMap(forms).map((f) => f.label));
+    return [...new Set(to.evolutions.map((e) => e.form))].filter((form) => !form || regions.has(form)).flatMap((form) => {
       const upstream = methodsFor(pack, game, released, to.evolutions.filter((e) => e.form === form));
       const methods = patchesFor(to.name, form).reduce(applyPatch, upstream);
       return methods.length ? [{ from: { id: from.id, name: from.name }, to: { id: to.id, name: to.name }, form, methods }] : [];
     });
   });
   const removed = patchesFor(species.name).map((p) => p.removeAbility);
-  const shown = forms(species).map((form) => formAt(pack, form, game)).map((form) => ({
+  const listed = forms(species).map((form) => formAt(pack, form, game));
+  // Without abilities, forms with the same types and stats are indistinguishable.
+  const traits = listed.map((form) => JSON.stringify([form.types, form.stats]));
+  const distinct = game.noAbilities ? listed.filter((_, i) => traits.indexOf(traits[i]!) === i) : listed;
+  const shown = distinct.map((form) => ({
     ...form,
     abilities: form.label ? form.abilities : form.abilities.filter((a) => !removed.includes(a.name)),
     note: patchesFor(species.name, form.label).find((p) => p.note)?.note,
