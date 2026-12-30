@@ -27,6 +27,7 @@ h3 { font: 500 16px/22px var(--font-ui); color: var(--text-dim); margin: var(--s
 .icon-btn:active, .row:active, .tonal:active, .text:active, .summary:active { background-image: linear-gradient(var(--state-press), var(--state-press)); }
 @media (hover: hover) and (pointer: fine) { .icon-btn:hover, .row:hover, .tonal:hover, .text:hover, summary:hover { background-image: linear-gradient(var(--state-hover), var(--state-hover)); } }
 .badge { position: absolute; top: 6px; right: 4px; min-width: 16px; padding: 0 4px; border-radius: var(--radius-full); background: var(--md-primary); color: var(--md-on-primary); font: 500 13px/18px var(--font-ui); text-align: center; }
+.badge.alert { background: var(--md-error); color: var(--md-on-error); }
 
 .chip { display: inline-flex; align-items: center; gap: var(--space-1); height: 28px; padding: 0 10px; border-radius: 8px; background: var(--surface-sel); font: 500 14px/18px var(--font-ui); white-space: nowrap; flex: none; }
 .chip .material-symbols-rounded { font-size: 16px; }

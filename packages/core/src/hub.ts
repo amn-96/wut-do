@@ -39,6 +39,43 @@ export interface HubArchiveSource {
 /** A hub call that did not work, worded for the user: the text is the short reason ("timed out", "no connection", "key rejected"). */
 export class HubError extends Error {}
 
+/** `offline`: the user's Offline Mode. `down`: a call could not connect, so nothing is tried for a while. */
+export type HubState = 'up' | 'offline' | 'down';
+export const HUB_RETRY_MS = 5 * 60_000;
+let offline = false, downUntil = 0, retry: ReturnType<typeof setTimeout> | undefined;
+const watchers = new Set<() => void>();
+// Deferred, as Offline Mode is set while the app renders.
+const changed = () => queueMicrotask(() => watchers.forEach((watcher) => watcher()));
+
+export const hubState = (): HubState => (offline ? 'offline' : Date.now() < downUntil ? 'down' : 'up');
+export const onHubState = (watcher: () => void) => { watchers.add(watcher); return () => { watchers.delete(watcher); }; };
+export function setHubOffline(on: boolean): void {
+  if (offline === on) return;
+  offline = on;
+  changed();
+}
+export function reconnectHub(): void {
+  if (!downUntil) return;
+  downUntil = 0;
+  clearTimeout(retry);
+  changed();
+}
+
+/** Every call to the hub goes through here, so a device away from it waits out one failed call and not each one. */
+export async function fetchHub(url: string, init?: RequestInit): Promise<Response> {
+  const state = hubState();
+  if (state !== 'up') throw new HubError(state === 'offline' ? 'offline mode' : 'no connection');
+  try {
+    return await fetch(url, init);
+  } catch (e) {
+    downUntil = Date.now() + HUB_RETRY_MS;
+    clearTimeout(retry);
+    retry = setTimeout(() => { downUntil = 0; changed(); }, HUB_RETRY_MS);
+    changed();
+    throw new HubError((e as Error).name === 'TimeoutError' ? 'timed out' : 'no connection');
+  }
+}
+
 const CHUNK_BYTES = 1024 * 1024;
 
 class HubApi {
@@ -46,12 +83,7 @@ class HubApi {
 
   /** A `404`, and any status in `expected`, is returned for the caller to read; other failures throw `HubError`. */
   protected async call(path: string, timeoutMs: number, init: RequestInit = {}, expected: number[] = []): Promise<Response> {
-    let res: Response;
-    try {
-      res = await fetch(`${this.base}/api/v1${path}`, { ...init, headers: { authorization: `Bearer ${this.apiKey}`, ...init.headers }, signal: AbortSignal.timeout(timeoutMs) });
-    } catch (e) {
-      throw new HubError((e as Error).name === 'TimeoutError' ? 'timed out' : 'no connection');
-    }
+    const res = await fetchHub(`${this.base}/api/v1${path}`, { ...init, headers: { authorization: `Bearer ${this.apiKey}`, ...init.headers }, signal: AbortSignal.timeout(timeoutMs) });
     if (res.status === 401 || res.status === 403) throw new HubError('key rejected');
     if (res.status === 426) throw new HubError('https required');
     if (res.status === 429) throw new HubError('rate limited, try again shortly');

@@ -7,6 +7,8 @@ The hub keeps a finished Pokédex and gets a command line.
 
 ### Added
 
+- Offline Mode, in the Hub settings, stops the app talking to the hub.
+- When the hub can't be reached, the app stops trying for five minutes and marks the Tools button. Reconnect to Hub there, or Test connection, tries again at once.
 - `wh` on the hub lists the guides in its cache and builds their archives from it, with Tab completion and without contacting a site.
 
 ### Changed

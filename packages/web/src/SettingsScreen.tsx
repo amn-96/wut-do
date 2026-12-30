@@ -1,4 +1,4 @@
-import { type ArtProvider, type Backend, type ContentService, DEFAULT_SUMMARY_PROMPT, type DeviceAi, GENERIC_MODEL, type StorageUse, installedBackends, npuModelFor, CHECK_COUNT, pairWithHub } from '@wutdo/core';
+import { type ArtProvider, type Backend, type ContentService, DEFAULT_SUMMARY_PROMPT, type DeviceAi, GENERIC_MODEL, type StorageUse, installedBackends, npuModelFor, CHECK_COUNT, pairWithHub, fetchHub, reconnectHub } from '@wutdo/core';
 import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
 import { type Dispatch, type ReactNode, type SetStateAction, useEffect, useRef, useState } from 'react';
@@ -92,7 +92,7 @@ export function SettingsPage({ view, ...props }: PageProps & { view: SettingsVie
       <TopBar title={PAGES[view].title} onBack={onBack} />
       <main className="screen settings">
         {view === 'appearance' && <AppearancePage settings={settings} set={set} />}
-        {view === 'hub' && (hosted ? <SignOutCard onSignOut={props.onSignOut} /> : <HubCard settings={settings} set={set} />)}
+        {view === 'hub' && (hosted ? <SignOutCard settings={settings} set={set} onSignOut={props.onSignOut} /> : <HubCard settings={settings} set={set} />)}
         {view === 'integrations' && !hosted && <HubOverride label="Use Hub-Configured Credentials" disabled={!Object.keys(hubAccounts).length} checked={settings.hubCredentials} onChange={(hubCredentials) => set({ hubCredentials })} />}
         {view === 'metadata' && <MetadataPage settings={settings} set={set} setSettings={setSettings} hubAccounts={hubAccounts} />}
         {view === 'aiProviders' && !hosted && (
@@ -298,6 +298,7 @@ function HubCard({ settings, set }: { settings: Settings; set: (patch: Partial<S
     setMsg('Pairing...');
     try {
       const { key } = await pairWithHub(normalizeServerUrl(settings.serverUrl), code, deviceName);
+      reconnectHub();
       set({ serverApiKey: key });
       setCode('');
       setMsg('Paired. This device now has its own key.');
@@ -305,13 +306,14 @@ function HubCard({ settings, set }: { settings: Settings; set: (patch: Partial<S
       setMsg((e as Error).message);
     }
   };
-  const health = () => fetch(`${normalizeServerUrl(settings.serverUrl)}/api/v1/health`, { headers: { authorization: `Bearer ${settings.serverApiKey}` } });
+  const health = () => fetchHub(`${normalizeServerUrl(settings.serverUrl)}/api/v1/health`, { headers: { authorization: `Bearer ${settings.serverApiKey}` }, signal: AbortSignal.timeout(8_000) });
   useEffect(() => {
     if (!settings.serverUrl || !settings.serverApiKey) return;
     health().then((res) => (res.ok ? res.json() : undefined)).then((body) => { if (body?.device) setDeviceName(body.device); }, () => {});
   }, [settings.serverUrl, settings.serverApiKey]);
   const test = async () => {
     setMsg('Testing...');
+    reconnectHub();
     try {
       const res = await health();
       setMsg({ 200: 'Connected.', 401: 'Server reached, but the API key was rejected.', 426: 'The hub requires https.', 429: 'Too many failed attempts from this network; wait 10 minutes.' }[res.status] ?? `Server answered ${res.status}.`);
@@ -321,6 +323,7 @@ function HubCard({ settings, set }: { settings: Settings; set: (patch: Partial<S
   };
   return (
     <Card title="Guide hub">
+        <OfflineToggle settings={settings} set={set} />
         <Field label="Server URL">{urlInput(settings.serverUrl, (serverUrl) => set({ serverUrl }))}</Field>
         {/^http:/i.test(settings.serverUrl) && <p className="note" role="alert">The hub requires https.</p>}
         <Field label="API key">{keyInput(settings.serverApiKey, (serverApiKey) => set({ serverApiKey }), showKey, () => setShowKey(!showKey))}</Field>
@@ -337,7 +340,7 @@ function HubCard({ settings, set }: { settings: Settings; set: (patch: Partial<S
           <Field label="Fetch mode"><Choice label="Fetch mode" cols={3} value={settings.fetchMode} onChange={(fetchMode) => (fetchMode !== 'server' && !settings.hideDeviceWarning ? setWarning(fetchMode) : set({ fetchMode }))} options={[{ id: 'auto', label: 'Auto', icon: 'auto_mode' }, { id: 'device', label: 'On device', icon: 'smartphone' }, { id: 'server', label: 'Server only', icon: 'dns' }]} /></Field>
         )}
         <div className="actions">
-          <button className="filled" disabled={!settings.serverUrl || (Capacitor.isNativePlatform() && settings.fetchMode === 'device')} onClick={test}><Icon name="network_check" />Test connection</button>
+          <button className="filled" disabled={!settings.serverUrl || settings.offlineMode || (Capacitor.isNativePlatform() && settings.fetchMode === 'device')} onClick={test}><Icon name="network_check" />Test connection</button>
           {msg && <span className="note" role="status">{msg}</span>}
         </div>
         {Capacitor.isNativePlatform() && <details className="log"><summary>Fetch log</summary><pre className="note">{fetchLog.join('\n') || 'Nothing fetched yet.'}</pre></details>}
@@ -346,11 +349,14 @@ function HubCard({ settings, set }: { settings: Settings; set: (patch: Partial<S
   );
 }
 
-function SignOutCard({ onSignOut }: { onSignOut: () => Promise<void> }) {
+const OfflineToggle = ({ settings, set }: { settings: Settings; set: (patch: Partial<Settings>) => void }) => <Toggle label="Offline Mode" checked={settings.offlineMode} onChange={(offlineMode) => set({ offlineMode })} />;
+
+function SignOutCard({ settings, set, onSignOut }: { settings: Settings; set: (patch: Partial<Settings>) => void; onSignOut: () => Promise<void> }) {
   const { err, guard } = useGuard();
   return (
     <Card title="Guide hub">
       <Notice err={err} />
+      <OfflineToggle settings={settings} set={set} />
       <div className="actions"><button className="tonal" onClick={() => void guard(async () => { await api('/logout', { method: 'POST' }); await onSignOut(); })}><Icon name="logout" />Log out</button></div>
     </Card>
   );

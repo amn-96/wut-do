@@ -9,6 +9,8 @@ export type HomeSort = 'recent' | 'title';
 
 export interface Settings {
   serverUrl: string;
+  /** Offline Mode: nothing is sent to the hub. */
+  offlineMode: boolean;
   /** Bearer key of the paired hub. Never part of a backup (those hold games only). */
   serverApiKey: string;
   /**
@@ -78,6 +80,7 @@ const DEFAULTS: Settings = {
   // In a browser: the host the UI was served from, so it works from other LAN devices. In the app the page origin is the app itself.
   serverUrl: Capacitor.isNativePlatform() ? '' : `http://${location.hostname}:8787`,
   serverApiKey: '',
+  offlineMode: false,
   fetchMode: 'auto',
   hideDeviceWarning: false,
   ai: { baseUrl: '', apiKey: '', model: '' },

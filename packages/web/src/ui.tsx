@@ -109,12 +109,12 @@ export function Select<T extends string>({ value, options, onChange, label }: { 
 export interface MenuAction { icon?: string; image?: string; label: string; onPick: () => void; disabled?: boolean }
 
 /** An icon button that opens a menu of actions under it. */
-export function MenuButton({ icon, label, actions }: { icon: string; label: string; actions: MenuAction[] }) {
+export function MenuButton({ icon, label, actions, alert }: { icon: string; label: string; actions: MenuAction[]; /** Marks the button with a red "!", read out as this. */ alert?: string }) {
   const button = useRef<HTMLButtonElement>(null);
   const [at, setAt] = useState<DOMRect | null>(null);
   return (
     <>
-      <button ref={button} className={`icon-btn${at ? ' on' : ''}`} aria-haspopup="menu" aria-expanded={!!at} aria-label={label} onClick={() => setAt(button.current!.getBoundingClientRect())}><Icon name={icon} /></button>
+      <button ref={button} className={`icon-btn${at ? ' on' : ''}`} aria-haspopup="menu" aria-expanded={!!at} aria-label={label} onClick={() => setAt(button.current!.getBoundingClientRect())}><Icon name={icon} />{alert && <span className="badge alert" role="img" aria-label={alert}>!</span>}</button>
       {at && createPortal(
         <div className="menu-scrim" onClick={() => setAt(null)}>
           <ul className="menu drop" role="menu" aria-label={label} style={{ top: at.bottom + 4, right: innerWidth - at.right, minWidth: 180 }} onClick={(e) => e.stopPropagation()}>

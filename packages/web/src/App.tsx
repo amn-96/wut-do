@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core';
-import { ContentService, type GuideOptions, type GuideRef, HubArchives, HubFirstHttpClient, HubSync, type ProviderId, ProxyHttpClient, type RommRom, type SavedGuide, type ViewDoc, createProviders, bulbapediaSpecies, dexGameFor, gameKey, guideKey, isPokemon } from '@wutdo/core';
+import { ContentService, type GuideOptions, type GuideRef, HubArchives, HubFirstHttpClient, HubSync, type ProviderId, ProxyHttpClient, type RommRom, type SavedGuide, type ViewDoc, createProviders, bulbapediaSpecies, dexGameFor, gameKey, guideKey, isPokemon, setHubOffline } from '@wutdo/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { IdleDim, useBurnInShift } from './burnin';
@@ -36,6 +36,8 @@ const tileArt = (ref: GuideRef) => document.querySelector(`[data-game="${CSS.esc
 
 export function App() {
   const [stored, setSettings] = useSettings();
+  // Before any effect runs, the children's included.
+  setHubOffline(stored.offlineMode);
   // A browser has no system accent, so Material You falls back to the custom color.
   const base = hosted && stored.palette === 'dynamic' ? { ...stored, palette: 'custom' as const } : stored;
   const hub = useMemo(() => hubAddress(stored), [stored.serverUrl, stored.serverApiKey]);
@@ -81,11 +83,7 @@ export function App() {
     localEmbeddings,
     log,
     hubFirst: fetchMode !== 'device',
-    confirmHubFallback: http instanceof HubFirstHttpClient ? async (reason) => {
-      const onDevice = confirm(`Hub is unreachable (${reason}). Download on-device?`);
-      if (onDevice) http.hubDown();
-      return onDevice;
-    } : undefined,
+    confirmHubFallback: http instanceof HubFirstHttpClient ? async (reason) => confirm(`Hub is unreachable (${reason}). Download on-device?`) : undefined,
   }), [http, romm, ra, hub, fetchMode]);
   useEffect(() => service.setArtOff(settings.artOff), [service, settings.artOff]);
   useEffect(() => watchDownloads(service), [service]);

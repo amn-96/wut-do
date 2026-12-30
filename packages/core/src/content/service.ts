@@ -1,6 +1,6 @@
 import type { ByteHttpClient, FetchGuideOptions, Game, GuideContent, GuidePage, GuideProvider, GuideRef, HttpClient, KnownIds, ProviderId, SavedAsset } from '../types';
 import { ProviderError } from '../types';
-import { type HubArchiveInfo, type HubArchiveSource, HubError } from '../hub';
+import { type HubArchiveInfo, type HubArchiveSource, HubError, hubState } from '../hub';
 import { PARSER_STAMPS } from '../providers/stamps';
 import { packArchive, unpackArchive } from './archive';
 import { type AssetLimits, DEFAULT_ASSET_LIMITS, fetchAssets, fetchGuideWithImages, imageUrls, sizeImages } from './assets';
@@ -330,6 +330,8 @@ export class ContentService {
    */
   private async fromHub(ref: GuideRef, key: string, opts: GuideOptions): Promise<GuideContent | 'on-device' | undefined> {
     if (!this.hub || !(this.hubFirst || opts.fromHub)) return undefined;
+    // Already known to be unreachable: asking again about on-device would only get in the way.
+    if (hubState() !== 'up' && this.confirmHubFallback) return 'on-device';
     let info;
     try {
       info = await this.hub.info(key);

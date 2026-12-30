@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { fetchHub, hubState, onHubState } from '@wutdo/core';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import type { Settings } from './settings';
 
 /** The app served by a hub at /app/ (installable as a PWA): it uses that hub, signed in with the hub's login cookie instead of a key. */
@@ -13,8 +14,10 @@ export interface HubFeatures { ai?: boolean; embeddingModel?: string; romm?: boo
 /** The hub's integration accounts, as a paired device keeps them. */
 export type HubCredentials = Partial<Pick<Settings, 'romm' | 'ra' | 'ai'>>;
 
-export const hubFetch = ({ url, key }: HubAddress, path: string) =>
-  fetch(`${url}/api/v1${path}`, { headers: key ? { authorization: `Bearer ${key}` } : {}, redirect: 'error' }).catch(() => { throw new Error("Can't reach the hub."); });
+export const hubFetch = ({ url, key }: HubAddress, path: string, timeoutMs = 30_000) =>
+  fetchHub(`${url}/api/v1${path}`, { headers: key ? { authorization: `Bearer ${key}` } : {}, redirect: 'error', signal: AbortSignal.timeout(timeoutMs) }).catch((e: Error) => { throw new Error(`Can't reach the hub (${e.message}).`); });
+
+export const useHubState = () => useSyncExternalStore(onHubState, hubState);
 
 /** What the hub answers on `path`, kept for when it is out of reach. `grant` is null when the hub refuses the login or key, undefined until known. */
 export function useHubGrant<T>(address: HubAddress | undefined, path: '/session' | '/credentials') {
@@ -28,7 +31,7 @@ export function useHubGrant<T>(address: HubAddress | undefined, path: '/session'
   const reload = useCallback(async () => {
     if (url === undefined || key === undefined) { localStorage.removeItem(storageKey); return setGrant(undefined); }
     try {
-      const res = await hubFetch({ url, key }, path);
+      const res = await hubFetch({ url, key }, path, 5_000);
       if (res.status === 401) { localStorage.removeItem(storageKey); return setGrant(null); }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const answer = (await res.json()) as T;
@@ -36,6 +39,7 @@ export function useHubGrant<T>(address: HubAddress | undefined, path: '/session'
       setGrant(answer);
     } catch { setGrant(kept() ?? null); }
   }, [url, key]);
-  useEffect(() => { void reload(); }, [reload]);
+  const up = useHubState() === 'up';
+  useEffect(() => { if (up) void reload(); }, [reload, up]);
   return { grant, reload };
 }

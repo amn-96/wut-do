@@ -1,9 +1,10 @@
 import { Achievements } from './Achievements';
 import { PanelMenu } from './OverlayUi';
-import { type ContentService, type GuideRef, HubError, type HubGuides, type LibraryGame, type RetroAchievementsClient, type SavedGuide, type SavedAsset, gameKey, guideKey, isPokemon, matchesGame, resumeGuide } from '@wutdo/core';
+import { type ContentService, type GuideRef, HubError, type HubGuides, type LibraryGame, type RetroAchievementsClient, type SavedGuide, type SavedAsset, gameKey, guideKey, isPokemon, matchesGame, resumeGuide, reconnectHub } from '@wutdo/core';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Downloads } from './Downloads';
 import { GameMenu } from './GameMenu';
+import { useHubState } from './hubLink';
 import { Icon } from './Icon';
 import { onForeground } from './lifecycle';
 import { type Position, useLocalUrls } from './position';
@@ -96,6 +97,8 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
   const syncing = useSyncing(service);
   const synced = syncing.size === 0;
   useEffect(() => { if (active) reload(); }, [active, reload, downloading?.ref.id, synced]);
+  const hubStatus = useHubState();
+  const hubUp = hubStatus === 'up';
   useEffect(() => {
     if (!active) return;
     const sync = () => void service.sync.syncAll();
@@ -103,7 +106,7 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
     window.addEventListener('online', sync);
     const remove = onForeground(sync);
     return () => { window.removeEventListener('online', sync); remove(); };
-  }, [active, service]);
+  }, [active, service, hubUp]);
   const [hubList, setHubList] = useState<HubGuides>();
   const [hubErr, setHubErr] = useState<unknown>();
   const [hubArts, setHubArts] = useState<Record<string, SavedAsset>>({});
@@ -125,7 +128,13 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
   }, [service]);
   useEffect(() => { void service.keptHubGuides().then((kept) => setHubList((shown) => shown ?? kept)); }, [service]);
   const savedKeys = all?.flatMap((g) => g.guides.map((guide) => guide.key)).sort().join();
-  useEffect(() => { if (active && savedKeys !== undefined) void loadHub(); }, [active, loadHub, savedKeys]);
+  useEffect(() => { if (active && savedKeys !== undefined) void loadHub(); }, [active, loadHub, savedKeys, hubUp]);
+  const reconnect = async () => {
+    reconnectHub();
+    const failure = await loadHub();
+    setToast(failure ? `Cannot connect to hub. (${failure instanceof HubError ? failure.message : 'bad response'})` : 'Connected to hub.');
+  };
+  const down = service.hasHub && hubStatus === 'down';
   const tapHub = async (guide: GuideRef) => {
     setToast('');
     setChecking(guideKey(guide));
@@ -211,9 +220,10 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
             {all && all.length > 0 && <button className="icon-btn" onClick={() => onSort(SORTS[sort].next)} aria-label={`Sort: ${SORTS[sort].label}`} title={`Sort: ${SORTS[sort].label}`}><Icon name={SORTS[sort].icon} /></button>}
           </>
         )}
-        <MenuButton icon="grid_view" label="Tools" actions={[
+        <MenuButton icon="grid_view" label="Tools" alert={down ? 'Hub unreachable' : undefined} actions={[
           { image: pokedexIcon, label: 'Offline Pokédex', onPick: onDex },
           ...(onRomm ? [{ image: rommLogo, label: 'Browse Library', onPick: onRomm }] : []),
+          ...(down ? [{ icon: 'dns', label: 'Reconnect to Hub', onPick: () => void reconnect() }] : []),
         ]} />
         <PanelMenu />
         <button className="icon-btn" onClick={onSettings} aria-label="Settings"><Icon name="settings" /></button>
@@ -233,10 +243,10 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
           </div>
         </section>
       )}
-      {(hubGuides.length > 0 || !!hubErr || hubOther > 0) && (
+      {(hubGuides.length > 0 || (!!hubErr && hubStatus !== 'offline') || hubOther > 0) && (
         <section aria-label="Available on the Hub">
           <h2 className="section-title">Available on the Hub</h2>
-          <Notice err={hubErr && !hubGuides.length ? hubMessage(hubErr) : ''} onRetry={() => void loadHub()} />
+          <Notice err={hubErr && !hubGuides.length && hubStatus !== 'offline' ? hubMessage(hubErr) : ''} onRetry={() => void reconnect()} />
           {hubOther > 0 && <p className="note">{hubOther} hub {hubOther === 1 ? 'guide was' : 'guides were'} made by another app version and {hubOther === 1 ? 'is' : 'are'} hidden. Update the app on all devices.</p>}
           <div className="grid">
             {offered.map((g) => <HubTile key={guideKey(g)} guide={g} source={source(g.provider)} artUrl={hubArtUrls(gameKey(g))} offline={!!hubErr} checking={checking === guideKey(g)} onTap={() => void tapHub(g)} />)}
