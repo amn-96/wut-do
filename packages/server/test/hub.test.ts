@@ -110,6 +110,13 @@ describe('proxy allowlist and SSRF', () => {
     expect((await ask(`/proxy?url=${encodeURIComponent(target)}`, KEY_A)).status).toBe(403);
     expect(calls).toEqual([]);
   });
+  it('compresses text for a client that accepts it', async () => {
+    const page = { get: async () => ({ status: 200, text: '<p>walkthrough</p>'.repeat(200), url: 'https://gamefaqs.gamespot.com/x' }) } as unknown as FakeBrowser;
+    const { ask } = hub({}, page);
+    const response = await ask(`/proxy?url=${encodeURIComponent('https://gamefaqs.gamespot.com/x')}`, KEY_A, { headers: { 'accept-encoding': 'gzip' } });
+    expect(response.headers.get('content-encoding')).toBe('gzip');
+  });
+
   it('fetches an allowlisted guide through the browser', async () => {
     const { ask, calls } = hub();
     const response = await ask(`/proxy?url=${encodeURIComponent('https://gamefaqs.gamespot.com/x')}`, KEY_A);

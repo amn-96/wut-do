@@ -4,7 +4,12 @@ const CACHE = PREFIX + VERSION;
 
 self.addEventListener('install', (event) => {
   // Waiting for every old page to close can take forever: WebKit kept the old version through full restarts.
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES.map((file) => new Request(file, { cache: 'reload' })))).then(() => self.skipWaiting()));
+  // Each file is stored as it arrives: on a slow link the app is often closed mid-update, and the next try carries on from there.
+  // /assets/ names carry a hash of their content, so a copy from any version is the file.
+  event.waitUntil(caches.open(CACHE).then((cache) => Promise.all(FILES.map(async (file) => {
+    const kept = file.startsWith('/assets/') && await caches.match(file);
+    return kept ? cache.put(file, kept) : cache.add(new Request(file, { cache: 'reload' }));
+  }))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {

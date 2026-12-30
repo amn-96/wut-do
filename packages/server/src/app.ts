@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { ContentService, type GuideRef, PARSER_STAMPS, RommClient, type RommRom, type RommTransport, type SyncPatch, createProviders } from '@wutdo/core';
 import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
+import { compress } from 'hono/compress';
 import { cors } from 'hono/cors';
 import { createArchives } from './archives.js';
 import { type AuthVariables, arrivedSecurely, guards } from './auth.js';
@@ -326,6 +327,8 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
   const app = new Hono<{ Variables: Variables }>();
   // Liveness only: no auth, no body, nothing about the deployment. For the container healthcheck and uptime monitors.
   app.get('/healthz', (c) => c.text('ok'));
+  // Ahead of every route: the web app, guide pages and the Pokédex's CSVs are text, often fetched over a slow link.
+  app.use(compress());
   // The admin page: static files, no auth (its data calls carry the session or key). Registered before the request log so loading it is not logged or counted.
   app.get('/', (c) => c.redirect('/admin'));
   app.get('/admin', serveStatic({ root: config.uiDir, path: 'hub.html' }));
