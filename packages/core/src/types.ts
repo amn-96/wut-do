@@ -126,6 +126,8 @@ export interface GuideProvider {
   readonly name: string;
   /** A download with an image missing fails instead of saving without it. */
   readonly allImages?: boolean;
+  /** The search whose results the cached page at `address` holds. Sources that list every game for an empty search leave it out. */
+  cachedQuery?(address: string): string | undefined;
   /** With an id in `known` that belongs to this site, just that game. */
   searchGames(query: string, known?: KnownIds): Promise<Game[]>;
   listGuides(game: Game): Promise<GuideRef[]>;

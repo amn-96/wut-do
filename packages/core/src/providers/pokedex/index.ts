@@ -11,7 +11,7 @@ export class PokedexProvider implements GuideProvider {
   readonly allImages = true;
   constructor(private http: HttpClient) {}
 
-  async searchGames(): Promise<Game[]> { return []; }
+  async searchGames(): Promise<Game[]> { return [{ provider: this.id, id: POKEDEX_REF.gameId, title: POKEDEX_REF.title, url: POKEDEX_REF.url }]; }
   async listGuides(): Promise<GuideRef[]> { return [POKEDEX_REF]; }
 
   async fetchGuide(_ref: GuideRef, opts: FetchGuideOptions = {}): Promise<GuideContent> {

@@ -96,5 +96,12 @@ export function createUpstream(config: Config, fetchers: Fetchers, emit: Emit) {
 
   const http = client(async (url, bytes) => (await get(url, bytes)).response);
   const gapHttp = client(async (url, bytes) => (await get(url, bytes, false, true)).response);
-  return { get, http, gapHttp, cache };
+  /** Cached copies only, however old; no site is contacted. `onMiss` hears each address asked for that is not cached. */
+  const cacheOnly = (onMiss: (url: string, bytes: boolean) => void) => client(async (url, bytes) => {
+    const cached = await cache.read(cacheKey(url.toString(), bytes));
+    if (cached) return cached.response;
+    onMiss(url.toString(), bytes);
+    throw new Error(`Not cached: ${url}`);
+  });
+  return { get, http, gapHttp, cacheOnly, cache };
 }

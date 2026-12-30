@@ -36,7 +36,18 @@ export function createCache(dir: string) {
     return { entries: files.filter((file) => file.endsWith('.json')).length, bytes: sizes.reduce((sum, size) => sum + size, 0) };
   }
 
+  /** The addresses of the cached pages, for finding what they list. */
+  async function addresses(): Promise<string[]> {
+    const files = await readdir(dir).catch(() => [] as string[]);
+    const found: string[] = [];
+    for (const file of files.filter((name) => name.endsWith('.json'))) {
+      const meta: Meta = JSON.parse(await readFile(join(dir, file), 'utf8'));
+      if (meta.finalUrl && !meta.type.startsWith('image/')) found.push(meta.finalUrl);
+    }
+    return found;
+  }
+
   const purge = () => rm(dir, { recursive: true, force: true });
 
-  return { read, write, stats, purge };
+  return { read, write, stats, addresses, purge };
 }

@@ -3,15 +3,16 @@
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release workflow uses the section matching `VERSION` as the release notes, so add the section in the same commit that bumps `VERSION`.
 
 ## [0.3.0-rc.4] - 2026-12-30
-The hub keeps a finished Pokédex.
+The hub keeps a finished Pokédex and gets a command line.
 
 ### Added
 
-- A `build` command archives a game's guide on the hub from the command line.
+- `wh` on the hub lists the guides in its cache and builds their archives from it, with Tab completion and without contacting a site.
 
 ### Changed
 
 - The hub builds the Pokédex once, and your devices download it as a single file.
+- Pre-cache is gone from the admin page; add guides in the web app.
 - Android needs this version to use the hub's saved guides again.
 
 ### Fixed

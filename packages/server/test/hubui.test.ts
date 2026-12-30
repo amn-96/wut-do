@@ -31,80 +31,64 @@ function hub(env: Record<string, string> = {}) {
   return { app, ask, admin, upstream, events };
 }
 
-describe('hub search', () => {
-  it('runs core providers through the cache: a repeat search is a hit and fetches nothing upstream', async () => {
-    const { admin, upstream } = hub();
-    const search = () => admin<Array<{ provider: string; games: Array<{ id: string }>; error?: string }>>('/hub/search?q=test');
-    const first = await search();
-    expect(first.find((hit) => hit.provider === 'zeldadungeon')?.games).toMatchObject([{ id: 'zelda-test-walkthrough', title: 'Test Quest' }]);
+const WALKTHROUGH = 'zeldadungeon/test-quest';
+const json = { 'content-type': 'application/json' };
+type Job = { status: string; pages: number; images: number; failed: string[]; error?: string; source: string };
+
+/** A hub whose devices have looked up the test guide, and fetched `pages` of it. */
+async function looked(pages: string[]) {
+  const started = hub();
+  for (const url of [`${ZD}/`, `${ZD}/zelda-test-walkthrough/`, ...pages]) await started.ask(`/proxy?url=${encodeURIComponent(url)}`, ADMIN);
+  const build = async () => {
+    await started.ask('/hub/build', ADMIN, { method: 'POST', body: JSON.stringify({ name: WALKTHROUGH }), headers: json });
+    let job: Job | undefined;
+    do { await new Promise((resolve) => setTimeout(resolve, 50)); job = (await started.admin<Job[]>('/jobs')).at(-1); } while (job?.status !== 'done' && job?.status !== 'failed');
+    return job;
+  };
+  return { ...started, build };
+}
+
+const archived = async (ask: ReturnType<typeof hub>['ask']) => {
+  const info = await (await ask('/archives/info?key=zeldadungeon:zelda-test-walkthrough', ADMIN)).json();
+  const gz = new Uint8Array(await (await ask(`/archives/chunk?key=${info.key}&start=0&end=${info.bytes}`, ADMIN)).arrayBuffer());
+  return { info, content: (await unpackArchive(gz)).content };
+};
+
+describe('hub builds from the cache', () => {
+  it('lists the cached guides and builds one without asking a site for any page', async () => {
+    const { admin, ask, upstream, build } = await looked([`${ZD}/zelda-test-walkthrough/one/`, `${ZD}/zelda-test-walkthrough/two/`]);
+    for (const image of ['a.png', 'b.png', 'gone.png']) await ask(`/proxy?bytes=1&url=${encodeURIComponent(`${ZD}/${image}`)}`, ADMIN);
     const fetched = upstream.length;
-    expect(await search()).toEqual(first);
+    expect(await admin('/hub/guides')).toContainEqual(expect.objectContaining({ name: WALKTHROUGH, state: 'not built' }));
+    expect(await build()).toMatchObject({ status: 'done', source: 'wh', pages: 3, images: 2, failed: [`${ZD}/gone.png`] });
     expect(upstream).toHaveLength(fetched);
-
-    const metrics = await admin<{ cache: Record<string, number>; upstream: Record<string, { fetches: number; byStatus: Record<string, number> }> }>('/hub/metrics');
-    expect(metrics.cache.hit).toBeGreaterThanOrEqual(1);
-    expect(metrics.cache.miss).toBe(fetched);
-    expect(metrics.upstream['www.zeldadungeon.net']).toMatchObject({ fetches: 1, byStatus: { 200: 1 } });
+    expect((await archived(ask)).content).toMatchObject({ kind: 'pages', pages: { length: 3 } });
+    expect(await admin('/hub/guides')).toContainEqual(expect.objectContaining({ name: WALKTHROUGH, state: 'built' }));
   });
 
-  it('searches only the providers asked for, and lists them all', async () => {
-    const { admin, upstream } = hub();
-    const hits = await admin<Array<{ provider: string }>>('/hub/search?q=test&providers=zeldadungeon');
-    expect(hits.map((hit) => hit.provider)).toEqual(['zeldadungeon']);
-    expect(upstream.every((url) => url.startsWith(ZD))).toBe(true);
-    expect((await admin<Array<{ id: string }>>('/hub/sources')).map((s) => s.id)).toContain('pixelguides');
-  });
-
-  it('lists a game\'s guides', async () => {
-    const { admin } = hub();
-    const params = new URLSearchParams({ provider: 'zeldadungeon', gameId: 'zelda-test-walkthrough', title: 'Test Quest', url: `${ZD}/zelda-test-walkthrough/` });
-    expect(await admin(`/hub/guides?${params}`)).toMatchObject([{ id: 'zelda-test-walkthrough', primary: true }]);
+  it('saves nothing and names the page when one is not cached', async () => {
+    const { admin, upstream, build } = await looked([`${ZD}/zelda-test-walkthrough/one/`]);
+    const fetched = upstream.length;
+    expect(await build()).toMatchObject({ status: 'failed', error: `Not cached: ${ZD}/zelda-test-walkthrough/two/` });
+    expect(upstream).toHaveLength(fetched);
+    expect(await admin('/archives')).toEqual([]);
   });
 });
 
 describe('hub precache', () => {
-  it('runs up to NUM_JOB_WORKERS archive builds at once, the rest wait in order; fresh pre-caches stay one at a time', async () => {
-    const statuses = async (env: Record<string, string>, path = '/archives/build') => {
+  it('runs up to NUM_JOB_WORKERS archive builds at once, the rest wait in order', async () => {
+    const statuses = async (env: Record<string, string>) => {
       const { admin } = hub(env);
       for (const id of ['a', 'b', 'c']) {
         const ref = { provider: 'zeldadungeon', id, gameId: id, title: id, format: 'html', url: `${ZD}/${id}/` };
-        await admin(path, { method: 'POST', body: JSON.stringify({ ref }), headers: { 'content-type': 'application/json' } });
+        await admin('/archives/build', { method: 'POST', body: JSON.stringify({ ref }), headers: { 'content-type': 'application/json' } });
       }
       return (await admin<Array<{ status: string }>>('/jobs')).map((job) => job.status === 'queued' ? 'queued' : 'started');
     };
     expect(await statuses({})).toEqual(['started', 'queued', 'queued']);
     expect(await statuses({ NUM_JOB_WORKERS: '2' })).toEqual(['started', 'started', 'queued']);
-    expect(await statuses({ NUM_JOB_WORKERS: '2' }, '/hub/precache')).toEqual(['started', 'queued', 'queued']);
   });
 
-  it('fetches the guide pages and every image into the cache and reports failures', async () => {
-    const { admin, ask, upstream, events } = hub();
-    const ref = { provider: 'zeldadungeon', id: 'zelda-test-walkthrough', gameId: 'zelda-test-walkthrough', title: 'Test Quest Walkthrough', format: 'html', url: `${ZD}/zelda-test-walkthrough/` };
-    const queued = await ask('/hub/precache', ADMIN, { method: 'POST', body: JSON.stringify({ ref }), headers: { 'content-type': 'application/json' } });
-    expect(queued.status).toBe(202);
-
-    type Job = { status: string; pages: number; images: number; failed: string[] };
-    let job: Job | undefined;
-    do { await new Promise((resolve) => setTimeout(resolve, 100)); [job] = await admin<Job[]>('/jobs'); } while (job?.status !== 'done');
-    expect(job).toMatchObject({ pages: 3, images: 2, failed: [`${ZD}/gone.png`] });
-    expect(events('precache.start')).toMatchObject([{ provider: 'zeldadungeon', title: 'Test Quest Walkthrough' }]);
-    expect(events('precache.done')).toMatchObject([{ pages: 3, images: 2, failed: 1 }]);
-
-    const fetched = upstream.length;
-    const asked = (url: string, bytes = false) => ask(`/proxy?url=${encodeURIComponent(url)}${bytes ? '&bytes=1' : ''}`, ADMIN);
-    expect((await asked(`${ZD}/zelda-test-walkthrough/two/`)).status).toBe(200);
-    expect((await asked(`${ZD}/a.png`, true)).headers.get('content-type')).toBe('image/png');
-    expect(upstream).toHaveLength(fetched);
-    expect((await admin<{ entries: number }>('/cache')).entries).toBe(5);
-
-    const key = 'zeldadungeon:zelda-test-walkthrough';
-    const { bytes } = await (await ask(`/archives/info?key=${key}`, ADMIN)).json();
-    const gz = new Uint8Array(await (await ask(`/archives/chunk?key=${key}&start=0&end=${bytes}`, ADMIN)).arrayBuffer());
-    const { ref: archived, content } = await unpackArchive(gz);
-    expect(archived).toMatchObject({ provider: 'zeldadungeon', id: 'zelda-test-walkthrough' });
-    expect(content.kind === 'pages' && content.pages).toHaveLength(3);
-    expect(Object.keys(content.assets ?? {})).toHaveLength(2);
-  });
 });
 
 describe('archive build', () => {
@@ -125,11 +109,6 @@ describe('archive build', () => {
       get: async (url: string) => { const res = await proxied(url); return { status: res.status, text: await res.text(), url }; },
       getBytes: async (url: string) => { const res = await proxied(url, 'bytes=1&'); return { status: res.status, type: res.headers.get('content-type') ?? '', bytes: new Uint8Array(await res.arrayBuffer()) }; },
     };
-  };
-  const archived = async (ask: ReturnType<typeof hub>['ask']) => {
-    const info = await (await ask('/archives/info?key=zeldadungeon:zelda-test-walkthrough', ADMIN)).json();
-    const gz = new Uint8Array(await (await ask(`/archives/chunk?key=${info.key}&start=0&end=${info.bytes}`, ADMIN)).arrayBuffer());
-    return { info, content: (await unpackArchive(gz)).content };
   };
 
   it('archives a guide a device fetched through the proxy without asking the site again, even past the cache TTL', async () => {
@@ -166,7 +145,7 @@ describe('hub access', () => {
     const { ask, admin } = hub();
     const { code } = await admin<{ code: string }>('/pair/code', { method: 'POST' });
     const { key } = (await (await ask('/pair', undefined, { method: 'POST', body: JSON.stringify({ code, name: 'Duo' }), headers: { 'content-type': 'application/json' } })).json()) as { key: string };
-    for (const [path, init] of [['/hub/search?q=x', {}], ['/hub/guides', {}], ['/hub/precache', { method: 'POST', body: '{}' }], ['/hub/metrics', {}]] as const) {
+    for (const [path, init] of [['/hub/guides', {}], ['/hub/build', { method: 'POST', body: '{}' }], ['/hub/metrics', {}]] as const) {
       expect((await ask(path, key, init)).status, path).toBe(403);
     }
   });
@@ -234,7 +213,7 @@ describe('hub access', () => {
     const { key } = (await (await ask('/pair', undefined, { method: 'POST', body: JSON.stringify({ code, name: 'Duo' }), headers: { 'content-type': 'application/json' } })).json()) as { key: string };
     const body = (id: string) => ({ method: 'POST', body: JSON.stringify({ ref: { provider: 'zeldadungeon', id, gameId: id, title: id, format: 'html', url: `${ZD}/${id}/` } }), headers: { 'content-type': 'application/json' } });
     await ask('/archives/build', key, body('a'));
-    await admin('/hub/precache', body('b'));
+    await admin('/archives/build', body('b'));
     expect((await admin<Array<{ source: string }>>('/jobs')).map((job) => job.source)).toEqual(['Duo', 'Hub']);
   });
 

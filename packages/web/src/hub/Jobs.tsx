@@ -19,7 +19,7 @@ export function Jobs({ jobs }: { jobs: Poll<PrecacheJob[]> }) {
     <div key={job.id} className="row">
       <span className="row-main">
         <span className="row-title">{job.ref.gameTitle ?? job.ref.title}{job.ref.gameTitle ? ` - ${job.ref.title}` : ''}</span>
-        <span className="row-meta">{job.source} · {job.fillGaps ? 'archive build' : 'pre-cache'} · {jobLabel(job, queuedAhead(all, job))}</span>
+        <span className="row-meta">{job.source} · {job.cacheOnly ? 'from cache' : 'archive build'} · {jobLabel(job, queuedAhead(all, job))}</span>
         {job.status === 'running' && <span className="meter"><div style={{ width: `${job.total ? (100 * job.done) / job.total : 0}%` }} /></span>}
       </span>
       <span className={`chip${job.status === 'done' ? ' ok' : job.status === 'failed' ? ' tint' : ''}`}>{job.status}</span>

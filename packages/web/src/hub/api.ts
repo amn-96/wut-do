@@ -30,7 +30,7 @@ export type Poll<T> = ReturnType<typeof usePoll<T>>;
 export interface Session { role: 'admin' | 'device' | 'viewer'; ai: boolean; romm: boolean; ra: boolean }
 export type Source = { id: string; name: string };
 export interface SearchHit { provider: GuideRef['provider']; name: string; games: Game[]; error?: string }
-export interface PrecacheJob { id: number; ref: GuideRef; fillGaps: boolean; source: string; status: 'queued' | 'running' | 'done' | 'failed'; phase?: 'pages' | 'images'; done: number; total: number; pages: number; images: number; failed: string[]; error?: string }
+export interface PrecacheJob { id: number; ref: GuideRef; cacheOnly: boolean; source: string; status: 'queued' | 'running' | 'done' | 'failed'; phase?: 'pages' | 'images'; done: number; total: number; pages: number; images: number; failed: string[]; error?: string }
 export interface Metrics {
   since: string;
   requestsByClient: Record<string, number>;

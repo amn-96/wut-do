@@ -8,7 +8,7 @@
     "start": "tsx src/index.ts",
     "test": "vitest run",
     "keygen": "tsx src/index.ts keygen",
-    "build-guide": "tsx src/index.ts build"
+    "wh": "tsx src/wh.ts"
   },
   "dependencies": {
     "@wutdo/core": "*",

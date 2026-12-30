@@ -38,7 +38,7 @@ healthcheck and uptime monitors; it reveals no version, config or dependency sta
 | `PROXY_ALLOW_HOSTS`, `BROWSER_HOSTS` | the guide/image hosts | `/proxy` allowlist; the Cloudflare subset fetched with Chromium |
 | `AI_ALLOW_BASE_URLS` | empty (endpoint off) | exact base URLs `/ai/chat` may call |
 | `MEDIA_ALLOW_HOSTS` | YouTube hosts | `/media/resolve` |
-| `NUM_JOB_WORKERS` (1) | | Archive builds run at once (they read the cache, fetching only what was never stored); fresh pre-cache jobs still run one at a time |
+| `NUM_JOB_WORKERS` (1) | | Archive builds run at once |
 | `CHROMIUM_PATH`, `CHROMIUM_SANDBOX` (`0` = `--no-sandbox`), `BROWSER_IDLE_MS` (120000), `BROWSER_IMAGE_CONCURRENCY` (4) | | Chromium starts on demand and closes when idle; image fetches in flight per Cloudflare host |
 | `UI_DIR` | `packages/web/dist-hub` | the built hub web pages (see Hub web pages) |
 | `HUB_USER`, `HUB_PASSWORD` | unset (login off) | dashboard login (role viewer, see Auth) |
@@ -82,7 +82,7 @@ Instead of copying a key by hand, an admin creates a short-lived code and the de
 - Devices live in `<DATA_DIR>/devices.json` as SHA-256 key hashes. `lastSeenAt` is live in memory and written to disk at most once a minute per device.
 
 ## Guide archives: GET /archives, GET /archives/info, GET /archives/chunk, PUT /archives, POST /archives/build, DELETE /archives
-Any key (device or admin) or a login, except `DELETE` (admin only). Other devices download an archived guide in one go instead of scraping it page by page and image by image. Archives come from three places: a device that scraped a guide itself uploads it (Game menu > Upload to hub), a device that fetched a guide through `/proxy` asks the hub to build one (`/archives/build`), and admin precache writes one per finished job. The offline Pokédex is one too: the hub builds it at startup when it has none. Files live under `<DATA_DIR>/archives`; the hub never unpacks them.
+Any key (device or admin) or a login, except `DELETE` (admin only). Other devices download an archived guide in one go instead of scraping it page by page and image by image. Archives come from three places: a device that scraped a guide itself uploads it (Game menu > Upload to hub), a device that fetched a guide through `/proxy` asks the hub to build one (`/archives/build`), and `wh` builds them from the cache ([HUB.md](HUB.md#wh-guides-from-the-command-line)). The offline Pokédex is one too: the hub builds it at startup when it has none. Files live under `<DATA_DIR>/archives`; the hub never unpacks them.
 - The archive is the gzip of a JSON document (`format: "wutdo-guide-archive"`, `version: 1`, the `ref` and the guide's `content` with its images as base64), built by core's `packArchive`.
 - Each archive carries the parser stamp of the code that parsed it (core's `PARSER_STAMPS`, one hash per provider, see `npm run stamp`). Devices ignore archives whose stamp differs from their own: they are left out of the hub list and a download scrapes instead. At startup the hub queues a rebuild from its cache for every archive whose stamp differs from its own, so a deploy that changes a stamp re-stamps them. After `DELETE /cache` a rebuild has to fetch the guide again.
 - `PUT /archives`: body is the gzip; header `x-archive-ref` is the guide's `GuideRef` as URI-encoded JSON, optional `x-archive-parser` the stamp the guide was parsed with. `201` with the listing entry. `400` when the body is not gzip or the ref is missing, `413` over `MAX_ARCHIVE_BYTES`. Uploading the same guide again replaces it.
@@ -116,18 +116,18 @@ Admin only. `GET` returns `{"entries":n,"bytes":n}` (body bytes on disk). `DELET
 ## Admin page and web app, `/hub/*`
 - `/admin` (`/` redirects here): one static page (`packages/web/hub.html` + `src/hub/`, built with `npm run build:hub -w @wutdo/web`; the Docker image builds it). It needs a login (or a saved admin key), then asks for an admin key once (kept in localStorage; its data calls are normal admin calls). Tabs, by URL hash:
   - `#overview`: cache size (with purge), request and upstream metrics.
-  - `#guides`: search and pre-cache, jobs, and archived guides by game, each with delete and its RomM cover linking to the game in RomM (when `ROMM_URL` is set). Archives from older parser code show as rebuilding.
+  - `#guides`: jobs, and archived guides by game, each with delete and its RomM cover linking to the game in RomM (when `ROMM_URL` is set). Archives from older parser code show as rebuilding.
   - `#devices`: pairing code, paired devices (revoke).
   - `#settings`: the runtime settings, which integrations are configured, appearance, change admin key.
 - `/app/`: the app itself (`packages/web/app.html`, the same `App.tsx` as Android), with its own manifest and a service worker (`src/serviceWorker.js`) that keeps the built files. Guides and reading state are in IndexedDB, as on a device.
 
 Develop them with `npm run dev:hub -w @wutdo/web` (proxies `/api` to a hub on 8787); the admin page is at `/hub.html` there and the app at `/app.html`.
 
-All `/hub/*` routes are admin only. The hub runs core's providers server-side, but their HTTP goes through the same allowlist, disk cache and coalescing as `/proxy`, so a search or pre-cache fills the cache that devices read.
+All `/hub/*` routes are admin only. The hub runs core's providers server-side, but their HTTP goes through the same allowlist, disk cache and coalescing as `/proxy`, and `wh`'s routes read that cache only.
 - `GET /hub/sources` returns the providers as `[{"id","name"}]`.
-- `GET /hub/search?q=[&providers=a,b]` returns `[{"provider","name","games":[Game],"error"?}]`, one entry per provider (all, or those listed); a failing provider reports `error` and the others still answer. `400` without `q`.
-- `GET /hub/guides?provider=&gameId=&title=&url=` takes a game as returned by search and returns its `[GuideRef]`, best first. `400` when a parameter is missing or the provider is unknown.
-- `POST /hub/precache {"ref": GuideRef}` queues a guide: the provider fetches its pages, then every image is fetched as bytes, all through the cache. One guide runs at a time, the rest wait; a guide already queued or running returns its existing job. `202` with the job. `400` for an unknown provider.
+- `GET /hub/guides` returns `[{"name","ref","state"}]`: the guides the cache holds (`state`: `built`, `outdated`, `not built`).
+- `GET /hub/guides/info?name=` adds `archive`, and `pages`, `images`, `missingImages`, or `error` naming the first page not cached. `404` for an unknown name.
+- `POST /hub/build {"name"}` or `{"all": true}` queues builds from the cache alone and returns the names, `202`. `404` for an unknown name.
 - `GET /jobs` (any role) returns every job since start: `[{"id","ref","fillGaps","source","status":"queued"|"running"|"done"|"failed","phase":"pages"|"images","done","total","pages","images","failed":[image urls],"error"?}]`. Providers' own page delays and the per-host serialization still apply.
 - `GET /hub/metrics` returns counters since the hub started (not persisted): `{"since","requestsByClient":{<device name | "admin <key label>" | "unauthenticated">:n},"cache":{"hit","stale","miss","bypass"},"cacheWrites":{"count","bytes"},"upstream":{<host>:{"fetches","bytes","byStatus":{<status>:n}}}}`. They are fed by the same events as the log.
 
