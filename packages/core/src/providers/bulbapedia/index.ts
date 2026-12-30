@@ -117,6 +117,8 @@ export function parseContents(doc: Document): Entry[] {
     const url = resolveUrl(link.getAttribute('href')!, BASE).split('#')[0]!;
     if (!isChapter(link) || chapters.has(url)) continue;
     const row = link.closest('tr');
+    // Version marks ("Academy<sup>S</sup>") would run into the word in a plain-text title.
+    row?.querySelectorAll('sup').forEach((mark) => mark.before(' '));
     const about = link.parentElement?.tagName === 'TH' ? row?.querySelector('td:last-child')?.textContent?.trim() : '';
     const name = link.textContent!.trim();
     chapters.set(url, { title: about ? `${name}: ${about}` : name, url, group: row ? headingAbove(row) : undefined });

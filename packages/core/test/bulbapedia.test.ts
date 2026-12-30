@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { BulbapediaProvider, type HttpClient, imageUrls } from '../src';
+import { BulbapediaProvider, type HttpClient, imageUrls, parseHtml } from '../src';
+import { parseContents } from '../src/providers/bulbapedia';
 
 const fx = (n: string) => readFileSync(new URL(`./fixtures/bulbapedia/${n}`, import.meta.url), 'utf8');
 /** API answers by the wiki page asked for, or the game list's two batches. Pages without an answer are blocked. */
@@ -71,4 +72,9 @@ describe.skipIf(!HAVE)('BulbapediaProvider (real fixtures)', () => {
     const [ref] = await provider().listGuides(await game('red and blue'));
     expect(await provider().fetchArtUrl(ref!)).toContain('Red_EN_boxart.png');
   });
+});
+
+it('keeps version marks apart from the word they follow in a chapter title', async () => {
+  const doc = await parseHtml('<table><tbody><tr><th><a href="/wiki/Walkthrough:X/Part_1">Part 1</a></th><td><i>Naranja Academy<sup>S</sup>/Uva Academy<sup>V</sup></i></td></tr></tbody></table>');
+  expect(parseContents(doc)[0]!.title).toBe('Part 1: Naranja Academy S/Uva Academy V');
 });
