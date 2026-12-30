@@ -23,13 +23,17 @@ public class DownloadNoticePlugin extends Plugin {
         }
         double total = call.getData().optDouble("total", 0);
         int percent = total > 0 ? (int) (call.getData().optDouble("done", 0) * 100 / total) : -1;
-        DownloadService.show(getContext(), call.getString("title"), call.getString("text"), percent);
-        call.resolve();
+        getActivity().runOnUiThread(() -> {
+            DownloadService.show(getContext(), call.getString("title"), call.getString("text"), percent);
+            call.resolve();
+        });
     }
 
     @PluginMethod
     public void finish(PluginCall call) {
-        DownloadService.finish(getContext(), call.getString("title"), call.getString("text"));
-        call.resolve();
+        getActivity().runOnUiThread(() -> {
+            DownloadService.finish(getContext(), call.getString("title"), call.getString("text"));
+            call.resolve();
+        });
     }
 }
