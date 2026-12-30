@@ -1,0 +1,219 @@
+import type { HttpClient } from '../types';
+
+export const POKEAPI_COMMIT = 'acf7a9d3a061c6865648e8dc6ce970ae664962fc';
+/** A stored pack with another value is rebuilt: raise the number when the pack's shape or the builder's output changes. */
+export const DEX_VERSION = `1:${POKEAPI_COMMIT}`;
+
+export const DEX_FILES = [
+  'version_groups', 'pokemon', 'pokemon_species', 'pokemon_species_names', 'pokemon_forms', 'pokemon_form_names',
+  'pokemon_stats', 'pokemon_stats_past', 'pokemon_types', 'pokemon_types_past', 'pokemon_abilities', 'pokemon_abilities_past',
+  'type_names', 'ability_names', 'item_names', 'move_names', 'location_names', 'pokemon_evolution',
+] as const;
+export type DexCsv = Record<(typeof DEX_FILES)[number], string>;
+
+export interface DexForm {
+  /** Empty for the species' default form, else the regional form's name. */
+  label: string;
+  /** Version group the form first appeared in. */
+  since: number;
+  /** HP, Attack, Defense, Sp. Atk, Sp. Def, Speed as of the latest games. */
+  stats: number[];
+  types: number[];
+  /** [slot, ability id, hidden]. */
+  abilities: Array<[number, number, boolean]>;
+  /** Older values; each applies up to and including its generation. Stat id 9 is Gen 1's Special, ability id 0 an empty slot. */
+  past: { stats: Array<[gen: number, stat: number, value: number]>; types: Array<[gen: number, types: number[]]>; abilities: Array<[gen: number, slot: number, ability: number, hidden: boolean]> };
+}
+
+export interface DexEvolution {
+  group: number;
+  isDefault: boolean;
+  /** Regional form the method belongs to; empty for the ordinary one. */
+  form: string;
+  trigger: number;
+  holdsItem: boolean;
+  /** `{friendship}` stands for the threshold, which differs by generation. */
+  method: string;
+}
+
+export interface DexSpecies { id: number; name: string; chain: number; from?: number; forms: DexForm[]; evolutions: DexEvolution[] }
+
+export interface DexPack {
+  version: string;
+  /** Release order of each version group. */
+  groupOrder: Record<number, number>;
+  types: Record<number, string>;
+  abilities: Record<number, string>;
+  species: DexSpecies[];
+}
+
+const ENGLISH = '9';
+const REGIONAL = /^(alola|galar|hisui|paldea)(?!-cap)/;
+type Row = Record<string, string>;
+
+export function parseCsv(text: string): Row[] {
+  const lines: string[][] = [];
+  let line: string[] = [];
+  for (const [, quoted, plain, end] of text.matchAll(/(?:"((?:[^"]|"")*)"|([^,"\r\n]*))(,|\r?\n|$)/g)) {
+    line.push(quoted?.replaceAll('""', '"') ?? plain!);
+    if (end === ',') continue;
+    if (line.length > 1 || line[0]) lines.push(line);
+    line = [];
+  }
+  const [header, ...body] = lines;
+  return body.map((cells) => Object.fromEntries(header!.map((column, i) => [column, cells[i] ?? ''])));
+}
+
+function groupBy(rows: Row[], column: string): Map<string, Row[]> {
+  const groups = new Map<string, Row[]>();
+  for (const row of rows) {
+    const group = groups.get(row[column]!);
+    if (group) group.push(row);
+    else groups.set(row[column]!, [row]);
+  }
+  return groups;
+}
+
+const englishNames = (rows: Row[], key: string, column = 'name') => new Map(rows.filter((row) => row.local_language_id === ENGLISH).map((row) => [row[key]!, row[column]!]));
+
+const TIMES: Record<string, string> = { day: 'during the day', night: 'at night', dusk: 'at dusk', 'full-moon': 'under a full moon' };
+const REGIONS: Record<string, string> = { '7': 'Alola', '8': 'Galar', '9': 'Hisui' };
+
+/** `pokemon_evolution` rows carry one column per condition; this words the ones that are set. */
+function describe(row: Row, name: { item: Map<string, string>; move: Map<string, string>; location: Map<string, string>; type: Map<string, string>; species: Map<string, string> }): string {
+  const item = (column: string) => name.item.get(row[column]!);
+  const move = name.move.get(row.used_move_id!);
+  const level = row.minimum_level;
+  const levelUp = level ? `Level ${level}` : 'Level up';
+  // Ids from PokeAPI's evolution_triggers.csv.
+  const triggers: Record<string, string> = {
+    '1': levelUp,
+    '2': 'Trade',
+    '3': `Use ${item('trigger_item_id')}`,
+    '4': `Level ${level || 20} with a free party slot and a Poké Ball`,
+    '5': 'Spin around while holding a Sweet',
+    '6': 'Clear the Tower of Darkness',
+    '7': 'Clear the Tower of Waters',
+    '8': 'Land 3 critical hits in one battle',
+    '9': `Take ${row.minimum_damage_taken}+ damage without fainting`,
+    '10': `${levelUp} in battle`,
+    '11': `Use ${move} in Agile Style ${row.minimum_move_count} times`,
+    '12': `Use ${move} in Strong Style ${row.minimum_move_count} times`,
+    '13': `Take ${row.minimum_damage_taken}+ recoil damage without fainting`,
+    '14': `Use ${move} ${row.minimum_move_count} times`,
+    '15': 'Defeat 3 Bisharp that lead a group, then level up',
+    '16': 'Level up with 999 Gimmighoul Coins',
+    '17': 'Feed 400 Meltan Candy (Pokémon GO)',
+  };
+  const physical: Record<string, string> = { '1': 'with Attack above Defense', '-1': 'with Attack below Defense', '0': 'with Attack equal to Defense' };
+  const conditions = [
+    row.held_item_id && `holding ${item('held_item_id')}`,
+    row.known_move_id && `knowing ${name.move.get(row.known_move_id)}`,
+    row.known_move_type_id && `knowing a ${name.type.get(row.known_move_type_id)} move`,
+    row.minimum_happiness && 'with {friendship}+ friendship',
+    row.minimum_beauty && `with ${row.minimum_beauty}+ beauty`,
+    row.minimum_affection && `with ${row.minimum_affection}+ affection hearts`,
+    physical[row.relative_physical_stats!],
+    row.party_species_id && `with ${name.species.get(row.party_species_id)} in the party`,
+    row.party_type_id && `with a ${name.type.get(row.party_type_id)} type in the party`,
+    row.trade_species_id && `for ${name.species.get(row.trade_species_id)}`,
+    row.gender_id && (row.gender_id === '1' ? '(female)' : '(male)'),
+    TIMES[row.time_of_day!],
+    row.location_id && `at ${name.location.get(row.location_id)}`,
+    row.needs_overworld_rain === '1' && 'while it rains',
+    row.turn_upside_down === '1' && 'with the console upside down',
+    row.needs_multiplayer === '1' && 'in multiplayer',
+    row.minimum_steps && `after ${row.minimum_steps} steps outside its ball`,
+    row.nature_bitmask && '(form depends on Nature)',
+    row.condition_expression && '(decided by a hidden value)',
+    row.region_id && REGIONS[row.region_id] && `in ${REGIONS[row.region_id]}`,
+  ];
+  // Alcremie's 189 spin rows differ only in which of its looks comes out.
+  if (row.evolution_trigger_id === '5') return triggers['5']!;
+  return [triggers[row.evolution_trigger_id!] ?? 'Special method', ...conditions.filter(Boolean)].join(' ');
+}
+
+/** PokeAPI's CSVs to the compact pack the app stores. */
+export function buildPokedex(csv: DexCsv): DexPack {
+  const rows = (file: keyof DexCsv) => parseCsv(csv[file]);
+  const name = {
+    species: englishNames(rows('pokemon_species_names'), 'pokemon_species_id'),
+    type: englishNames(rows('type_names'), 'type_id'),
+    ability: englishNames(rows('ability_names'), 'ability_id'),
+    item: englishNames(rows('item_names'), 'item_id'),
+    move: englishNames(rows('move_names'), 'move_id'),
+    location: englishNames(rows('location_names'), 'location_id'),
+  };
+  const formName = englishNames(rows('pokemon_form_names'), 'pokemon_form_id', 'form_name');
+  const forms = rows('pokemon_forms');
+  const speciesOf = new Map(rows('pokemon').map((row) => [row.id!, row.species_id!]));
+  const regional = new Map(forms.filter((row) => REGIONAL.test(row.form_identifier!) && row.is_battle_only === '0').map((row) => [row.id!, formName.get(row.id!)!]));
+
+  const stats = groupBy(rows('pokemon_stats'), 'pokemon_id'), pastStats = groupBy(rows('pokemon_stats_past'), 'pokemon_id');
+  const types = groupBy(rows('pokemon_types'), 'pokemon_id'), pastTypes = groupBy(rows('pokemon_types_past'), 'pokemon_id');
+  const abilities = groupBy(rows('pokemon_abilities'), 'pokemon_id'), pastAbilities = groupBy(rows('pokemon_abilities_past'), 'pokemon_id');
+
+  const formsOf = new Map<string, DexForm[]>();
+  for (const row of forms) {
+    const pokemon = row.pokemon_id!, species = speciesOf.get(pokemon)!;
+    // A species' default form has its own id; of the rest only the regional ones are kept.
+    if (pokemon !== species && !regional.has(row.id!)) continue;
+    if (pokemon === species && row.is_default !== '1') continue;
+    const form: DexForm = {
+      label: pokemon === species ? '' : regional.get(row.id!)!,
+      since: Number(row.introduced_in_version_group_id),
+      stats: stats.get(pokemon)!.filter((s) => Number(s.stat_id) <= 6).map((s) => Number(s.base_stat)),
+      types: types.get(pokemon)!.map((t) => Number(t.type_id)),
+      abilities: (abilities.get(pokemon) ?? []).map((a) => [Number(a.slot), Number(a.ability_id), a.is_hidden === '1']),
+      past: {
+        stats: (pastStats.get(pokemon) ?? []).map((s) => [Number(s.generation_id), Number(s.stat_id), Number(s.base_stat)]),
+        types: [...groupBy(pastTypes.get(pokemon) ?? [], 'generation_id')].map(([gen, slots]) => [Number(gen), slots.map((t) => Number(t.type_id))]),
+        abilities: (pastAbilities.get(pokemon) ?? []).map((a) => [Number(a.generation_id), Number(a.slot), Number(a.ability_id), a.is_hidden === '1']),
+      },
+    };
+    if (!formsOf.has(species)) formsOf.set(species, []);
+    formsOf.get(species)![form.label ? 'push' : 'unshift'](form);
+  }
+
+  const evolutions = groupBy(rows('pokemon_evolution').map((row) => {
+    // Upstream names Prism Scale's Gen 5 game index (537) as the item on BDSP's Feebas row, which is Meteorite's item id.
+    if (row.evolved_species_id === '350' && row.held_item_id === '537') row.held_item_id = '580';
+    // Upstream files Nosepass's Thunder Stone under Scarlet/Violet only; it dates from Sword/Shield (20), like Magnezone's.
+    if (row.evolved_species_id === '476' && row.trigger_item_id === '83') row.version_group_id = '20';
+    return row;
+  }), 'evolved_species_id');
+
+  return {
+    version: DEX_VERSION,
+    groupOrder: Object.fromEntries(rows('version_groups').map((row) => [row.id!, Number(row.order)])),
+    types: Object.fromEntries(name.type),
+    abilities: Object.fromEntries(name.ability),
+    species: rows('pokemon_species').map((row) => ({
+      id: Number(row.id),
+      name: name.species.get(row.id!)!,
+      chain: Number(row.evolution_chain_id),
+      from: Number(row.evolves_from_species_id) || undefined,
+      forms: formsOf.get(row.id!)!,
+      evolutions: (evolutions.get(row.id!) ?? []).map((evolution) => ({
+        group: Number(evolution.version_group_id),
+        isDefault: evolution.is_default === '1',
+        form: regional.get(evolution.required_pokemon_form_id!) ?? regional.get(evolution.evolved_pokemon_form_id!) ?? '',
+        trigger: Number(evolution.evolution_trigger_id),
+        holdsItem: !!evolution.held_item_id,
+        method: describe(evolution, name),
+      })),
+    })),
+  };
+}
+
+export async function downloadPokedex(http: HttpClient, onProgress: (done: number, total: number) => void = () => {}): Promise<DexPack> {
+  const csv = {} as DexCsv;
+  for (const [i, file] of DEX_FILES.entries()) {
+    onProgress(i, DEX_FILES.length);
+    const { status, text } = await http.get(`https://raw.githubusercontent.com/PokeAPI/pokeapi/${POKEAPI_COMMIT}/data/v2/csv/${file}.csv`);
+    if (status !== 200) throw new Error(`Downloading ${file}.csv failed (${status}).`);
+    csv[file] = text;
+  }
+  onProgress(DEX_FILES.length, DEX_FILES.length);
+  return buildPokedex(csv);
+}

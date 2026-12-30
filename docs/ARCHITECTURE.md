@@ -176,6 +176,15 @@ or a cold start still navigates. Ad frames refreshing themselves also cancel loa
 
 YouTube offline download uses yt-dlp on the hub, or on device via `youtubedl-android` (~30-60 MB APK) if standalone matters. Streaming can use the embedded player with no yt-dlp.
 
+## Pokédex (`core/src/pokedex`)
+Data is PokeAPI's CSVs (BSD-3) at a pinned commit (`POKEAPI_COMMIT`), fetched from `raw.githubusercontent.com` when the user asks and not shipped in the app. `build.ts` is pure: `buildPokedex` turns the CSVs into a `DexPack` (~330 KB of JSON), kept in IndexedDB `state` under `dex:pack`; bundling it later means calling it at build time. A pack whose `version` differs from `DEX_VERSION` is downloaded again, so bump that when the builder's output changes.
+`query.ts` resolves a pack for one game:
+- **Past values:** a `*_past` row holds up to and including its generation. Gen 1 shows the single Special stat.
+- **Existence:** a species or regional form exists from the version group its form was introduced in (Let's Go and BDSP are also limited by number).
+- **Evolutions:** PokeAPI tags a method with the version group that introduced or changed it. A game gets the latest default method at or before it plus its own rows (ORAS Milotic: trade and beauty); with no default yet, the latest rows. Legends, Let's Go and BDSP rows apply only to their own game, unless nothing else explains the evolution, which is then labelled with that game.
+- The data says 160 friendship for every generation (220 before Gen 8 is applied here), and `buildPokedex` corrects two upstream rows (BDSP Feebas's item, Nosepass's Thunder Stone).
+`core/test/pokedex-csv/` is an excerpt of the CSVs for the tests.
+
 ## Box art
 
 `ContentService` takes art sources (find + its own HTTP client), tried in this order by `ensureArt`: RomM (`coverArt`, saved as `source: 'cover'`), libretro-thumbnails

@@ -108,6 +108,7 @@ Then put it behind your reverse proxy (it only answers over https) and enter its
   - Steam: top rated community guides with their images, no account needed.
   - Pixel Guides and the RetroAchievements set guides.
   - RomM: your own library, with box art.
+- **Pokédex:** stats, types, abilities and evolutions per game, downloaded once from PokéAPI and then offline.
 - **Reader:** author's contents list, rewrap, find, bookmarks, remembered position, text size, scrollbar chapter jumping, image lightbox, three backgrounds, per-screen brightness, OLED burn-in protection.
 - **Overlay:** press the PiP-looking button while in the reader to activate the overlay mode. This works like Facebook chat heads (remember those??) and can swap your guide between screens at will or, for single screen devices, provide an unobtrusive single press to show and hide your guide.
 - **RetroAchievements:** a game's achievements, set guides, fallback box art.

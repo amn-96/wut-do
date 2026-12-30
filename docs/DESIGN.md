@@ -219,6 +219,10 @@ Full screen under a top bar (Back, title). The root lists the pages; each page i
 
 No supporting text under settings (principle 6).
 
+### 7.5 Pokédex
+
+Home app bar button (book). A top bar with Back, the title (number and name on a species) and the game select. Not downloaded: empty state with a Download button and a progress meter. List: search by name or number over a grid of cards (number, name, types), three across on 640 dp. Species: stats as labelled meters, types and abilities on the left; each evolution step with its methods on the right, species names tappable; regional forms switch with chips. Type colour is only a bar on the chip's left edge, so text keeps its contrast in every palette.
+
 ## 8. Handheld-specific rules (checklist)
 
 - Test viewports (CSS px): 640x480 (Duo bottom, 4:3; 1280x960 at density 2.0) and ~832x468 (Duo top, 16:9; 1920x1080 at ~2.3), minus system bars. Passing = no content needs a second scroll area inside the reader and no control below 48dp.

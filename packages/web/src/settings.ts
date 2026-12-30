@@ -38,6 +38,8 @@ export interface Settings {
   artOff: ArtProvider[];
   /** Order of the home grid; pinned games lead in both. */
   homeSort: HomeSort;
+  /** The game the Pokédex shows, an id of `DEX_GAMES`. */
+  dexGame: string;
   fontSize: number;
   /** Reader side margin in px, so text clears the screen edge on devices without a black bezel. */
   readerMargin: number;
@@ -88,6 +90,7 @@ const DEFAULTS: Settings = {
   ra: { username: '', apiKey: '' },
   artOff: [],
   homeSort: 'recent',
+  dexGame: 'e',
   fontSize: DEFAULT_FONT,
   readerMargin: 8,
   pageMode: 'contents',
