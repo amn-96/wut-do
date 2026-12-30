@@ -1,6 +1,6 @@
 # WutDo: UI design
 
-Target: Android (Capacitor + React/CSS) on dual-screen retro handhelds (Retroid Pocket Duo: 1920x1080 top, 1280x960 bottom; AYN Thor). The guide lives on one landscape screen, 16:9 or 4:3, short height, controller plus touch. Portrait phones are not a target. Current stand-in UI: `packages/web/src` (`App.tsx`, `Home.tsx`, `Reader.tsx`, `ReaderPanel.tsx`, `TextReader.tsx`, `styles.css`).
+Target: Android (Capacitor + React/CSS) on dual-screen retro handhelds (Retroid Pocket Duo: 1920x1080 top, 1280x960 bottom; AYN Thor). The guide lives on one screen, short height, controller plus touch. Primary shapes are 4:3 to roughly square; 16:9 and vertical screens are supported extras. Current stand-in UI: `packages/web/src` (`App.tsx`, `Home.tsx`, `Reader.tsx`, `ReaderPanel.tsx`, `TextReader.tsx`, `styles.css`).
 
 ## 1. What we take from romm_sync
 
@@ -222,6 +222,7 @@ No supporting text under settings (principle 6).
 ## 8. Handheld-specific rules (checklist)
 
 - Test viewports (CSS px): 640x480 (Duo bottom, 4:3; 1280x960 at density 2.0) and ~832x468 (Duo top, 16:9; 1920x1080 at ~2.3), minus system bars. Passing = no content needs a second scroll area inside the reader and no control below 48dp.
+- Guide pages are also checked at 720x720 and 412x915 by `packages/server/test/layout.test.ts`, which needs Chromium (`CHROMIUM_PATH`) and the gitignored fixtures (`tools/capture-fixtures.sh`); it skips without them, including in CI.
 - No sticky footers anywhere; bars overlay, they do not push.
 - Soft keyboard: only input screens; use `visualViewport` to keep the focused result or hit visible.
 - Prefer sheets/popovers anchored to the triggering button over full-screen dialogs.

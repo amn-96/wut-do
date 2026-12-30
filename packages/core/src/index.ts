@@ -45,5 +45,6 @@ export function createProviders(http: HttpClient): GuideProvider[] {
   return [new GameFaqsProvider(http), new NeoseekerProvider(http), new ZeldaDungeonProvider(http), new PixelGuidesProvider(http), new BulbapediaProvider(http), new RetroAchievementsGuideProvider(http), new SteamProvider(http)];
 }
 export * from './browser';
+export * from './content/htmlText';
 export * from './content/section';
 export * from './content/retrieval';

@@ -10,6 +10,7 @@ Pokémon walkthroughs from Bulbapedia.
 
 ### Changed
 - A guide page's heading stays on one line; the full title is in Contents.
+- Guide search and AI summaries read tables row by row, with each value under its column name. Guides with tables are re-indexed on their next search.
 
 ## [0.2.2] - 2026-12-28
 Fully on-device embedding for RAG guide search (experimental). An on-device LLM for the answers is planned.

@@ -1,7 +1,7 @@
 import { create, insertMultiple, search } from '@orama/orama';
 import type { ChatMessage } from '../ai';
 import type { ReadingPosition, SavedPassage } from './game';
-import { htmlToText } from './section';
+import { htmlToText } from './htmlText';
 import type { ViewDoc } from './view';
 
 /** A passage of a guide, small enough to search by meaning. `heading` is its path in the guide ("Walkthrough > Forest Temple"). */
@@ -86,6 +86,9 @@ export function chunkFocus(chunk: GuideChunk, question: string): string {
   return lines.slice(scores.indexOf(Math.max(...scores))).join('\n');
 }
 
+/** A line `htmlToText` made from a table row. */
+const TABLE_ROW = /^[^:.]+: [^;]+; /;
+
 /**
  * Words of a chunk's page that sit in one HTML text node, from the line that fits the question best, for find to land on: `pos.frac`
  * is only a guess once images and tables are laid out. Undefined for text guides, whose line is exact.
@@ -95,7 +98,13 @@ export function chunkQuote(doc: ViewDoc, chunk: GuideChunk, question: string): s
   const html = doc.kind === 'pages' ? doc.pages[chunk.pos.page!]!.html : doc.html;
   const nodes = html.split(/<[^>]+>|\n/).map((node) => node.trim().slice(0, 80).trim()).filter((node) => !node.includes('&'));
   const longestIn = (text: string) => nodes.filter((node) => text.includes(node)).reduce((longest, node) => (node.length > longest.length ? node : longest), '');
-  return longestIn(chunkFocus(chunk, question).split('\n')[0]!) || longestIn(chunk.text) || undefined;
+  const line = chunkFocus(chunk, question).split('\n')[0]!;
+  if (!TABLE_ROW.test(line)) return longestIn(line) || longestIn(chunk.text) || undefined;
+  // A table row's column labels and repeated values are found all over the page; its rarest value is the row itself.
+  const values = line.replace(/(^|[;,] )[^;,:]+: /g, '$1');
+  const count = (node: string) => nodes.filter((other) => other === node).length;
+  const [rarest] = nodes.filter((node) => node.length > 3 && values.includes(node)).sort((a, b) => count(a) - count(b) || b.length - a.length);
+  return rarest || longestIn(chunk.text) || undefined;
 }
 
 /** What is kept of a passage found for `question`: a snippet from the line that fits best, and how to get back to it. */

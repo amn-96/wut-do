@@ -17,7 +17,25 @@ table { clear: both; }
 :is(.roundy, .expandable) > tbody > tr > td > table { display: table; float: none; width: 100%; background: none; }
 table table table :is(td, th) { border: 0 !important; padding: 1px 4px; }
 figure { float: right; max-width: 45%; margin: 0 0 8px 12px; } figure img { height: auto; } figcaption { font-size: .85em; color: var(--reader-dim); text-align: center; }
+/* Compact widths (vertical screens): a float leaves too little beside it. */
+@media (max-width: 599px) { figure { float: none; max-width: none; margin: 0 0 1em; } figure img { width: 100%; } }
+/* Encounter and shard tables have up to nine columns. In em, so larger reader text turns compact sooner: smaller text and
+   icons, and each icon above its name. */
+body { container-type: inline-size; }
+@container (max-width: 34em) {
+  table { font-size: 85%; overflow-wrap: anywhere; } table table { font-size: 100%; }
+  table :is(td, th) { min-width: 0 !important; padding-inline: 1px !important; }
+  table img[width="24"] { width: 18px; height: 18px; }
+  table:has(> tbody > tr > :is([width="30px"], [width="32px"]) img) tr { display: flex; flex-direction: column; align-items: center; }
+  table:has(> tbody > tr > :is([width="30px"], [width="32px"]) img) td { width: auto; }
+}
 h2, h3, h4 { clear: both; }
+/* Trainer tables: sprite beside the name, and party icons at twice their 32px so the two columns carry the same weight. */
+table:has(> tbody > tr > td[colspan="3"] img) > tbody { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 8px; }
+table:has(> tbody > tr > td[colspan="3"] img) td[width="20px"]:not(:has(img)) { display: none; }
+table:has(> tbody > tr > td[rowspan="2"] > span img[width="32"]) { width: 100%; }
+td[rowspan="2"] > span img[width="32"] { width: 64px; max-width: none; height: 64px; image-rendering: pixelated; }
+table table table td[rowspan="2"]:has(img[width="32"]) { width: 64px; }
 /* The reader's own header fill comes from the app's palette, unreadable when the app is light and the reader dark. */
 th { background: var(--bp-card); }
 .partycontainer { display: block; margin: 0 0 1em; } .partycaption { display: flex; justify-content: center; gap: 8px; align-items: center; }

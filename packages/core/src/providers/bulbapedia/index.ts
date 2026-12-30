@@ -143,6 +143,14 @@ function clean(doc: Document, url: string): string {
   body.querySelectorAll('style, script, link, .toc, .mw-editsection, .mw-collapsible-toggle-placeholder, .PKMNnone').forEach((n) => n.remove());
   body.querySelectorAll('.WTName').forEach((n) => n.closest('.roundy')?.remove());
   body.querySelectorAll('a[href="/wiki/Bulbapedia:Project_Walkthroughs"]').forEach((n) => n.closest('table')?.remove());
+  body.querySelectorAll('.partybox [style*="display: none"]').forEach((n) => n.remove());
+  // A version a Pokémon or item is not in is told apart only by a white background, which goes with the site's colours.
+  body.querySelectorAll('th[style], span[style]').forEach((mark) => {
+    if (/background:\s*#fff\b/i.test(mark.getAttribute('style')!) && mark.querySelector('span[style*="color"]') && mark.textContent!.trim().length <= 3) mark.textContent = '';
+  });
+  body.querySelectorAll('tr').forEach((row) => { if (row.textContent!.trim().startsWith('A colored background means')) row.remove(); });
+  // A card's labels, values and moves are separate blocks; `htmlToText` reads each of these as one line.
+  body.querySelectorAll('.partytrainer, .PKMNright, .PKMNmovebox').forEach((n) => n.setAttribute('data-line', ''));
   stripPaint(body);
   // Spacer rows and unused move slots would show as empty boxes once the site's colours are gone.
   body.querySelectorAll('tr, .PKMNmovebox').forEach((n) => { if (!n.textContent!.trim() && !n.querySelector('img')) n.remove(); });

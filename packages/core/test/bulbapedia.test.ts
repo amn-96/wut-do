@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { BulbapediaProvider, type HttpClient, imageUrls, parseHtml } from '../src';
+import { BulbapediaProvider, type HttpClient, htmlToText, imageUrls, parseHtml } from '../src';
 import { parseContents } from '../src/providers/bulbapedia';
 
 const fx = (n: string) => readFileSync(new URL(`./fixtures/bulbapedia/${n}`, import.meta.url), 'utf8');
@@ -63,6 +63,23 @@ describe.skipIf(!HAVE)('BulbapediaProvider (real fixtures)', () => {
     expect(doc.querySelectorAll('.PKMNmovebox').length).toBeGreaterThan(10);
     expect(page.html).toContain('Big Pearl');
     expect(page.html).toContain('Youngster Jonathon');
+  });
+
+  it('reads a real chapter\'s tables row by row, keeping only the versions a row is true for', async () => {
+    const chapter = async (fixture: string) => {
+      answers['Walkthrough:X/Part_1'] = fx(fixture);
+      return provider().fetchPage({} as never, { title: 'Part', url: 'https://bulbapedia.bulbagarden.net/wiki/Walkthrough:X/Part_1' });
+    };
+    const plat = await chapter('plat-part3.json');
+    const text = htmlToText(plat.html);
+    expect(text).toContain('Pokémon: Zubat; Games: Pt; Location: Grass; Levels: 3; Rate Morning: 0%; Rate Day: 0%; Rate Night: 10%');
+    expect(text).toContain('Item: Memo Pad; Location: Obtained from the Pokétch Company president after obtaining the Coal Badge; Games: Pt');
+    expect(text).toContain('Trainer: Youngster Darius, Reward: $144; Pokémon: Onix♂ Lv.9, No item');
+    expect(text).toMatch(/Types: Rock, Ground, Ability: Rock Head, Held item: None\n+Rock Throw, Rock, Physical/);
+    expect(htmlToText((await chapter('hgss-part3.json')).html)).toContain('Pokémon: Weedle; Games: SS;');
+    const rb = await chapter('rb-part1.json');
+    expect(htmlToText(rb.html)).toContain('Pokémon: Bulbasaur; Games: R B;');
+    expect(rb.html).not.toContain('A colored background');
   });
 
   it('keeps trainer tables of a later game, and DLC chapters under their own name', async () => {
