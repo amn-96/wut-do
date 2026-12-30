@@ -24,6 +24,8 @@ export function Search({ service, sources, onOpen, initial, library, onQueued }:
   const [top, setTop] = useState<GuideRef[]>([]);
   const [saved, setSaved] = useState(new Set<string>());
   const [roms, setRoms] = useState<RommRom[]>([]);
+  /** Why the library search was skipped. */
+  const [libraryErr, setLibraryErr] = useState('');
   /** The last title searched in the library, or on a site that had nothing: offered to the guide sites. */
   const [searched, setSearched] = useState('');
   /** The game whose site is being chosen: a library game, or just the typed title. */
@@ -43,9 +45,9 @@ export function Search({ service, sources, onOpen, initial, library, onQueued }:
   /** `rom` (a picked library game) lists the site results for its platform first, and opens the site's only match straight away. */
   /** With RomM connected a typed search always goes to the library first; a picked game then searches its chosen site. */
   const search = (source: ProviderId | typeof LIBRARY = library ? LIBRARY : pid, query = q, rom?: RommRom) => run(async () => {
-    setGuides(null); setGame(null);
+    setGuides(null); setGame(null); setLibraryErr('');
     if (source === LIBRARY) {
-      const owned = await library!.searchRoms(query);
+      const owned = await library!.searchRoms(query).catch((e: Error) => { setLibraryErr(e.message); return []; });
       setGames([]); setRoms(owned); setSearched(query);
       if (!owned.length) setPicked({ title: query });
       return;
@@ -113,7 +115,7 @@ export function Search({ service, sources, onOpen, initial, library, onQueued }:
       {!busy && !err && !games.length && !searched && <Empty icon="search" title="Find a guide">{library ? 'Search your library, then pick a site.' : 'Pick a source and search for a game.'}</Empty>}
       {searched && (
         <section aria-label="Results">
-          {!roms.length && <p className="row-meta">No games found.</p>}
+          {!roms.length && <p className="row-meta">{libraryErr ? `Library skipped: ${libraryErr}` : 'No games found.'}</p>}
           {roms.map((r) => (
             <button key={r.id} className="row romm-row" disabled={busy} onClick={() => setPicked({ title: r.name, rom: r })}>
               <CachedThumb cacheKey={`rom:${r.id}`} url={r.coverSmallUrl} icon="videogame_asset" />

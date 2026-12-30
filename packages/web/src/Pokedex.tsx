@@ -1,11 +1,10 @@
-import { DEX_GAMES, DEX_VERSION, type DexPack, type HttpClient, PAPER_INK, TYPE_COLOURS, dexDetail, dexList, downloadPokedex } from '@wutdo/core';
+import { DEX_GAMES, type DexPack, type HttpClient, PAPER_INK, TYPE_COLOURS, dexDetail, dexList } from '@wutdo/core';
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import { onBack as onSystemBack } from './back';
+import { downloadDex, useDexStore } from './dexStore';
 import { Icon } from './Icon';
-import { IndexedDbStateStore } from './idbStore';
-import { Empty, Notice, ProgressMeter, Select, TopBar, useGuard } from './ui';
+import { Empty, Notice, ProgressMeter, Select, TopBar } from './ui';
 
-const packs = new IndexedDbStateStore<DexPack & { key: string }>('dex:');
 const GAME_OPTIONS = DEX_GAMES.map(({ id, name }) => ({ id, label: name }));
 const number = (id: number) => `#${String(id).padStart(3, '0')}`;
 /** The highest a base stat goes (Blissey's HP). */
@@ -67,27 +66,17 @@ export interface DexView {
 }
 
 function useDex({ http, gameId, picked }: DexView) {
-  /** null until the stored pack has been looked up. */
-  const [pack, setPack] = useState<DexPack | undefined | null>(null);
-  const [progress, setProgress] = useState<{ done: number; total: number }>();
-  const { err, guard, retry } = useGuard();
-  useEffect(() => { void packs.get('pack').then((stored) => setPack(stored?.version === DEX_VERSION ? stored : undefined)); }, []);
-  const download = () => guard(async () => {
-    try {
-      const fresh = await downloadPokedex(http, (done, total) => setProgress({ done, total }));
-      await packs.put({ ...fresh, key: 'pack' });
-      setPack(fresh);
-    } finally { setProgress(undefined); }
-  });
+  const { pack, progress, error } = useDexStore();
+  const download = () => void downloadDex(http);
   const species = useMemo(() => (pack ? dexList(pack, gameId) : []), [pack, gameId]);
   const open = species.find((s) => s.name === picked);
-  return { pack, progress, download, err, retry, species, open };
+  return { pack, progress, download, error, species, open };
 }
 
 const GameSelect = ({ gameId, onGame }: DexView) => <div className="dex-game"><Select label="Game" value={gameId} options={GAME_OPTIONS} onChange={onGame} /></div>;
 
 /** The download prompt, the searchable list or the open species. Scrolls the panel it is in, or else the page. */
-function DexBody({ dex: { pack, progress, download, err, retry, species, open }, view: { gameId, picked, onPick } }: { dex: ReturnType<typeof useDex>; view: DexView }) {
+function DexBody({ dex: { pack, progress, download, error, species, open }, view: { gameId, picked, onPick } }: { dex: ReturnType<typeof useDex>; view: DexView }) {
   const [query, setQuery] = useState('');
   const root = useRef<HTMLDivElement>(null);
   const listY = useRef(0);
@@ -107,7 +96,7 @@ function DexBody({ dex: { pack, progress, download, err, retry, species, open },
           </div>
         </>
       )}
-      <Notice err={err} onRetry={retry} />
+      <Notice err={error ?? ''} onRetry={download} />
       {pack && open && <Detail key={open.id} pack={pack} gameId={gameId} id={open.id} onPick={pick} />}
       {pack && !open && (
         <>

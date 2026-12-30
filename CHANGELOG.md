@@ -2,6 +2,16 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release workflow uses the section matching `VERSION` as the release notes, so add the section in the same commit that bumps `VERSION`.
 
+## [0.3.0] - 2026-12-30
+Downloads carry on in the background.
+
+### Added
+- Android shows a notification while anything is downloading, and when it finishes or fails out of sight.
+
+### Fixed
+- The Pokédex download continues when you leave its screen.
+- Add Game no longer stops at an unreachable RomM: after 5 seconds you pick a guide site instead.
+
 ## [0.3.0-rc.1] - 2026-12-30
 Pokémon game walkthroughs from Bulbapedia and a fully offline Pokédex are now supported.
 

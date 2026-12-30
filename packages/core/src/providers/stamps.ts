@@ -4,8 +4,8 @@ export const PARSER_STAMPS: Record<string, string> = {
   'gamefaqs': '60c0fb798d45',
   'neoseeker': '598c363389cf',
   'pixelguides': 'ffbef12102c6',
-  'retroachievements': 'c6b98f4337e3',
-  'romm': 'f4f789b7bcbf',
+  'retroachievements': 'cacdb237d2e6',
+  'romm': 'a4a1551b0aea',
   'steam': '0738479085b7',
   'zeldadungeon': 'ee03c4ed40db'
 };

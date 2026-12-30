@@ -26,7 +26,9 @@ const listeners = new Set<() => void>();
 const setDownload = (next?: Download) => { download = next; listeners.forEach((listener) => listener()); };
 if (onDevice) void LocalAi.addListener('progress', (progress) => setDownload(progress));
 
-export const useDownload = () => useSyncExternalStore((listener) => { listeners.add(listener); return () => { listeners.delete(listener); }; }, () => download);
+export const downloadState = () => download;
+export const subscribeDownload = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
+export const useDownload = () => useSyncExternalStore(subscribeDownload, downloadState);
 export const downloading = () => !!download && !download.error;
 
 export async function downloadModels(models: LocalModel[]) {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { type RommRequest, RommClient, normalizeRommName } from '../src';
 
 const rom = (id: number, name: string, platform = 'SNES', slug = platform.toLowerCase()) => ({
@@ -18,6 +18,15 @@ function fake(routes: Record<string, (req: RommRequest) => { status?: number; js
 }
 
 describe('RomM client', () => {
+  it('gives up on a library search that is not answered within 5 s', async () => {
+    vi.useFakeTimers();
+    const client = new RommClient(() => new Promise(() => {}), 'https://romm.lan', 'tok');
+    const failed = expect(client.searchRoms('Hades')).rejects.toThrow('RomM did not answer');
+    await vi.advanceTimersByTimeAsync(5000);
+    await failed;
+    vi.useRealTimers();
+  });
+
   it('normalizes names for matching', () => {
     expect(normalizeRommName('The Legend of Zelda: A Link to the Past')).toBe(normalizeRommName('Legend of Zelda - Link to the Past'));
     expect(normalizeRommName('Mario & Luigi')).toBe('mario and luigi');

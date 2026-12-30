@@ -17,6 +17,7 @@ import { RommBrowser } from './RommBrowser';
 import { hubRommClient, rommClient, rommConfigured, rommCoverArt } from './romm';
 import { Search } from './Search';
 import { shrinkArt } from './thumb';
+import { watchDownloads } from './downloadNotice';
 import { Pokedex } from './Pokedex';
 import { PAGES, SettingsPage, type SettingsView } from './SettingsScreen';
 import { type HubAccounts, useSettings } from './settings';
@@ -87,6 +88,7 @@ export function App() {
     } : undefined,
   }), [http, romm, ra, hub, fetchMode]);
   useEffect(() => service.setArtOff(settings.artOff), [service, settings.artOff]);
+  useEffect(() => watchDownloads(service), [service]);
   const sources = service.sources();
   useEffect(() => onBackground(() => service.sync.pause()), [service]);
   const signedIn = hosted && !!features;
