@@ -31,6 +31,8 @@ docker compose up -d --build
 To update: `git pull && docker compose up -d --build`.
 
 The admin key is stored in `data/api_keys.txt`. Add more keys there (one per line) or generate one with `docker compose run --rm hub keygen`.
+
+To archive a guide from the command line, with the hub running: `docker compose exec hub node --import tsx packages/server/src/index.ts build bulbapedia Pokemon Platinum`. It takes the source's id and a game title, picks the best guide of the first match, and queues it like the admin page's Pre-cache.
 To choose your own key instead, set `API_KEYS=<key>` in `.env` (it appears in `docker inspect`, so the file is the tidier choice).
 The API answers only over https (`426` otherwise), so devices need a TLS reverse proxy in front that sends `X-Forwarded-Proto`: set `TRUSTED_PROXY=1` in `.env`, and `HUB_BIND` if the proxy
 is on another machine. Without a proxy only the hub's own machine can connect, which in Docker means nothing outside the container.

@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release wo
 ## [0.3.0-rc.4] - 2026-12-30
 The hub keeps a finished Pokédex.
 
+### Added
+
+- A `build` command archives a game's guide on the hub from the command line.
+
 ### Changed
 
 - The hub builds the Pokédex once, and your devices download it as a single file.
