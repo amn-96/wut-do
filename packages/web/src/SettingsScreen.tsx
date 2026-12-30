@@ -234,7 +234,7 @@ function AboutPage({ service }: { service: ContentService }) {
             Bulbapedia
             <button className="tonal" onClick={() => Browser.open({ url: BULBAPEDIA })} aria-label="Bulbapedia copyright and licence"><Icon name="description" />Licence</button>
           </div>
-          <p className="note">Pokémon walkthroughs © Bulbapedia editors, CC BY-NC-SA 2.5.</p>
+          <p className="note">Pokémon walkthroughs © Bulbapedia editors, CC BY-NC-SA 2.5. Pokémon Dollar sign by LiliCharlie and NeonMerlin, Wikimedia Commons, CC BY-SA 3.0.</p>
           {Capacitor.isNativePlatform() && <>
             <div className="toggle-row">
               Qualcomm AI Engine Direct

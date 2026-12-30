@@ -12,6 +12,7 @@ Pokémon game walkthroughs from Bulbapedia and a fully offline Pokédex are now 
 ### Changed
 - Guide search and AI summaries make better sense of tables.
 - Long page titles stay on one line.
+- A new Tools button on Home holds the Offline Pokédex and Browse Library (RomM).
 
 ## [0.2.2] - 2026-12-28
 Fully on-device embedding for RAG guide search (experimental). An on-device LLM for the answers is planned.

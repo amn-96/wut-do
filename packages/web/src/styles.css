@@ -410,6 +410,7 @@ input[type="search"]::-webkit-search-cancel-button { display: none; }
 .menu button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 48px; padding: 0 16px; font: 400 16px/22px var(--font-ui); color: var(--md-on-surface); text-align: left; }
 .menu button.on { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
 .menu button:active { background-image: linear-gradient(var(--state-press), var(--state-press)); }
+.menu.drop { transform-origin: top right; animation: pop var(--dur-medium) var(--ease-emph-decel); }
 :root[data-perf="low"] .menu { border: 1px solid var(--edge); }
 textarea.input.prompt { height: 220px; padding: 10px 12px; font: 400 15px/1.4 var(--font-ui); resize: none; }
 .guide-ask { display: flex; gap: var(--space-2); align-items: flex-end; margin-bottom: var(--space-3); }

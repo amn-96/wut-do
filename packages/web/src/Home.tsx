@@ -11,7 +11,7 @@ import rommLogo from './romm-logo.svg';
 import type { HomeSort } from './settings';
 import { SourceIcon } from './SourceIcon';
 import { useStretch } from './stretch';
-import { Empty, Notice, ProgressMeter, Toast, fmt, progressLabel, useDownloads, useSyncing } from './ui';
+import { Empty, MenuButton, Notice, ProgressMeter, Toast, fmt, progressLabel, useDownloads, useSyncing } from './ui';
 
 export const TileArt = ({ url, name, children }: { url?: string; name?: string; children?: ReactNode }) => (
   <span className="art">{url ? <img src={url} alt="" draggable={false} /> : <span className="name">{name}</span>}{children}</span>
@@ -207,10 +207,12 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
             <span className="spacer" />
             {all && all.length > 0 && <button className="icon-btn" onClick={() => setFiltering(true)} aria-label="Filter games"><Icon name="search" /></button>}
             {all && all.length > 0 && <button className="icon-btn" onClick={() => onSort(SORTS[sort].next)} aria-label={`Sort: ${SORTS[sort].label}`} title={`Sort: ${SORTS[sort].label}`}><Icon name={SORTS[sort].icon} /></button>}
-            {onRomm && <button className="icon-btn" onClick={onRomm} aria-label="RomM library"><img className="romm-logo" src={rommLogo} alt="" draggable={false} /></button>}
           </>
         )}
-        <button className="icon-btn" onClick={onDex} aria-label="Pokédex" title="Pokédex"><Icon name="menu_book" /></button>
+        <MenuButton icon="grid_view" label="Tools" actions={[
+          { icon: 'menu_book', label: 'Offline Pokédex', onPick: onDex },
+          ...(onRomm ? [{ image: rommLogo, label: 'Browse Library', onPick: onRomm }] : []),
+        ]} />
         <PanelMenu />
         <button className="icon-btn" onClick={onSettings} aria-label="Settings"><Icon name="settings" /></button>
       </header>

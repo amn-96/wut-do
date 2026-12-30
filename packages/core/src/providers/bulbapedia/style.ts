@@ -23,9 +23,13 @@ export const TYPE_COLOURS: Record<string, readonly [grey: string, oled: string, 
   Fairy: ['#9b229d', '#8e0d90', '#ff9bff'],
 };
 export const PAPER_INK = '#1b1b1a';
+/** File:Pokémon_Dollar_sign.svg from Wikimedia Commons by LiliCharlie and NeonMerlin, CC BY-SA 3.0. */
+const DOLLAR_SVG = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72.5 100'><path fill-rule='evenodd' d='m 5,61 -5,0 0,10 5,0 0,6 -5,0 0,10 5,0 0,13 10,0 0,-13 38,0 0,-10 -38,0 0,-6 38,0 0,-10 -38,0 0,-6 30,0 C 60.2,55 72.5,42.7 72.5,27.5 72.5,12.3 60.2,0 45,0 L 5,0 C 4.5,25 5,47.7 5,61 Z M 15,45 45,45 C 54.7,45 62.5,37.2 62.5,27.5 62.5,17.8 54.7,10 45,10 l -30,0 z'/></svg>";
+const DOLLAR = `url("data:image/svg+xml,${encodeURIComponent(DOLLAR_SVG)}") center / contain no-repeat`;
 const typeVars = ([grey, oled, paper]: readonly [string, string, string]) => `--bp-grey: ${grey}; --bp-oled: ${oled}; --bp-paper: ${paper};`;
 /** The frame only learns the reader background from its tokens, so each colour is picked by mixing all of one in. */
 const TYPE_CSS = `
+.pdollar { display: inline-block; width: .55em; height: .75em; margin-right: .08em; overflow: hidden; white-space: nowrap; text-indent: 9em; background: currentColor; -webkit-mask: ${DOLLAR}; mask: ${DOLLAR}; }
 [data-type] { ${typeVars(TYPE_COLOURS.Normal!)} }
 ${Object.entries(TYPE_COLOURS).map(([type, colours]) => `[data-type="${type}"] { ${typeVars(colours)} }`).join('\n')}
 [data-type] { background: color-mix(in srgb, var(--bp-paper) var(--reader-is-paper, 0%), color-mix(in srgb, var(--bp-oled) var(--reader-is-oled, 0%), var(--bp-grey))); color: color-mix(in srgb, ${PAPER_INK} var(--reader-is-paper, 0%), #fff); }
