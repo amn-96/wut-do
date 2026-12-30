@@ -1,4 +1,4 @@
-Excerpt of https://github.com/PokeAPI/pokeapi data/v2/csv at acf7a9d3a061c6865648e8dc6ce970ae664962fc, under its licence:
+Excerpt of https://github.com/PokeAPI/pokeapi data/v2/csv at acf7a9d3a061c6865648e8dc6ce970ae664962fc, under its license:
 
 Copyright (c) © 2013–2023 Paul Hallett and PokéAPI contributors (https://github.com/PokeAPI/pokeapi#contributing). Pokémon and Pokémon character names are trademarks of Nintendo.
 

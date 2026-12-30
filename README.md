@@ -189,13 +189,13 @@ The dev and performance target for this app is the Retroid Pocket Duo. I have a 
 ## Third-party components
 
 - **Bulbapedia walkthroughs**, fetched on request and not part of the app: text by [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Bulbapedia:Copyrights) editors, [CC BY-NC-SA 2.5](https://creativecommons.org/licenses/by-nc-sa/2.5/).
-- **Qualcomm AI Engine Direct (QNN) runtime**, in the Android APK for NPU acceleration: © Qualcomm Technologies, Inc., proprietary, redistributed in object code under the [Qualcomm AI Stack License](https://softwarecenter.qualcomm.com/api/download/software/licenses/ai_model_hub/v1/LICENSE.pdf). It is not covered by WutDo's AGPL licence.
+- **Qualcomm AI Engine Direct (QNN) runtime**, in the Android APK for NPU acceleration: © Qualcomm Technologies, Inc., proprietary, redistributed in object code under the [Qualcomm AI Stack License](https://softwarecenter.qualcomm.com/api/download/software/licenses/ai_model_hub/v1/LICENSE.pdf). It is not covered by WutDo's AGPL license.
 - **LiteRT and LiteRT-LM** (Google), Apache 2.0.
-- **[PokéAPI](https://github.com/PokeAPI/pokeapi)** data for the Pokédex, downloaded on request, under its [BSD 3-Clause licence](packages/web/src/pokeapi-license.txt). Pokémon and Pokémon character names are trademarks of Nintendo.
+- **[PokéAPI](https://github.com/PokeAPI/pokeapi)** data for the Pokédex, downloaded on request, under its [BSD 3-Clause license](packages/web/src/pokeapi-license.txt). Pokémon and Pokémon character names are trademarks of Nintendo.
 - **EmbeddingGemma 2** (Google), Apache 2.0, downloaded on request and not part of the APK.
 
 ## License
 
 [AGPL-3.0](LICENSE). If you run a modified hub for other people, offer them its source.
 
-**Additional permission under GNU AGPL version 3, section 7:** if you modify this program, or any covered work, by linking or combining it with the Qualcomm AI Engine Direct (QNN) runtime libraries, the licensors grant you additional permission to convey the resulting work. Those libraries remain under [Qualcomm's own licence](#third-party-components).
+**Additional permission under GNU AGPL version 3, section 7:** if you modify this program, or any covered work, by linking or combining it with the Qualcomm AI Engine Direct (QNN) runtime libraries, the licensors grant you additional permission to convey the resulting work. Those libraries remain under [Qualcomm's own license](#third-party-components).

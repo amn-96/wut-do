@@ -225,27 +225,27 @@ function AboutPage({ service }: { service: ContentService }) {
           <div className="toggle-row">
             PokéAPI
             <div className="actions">
-              <button className="tonal" onClick={() => setDexLicense(true)} aria-label="PokéAPI licence"><Icon name="description" />Licence</button>
+              <button className="tonal" onClick={() => setDexLicense(true)} aria-label="PokéAPI license"><Icon name="description" />License</button>
               <button className="tonal" onClick={() => Browser.open({ url: POKEAPI })} aria-label="PokéAPI on GitHub"><GitHubMark />GitHub</button>
             </div>
           </div>
           <p className="note">Pokédex data from PokéAPI (BSD-3-Clause). Pokémon and Pokémon character names are trademarks of Nintendo. WutDo is not affiliated with Nintendo, Game Freak or The Pokémon Company.</p>
           <div className="toggle-row">
             Bulbapedia
-            <button className="tonal" onClick={() => Browser.open({ url: BULBAPEDIA })} aria-label="Bulbapedia copyright and licence"><Icon name="description" />Licence</button>
+            <button className="tonal" onClick={() => Browser.open({ url: BULBAPEDIA })} aria-label="Bulbapedia copyright and license"><Icon name="description" />License</button>
           </div>
           <p className="note">Pokémon walkthroughs © Bulbapedia editors, CC BY-NC-SA 2.5. Pokémon Dollar sign by LiliCharlie and NeonMerlin, Wikimedia Commons, CC BY-SA 3.0.</p>
           {Capacitor.isNativePlatform() && <>
             <div className="toggle-row">
               Qualcomm AI Engine Direct
-              <button className="tonal" onClick={() => Browser.open({ url: QNN_LICENSE })} aria-label="Qualcomm AI Engine Direct licence"><Icon name="description" />Licence</button>
+              <button className="tonal" onClick={() => Browser.open({ url: QNN_LICENSE })} aria-label="Qualcomm AI Engine Direct license"><Icon name="description" />License</button>
             </div>
-            <p className="note">NPU runtime © Qualcomm Technologies, Inc. Proprietary, under Qualcomm's own licence.</p>
+            <p className="note">NPU runtime © Qualcomm Technologies, Inc. Proprietary, under Qualcomm's own license.</p>
           </>}
         </Card>
       {changelog && <Changelog onClose={() => setChangelog(false)} />}
       {dexLicense && (
-        <Sheet title="PokéAPI licence" onClose={() => setDexLicense(false)}>
+        <Sheet title="PokéAPI license" onClose={() => setDexLicense(false)}>
           {pokeapiLicense.split('\n\n').map((paragraph) => <p key={paragraph} className="change">{paragraph}</p>)}
         </Sheet>
       )}
