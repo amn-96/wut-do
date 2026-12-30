@@ -109,7 +109,7 @@ Then put it behind your reverse proxy (it only answers over https) and enter its
   - Steam: top rated community guides with their images, no account needed.
   - Pixel Guides and the RetroAchievements set guides.
   - RomM: your own library, with box art.
-- **Pokédex:** stats, types, abilities and evolutions per game, downloaded once from [PokéAPI](https://github.com/PokeAPI/pokeapi) and then offline. See [how the Pokédex works](docs/POKEDEX.md).
+- **Pokédex:** stats, types, abilities, evolutions and sprites per game, downloaded once (about 3 MB) from [PokéAPI](https://github.com/PokeAPI/pokeapi) and then offline. See [how the Pokédex works](docs/POKEDEX.md).
 - **Reader:** author's contents list, rewrap, find, bookmarks, remembered position, text size, scrollbar chapter jumping, image lightbox, three backgrounds, per-screen brightness, OLED burn-in protection.
 - **Overlay:** press the PiP-looking button while in the reader to activate the overlay mode. This works like Facebook chat heads (remember those??) and can swap your guide between screens at will or, for single screen devices, provide an unobtrusive single press to show and hide your guide.
 - **RetroAchievements:** a game's achievements, set guides, fallback box art.
@@ -191,7 +191,7 @@ The dev and performance target for this app is the Retroid Pocket Duo. I have a 
 - **Bulbapedia walkthroughs**, fetched on request and not part of the app: text by [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Bulbapedia:Copyrights) editors, [CC BY-NC-SA 2.5](https://creativecommons.org/licenses/by-nc-sa/2.5/).
 - **Qualcomm AI Engine Direct (QNN) runtime**, in the Android APK for NPU acceleration: © Qualcomm Technologies, Inc., proprietary, redistributed in object code under the [Qualcomm AI Stack License](https://softwarecenter.qualcomm.com/api/download/software/licenses/ai_model_hub/v1/LICENSE.pdf). It is not covered by WutDo's AGPL license.
 - **LiteRT and LiteRT-LM** (Google), Apache 2.0.
-- **[PokéAPI](https://github.com/PokeAPI/pokeapi)** data for the Pokédex, downloaded on request, under its [BSD 3-Clause license](packages/web/src/pokeapi-license.txt). Pokémon and Pokémon character names are trademarks of Nintendo.
+- **[PokéAPI](https://github.com/PokeAPI/pokeapi)** data for the Pokédex, downloaded on request, under its [BSD 3-Clause license](packages/web/src/pokeapi-license.txt). Sprites are from [PokeAPI/sprites](https://github.com/PokeAPI/sprites); the images are © Nintendo, Creatures Inc. and GAME FREAK Inc. Pokémon and Pokémon character names are trademarks of Nintendo.
 - **EmbeddingGemma 2** (Google), Apache 2.0, downloaded on request and not part of the APK.
 
 ## License

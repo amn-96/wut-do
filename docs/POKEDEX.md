@@ -43,8 +43,12 @@ Issues reporting mistakes are welcome at <https://github.com/amn-96/wut-do/issue
 - **Omitted games:** Colosseum, XD, Champions, the Japanese-only Red, Green and Blue, and spin-offs such as GO.
 - **Legends: Z-A** evolution and form data is incomplete upstream.
 
+## Sprites
+
+Each Pokémon has one front sprite from the games that introduced it: Red / Blue, Crystal, Emerald, Platinum, Black / White and X / Y. Sun / Moon onwards has no complete still set, so #722 and later use PokeAPI's default sprite. Mega and regional forms show their species' sprite. They come from [PokeAPI/sprites](https://github.com/PokeAPI/sprites) at a pinned commit (`SPRITES_COMMIT`), downloaded with the data and not shipped with WutDo.
+
 ## Attribution
 
-Pokédex data is from [PokéAPI](https://github.com/PokeAPI/pokeapi), Copyright (c) © 2013–2023 Paul Hallett and PokéAPI contributors, under the [BSD 3-Clause licence](../packages/web/src/pokeapi-license.txt). The app shows the same licence under Settings > About.
+Pokédex data is from [PokéAPI](https://github.com/PokeAPI/pokeapi), Copyright (c) © 2013–2023 Paul Hallett and PokéAPI contributors, under the [BSD 3-Clause licence](../packages/web/src/pokeapi-license.txt). The app shows the same licence under Settings > About. Sprite images are © Nintendo, Creatures Inc. and GAME FREAK Inc.
 
 Pokémon and Pokémon character names are trademarks of Nintendo. WutDo is not affiliated with or endorsed by Nintendo, Game Freak, The Pokémon Company or PokéAPI.

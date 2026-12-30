@@ -138,7 +138,7 @@ function methodsFor(pack: DexPack, game: DexGame, released: (group: number) => b
 
 export function dexList(pack: DexPack, gameId: string) {
   const { game, forms, exists } = inGame(pack, gameId);
-  return pack.species.filter(exists).map((species) => ({ id: species.id, name: species.name, types: formAt(pack, forms(species)[0]!, game).types }));
+  return pack.species.filter(exists).map((species) => ({ id: species.id, name: species.name, sprite: species.sprite, types: formAt(pack, forms(species)[0]!, game).types }));
 }
 
 export function dexDetail(pack: DexPack, gameId: string, id: number, patches = DEX_PATCHES) {
@@ -167,5 +167,5 @@ export function dexDetail(pack: DexPack, gameId: string, id: number, patches = D
     abilities: form.label ? form.abilities : form.abilities.filter((a) => !removed.includes(a.name)),
     note: patchesFor(species.name, form.label).find((p) => p.note)?.note,
   }));
-  return { id, name: species.name, forms: shown, chain };
+  return { id, name: species.name, sprite: species.sprite, forms: shown, chain };
 }

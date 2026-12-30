@@ -47,7 +47,7 @@ healthcheck and uptime monitors; it reveals no version, config or dependency sta
 | `RA_USERNAME`, `RA_API_KEY` | unset (off) | RetroAchievements account for connected apps (see Integrations) |
 | `ROMM_URL`, `ROMM_API_TOKEN` | unset (off) | RomM library for connected apps (see Integrations) and the admin page's covers: `GET /romm/match?title=` (any role) returns `{name, coverUrl?, url}` (the game's RomM page) or `404`; the token stays on the hub, covers load straight from RomM (they are public) |
 | `DATA_DIR` | `./data` (image: `/data`, a volume) | the cache lives in `<DATA_DIR>/cache` |
-| `CACHE_PAGE_TTL_HOURS`, `CACHE_IMAGE_TTL_HOURS` | 168, 2160 | how long a cached page / image (`bytes=1`) is served before it is refetched |
+| `CACHE_PAGE_TTL_HOURS`, `CACHE_IMAGE_TTL_HOURS` | 720, 2160 | how long a cached page / image (`bytes=1`) is served before it is refetched |
 | `MAX_ARCHIVE_BYTES` (256 MiB) | | largest guide archive a device may upload (compressed) |
 | `MAX_BODY_BYTES` (2 MiB), `MAX_RESPONSE_BYTES` (25 MiB), `FETCH_TIMEOUT_MS` (30000), `BROWSER_TIMEOUT_MS` (90000), `AI_TIMEOUT_MS` (120000) | | limits |
 | `RATE_PER_MIN`, `RATE_BURST`, `AUTH_FAILURES_PER_10_MIN` | 3000, 1000, 10 | |

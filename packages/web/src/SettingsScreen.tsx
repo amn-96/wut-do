@@ -229,7 +229,7 @@ function AboutPage({ service }: { service: ContentService }) {
               <button className="tonal" onClick={() => Browser.open({ url: POKEAPI })} aria-label="PokéAPI on GitHub"><GitHubMark />GitHub</button>
             </div>
           </div>
-          <p className="note">Pokédex data from PokéAPI (BSD-3-Clause). Pokémon and Pokémon character names are trademarks of Nintendo. WutDo is not affiliated with Nintendo, Game Freak or The Pokémon Company.</p>
+          <p className="note">Pokédex data from PokéAPI (BSD-3-Clause). Sprites from PokeAPI/sprites, images © Nintendo, Creatures Inc. and GAME FREAK Inc. Pokémon and Pokémon character names are trademarks of Nintendo. WutDo is not affiliated with Nintendo, Game Freak or The Pokémon Company.</p>
           <div className="toggle-row">
             Bulbapedia
             <button className="tonal" onClick={() => Browser.open({ url: BULBAPEDIA })} aria-label="Bulbapedia copyright and license"><Icon name="description" />License</button>

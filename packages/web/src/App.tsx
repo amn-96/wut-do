@@ -144,7 +144,7 @@ export function App() {
       <div className="shell" hidden={!!open}>
         <Home service={service} active={view === 'home' && !open} shown={view !== 'add' && view !== 'dex'} onOpenGuide={openGuide} onAdd={() => go('add')} onSettings={() => go('settings')} onRomm={romm && (() => go('romm'))} onDex={openDex} ra={ra} sort={settings.homeSort} onSort={(homeSort) => setSettings((s) => ({ ...s, homeSort }))} />
         {view === 'add' && <><TopBar title="Add Game" onBack={() => go(parent('add'))} /><Search service={service} sources={sources} onOpen={openGuide} initial={addFrom ?? undefined} library={romm} onQueued={() => go('home', () => document.querySelector('.fab'))} /></>}
-        {view === 'dex' && <Pokedex service={service} http={dexHttp} gameId={settings.dexGame} onGame={(dexGame) => setSettings((s) => ({ ...s, dexGame }))} onClose={() => go('home')} />}
+        {view === 'dex' && <Pokedex settings={settings} service={service} http={dexHttp} gameId={settings.dexGame} onGame={(dexGame) => setSettings((s) => ({ ...s, dexGame }))} onClose={() => go('home')} />}
         {romm && rommOpen && <RommBrowser client={romm} shown={view === 'romm'} sources={sources} onSearch={searchFromRomm} onClose={() => go('home')} />}
         {isSettings(view) && <div key={view} className="overlay glass"><div className="settings-page"><SettingsPage view={view} service={service} settings={base} setSettings={setSettings} hubAccounts={fromHub} onSignOut={reloadFeatures} onOpen={go} onBack={() => go(parent(view))} /></div></div>}
       </div>

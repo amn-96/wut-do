@@ -1,8 +1,26 @@
+import { DEFAULT_ASSET_LIMITS, fetchAssets } from '../content/assets';
+import { toBase64 } from '../content/binaryJson';
 import type { HttpClient } from '../types';
 
 export const POKEAPI_COMMIT = 'acf7a9d3a061c6865648e8dc6ce970ae664962fc';
+export const SPRITES_COMMIT = '98a4cf94388cbe17071e060640be8a217a1c7a93';
 /** A stored pack with another value is rebuilt: raise the number when the pack's shape or the builder's output changes. */
-export const DEX_VERSION = `6:${POKEAPI_COMMIT}`;
+export const DEX_VERSION = `7:${POKEAPI_COMMIT}:${SPRITES_COMMIT}`;
+
+/** Each generation's last species and its sprites in PokeAPI/sprites. Later ones have no still in-game set, so they take the repo's default. */
+const SPRITE_SETS: Array<[last: number, folder: string]> = [
+  [151, 'versions/generation-i/red-blue/transparent/'],
+  [251, 'versions/generation-ii/crystal/transparent/'],
+  [386, 'versions/generation-iii/emerald/'],
+  [493, 'versions/generation-iv/platinum/'],
+  [649, 'versions/generation-v/black-white/'],
+  [721, 'versions/generation-vi/x-y/'],
+  [Infinity, ''],
+];
+/** For progress before the species list is in. */
+const SPECIES_COUNT = 1025;
+
+export const spriteUrl = (id: number) => `https://raw.githubusercontent.com/PokeAPI/sprites/${SPRITES_COMMIT}/sprites/pokemon/${SPRITE_SETS.find(([last]) => id <= last)![1]}${id}.png`;
 
 export const DEX_FILES = [
   'version_groups', 'pokemon', 'pokemon_species', 'pokemon_species_names', 'pokemon_dex_numbers', 'pokemon_forms', 'pokemon_form_names',
@@ -40,7 +58,16 @@ export interface DexEvolution {
   method: string;
 }
 
-export interface DexSpecies { id: number; name: string; chain: number; from?: number; forms: DexForm[]; evolutions: DexEvolution[] }
+export interface DexSpecies {
+  id: number;
+  name: string;
+  chain: number;
+  from?: number;
+  forms: DexForm[];
+  evolutions: DexEvolution[];
+  /** A data URL; added by the download, not the builder. */
+  sprite?: string;
+}
 
 export interface DexPack {
   version: string;
@@ -235,11 +262,20 @@ export function buildPokedex(csv: DexCsv): DexPack {
 export async function downloadPokedex(http: HttpClient, onProgress: (done: number, total: number) => void = () => {}): Promise<DexPack> {
   const csv = {} as DexCsv;
   for (const [i, file] of DEX_FILES.entries()) {
-    onProgress(i, DEX_FILES.length);
+    onProgress(i, DEX_FILES.length + SPECIES_COUNT);
     const { status, text } = await http.get(`https://raw.githubusercontent.com/PokeAPI/pokeapi/${POKEAPI_COMMIT}/data/v2/csv/${file}.csv`);
     if (status !== 200) throw new Error(`Downloading ${file}.csv failed (${status}).`);
     csv[file] = text;
   }
-  onProgress(DEX_FILES.length, DEX_FILES.length);
-  return buildPokedex(csv);
+  const pack = buildPokedex(csv);
+  const total = DEX_FILES.length + pack.species.length;
+  onProgress(DEX_FILES.length, total);
+  const { assets, failed } = await fetchAssets({ getBytes: (url) => http.getBytes!(url) }, pack.species.map((s) => spriteUrl(s.id)), DEFAULT_ASSET_LIMITS,
+    (done) => onProgress(DEX_FILES.length + done, total));
+  if (failed.length) throw new Error(`Downloading ${failed.length} sprites failed.`);
+  for (const species of pack.species) {
+    const { type, bytes } = assets[spriteUrl(species.id)]!;
+    species.sprite = `data:${type};base64,${toBase64(bytes)}`;
+  }
+  return pack;
 }

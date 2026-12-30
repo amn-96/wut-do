@@ -1,10 +1,12 @@
 import type { Bookmark, ViewDoc } from '@wutdo/core';
+import { useRef } from 'react';
 import { Icon } from './Icon';
-import { DexTab, type DexView } from './Pokedex';
+import { DexTab, type DexView, numberAt } from './Pokedex';
 import { brightnessSupported } from './brightness';
 import type { PageMode } from './PagedReader';
 import type { ContentsEntry } from './Sheet';
 import type { Position } from './position';
+import { ScrubBar } from './ScrubBar';
 import { FONT_MAX, FONT_MIN, MARGIN_MAX, MARGIN_STEP, type Settings } from './settings';
 import { Choice, Field, READER_BGS, Select, Switch } from './ui';
 
@@ -44,6 +46,7 @@ export function ReaderPanel({ panel, rewrap, pageMode, shown, tab, onTab, onClos
   const { kind, settings, set, bookmarks } = panel;
   const tabs = TABS.filter((t) => (t.id !== 'bookmarks' || kind !== 'image') && (t.id !== 'ai' || panel.ai) && (t.id !== 'dex' || panel.dex));
   const active = tabs.some((t) => t.id === tab) ? tab : 'display';
+  const body = useRef<HTMLDivElement>(null);
   const font = (size: number) => set({ fontSize: Math.min(FONT_MAX, Math.max(FONT_MIN, size)) });
 
   return (
@@ -57,7 +60,7 @@ export function ReaderPanel({ panel, rewrap, pageMode, shown, tab, onTab, onClos
           </button>
         ))}
       </header>
-      <div className="panel-body">
+      <div ref={body} className={`panel-body${active === 'dex' ? ` scrubbed ${settings.scrollbarSide}` : ''}`}>
         {active === 'display' && (
           <>
             {brightnessSupported && (
@@ -125,6 +128,7 @@ export function ReaderPanel({ panel, rewrap, pageMode, shown, tab, onTab, onClos
           )
         )}
       </div>
+      {active === 'dex' && <ScrubBar side={settings.scrollbarSide} hidden={false} scrollOnRelease={settings.lowPerf} target={body} labelAt={numberAt} />}
     </aside>
     </>
   );

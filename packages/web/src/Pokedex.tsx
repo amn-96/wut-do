@@ -3,6 +3,8 @@ import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
 import { onBack as onSystemBack } from './back';
 import { dexDownload, useDexPack } from './dexStore';
 import { Icon } from './Icon';
+import { ScrubBar } from './ScrubBar';
+import type { Settings } from './settings';
 import { Empty, Notice, ProgressMeter, Select, TopBar, progressLabel, useDownloads } from './ui';
 
 const GAME_OPTIONS = DEX_GAMES.map(({ id, name }) => ({ id, label: name }));
@@ -12,6 +14,22 @@ const STAT_MAX = 255;
 /** More forms than this would push the stats off a 640x480 screen as chips. */
 const MAX_FORM_CHIPS = 3;
 
+/** The number of the first Pokémon on the top line of the list once `box` is scrolled to `top`; a line counts while half of it shows. */
+export function numberAt(top: number, box: HTMLElement) {
+  const rows = box.querySelectorAll<HTMLElement>('.dex-row');
+  // The page's rect already moves with its scroll, and its top bar covers the list.
+  const origin = box.getBoundingClientRect().top - (box === document.documentElement ? 0 : box.scrollTop);
+  const covered = box.querySelector<HTMLElement>('.dex > .top-bar')?.offsetHeight ?? 0;
+  let low = 0, high = rows.length - 1;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    const row = rows[mid]!.getBoundingClientRect();
+    if ((row.top + row.bottom) / 2 - origin > top + covered) high = mid;
+    else low = mid + 1;
+  }
+  return rows[low]?.querySelector('small')!.textContent ?? undefined;
+}
+
 /** The battle cards' fills: the dark app theme takes the grey reader's colour, the light one paper's. */
 const typeFill = (type: string) => {
   const [dark, , light] = TYPE_COLOURS[type]!;
@@ -20,13 +38,14 @@ const typeFill = (type: string) => {
 const Types = ({ types }: { types: string[] }) => <span className="dex-types">{types.map((type) => <span key={type} className="chip dex-type" style={typeFill(type)}>{type}</span>)}</span>;
 
 function Detail({ pack, gameId, id, onPick }: { pack: DexPack; gameId: string; id: number; onPick: (name: string) => void }) {
-  const { forms, chain } = useMemo(() => dexDetail(pack, gameId, id), [pack, gameId, id]);
+  const { sprite, forms, chain } = useMemo(() => dexDetail(pack, gameId, id), [pack, gameId, id]);
   const [formLabel, setFormLabel] = useState('');
   const form = forms.find((f) => f.label === formLabel) ?? forms[0]!;
   const species = (end: { id: number; name: string }) => <button className={`chip-btn${end.id === id ? ' on' : ''}`} onClick={() => onPick(end.name)}>{end.name}</button>;
   return (
     <div className="dex-detail">
       <section>
+        <img className="dex-sprite" src={sprite} alt="" />
         {forms.length > MAX_FORM_CHIPS
           ? <div className="dex-forms"><Select label="Form" value={form.label} options={forms.map((f) => ({ id: f.label, label: f.label || 'Standard' }))} onChange={setFormLabel} /></div>
           : forms.length > 1 && <div className="dex-forms">{forms.map((f) => <button key={f.label} className={`chip-btn${f === form ? ' on' : ''}`} aria-pressed={f === form} onClick={() => setFormLabel(f.label)}>{f.label || 'Standard'}</button>)}</div>}
@@ -97,7 +116,7 @@ function DexBody({ dex: { pack, running, waiting, download, error, species, open
     <div className="dex-body" ref={root}>
       {pack === undefined && (
         <>
-          <Empty icon="download" title="Pokédex not downloaded">Stats, types, abilities and evolutions for each game, kept on this device for offline use.</Empty>
+          <Empty icon="download" title="Pokédex not downloaded">Stats, types, abilities, evolutions and sprites for each game, kept on this device for offline use. About 3 MB.</Empty>
           <div className="dex-download">
             {running ? <><p>{progressLabel(running)}</p><ProgressMeter {...running} /></>
               : waiting ? <p>Waiting for other downloads</p>
@@ -115,7 +134,7 @@ function DexBody({ dex: { pack, running, waiting, download, error, species, open
             <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name or number" aria-label="Search Pokémon" />
           </div>
           <div className="dex-list">
-            {shown.map((s) => <button key={s.id} className="dex-row" onClick={() => pick(s.name)}><small>{number(s.id)}</small><b>{s.name}</b><Types types={s.types} /></button>)}
+            {shown.map((s) => <button key={s.id} className="dex-row" onClick={() => pick(s.name)}><img className="dex-sprite" src={s.sprite} alt="" /><small>{number(s.id)}</small><b>{s.name}</b><Types types={s.types} /></button>)}
           </div>
           {shown.length === 0 && <Empty icon="filter_list_off" title="Nothing matches" />}
         </>
@@ -124,7 +143,7 @@ function DexBody({ dex: { pack, running, waiting, download, error, species, open
   );
 }
 
-export function Pokedex({ onClose, ...chosen }: Omit<DexView, 'picked' | 'onPick'> & { onClose: () => void }) {
+export function Pokedex({ settings, onClose, ...chosen }: Omit<DexView, 'picked' | 'onPick'> & { settings: Settings; onClose: () => void }) {
   const [picked, onPick] = useState<string>();
   const view = { ...chosen, picked, onPick };
   const dex = useDex(view);
@@ -132,9 +151,10 @@ export function Pokedex({ onClose, ...chosen }: Omit<DexView, 'picked' | 'onPick
   const back = () => (open ? onPick(undefined) : onClose());
   useEffect(() => onSystemBack(back), [!!open, onClose]);
   return (
-    <main className="dex">
+    <main className={`dex ${settings.scrollbarSide}`}>
       <TopBar title={open ? `${number(open.id)} ${open.name}` : 'Pokédex'} onBack={back}>{pack && <GameSelect {...view} />}</TopBar>
       <DexBody dex={dex} view={view} />
+      <ScrubBar side={settings.scrollbarSide} hidden={false} scrollOnRelease={settings.lowPerf} labelAt={numberAt} />
     </main>
   );
 }

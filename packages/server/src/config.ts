@@ -65,7 +65,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     jobWorkers: int(env.NUM_JOB_WORKERS, 1),
     /** Disk cache of raw upstream responses lives in `<dataDir>/cache`. */
     dataDir: env.DATA_DIR ?? './data',
-    cachePageTtlHours: int(env.CACHE_PAGE_TTL_HOURS, 168),
+    cachePageTtlHours: int(env.CACHE_PAGE_TTL_HOURS, 720),
     cacheImageTtlHours: int(env.CACHE_IMAGE_TTL_HOURS, 2160),
     ytDlpBin: env.YTDLP_BIN ?? 'yt-dlp',
     maxBodyBytes: int(env.MAX_BODY_BYTES, 2 * 1024 * 1024),

@@ -1,13 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { PATCHES_FILE, patchesSource } from '../scripts/patches';
-import { DEX_FILES, DEX_GAMES, type DexCsv, type HttpClient, POKEAPI_COMMIT, applyPatch, dexDetail, dexGameFor, dexList, downloadPokedex, parseCsv } from '../src';
+import { DEX_FILES, DEX_GAMES, type DexCsv, type HttpClient, POKEAPI_COMMIT, SPRITES_COMMIT, applyPatch, dexDetail, dexGameFor, dexList, downloadPokedex, parseCsv } from '../src';
 import { DEX_PATCHES } from '../src/pokedex/patches';
 
 const http: HttpClient = {
   async get(url) {
     expect(url).toContain(POKEAPI_COMMIT);
     return { status: 200, text: readFileSync(new URL(`pokedex-csv/${url.split('/').pop()}`, import.meta.url), 'utf8'), url };
+  },
+  async getBytes(url) {
+    expect(url).toContain(SPRITES_COMMIT);
+    return { status: 200, type: 'image/png', bytes: new TextEncoder().encode(url.split('/sprites/pokemon/')[1]!) };
   },
 };
 const pack = await downloadPokedex(http);
@@ -46,7 +50,18 @@ describe('pokedex', () => {
   it('asks for every file and reports progress', async () => {
     const seen: number[] = [];
     await downloadPokedex(http, (done) => seen.push(done));
-    expect(seen.at(-1)).toBe(DEX_FILES.length);
+    expect(seen.at(-1)).toBe(DEX_FILES.length + pack.species.length);
+  });
+
+  it('gives each species the sprite of the generation that introduced it', () => {
+    const sprite = (game: string, name: string) => atob(dexList(pack, game).find((s) => s.name === name)!.sprite!.split(',')[1]!);
+    expect(sprite('sv', 'Pikachu')).toBe('versions/generation-i/red-blue/transparent/25.png');
+    expect(sprite('sv', 'Sylveon')).toBe('versions/generation-vi/x-y/700.png');
+  });
+
+  it('fails the download when a sprite cannot be fetched', async () => {
+    const broken: HttpClient = { ...http, getBytes: async () => ({ status: 404, type: 'text/plain', bytes: new Uint8Array() }) };
+    await expect(downloadPokedex(broken)).rejects.toThrow('sprites failed');
   });
 
   it.each([

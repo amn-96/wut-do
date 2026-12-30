@@ -5,9 +5,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release wo
 ## [0.3.0-rc.3] - 2026-12-30
 The hub's web app works better over a slow connection.
 
+### Added
+
+- The Pokédex has a scroll bar you can drag, on its own screen and in the reader's sidebar. It shows the Pokédex number you're at.
+- The Pokédex has sprites, each from the generation that introduced the Pokémon. It's about 3 MB in all, and a Pokédex you already downloaded needs downloading again.
+
 ### Fixed
 - The web app updates even if you close it partway: the next launch carries on where it stopped.
 - The hub compresses what it sends, so the web app, guides and the Pokédex download faster.
+
+### Changed
+- The hub keeps a cached page for 30 days before fetching it from the site again, up from 7.
 
 ## [0.3.0-rc.2] - 2026-12-30
 Downloads carry on in the background.
