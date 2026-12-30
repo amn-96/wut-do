@@ -118,7 +118,7 @@ export function MenuButton({ icon, label, actions }: { icon: string; label: stri
       {at && createPortal(
         <div className="menu-scrim" onClick={() => setAt(null)}>
           <ul className="menu drop" role="menu" aria-label={label} style={{ top: at.bottom + 4, right: innerWidth - at.right, minWidth: 180 }} onClick={(e) => e.stopPropagation()}>
-            {actions.map((action) => <li key={action.label} role="none"><button role="menuitem" disabled={action.disabled} onClick={() => { setAt(null); action.onPick(); }}>{action.image ? <img className="romm-logo" src={action.image} alt="" /> : <Icon name={action.icon!} />}{action.label}</button></li>)}
+            {actions.map((action) => <li key={action.label} role="none"><button role="menuitem" disabled={action.disabled} onClick={() => { setAt(null); action.onPick(); }}>{action.image ? <img className="logo-icon" src={action.image} alt="" /> : <Icon name={action.icon!} />}{action.label}</button></li>)}
           </ul>
         </div>,
         document.body,

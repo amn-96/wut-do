@@ -33,7 +33,7 @@ export interface PanelExtras {
   pageMode?: { value: PageMode; set: (m: PageMode) => void };
 }
 
-const TABS = [{ id: 'display', label: 'Display', icon: 'tune' }, { id: 'bookmarks', label: 'Bookmarks', icon: 'bookmarks' }, { id: 'ai', label: 'AI Content', icon: 'smart_toy' }, { id: 'dex', label: 'Pokédex', icon: 'menu_book' }] as const;
+const TABS = [{ id: 'display', label: 'Display', icon: 'tune' }, { id: 'bookmarks', label: 'Bookmarks', icon: 'bookmarks' }, { id: 'ai', label: 'AI Content', icon: 'smart_toy' }, { id: 'dex', label: 'Pokédex', icon: 'pokedex' }] as const;
 export type PanelTab = (typeof TABS)[number]['id'];
 
 /**

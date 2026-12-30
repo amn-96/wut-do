@@ -258,7 +258,7 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 .ra-row .row-desc { font-size: 15px; line-height: 20px; }
 .ra-row .row-meta { font-size: 14px; line-height: 18px; color: var(--md-on-surface-variant); }
 .ra-row > .material-symbols-rounded { color: var(--md-primary); font-variation-settings: "FILL" 1; }
-.romm-logo { width: 26px; height: 26px; }
+.logo-icon { width: 26px; height: 26px; }
 .tile .art .art-busy { position: absolute; z-index: 1; top: 6px; right: 6px; width: 18px; height: 18px; border-width: 2.5px; color: #fff; opacity: .85; filter: drop-shadow(0 0 2px rgb(0 0 0 / .6)); }
 .preview { margin: var(--space-2) 0; padding: var(--space-2); font-family: var(--font-mono); line-height: var(--reader-lh-mono); background: var(--reader-bg); color: var(--reader-fg); border-radius: var(--radius-sm); }
 

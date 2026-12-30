@@ -7,6 +7,7 @@ import { GameMenu } from './GameMenu';
 import { Icon } from './Icon';
 import { onForeground } from './lifecycle';
 import { type Position, useLocalUrls } from './position';
+import pokedexIcon from './pokedex-icon.svg';
 import rommLogo from './romm-logo.svg';
 import type { HomeSort } from './settings';
 import { SourceIcon } from './SourceIcon';
@@ -211,7 +212,7 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
           </>
         )}
         <MenuButton icon="grid_view" label="Tools" actions={[
-          { icon: 'menu_book', label: 'Offline Pokédex', onPick: onDex },
+          { image: pokedexIcon, label: 'Offline Pokédex', onPick: onDex },
           ...(onRomm ? [{ image: rommLogo, label: 'Browse Library', onPick: onRomm }] : []),
         ]} />
         <PanelMenu />

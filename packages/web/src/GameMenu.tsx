@@ -86,7 +86,7 @@ export function GameMenu({ game, service, onOpen, onDex, onAchievements, onChang
         {!!g.failedImages?.length && <button className="row" onClick={() => retryImages(g)}><Icon name="refresh" /><span className="row-main"><span className="row-title">Retry {g.failedImages.length} missing images</span></span></button>}
         </Fragment>
       ))}
-      {onDex && <button className="row" onClick={onDex}><Icon name="menu_book" /><span className="row-main"><span className="row-title">Pokédex</span></span></button>}
+      {onDex && <button className="row" onClick={onDex}><Icon name="pokedex" /><span className="row-main"><span className="row-title">Pokédex</span></span></button>}
       {bookmarks.length > 0 && <h3>Bookmarks</h3>}
       {bookmarks.map(({ guide, bookmark }) => (
         <button key={bookmark.id} className="row" onClick={() => onOpen(guide, bookmark.pos)}>
