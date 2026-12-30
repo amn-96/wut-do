@@ -42,7 +42,7 @@ export const DEX_GAMES: DexGame[] = [
   { id: 'bdsp', name: 'Brilliant Diamond / Shining Pearl', gen: 8, groups: [23], apart: true, has: (n) => n <= 493 },
   { id: 'la', name: 'Legends: Arceus', gen: 8, groups: [24], apart: true, noAbilities: true, has: (n, pack) => pack.hisui.includes(n) },
   { id: 'sv', name: 'Scarlet / Violet', gen: 9, groups: [25, 26, 27] },
-  { id: 'za', name: 'Legends: Z-A', gen: 9, groups: [30, 31], apart: true, noAbilities: true },
+  { id: 'za', name: 'Legends: Z-A', gen: 9, groups: [30, 31], apart: true, noAbilities: true, has: (n, pack) => pack.za.includes(n) },
 ];
 
 /** Alternate forms that not every later game has, by form identifier. */

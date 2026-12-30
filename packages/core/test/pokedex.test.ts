@@ -173,16 +173,15 @@ describe('pokedex', () => {
     expect(find(game, 'Greninja').forms.map((f) => f.label)).toEqual(forms);
   });
 
-  it.each([
-    ['la', ['', 'White-Striped Form']],
-    ['za', ['', 'White-Striped Form']],
-  ])('keeps a %s form that only differs by ability when it has its own evolution', (game, forms) => {
-    expect(find(game, 'Basculin').forms.map((f) => f.label)).toEqual(forms);
+  it('keeps a form that only differs by ability when it has its own evolution', () => {
+    expect(find('la', 'Basculin').forms.map((f) => f.label)).toEqual(['', 'White-Striped Form']);
   });
 
-  it('says Clodsire cannot be had in Z-A', () => {
-    expect(find('za', 'Clodsire').forms[0]!.note).toBe('Not obtainable in Legends: Z-A.');
-    expect(find('sv', 'Clodsire').forms[0]!.note).toBeUndefined();
+  it('has only the Lumiose and Hyperspace Pokédexes in Legends: Z-A', () => {
+    const names = dexList(pack, 'za').map((s) => s.name);
+    expect(names).toEqual(expect.arrayContaining(['Greninja', 'Meowth']));
+    expect(names).not.toContain('Basculin');
+    expect(names).not.toContain('Clodsire');
   });
 
   it.each([

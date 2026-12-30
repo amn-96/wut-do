@@ -11,7 +11,7 @@ The data is not part of the app. When you tap Download, the device fetches the C
 ## How a game's view is worked out
 
 - **Stats, types and abilities:** PokéAPI records what they were before later changes, and the game's generation picks the value.
-- **What exists:** species and forms appear from the game that introduced them. Let's Go, Brilliant Diamond / Shining Pearl and Legends: Arceus are limited to their own species. Megas, regional forms and other forms that later games dropped are listed per game (`query.ts`). Cosmetic forms, Gigantamax and Totem forms are left out, as are forms that differ only by ability in games without abilities, unless they have their own evolution (White-Striped Basculin).
+- **What exists:** species and forms appear from the game that introduced them. Let's Go, Brilliant Diamond / Shining Pearl, Legends: Arceus and Legends: Z-A are limited to their own species (for Z-A, the Lumiose and Hyperspace Pokédexes, the latter from Mega Dimension). Megas, regional forms and other forms that later games dropped are listed per game (`query.ts`). Cosmetic forms, Gigantamax and Totem forms are left out, as are forms that differ only by ability in games without abilities, unless they have their own evolution (White-Striped Basculin).
 - **Evolution methods:** PokéAPI tags a method with the game that introduced or changed it. A game gets the latest standard method up to its release, plus its own. Methods from the side series and remakes apply only to their own game.
 
 ## What gets shown
@@ -29,11 +29,11 @@ Issues reporting mistakes are welcome at <https://github.com/amn-96/wut-do/issue
 ## Known limits
 
 - **Older games' levels and items** are only as accurate as PokéAPI's version tagging. Errors are patched as they are found; the data has not been audited.
-- **Species lists:** apart from the three games above, a game lists every species released up to then, including ones it doesn't contain. The same applies to their forms.
+- **Species lists:** apart from the four games above, a game lists every species released up to then, including ones it doesn't contain. The same applies to their forms.
 - **Methods from another game** are shown, labelled with that game, when nothing else explains an evolution.
-- **Regional forms** of Alola, Galar and Hisui are shown in Sword / Shield, Scarlet / Violet and Legends: Z-A even where that game lacks the particular one, along with their evolution methods.
+- **Regional forms** of Alola, Galar and Hisui are shown in Sword / Shield, Scarlet / Violet and Legends: Z-A even where the game lacks the particular one, along with their evolution methods.
 - **Omitted games:** Colosseum, XD, Champions, the Japanese-only Red, Green and Blue, and spin-offs such as GO.
-- **Legends: Z-A** data is incomplete upstream.
+- **Legends: Z-A** evolution and form data is incomplete upstream.
 
 ## Attribution
 

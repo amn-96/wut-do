@@ -239,13 +239,5 @@ export const DEX_PATCHES: DexPatch[] = [
     ],
     "remove": "Level 28 at night in Alola",
     "add": "Doesn't evolve in Let's Go. In-game trade at Fuchsia City"
-  },
-  {
-    "id": "clodsire-za-absent",
-    "species": "Clodsire",
-    "games": [
-      "za"
-    ],
-    "note": "Not obtainable in Legends: Z-A."
   }
 ];

@@ -2,7 +2,7 @@ import type { HttpClient } from '../types';
 
 export const POKEAPI_COMMIT = 'acf7a9d3a061c6865648e8dc6ce970ae664962fc';
 /** A stored pack with another value is rebuilt: raise the number when the pack's shape or the builder's output changes. */
-export const DEX_VERSION = `5:${POKEAPI_COMMIT}`;
+export const DEX_VERSION = `6:${POKEAPI_COMMIT}`;
 
 export const DEX_FILES = [
   'version_groups', 'pokemon', 'pokemon_species', 'pokemon_species_names', 'pokemon_dex_numbers', 'pokemon_forms', 'pokemon_form_names',
@@ -49,8 +49,9 @@ export interface DexPack {
   types: Record<number, string>;
   abilities: Record<number, string>;
   species: DexSpecies[];
-  /** Species numbers in the Hisui Pokédex. */
+  /** Species numbers in the Hisui Pokédex, and in Z-A's Lumiose and Hyperspace ones. */
   hisui: number[];
+  za: number[];
 }
 
 const ENGLISH = '9';
@@ -202,13 +203,17 @@ export function buildPokedex(csv: DexCsv): DexPack {
 
   const evolutions = groupBy(rows('pokemon_evolution'), 'evolved_species_id');
 
+  const dexNumbers = rows('pokemon_dex_numbers');
+  const inDexes = (...ids: string[]) => dexNumbers.filter((row) => ids.includes(row.pokedex_id!)).map((row) => Number(row.species_id));
+
   return {
     version: DEX_VERSION,
     groupOrder: Object.fromEntries(rows('version_groups').map((row) => [row.id!, Number(row.order)])),
     types: Object.fromEntries(name.type),
     abilities: Object.fromEntries(name.ability),
-    // 30 is `hisui` in PokeAPI's pokedexes.csv.
-    hisui: rows('pokemon_dex_numbers').filter((row) => row.pokedex_id === '30').map((row) => Number(row.species_id)),
+    // Ids from PokeAPI's pokedexes.csv: `hisui`, then `lumiose-city` and `hyperspace`.
+    hisui: inDexes('30'),
+    za: inDexes('34', '35'),
     species: rows('pokemon_species').map((row) => ({
       id: Number(row.id),
       name: name.species.get(row.id!)!,
