@@ -90,6 +90,21 @@ text >= 4.5:1, including text on glass over pure white or black content.
 Reader backgrounds are neutral and independent of the palette: Paper `#f2f2ee` / `#1b1b1a`, Grey `#2d2f33` / `#e6e6e6`, OLED `#000` /
 `#dcdcdc`. Only chrome takes the accent. `--reader-measure: 80ch`, `--reader-lh-mono: 1.35`, `--reader-lh-prose: 1.55`.
 
+### 3.3.1 Pokémon type colors (Bulbapedia guides)
+Base colors are Bulbapedia's type palette, shown at one lightness per reader background. Tweaks: on grey and black, Electric is less brown, Dark is purple-black and Normal is lighter; on light, Dark is darker.
+
+Grey:
+
+![Type colors on grey](media/bulbapedia-types-grey.png)
+
+Black:
+
+![Type colors on black](media/bulbapedia-types-black.png)
+
+Light:
+
+![Type colors on light](media/bulbapedia-types-light.png)
+
 ### 3.4 Selection controls
 
 One style for every single choice, app-wide: **radio rows** (a rounded list on `surface-container-high`, 40dp rows, hairline

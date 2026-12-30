@@ -3,6 +3,7 @@ import { resolveUrl } from '../../html';
 import { type FetchGuideOptions, type Game, type GuideContent, type GuidePage, type GuideProvider, type GuideRef, type HttpClient, ProviderError } from '../../types';
 import { absolutizeUrls, fetchDoc, fetchPageOrSkip, fetchText, sleep } from '../shared';
 import { stripPaint } from '../stripPaint';
+import { restyle } from './restyle';
 import { BULBA_CSS } from './style';
 
 const BASE = 'https://bulbapedia.bulbagarden.net';
@@ -21,7 +22,8 @@ type Entry = Pick<GuidePage, 'title' | 'url' | 'group'>;
  * - A game's page links its chapters (`Walkthrough:<game>/Part 1`, DLC under its own name) from a contents table whose heading
  *   rows ("Main Storyline", "Post-Game") group them. Games without chapters are a single page.
  * - Pages come from `action=parse`: party and Pokémon cards are styled by `<style>` blocks and inline colours, both replaced by
- *   `BULBA_CSS`; `.PKMNnone` boxes are hidden placeholders.
+ *   `BULBA_CSS`; `.PKMNnone` boxes are hidden placeholders. `restyle` then rebuilds trainer, item and encounter tables and
+ *   party cards.
  */
 export class BulbapediaProvider implements GuideProvider {
   readonly id = 'bulbapedia' as const;
@@ -145,11 +147,12 @@ function clean(doc: Document, url: string): string {
   body.querySelectorAll('a[href="/wiki/Bulbapedia:Project_Walkthroughs"]').forEach((n) => n.closest('table')?.remove());
   body.querySelectorAll('.partybox [style*="display: none"]').forEach((n) => n.remove());
   // A version a Pokémon or item is not in is told apart only by a white background, which goes with the site's colours.
-  body.querySelectorAll('th[style], span[style]').forEach((mark) => {
-    if (/background:\s*#fff\b/i.test(mark.getAttribute('style')!) && mark.querySelector('span[style*="color"]') && mark.textContent!.trim().length <= 3) mark.textContent = '';
+  body.querySelectorAll('th[style], td[style], span[style]').forEach((mark) => {
+    // A white cell can still hold its mark on a coloured span.
+    if (/background:\s*#fff\b/i.test(mark.getAttribute('style')!) && mark.querySelector('span[style*="color"]') && !mark.querySelector('[style*="background"]') && mark.textContent!.trim().length <= 3) mark.textContent = '';
   });
   body.querySelectorAll('tr').forEach((row) => { if (row.textContent!.trim().startsWith('A colored background means')) row.remove(); });
-  // A card's labels, values and moves are separate blocks; `htmlToText` reads each of these as one line.
+  // A card `restyle` leaves alone has labels, values and moves in separate blocks; `htmlToText` reads each of these as one line.
   body.querySelectorAll('.partytrainer, .PKMNright, .PKMNmovebox').forEach((n) => n.setAttribute('data-line', ''));
   stripPaint(body);
   // Spacer rows and unused move slots would show as empty boxes once the site's colours are gone.
@@ -158,6 +161,7 @@ function clean(doc: Document, url: string): string {
   body.querySelectorAll('img, [typeof]').forEach((el) => {
     for (const attr of Array.from(el.attributes)) if (/^(data-|typeof$|loading$|decoding$)/.test(attr.name)) el.removeAttribute(attr.name);
   });
+  restyle(body);
   absolutizeUrls(body, url);
   return body.innerHTML.replace(/<!--[\s\S]*?-->/g, '').trim();
 }

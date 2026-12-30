@@ -8,7 +8,7 @@ import { TAP_EVENT } from './ReaderBar';
 import { type Filler, createFiller, sectionAt } from './fill';
 import { FRAME_READY } from './transition';
 
-const TOKENS = ['--reader-bg', '--reader-fg', '--reader-dim', '--reader-code-bg', '--reader-hit', '--reader-hit-cur', '--reader-on-hit-cur', '--reader-link', '--hairline', '--surface-sel'];
+const TOKENS = ['--reader-bg', '--reader-fg', '--reader-dim', '--reader-code-bg', '--reader-hit', '--reader-hit-cur', '--reader-on-hit-cur', '--reader-link', '--reader-is-paper', '--reader-is-oled', '--hairline', '--surface-sel'];
 
 /** The frame is its own document, so the reader tokens are copied in as resolved values. */
 const readTokens = () => {

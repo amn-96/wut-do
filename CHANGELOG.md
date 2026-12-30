@@ -7,6 +7,7 @@ Pokémon walkthroughs from Bulbapedia.
 
 ### Added
 - Bulbapedia as a guide source: each Pokémon game's walkthrough downloads as one chaptered guide with its images, readable offline. Downloads are paced, so a long game takes a few minutes.
+- Bulbapedia's trainer, item, wild Pokémon and boss tables are redrawn as cards and grids that fit handheld screens, with moves coloured by type.
 
 ### Changed
 - A guide page's heading stays on one line; the full title is in Contents.

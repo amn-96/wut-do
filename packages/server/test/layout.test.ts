@@ -24,6 +24,8 @@ async function frameDocument(chapter: string, font: number) {
 /** Runs in the page: what is wrong with its layout, as readable lines. */
 function faults({ compact, scale }: { compact: boolean; scale: number }) {
   const found: string[] = [];
+  /** Container queries count in ems, so larger text stacks sooner. */
+  const stacked = document.body.clientWidth <= 34 * parseFloat(getComputedStyle(document.body).fontSize);
   const root = document.documentElement;
   const name = (el: Element) => `${el.tagName.toLowerCase()} "${el.textContent!.replace(/\s+/g, ' ').trim().slice(0, 40)}"`;
   const width = (el: Element) => el.getBoundingClientRect().width;
@@ -32,8 +34,14 @@ function faults({ compact, scale }: { compact: boolean; scale: number }) {
     if (el.getBoundingClientRect().right > root.clientWidth + 1) found.push(`${name(el)} runs off the screen`);
     else if (el.tagName === 'TABLE' && el.scrollWidth > el.clientWidth + 2) found.push(`${name(el)} has hidden columns`);
   }
-  for (const table of document.querySelectorAll('table.roundy, table.expandable')) {
-    if (width(table) < width(table.parentElement!) * 0.9 && !table.parentElement!.closest('table')) found.push(`${name(table)} is squeezed to ${Math.round(width(table))}px`);
+  for (const table of document.querySelectorAll('.bp-list, .bp-grid')) {
+    if (width(table) < width(table.parentElement!) * 0.9) found.push(`${name(table)} is squeezed to ${Math.round(width(table))}px`);
+  }
+  if (!document.querySelector('.bp-grid') || !document.querySelector('.bp-boss')) found.push('wild tables or party cards were not rebuilt');
+  for (const head of document.querySelectorAll('.bp-list .bp-head, .bp-sr, .bp-hide')) if (width(head)) found.push(`${name(head)} is meant for search only`);
+  // Sword and Shield aside, a time of day or season is a column, so it must not wrap under the name.
+  for (const row of document.querySelectorAll('.bp-grid tr:not([class])')) {
+    if (row.getBoundingClientRect().height > (compact ? 100 : 80) * scale) found.push(`${name(row)} is ${Math.round(row.getBoundingClientRect().height)}px tall`);
   }
   for (const figure of document.querySelectorAll('figure')) {
     if (figure.closest('table')) continue;
@@ -43,14 +51,13 @@ function faults({ compact, scale }: { compact: boolean; scale: number }) {
     if (compact && (share < 0.99 || picture < 0.95)) found.push(`${name(figure)} is not full width`);
     if (!compact && share > 0.46) found.push(`${name(figure)} takes more than its float`);
   }
-  for (const icon of document.querySelectorAll('td[rowspan="2"] img[width="32"]')) if (width(icon) < 64) found.push(`party icon ${icon.getAttribute('alt')} is ${width(icon)}px`);
-  for (const sprite of document.querySelectorAll('td[colspan="3"] img[width="80"]')) {
-    // The row is as tall as its party, or as its trainer when the party is one Pokémon.
-    const row = sprite.closest('table')!.closest('tr')!;
-    const party = Number(row.querySelector(':scope > td')!.getAttribute('rowspan') ?? 1);
-    const height = row.querySelector(':scope > td')!.getBoundingClientRect().height;
-    if (height > Math.max(party * 100, compact ? 200 : 110) * scale) found.push(`trainer ${sprite.getAttribute('alt')} is ${Math.round(height)}px tall for ${party} Pokémon`);
+  for (const icon of document.querySelectorAll('.bp-chip img')) if (width(icon) < 36) found.push(`party icon ${icon.getAttribute('alt')} is ${width(icon)}px`);
+  for (const row of document.querySelectorAll('.bp-row')) {
+    const [who, moves] = [row.querySelector('.bp-who')!, row.querySelector('.bp-moves')!].map((el) => el.getBoundingClientRect());
+    // Moves sit beside their Pokémon, or under it on a narrow screen.
+    if (stacked ? moves!.top < who!.bottom : moves!.left < who!.right) found.push(`${name(row)} stacks wrongly`);
   }
+  for (const tile of document.querySelectorAll('.bp-move')) if (tile.scrollWidth > tile.clientWidth) found.push(`${name(tile)} overflows its tile`);
   return found;
 }
 
