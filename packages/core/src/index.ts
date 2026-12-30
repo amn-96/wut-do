@@ -4,6 +4,7 @@ export * from './hub';
 export * from './html';
 export * from './ai';
 export * from './localModels';
+export { ENGINE_VERSION } from './engineFiles';
 export * from './text/reflow';
 export * from './text/toc';
 export * from './text/search';

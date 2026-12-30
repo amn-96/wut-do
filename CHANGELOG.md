@@ -2,6 +2,13 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release workflow uses the section matching `VERSION` as the release notes, so add the section in the same commit that bumps `VERSION`.
 
+## [0.3.0] - Unreleased
+A much smaller Android app: on-device guide search downloads what it needs.
+
+### Changed
+- **The Android app shrinks from 47 MB to 6 MB.** The on-device AI engine is no longer built in: set it up in Settings > Integrations > AI Providers, which downloads only what your chip can use (about 10 MB, or 19 MB with the NPU) along with the model.
+- **If you already use on-device search,** your models are kept, but search on this device stops until you download the engine from the same page.
+
 ## [0.2.2] - 2026-12-28
 Fully on-device embedding for RAG guide search (experimental). An on-device LLM for the answers is planned.
 

@@ -1,57 +1,83 @@
 import { Capacitor, type PluginListenerHandle, registerPlugin } from '@capacitor/core';
-import { type Backend, type DeviceAi, GENERIC_MODEL, type LocalModel, CHECK_COUNT, checkInputs, checkScore, cosine, documentInputs, installedBackends, localModelUrl, pickBackend } from '@wutdo/core';
+import { type Backend, type DeviceAi, ENGINE_VERSION, GENERIC_MODEL, type LocalModel, CHECK_COUNT, checkInputs, checkScore, cosine, documentInputs, downloadPlan, installedBackends, installedModels, loadableFor, localModelUrl, pickBackend, unusedEngine } from '@wutdo/core';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { inBatches } from './ai';
 import { log } from './deviceHttp';
 
-/** Android's `LocalAiPlugin`: the on-device embedding model. Vectors come normalized. */
+/** Android's `LocalAiPlugin`: the on-device embedding model and its engine, whose version is `engine`. Vectors come normalized. */
 interface LocalAiPlugin {
-  deviceInfo(): Promise<DeviceAi>;
+  deviceInfo(options: { engine: string }): Promise<DeviceAi>;
   /** Resolves once the file is verified. A cancelled one rejects with code `cancelled` and resumes next time. */
-  download(options: { url: string; name: string; size: number; sha256: string }): Promise<void>;
+  download(options: { url: string; name: string; size: number; sha256: string; engine?: string; offset?: number }): Promise<void>;
   cancelDownload(): Promise<void>;
-  remove(options: { name: string }): Promise<void>;
-  embed(options: { file: string; backend: Backend; inputs: string[] }): Promise<{ vectors: number[][]; loadMs: number; ms: number }>;
-  addListener(event: 'progress', listener: (progress: { name: string; received: number; total: number }) => void): Promise<PluginListenerHandle>;
+  remove(options: { name: string; engine?: string }): Promise<void>;
+  embed(options: { file: string; backend: Backend; inputs: string[]; engine: string; libs: string[] }): Promise<{ vectors: number[][]; loadMs: number; ms: number }>;
+  addListener(event: 'progress', listener: (progress: { received: number }) => void): Promise<PluginListenerHandle>;
 }
 const LocalAi = registerPlugin<LocalAiPlugin>('LocalAi');
 
 export const onDevice = Capacitor.isNativePlatform();
 
-// ---- model files ----
-/** The running download, or how the last one failed. Kept here so it outlives the settings page. */
+const readDevice = () => LocalAi.deviceInfo({ engine: ENGINE_VERSION });
+const embed = (model: LocalModel, backend: Backend, inputs: string[]) =>
+  LocalAi.embed({ file: model.file, backend, inputs, engine: ENGINE_VERSION, libs: loadableFor(model) });
+
+// ---- model and engine files ----
+/** The running download of what one model needs, `name`d by its file, or how the last one failed. Kept here so it outlives the settings page. */
 interface Download { name: string; received: number; total: number; error?: string }
 let download: Download | undefined;
+/** Bytes of it fetched before the file now arriving. */
+let fetched = 0;
+let cancelled = false;
 const listeners = new Set<() => void>();
 const setDownload = (next?: Download) => { download = next; listeners.forEach((listener) => listener()); };
-if (onDevice) void LocalAi.addListener('progress', (progress) => setDownload(progress));
+if (onDevice) void LocalAi.addListener('progress', ({ received }) => { if (download && !download.error) setDownload({ ...download, received: fetched + received }); });
 
 export const useDownload = () => useSyncExternalStore((listener) => { listeners.add(listener); return () => { listeners.delete(listener); }; }, () => download);
 export const downloading = () => !!download && !download.error;
 
+/** Fetches whatever these models still lack, engine included. */
 export async function downloadModels(models: LocalModel[]) {
-  for (const model of models) {
-    const started = { name: model.file, received: 0, total: model.size };
+  cancelled = false;
+  for (const { model, parts, bytes } of downloadPlan(await readDevice(), models)) {
+    const started = { name: model.file, received: 0, total: bytes };
+    fetched = 0;
     setDownload(started);
-    try {
-      await LocalAi.download({ url: localModelUrl(model), name: model.file, size: model.size, sha256: model.sha256 });
-    } catch (e) {
-      const { code, message } = e as Error & { code?: string };
-      return setDownload(code === 'cancelled' ? undefined : { ...started, error: message });
+    for (const part of parts) {
+      try {
+        // The plugin only sees a cancel while a file is arriving.
+        if (cancelled) return setDownload();
+        await LocalAi.download({
+          name: part.file, size: part.size, sha256: part.sha256,
+          ...('offset' in part ? { url: part.url, offset: part.offset, engine: ENGINE_VERSION } : { url: localModelUrl(part) }),
+        });
+      } catch (e) {
+        const { code, message } = e as Error & { code?: string };
+        return setDownload(code === 'cancelled' ? undefined : { ...started, error: message });
+      }
+      fetched += part.size;
     }
   }
   setDownload();
 }
-export const cancelDownload = () => LocalAi.cancelDownload();
-export const removeModel = ({ file }: LocalModel) => LocalAi.remove({ name: file });
+export const cancelDownload = () => { cancelled = true; return LocalAi.cancelDownload(); };
+/** Deletes the model, and the libraries nothing left needs. */
+export async function removeModel({ file }: LocalModel) {
+  await LocalAi.remove({ name: file });
+  for (const name of unusedEngine(await readDevice())) await LocalAi.remove({ name, engine: ENGINE_VERSION });
+}
 
-/** Disk the downloaded models take; they are outside the browser's storage estimate. */
-export const modelBytes = async () => (onDevice ? (await LocalAi.deviceInfo()).files.reduce((sum, { size }) => sum + size, 0) : undefined);
+/** Disk the downloaded models and engine take; they are outside the browser's storage estimate. */
+export async function modelBytes() {
+  if (!onDevice) return undefined;
+  const { files, engine } = await readDevice();
+  return [...files, ...engine].reduce((sum, { size }) => sum + size, 0);
+}
 
-/** The device and its installed models, read again when `refresh` changes; undefined in a browser. */
+/** The device and what is installed on it, read again when `refresh` changes; undefined in a browser. */
 export function useDeviceAi(refresh?: unknown) {
   const [device, setDevice] = useState<DeviceAi>();
-  useEffect(() => { if (onDevice) void LocalAi.deviceInfo().then(setDevice); }, [refresh]);
+  useEffect(() => { if (onDevice) void readDevice().then(setDevice); }, [refresh]);
   return device;
 }
 
@@ -64,8 +90,8 @@ let npuTested = false;
 export const activeBackend = (preferred: Backend, device: DeviceAi) => pickBackend(preferred, device, down)?.backend;
 
 /** How many of the check's questions the NPU gets right; all of them lets it be used this launch. */
-export async function testNpu({ file }: LocalModel): Promise<number> {
-  const score = checkScore((await LocalAi.embed({ file, backend: 'npu', inputs: checkInputs(file) })).vectors);
+export async function testNpu(model: LocalModel): Promise<number> {
+  const score = checkScore((await embed(model, 'npu', checkInputs(model.file))).vectors);
   log(`NPU test: ${score} of ${CHECK_COUNT}`);
   npuTested = score === CHECK_COUNT;
   if (npuTested) down.delete('npu'); else down.add('npu');
@@ -77,8 +103,12 @@ export interface Embedder { model: string; embed(inputs: string[], onBatch?: (do
 
 /** Runs `work` with the on-device model. When the GPU or NPU fails, `work` starts over on the next one, so one guide's vectors never mix models. */
 export async function withLocalEmbedder<T>(preferred: Backend, work: (embedder: Embedder) => Promise<T>): Promise<T> {
-  const chosen = pickBackend(preferred, await LocalAi.deviceInfo(), down);
+  const device = await readDevice();
+  const chosen = pickBackend(preferred, device, down);
   if (!chosen) {
+    if (installedModels(device).length && !installedBackends(device).length) {
+      throw new Error('The on-device AI engine is no longer part of the app. Download it in Settings > Integrations > AI Providers; your models are kept.');
+    }
     throw new Error(preferred === 'npu'
       ? 'Search on this device is unavailable: the NPU did not start. Download the CPU/GPU model in Settings > Integrations > AI Providers.'
       : 'No on-device model can run yet. In Settings > Integrations > AI Providers, download the CPU/GPU model or choose NPU under Run on.');
@@ -90,7 +120,7 @@ export async function withLocalEmbedder<T>(preferred: Backend, work: (embedder: 
         await testNpu(model);
         if (!npuTested) throw new Error('The NPU failed its test.');
       }
-      return (await LocalAi.embed({ file: model.file, backend, inputs })).vectors;
+      return (await embed(model, backend, inputs)).vectors;
     } catch (e) {
       if (backend !== 'cpu') { down.add(backend); log(`${backend.toUpperCase()} failed: ${(e as Error).message}`); }
       throw e;
@@ -131,8 +161,8 @@ export async function speedTest(device: DeviceAi, onRun: (run: SpeedRun) => void
   for (const { backend, model } of installedBackends(device)) {
     const run: SpeedRun = { backend };
     try {
-      const first = await LocalAi.embed({ file: model.file, backend, inputs: checkInputs(model.file) });
-      const { vectors, ms } = await LocalAi.embed({ file: model.file, backend, inputs });
+      const first = await embed(model, backend, checkInputs(model.file));
+      const { vectors, ms } = await embed(model, backend, inputs);
       run.loadMs = first.loadMs;
       run.perSecond = (inputs.length / ms) * 1000;
       run.score = checkScore(first.vectors);

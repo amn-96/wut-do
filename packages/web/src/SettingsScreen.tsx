@@ -1,4 +1,4 @@
-import { type ArtProvider, type Backend, type ContentService, DEFAULT_SUMMARY_PROMPT, type DeviceAi, GENERIC_MODEL, type StorageUse, installedBackends, npuModelFor, CHECK_COUNT, pairWithHub } from '@wutdo/core';
+import { type ArtProvider, type Backend, type ContentService, DEFAULT_SUMMARY_PROMPT, type DeviceAi, GENERIC_MODEL, type StorageUse, downloadPlan, installedBackends, installedModels, missingEngine, npuModelFor, CHECK_COUNT, pairWithHub } from '@wutdo/core';
 import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
 import { type Dispatch, type ReactNode, type SetStateAction, useEffect, useRef, useState } from 'react';
@@ -223,7 +223,7 @@ function AboutPage({ service }: { service: ContentService }) {
               Qualcomm AI Engine Direct
               <button className="tonal" onClick={() => Browser.open({ url: QNN_LICENSE })} aria-label="Qualcomm AI Engine Direct licence"><Icon name="description" />Licence</button>
             </div>
-            <p className="note">NPU runtime © Qualcomm Technologies, Inc. Proprietary, under Qualcomm's own licence.</p>
+            <p className="note">NPU runtime © Qualcomm Technologies, Inc., downloaded on request. Proprietary, under Qualcomm's own licence.</p>
           </>}
         </Card>
       {changelog && <Changelog onClose={() => setChangelog(false)} />}
@@ -449,10 +449,13 @@ function OnDeviceCard({ own, set }: { own: Settings['localAi']; set: (patch: Par
   const [msg, setMsg] = useState('');
   const [runs, setRuns] = useState<SpeedRun[]>([]);
   const [busy, setBusy] = useState(false);
+  const [setup, setSetup] = useState(false);
   if (!device) return null;
   const npu = npuModelFor(device.soc);
   const has = (model: typeof GENERIC_MODEL) => device.files.some((file) => file.name === model.file);
   const backends = installedBackends(device);
+  const stranded = installedModels(device).filter((model) => missingEngine(device, model).length);
+  const offered = setup || !!download || device.files.length > 0 || device.engine.length > 0;
   const running = downloading();
 
   const work = async (job: () => Promise<void>) => { setBusy(true); try { await job(); } catch (e) { setMsg((e as Error).message); } setBusy(false); };
@@ -469,14 +472,14 @@ function OnDeviceCard({ own, set }: { own: Settings['localAi']; set: (patch: Par
     });
   };
   const modelField = (title: string, model: typeof GENERIC_MODEL, onDownload: () => void) => (
-    <Field label={`${title} · ${fmt(model.size)}`}>
+    <Field label={`${title} · ${fmt(has(model) ? model.size : downloadPlan(device, [model])[0]!.bytes)}`}>
       {download?.name === model.file && !download.error ? (
         <>
           <ProgressMeter done={download.received} total={download.total} />
           <div className="actions"><button className="tonal" onClick={() => void cancelDownload()}><Icon name="close" />Cancel</button><span className="note">{fmt(download.received)} of {fmt(download.total)}</span></div>
         </>
       ) : has(model) ? (
-        <div className="actions"><button className="tonal" disabled={busy} onClick={() => void work(async () => { await removeModel(model); setChanged((n) => n + 1); })}><Icon name="delete" />Delete</button></div>
+        <div className="actions"><button className="tonal" disabled={busy || running} onClick={() => void work(async () => { await removeModel(model); setChanged((n) => n + 1); })}><Icon name="delete" />Delete</button></div>
       ) : (
         <div className="actions"><button className="filled" disabled={running} onClick={onDownload}><Icon name="download" />Download</button></div>
       )}
@@ -486,28 +489,48 @@ function OnDeviceCard({ own, set }: { own: Settings['localAi']; set: (patch: Par
   return (
     <Card title="On this device (experimental)">
       <Field label="Search model"><Choice label="Search model" cols={2} value={own.search} onChange={(search) => set({ search })} options={[{ id: 'server', label: 'Server', icon: 'dns' }, { id: 'device', label: 'This device', icon: 'smartphone' }]} /></Field>
-      <p className="row-meta">Chip: {device.soc}{npu && !device.npuLibs && ', NPU libraries not found'}</p>
-      {device.npuCrashed && <p className="note" role="alert">The NPU took the app down last time, so it is not used. Choose NPU below to try it again.</p>}
-      {modelField('CPU/GPU model', GENERIC_MODEL, () => void downloadModels([GENERIC_MODEL]))}
-      {npu && (device.npuLibs || has(npu)) && (
+      {!device.arm64 ? <p className="note">Running a model here needs a 64-bit ARM device.</p> : !offered ? (
         <>
-          {modelField('NPU model', npu, () => { set({ backend: 'npu' }); if (has(GENERIC_MODEL)) void downloadModels([npu]); else setConfirmNpu(true); })}
-          {confirmNpu && <NpuDownloadDialog onCancel={() => setConfirmNpu(false)} onDownload={(skipFallback) => { setConfirmNpu(false); void downloadModels(skipFallback ? [npu] : [npu, GENERIC_MODEL]); }} />}
+          <p className="note">Guide search can run here, with no server. Nothing for it is in the app yet: set up checks your chip and offers the downloads that fit it.</p>
+          <div className="actions"><button className="filled" onClick={() => setSetup(true)}><Icon name="download" />Set up</button></div>
         </>
-      )}
-      {download?.error && <p className="note" role="alert">{download.error}</p>}
-      {backends.length > 0 && (
-        <>
-          <Field label="Run on"><Choice label="Run on" cols={backends.length} value={activeBackend(own.backend, device) ?? own.backend} onChange={chooseBackend} options={backends.map(({ backend }) => ({ id: backend, label: backend.toUpperCase() }))} /></Field>
-          {backends.some(({ backend }) => backend === 'npu') && <p className="note">The NPU has to pass a quick test before it is used for embedding. If it fails, the GPU is used.</p>}
-          <div className="actions">
-            <button className="tonal" disabled={busy} onClick={() => { setRuns([]); setMsg(''); void work(() => speedTest(device, (run) => setRuns((done) => [...done, run]))); }}><Icon name="speed" />Speed test</button>
-            {busy && <span className="spinner" />}
-          </div>
-        </>
-      )}
-      {msg && <p className="note" role="status">{msg}</p>}
-      {runs.map((run) => <p key={run.backend} className="note">{speedLine(run)}</p>)}
+      ) : <>
+        <p className="row-meta">Chip: {device.soc}</p>
+        {!running && stranded.length > 0 && (
+          <>
+            <p className="note" role="alert">The AI engine is no longer part of the app. Your downloaded models are kept; download the engine to run them.</p>
+            <div className="actions"><button className="filled" onClick={() => void downloadModels(stranded)}><Icon name="download" />Download engine · {fmt(downloadPlan(device, stranded).reduce((sum, { bytes }) => sum + bytes, 0))}</button></div>
+          </>
+        )}
+        {[GENERIC_MODEL, npu].some((model) => model && !has(model) && missingEngine(device, model).length) && <p className="note">Download sizes include the AI engine, which is fetched once.</p>}
+        {device.npuCrashed && <p className="note" role="alert">The NPU took the app down last time, so it is not used. Choose NPU below to try it again.</p>}
+        {modelField('CPU/GPU model', GENERIC_MODEL, () => void downloadModels([GENERIC_MODEL]))}
+        {npu && (
+          <>
+            {modelField('NPU model', npu, () => { set({ backend: 'npu' }); if (has(GENERIC_MODEL)) void downloadModels([npu]); else setConfirmNpu(true); })}
+            {confirmNpu && <NpuDownloadDialog onCancel={() => setConfirmNpu(false)} onDownload={(skipFallback) => { setConfirmNpu(false); void downloadModels(skipFallback ? [npu] : [npu, GENERIC_MODEL]); }} />}
+          </>
+        )}
+        {npu && missingEngine(device, npu).length > 0 && (
+          <>
+            <p className="note">The NPU engine includes Qualcomm's proprietary QNN runtime, fetched from Maven Central. Downloading it accepts Qualcomm's licence.</p>
+            <div className="actions"><button className="tonal" onClick={() => Browser.open({ url: QNN_LICENSE })}><Icon name="description" />Qualcomm licence</button></div>
+          </>
+        )}
+        {download?.error && <p className="note" role="alert">{download.error}</p>}
+        {backends.length > 0 && (
+          <>
+            <Field label="Run on"><Choice label="Run on" cols={backends.length} value={activeBackend(own.backend, device) ?? own.backend} onChange={chooseBackend} options={backends.map(({ backend }) => ({ id: backend, label: backend.toUpperCase() }))} /></Field>
+            {backends.some(({ backend }) => backend === 'npu') && <p className="note">The NPU has to pass a quick test before it is used for embedding. If it fails, the GPU is used.</p>}
+            <div className="actions">
+              <button className="tonal" disabled={busy} onClick={() => { setRuns([]); setMsg(''); void work(() => speedTest(device, (run) => setRuns((done) => [...done, run]))); }}><Icon name="speed" />Speed test</button>
+              {busy && <span className="spinner" />}
+            </div>
+          </>
+        )}
+        {msg && <p className="note" role="status">{msg}</p>}
+        {runs.map((run) => <p key={run.backend} className="note">{speedLine(run)}</p>)}
+      </>}
     </Card>
   );
 }

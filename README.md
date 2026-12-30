@@ -185,8 +185,8 @@ The dev and performance target for this app is the Retroid Pocket Duo. I have a 
 
 ## Third-party components
 
-- **Qualcomm AI Engine Direct (QNN) runtime**, in the Android APK for NPU acceleration: © Qualcomm Technologies, Inc., proprietary, redistributed in object code under the [Qualcomm AI Stack License](https://softwarecenter.qualcomm.com/api/download/software/licenses/ai_model_hub/v1/LICENSE.pdf). It is not covered by WutDo's AGPL licence.
-- **LiteRT and LiteRT-LM** (Google), Apache 2.0.
+- **Qualcomm AI Engine Direct (QNN) runtime**, for NPU acceleration on Android, downloaded on request from Qualcomm's Maven Central release and not part of the APK: © Qualcomm Technologies, Inc., proprietary, under the [Qualcomm AI Stack License](https://softwarecenter.qualcomm.com/api/download/software/licenses/ai_model_hub/v1/LICENSE.pdf). It is not covered by WutDo's AGPL licence.
+- **LiteRT and LiteRT-LM** (Google), Apache 2.0; their native libraries are downloaded on request.
 - **EmbeddingGemma 2** (Google), Apache 2.0, downloaded on request and not part of the APK.
 
 ## License
