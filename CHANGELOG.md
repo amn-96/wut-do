@@ -2,7 +2,7 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release workflow uses the section matching `VERSION` as the release notes, so add the section in the same commit that bumps `VERSION`.
 
-## [0.2.3-rc.1] - 2026-12-29
+## [0.3.0-rc.1] - 2026-12-30
 Pokémon game walkthroughs from Bulbapedia and a fully offline Pokédex are now supported.
 
 ### Added
