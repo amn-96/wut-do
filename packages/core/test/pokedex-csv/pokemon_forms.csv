@@ -34,3 +34,6 @@ id,identifier,form_identifier,pokemon_id,introduced_in_version_group_id,is_defau
 10371,gengar-gmax,gmax,10202,20,1,1,0,1,1299
 10374,eevee-gmax,gmax,10205,20,1,1,0,1,1302
 10503,clefable-mega,mega,10278,31,1,1,1,2,69
+299,nosepass,,299,5,1,0,0,1,438
+471,glaceon,,471,8,1,0,0,1,229
+476,probopass,,476,8,1,0,0,1,439

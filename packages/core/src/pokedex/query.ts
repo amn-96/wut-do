@@ -1,4 +1,10 @@
 import type { DexEvolution, DexForm, DexPack, DexSpecies } from './build';
+import { DEX_PATCHES } from './patches';
+
+/** A correction to how the ordinary form of `species` is evolved into, in `games`. */
+export interface DexPatch { id: string; species: string; games: string[]; remove?: string; add?: string }
+
+export const applyPatch = (methods: string[], { remove, add }: DexPatch) => [...methods.filter((method) => method !== remove), ...(add ? [add] : [])];
 
 export interface DexGame {
   id: string;
@@ -100,7 +106,7 @@ export function dexList(pack: DexPack, gameId: string) {
   return pack.species.filter(exists).map((species) => ({ id: species.id, name: species.name, types: formAt(pack, forms(species)[0]!, game).types }));
 }
 
-export function dexDetail(pack: DexPack, gameId: string, id: number) {
+export function dexDetail(pack: DexPack, gameId: string, id: number, patches = DEX_PATCHES) {
   const { game, released, forms, exists } = inGame(pack, gameId);
   const species = pack.species.find((s) => s.id === id)!;
   const family = pack.species.filter((s) => s.chain === species.chain && exists(s));
@@ -108,7 +114,8 @@ export function dexDetail(pack: DexPack, gameId: string, id: number) {
     const from = family.find((s) => s.id === to.from);
     if (!from) return [];
     return [...new Set(to.evolutions.map((e) => e.form))].flatMap((form) => {
-      const methods = methodsFor(pack, game, released, to.evolutions.filter((e) => e.form === form));
+      const upstream = methodsFor(pack, game, released, to.evolutions.filter((e) => e.form === form));
+      const methods = form ? upstream : patches.filter((p) => p.species === to.name && p.games.includes(gameId)).reduce(applyPatch, upstream);
       return methods.length ? [{ from: { id: from.id, name: from.name }, to: { id: to.id, name: to.name }, form, methods }] : [];
     });
   });

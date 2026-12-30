@@ -1,0 +1,96 @@
+# Corrections to PokeAPI's evolution methods. Run `npm run dex-patches` after editing.
+# `species` is what is evolved into; each entry takes one of `add`, `remove`, or `replace` + `with`.
+
+- id: milotic-bdsp-prism-scale
+  species: Milotic
+  games: [bdsp]
+  replace: Trade holding Meteorite
+  with: Trade holding Prism Scale
+  reason: Upstream has Prism Scale's Gen 5 game index, which is Meteorite's item id.
+  source: https://bulbapedia.bulbagarden.net/wiki/Feebas
+  checked: 2026-12-29
+
+- id: probopass-swsh-thunder-stone
+  species: Probopass
+  games: [swsh, la]
+  replace: Level up at Blush Mountain
+  with: Use Thunder Stone
+  reason: Upstream files the Thunder Stone under Scarlet/Violet only; it dates from Gen 8.
+  source: https://bulbapedia.bulbagarden.net/wiki/Special_magnetic_field
+  checked: 2026-12-29
+
+- id: probopass-swsh-no-canyon
+  species: Probopass
+  games: [swsh, la]
+  remove: Level up at Vast Poni Canyon
+  reason: Left over from Alola for want of the Thunder Stone row.
+  source: https://bulbapedia.bulbagarden.net/wiki/Special_magnetic_field
+  checked: 2026-12-29
+
+- id: probopass-la-coronet
+  species: Probopass
+  games: [la]
+  add: Level up in the Coronet Highlands
+  reason: Legends Arceus has the magnetic field as well as the stone.
+  source: https://bulbapedia.bulbagarden.net/wiki/Special_magnetic_field
+  checked: 2026-12-29
+
+- id: magnezone-la-coronet
+  species: Magnezone
+  games: [la]
+  add: Level up in the Coronet Highlands
+  reason: Legends Arceus has the magnetic field as well as the stone.
+  source: https://bulbapedia.bulbagarden.net/wiki/Special_magnetic_field
+  checked: 2026-12-29
+
+- id: leafeon-la-moss-rock
+  species: Leafeon
+  games: [la]
+  add: Level up at the Moss Rock (Obsidian Fieldlands)
+  reason: Legends Arceus has the Moss Rock as well as the stone.
+  source: https://bulbapedia.bulbagarden.net/wiki/Moss_Rock
+  checked: 2026-12-29
+
+- id: glaceon-la-ice-rock
+  species: Glaceon
+  games: [la]
+  add: Level up at the Ice Rock (Alabaster Icelands)
+  reason: Legends Arceus has the Ice Rock as well as the stone.
+  source: https://bulbapedia.bulbagarden.net/wiki/Ice_Rock
+  checked: 2026-12-29
+
+- id: leafeon-hgss-trade
+  species: Leafeon
+  games: [hgss]
+  replace: Level up at Eterna Forest
+  with: Trade to Diamond / Pearl / Platinum and level up at Eterna Forest
+  reason: Johto and Kanto have no Moss Rock.
+  source: https://bulbapedia.bulbagarden.net/wiki/Moss_Rock
+  checked: 2026-12-29
+
+- id: glaceon-hgss-trade
+  species: Glaceon
+  games: [hgss]
+  replace: Level up at Route 217
+  with: Trade to Diamond / Pearl / Platinum and level up at Route 217
+  reason: Johto and Kanto have no Ice Rock.
+  source: https://bulbapedia.bulbagarden.net/wiki/Ice_Rock
+  checked: 2026-12-29
+
+- id: magnezone-hgss-trade
+  species: Magnezone
+  games: [hgss]
+  replace: Level up at Mt. Coronet
+  with: Trade to Diamond / Pearl / Platinum and level up at Mt. Coronet
+  reason: Johto and Kanto have no magnetic field.
+  source: https://bulbapedia.bulbagarden.net/wiki/Special_magnetic_field
+  checked: 2026-12-29
+
+- id: probopass-hgss-trade
+  species: Probopass
+  games: [hgss]
+  replace: Level up at Mt. Coronet
+  with: Trade to Diamond / Pearl / Platinum and level up at Mt. Coronet
+  reason: Johto and Kanto have no magnetic field.
+  source: https://bulbapedia.bulbagarden.net/wiki/Special_magnetic_field
+  checked: 2026-12-29

@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DEX_FILES, type DexCsv, type HttpClient, POKEAPI_COMMIT, dexDetail, dexList, downloadPokedex, parseCsv } from '../src';
+import { PATCHES_FILE, patchesSource } from '../scripts/patches';
+import { DEX_FILES, DEX_GAMES, type DexCsv, type HttpClient, POKEAPI_COMMIT, applyPatch, dexDetail, dexList, downloadPokedex, parseCsv } from '../src';
+import { DEX_PATCHES } from '../src/pokedex/patches';
 
 const http: HttpClient = {
   async get(url) {
@@ -10,9 +12,9 @@ const http: HttpClient = {
 };
 const pack = await downloadPokedex(http);
 
-const find = (game: string, name: string) => dexDetail(pack, game, dexList(pack, game).find((s) => s.name === name)!.id);
+const find = (game: string, name: string, patches = DEX_PATCHES) => dexDetail(pack, game, dexList(pack, game).find((s) => s.name === name)!.id, patches);
 /** How `name` is evolved into, the ordinary form's methods. */
-const into = (game: string, name: string) => find(game, name).chain.find((e) => e.to.name === name && !e.form)?.methods;
+const into = (game: string, name: string, patches = DEX_PATCHES) => find(game, name, patches).chain.find((e) => e.to.name === name && !e.form)?.methods;
 
 describe('pokedex', () => {
   it('reads quoted CSV cells', () => {
@@ -41,6 +43,8 @@ describe('pokedex', () => {
     ['oras', ['Level up at Petalburg Woods'], ['Level up at New Mauville']],
     ['usum', ['Level up at Lush Jungle'], ['Level up at Blush Mountain', 'Level up at Vast Poni Canyon']],
     ['swsh', ['Use Leaf Stone'], ['Use Thunder Stone']],
+    ['la', ['Use Leaf Stone', 'Level up at the Moss Rock (Obsidian Fieldlands)'], ['Use Thunder Stone', 'Level up in the Coronet Highlands']],
+    ['hgss', ['Trade to Diamond / Pearl / Platinum and level up at Eterna Forest'], ['Trade to Diamond / Pearl / Platinum and level up at Mt. Coronet']],
     ['bdsp', ['Use Leaf Stone', 'Level up at Eterna Forest'], ['Use Thunder Stone', 'Level up at Mt. Coronet']],
     ['sv', ['Use Leaf Stone'], ['Use Thunder Stone']],
   ])('evolves Leafeon and Magnezone the %s way', (game, leafeon, magnezone) => {
@@ -50,6 +54,34 @@ describe('pokedex', () => {
 
   it.each([['xy', '2+ affection hearts'], ['usum', '2+ affection hearts'], ['swsh', '160+ friendship'], ['sv', '160+ friendship']])('evolves Sylveon the %s way', (game, needs) => {
     expect(into(game, 'Sylveon')).toEqual([`Level up knowing a Fairy move with ${needs}`]);
+  });
+
+  it.each([
+    ['hgss', 'Glaceon', ['Trade to Diamond / Pearl / Platinum and level up at Route 217']],
+    ['hgss', 'Probopass', ['Trade to Diamond / Pearl / Platinum and level up at Mt. Coronet']],
+    ['swsh', 'Probopass', ['Use Thunder Stone']],
+    ['bdsp', 'Probopass', ['Level up at Mt. Coronet']],
+    ['la', 'Glaceon', ['Use Ice Stone', 'Level up at the Ice Rock (Alabaster Icelands)']],
+    ['la', 'Probopass', ['Use Thunder Stone', 'Level up in the Coronet Highlands']],
+    ['sv', 'Probopass', ['Use Thunder Stone']],
+  ])('evolves in %s: %s', (game, name, methods) => expect(into(game, name)).toEqual(methods));
+
+  it('has patches in sync with patches.yaml (run `npm run dex-patches` after changing it)', () => {
+    expect(readFileSync(PATCHES_FILE, 'utf8')).toBe(patchesSource());
+  });
+
+  it('has no stale patch', () => {
+    // The excerpt stands in for upstream, so a bump has to cut it again.
+    expect(readFileSync(new URL('pokedex-csv/LICENSE.md', import.meta.url), 'utf8')).toContain(POKEAPI_COMMIT);
+    for (const game of DEX_GAMES) {
+      const methods = new Map<string, string[]>();
+      for (const patch of DEX_PATCHES.filter((p) => p.games.includes(game.id))) {
+        const before = methods.get(patch.species) ?? into(game.id, patch.species, []) ?? [];
+        if (patch.remove) expect(before, patch.id).toContain(patch.remove);
+        if (patch.add) expect(before, patch.id).not.toContain(patch.add);
+        methods.set(patch.species, applyPatch(before, patch));
+      }
+    }
   });
 
   it('keeps side-series methods to their own games', () => {

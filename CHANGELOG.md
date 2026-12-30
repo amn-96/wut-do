@@ -6,7 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release wo
 An offline Pokédex.
 
 ### Added
-- **Pokédex** (book button on Home): stats, types, abilities and evolution methods as they were in the game you pick, from Red / Blue to Legends: Z-A.
+- **Pokédex** (book button on Home): stats, types, abilities and evolution methods as they were in the game you pick, from Red / Blue to Legends: Z-A. Methods PokéAPI has wrong are corrected from Bulbapedia.
 - It is not part of the app download: one tap fetches the data from PokéAPI and keeps it for offline use, in the app and the web app.
 
 ## [0.2.2] - 2026-12-28

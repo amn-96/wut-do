@@ -2,7 +2,7 @@ import type { HttpClient } from '../types';
 
 export const POKEAPI_COMMIT = 'acf7a9d3a061c6865648e8dc6ce970ae664962fc';
 /** A stored pack with another value is rebuilt: raise the number when the pack's shape or the builder's output changes. */
-export const DEX_VERSION = `1:${POKEAPI_COMMIT}`;
+export const DEX_VERSION = `2:${POKEAPI_COMMIT}`;
 
 export const DEX_FILES = [
   'version_groups', 'pokemon', 'pokemon_species', 'pokemon_species_names', 'pokemon_forms', 'pokemon_form_names',
@@ -175,13 +175,7 @@ export function buildPokedex(csv: DexCsv): DexPack {
     formsOf.get(species)![form.label ? 'push' : 'unshift'](form);
   }
 
-  const evolutions = groupBy(rows('pokemon_evolution').map((row) => {
-    // Upstream names Prism Scale's Gen 5 game index (537) as the item on BDSP's Feebas row, which is Meteorite's item id.
-    if (row.evolved_species_id === '350' && row.held_item_id === '537') row.held_item_id = '580';
-    // Upstream files Nosepass's Thunder Stone under Scarlet/Violet only; it dates from Sword/Shield (20), like Magnezone's.
-    if (row.evolved_species_id === '476' && row.trigger_item_id === '83') row.version_group_id = '20';
-    return row;
-  }), 'evolved_species_id');
+  const evolutions = groupBy(rows('pokemon_evolution'), 'evolved_species_id');
 
   return {
     version: DEX_VERSION,
