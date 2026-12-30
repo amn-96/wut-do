@@ -17,7 +17,7 @@ export interface DexGame {
   /** No abilities in these games. */
   noAbilities?: boolean;
   /** Species by number, where the game has only a few of its generation's. */
-  has?: (species: number) => boolean;
+  has?: (species: number, pack: DexPack) => boolean;
 }
 
 export const DEX_GAMES: DexGame[] = [
@@ -40,10 +40,32 @@ export const DEX_GAMES: DexGame[] = [
   { id: 'lgpe', name: "Let's Go Pikachu / Eevee", gen: 7, groups: [19], apart: true, noAbilities: true, has: (n) => n <= 151 || n === 808 || n === 809 },
   { id: 'swsh', name: 'Sword / Shield', gen: 8, groups: [20, 21, 22] },
   { id: 'bdsp', name: 'Brilliant Diamond / Shining Pearl', gen: 8, groups: [23], apart: true, has: (n) => n <= 493 },
-  { id: 'la', name: 'Legends: Arceus', gen: 8, groups: [24], apart: true, noAbilities: true },
+  { id: 'la', name: 'Legends: Arceus', gen: 8, groups: [24], apart: true, noAbilities: true, has: (n, pack) => pack.hisui.includes(n) },
   { id: 'sv', name: 'Scarlet / Violet', gen: 9, groups: [25, 26, 27] },
   { id: 'za', name: 'Legends: Z-A', gen: 9, groups: [30, 31], apart: true, noAbilities: true },
 ];
+
+/** Alternate forms that not every later game has, by form identifier. */
+const FORM_GAMES: Array<[form: RegExp, games: string]> = [
+  [/(^|-)mega(-|$)/, 'xy oras sm usum lgpe za'],
+  [/^primal$/, 'oras sm usum za'],
+  [/^alola/, 'sm usum lgpe swsh la sv za'],
+  [/^galar/, 'swsh sv za'],
+  [/^hisui/, 'la sv za'],
+  [/^paldea/, 'sv'],
+  [/^ash$/, 'sm usum'],
+  [/^ultra$/, 'usum'],
+  [/^starter$/, 'lgpe'],
+  [/^eternamax$/, 'swsh'],
+  // In Gen 3 Deoxys's form is set by the game: FireRed and LeafGreen have Attack and Defense.
+  [/^speed$/, 'e dp pt hgss bw b2w2 xy oras sm usum swsh bdsp la sv za'],
+];
+
+function hasForm(game: DexGame, species: number, form: DexForm): boolean {
+  // Hisui has Alolan forms of Vulpix and Ninetales only.
+  if (game.id === 'la' && form.id === 'alola') return species === 37 || species === 38;
+  return FORM_GAMES.find(([pattern]) => pattern.test(form.id))?.[1].split(' ').includes(game.id) ?? true;
+}
 
 const STATS = ['HP', 'Attack', 'Defense', 'Sp. Atk', 'Sp. Def', 'Speed'];
 const SPECIAL = 9;
@@ -52,8 +74,8 @@ const SPECIAL = 9;
 function inGame(pack: DexPack, gameId: string) {
   const game = DEX_GAMES.find((g) => g.id === gameId)!;
   const released = (group: number) => pack.groupOrder[group]! <= Math.max(...game.groups.map((g) => pack.groupOrder[g]!));
-  const forms = (species: DexSpecies) => species.forms.filter((form) => released(form.since));
-  const exists = (species: DexSpecies) => (game.has?.(species.id) ?? true) && released(species.forms[0]!.since);
+  const forms = (species: DexSpecies) => species.forms.filter((form) => released(form.since) && (!form.label || hasForm(game, species.id, form)));
+  const exists = (species: DexSpecies) => (game.has?.(species.id, pack) ?? true) && released(species.forms[0]!.since);
   return { game, released, forms, exists };
 }
 

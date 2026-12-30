@@ -10,6 +10,7 @@ import { hosted } from './hubLink';
 import { Icon } from './Icon';
 import { type SpeedRun, activeBackend, cancelDownload, downloadModels, downloading, modelBytes, onDevice, removeModel, speedLine, speedTest, testNpu, useDeviceAi, useDownload } from './localAi';
 import appVersion from '../../../VERSION?raw';
+import pokeapiLicense from './pokeapi-license.txt?raw';
 import { raClient } from './ra';
 import { rommClient } from './romm';
 import { AppearanceFields } from './Appearance';
@@ -188,6 +189,7 @@ const GitHubMark = () => (
 function AboutPage({ service }: { service: ContentService }) {
   const [backupMsg, setBackupMsg] = useState('');
   const [changelog, setChangelog] = useState(false);
+  const [dexLicense, setDexLicense] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   const backup = async (fn: () => Promise<string>) => { try { setBackupMsg(await fn()); } catch (e) { setBackupMsg(`Failed: ${(e as Error).message}`); } };
   const storage = useLibraryStorage(service, backupMsg);
@@ -221,7 +223,10 @@ function AboutPage({ service }: { service: ContentService }) {
           </div>
           <div className="toggle-row">
             PokéAPI
-            <button className="tonal" onClick={() => Browser.open({ url: POKEAPI })} aria-label="PokéAPI on GitHub"><GitHubMark />GitHub</button>
+            <div className="actions">
+              <button className="tonal" onClick={() => setDexLicense(true)} aria-label="PokéAPI licence"><Icon name="description" />Licence</button>
+              <button className="tonal" onClick={() => Browser.open({ url: POKEAPI })} aria-label="PokéAPI on GitHub"><GitHubMark />GitHub</button>
+            </div>
           </div>
           <p className="note">Pokédex data from PokéAPI (BSD-3-Clause). Pokémon and Pokémon character names are trademarks of Nintendo. WutDo is not affiliated with Nintendo, Game Freak or The Pokémon Company.</p>
           {Capacitor.isNativePlatform() && <>
@@ -233,6 +238,11 @@ function AboutPage({ service }: { service: ContentService }) {
           </>}
         </Card>
       {changelog && <Changelog onClose={() => setChangelog(false)} />}
+      {dexLicense && (
+        <Sheet title="PokéAPI licence" onClose={() => setDexLicense(false)}>
+          {pokeapiLicense.split('\n\n').map((paragraph) => <p key={paragraph} className="change">{paragraph}</p>)}
+        </Sheet>
+      )}
     </>
   );
 }

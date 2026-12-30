@@ -2,17 +2,19 @@ import type { HttpClient } from '../types';
 
 export const POKEAPI_COMMIT = 'acf7a9d3a061c6865648e8dc6ce970ae664962fc';
 /** A stored pack with another value is rebuilt: raise the number when the pack's shape or the builder's output changes. */
-export const DEX_VERSION = `2:${POKEAPI_COMMIT}`;
+export const DEX_VERSION = `3:${POKEAPI_COMMIT}`;
 
 export const DEX_FILES = [
-  'version_groups', 'pokemon', 'pokemon_species', 'pokemon_species_names', 'pokemon_forms', 'pokemon_form_names',
-  'pokemon_stats', 'pokemon_stats_past', 'pokemon_types', 'pokemon_types_past', 'pokemon_abilities', 'pokemon_abilities_past',
+  'version_groups', 'pokemon', 'pokemon_species', 'pokemon_species_names', 'pokemon_dex_numbers', 'pokemon_forms', 'pokemon_form_names',
+  'pokemon_stats', 'pokemon_stats_past', 'pokemon_types', 'pokemon_types_past', 'pokemon_form_types', 'pokemon_abilities', 'pokemon_abilities_past',
   'type_names', 'ability_names', 'item_names', 'move_names', 'location_names', 'pokemon_evolution',
 ] as const;
 export type DexCsv = Record<(typeof DEX_FILES)[number], string>;
 
 export interface DexForm {
-  /** Empty for the species' default form, else the regional form's name. */
+  /** PokeAPI's form identifier, such as `mega-x` or `alola`. */
+  id: string;
+  /** Empty for the species' default form, else the form's name. */
   label: string;
   /** Version group the form first appeared in. */
   since: number;
@@ -45,6 +47,8 @@ export interface DexPack {
   types: Record<number, string>;
   abilities: Record<number, string>;
   species: DexSpecies[];
+  /** Species numbers in the Hisui Pokédex. */
+  hisui: number[];
 }
 
 const ENGLISH = '9';
@@ -153,17 +157,24 @@ export function buildPokedex(csv: DexCsv): DexPack {
   const types = groupBy(rows('pokemon_types'), 'pokemon_id'), pastTypes = groupBy(rows('pokemon_types_past'), 'pokemon_id');
   const abilities = groupBy(rows('pokemon_abilities'), 'pokemon_id'), pastAbilities = groupBy(rows('pokemon_abilities_past'), 'pokemon_id');
 
+  // Arceus and Silvally forms are one `pokemon` whose type is set per form.
+  const formTypes = groupBy(rows('pokemon_form_types'), 'pokemon_form_id');
+  const pokemonName = englishNames(rows('pokemon_form_names'), 'pokemon_form_id', 'pokemon_name');
   const formsOf = new Map<string, DexForm[]>();
-  for (const row of forms) {
-    const pokemon = row.pokemon_id!, species = speciesOf.get(pokemon)!;
-    // A species' default form has its own id; of the rest only the regional ones are kept.
-    if (pokemon !== species && !regional.has(row.id!)) continue;
-    if (pokemon === species && row.is_default !== '1') continue;
+  /** What tells a species' forms apart, to leave out the cosmetic ones. */
+  const seen = new Map<string, Set<string>>();
+  const isDefault = (row: Row) => row.is_default === '1' && row.pokemon_id === speciesOf.get(row.pokemon_id!);
+  // Default forms first: the others are measured against them.
+  for (const row of [...forms].sort((a, b) => Number(isDefault(b)) - Number(isDefault(a)))) {
+    const pokemon = row.pokemon_id!, species = speciesOf.get(pokemon)!, id = row.form_identifier!;
+    // Gigantamax and Totem forms are a size, not a form to look up.
+    if (/gmax|totem/.test(id)) continue;
     const form: DexForm = {
-      label: pokemon === species ? '' : regional.get(row.id!)!,
+      id,
+      label: '',
       since: Number(row.introduced_in_version_group_id),
       stats: stats.get(pokemon)!.filter((s) => Number(s.stat_id) <= 6).map((s) => Number(s.base_stat)),
-      types: types.get(pokemon)!.map((t) => Number(t.type_id)),
+      types: (formTypes.get(row.id!) ?? types.get(pokemon)!).map((t) => Number(t.type_id)),
       abilities: (abilities.get(pokemon) ?? []).map((a) => [Number(a.slot), Number(a.ability_id), a.is_hidden === '1']),
       past: {
         stats: (pastStats.get(pokemon) ?? []).map((s) => [Number(s.generation_id), Number(s.stat_id), Number(s.base_stat)]),
@@ -171,8 +182,17 @@ export function buildPokedex(csv: DexCsv): DexPack {
         abilities: (pastAbilities.get(pokemon) ?? []).map((a) => [Number(a.generation_id), Number(a.slot), Number(a.ability_id), a.is_hidden === '1']),
       },
     };
-    if (!formsOf.has(species)) formsOf.set(species, []);
-    formsOf.get(species)![form.label ? 'push' : 'unshift'](form);
+    const traits = JSON.stringify([form.stats, form.types, form.abilities]);
+    // Type 10001 is Gen 4's "???" Arceus.
+    if (isDefault(row)) {
+      formsOf.set(species, [form]);
+      seen.set(species, new Set([traits]));
+    } else if (!seen.get(species)!.has(traits) && !form.types.includes(10001)) {
+      seen.get(species)!.add(traits);
+      const name = formName.get(row.id!) || pokemonName.get(row.id!)!;
+      form.label = id.endsWith('power-construct') ? `${name} (Power Construct)` : formsOf.get(species)!.some((f) => f.label === name) ? pokemonName.get(row.id!)! : name;
+      formsOf.get(species)!.push(form);
+    }
   }
 
   const evolutions = groupBy(rows('pokemon_evolution'), 'evolved_species_id');
@@ -182,6 +202,8 @@ export function buildPokedex(csv: DexCsv): DexPack {
     groupOrder: Object.fromEntries(rows('version_groups').map((row) => [row.id!, Number(row.order)])),
     types: Object.fromEntries(name.type),
     abilities: Object.fromEntries(name.ability),
+    // 30 is `hisui` in PokeAPI's pokedexes.csv.
+    hisui: rows('pokemon_dex_numbers').filter((row) => row.pokedex_id === '30').map((row) => Number(row.species_id)),
     species: rows('pokemon_species').map((row) => ({
       id: Number(row.id),
       name: name.species.get(row.id!)!,

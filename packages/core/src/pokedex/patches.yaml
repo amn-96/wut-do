@@ -111,3 +111,48 @@
   reason: Hidden Stench is Gen 8 onwards.
   source: https://bulbapedia.bulbagarden.net/wiki/Weezing_(Pok%C3%A9mon)
   checked: 2026-12-29
+
+- id: espeon-frlg-trade
+  species: Espeon
+  games: [frlg]
+  replace: Level up with 220+ friendship during the day
+  with: Trade to Ruby / Sapphire / Emerald and level up with 220+ friendship during the day
+  reason: FireRed and LeafGreen have no day and night.
+  source: https://bulbapedia.bulbagarden.net/wiki/Espeon_(Pok%C3%A9mon)
+  checked: 2026-12-29
+
+- id: umbreon-frlg-trade
+  species: Umbreon
+  games: [frlg]
+  replace: Level up with 220+ friendship at night
+  with: Trade to Ruby / Sapphire / Emerald and level up with 220+ friendship at night
+  reason: FireRed and LeafGreen have no day and night.
+  source: https://bulbapedia.bulbagarden.net/wiki/Umbreon_(Pok%C3%A9mon)
+  checked: 2026-12-29
+
+- id: milotic-frlg-trade
+  species: Milotic
+  games: [frlg]
+  replace: Level up with 170+ beauty
+  with: Trade to Ruby / Sapphire / Emerald and level up with 170+ beauty
+  reason: FireRed and LeafGreen have no way to raise Beauty.
+  source: https://bulbapedia.bulbagarden.net/wiki/Feebas_(Pok%C3%A9mon)
+  checked: 2026-12-29
+
+- id: glaceon-bdsp-ice-stone-unobtainable
+  species: Glaceon
+  games: [bdsp]
+  replace: Use Ice Stone
+  with: Use Ice Stone (not legitimately obtainable)
+  reason: The Ice Stone works in BDSP but the game gives no legitimate way to get one.
+  source: https://bulbapedia.bulbagarden.net/wiki/Ice_Rock
+  checked: 2026-12-29
+
+- id: crabominable-swsh-absent
+  species: Crabominable
+  games: [swsh]
+  replace: Level up at Mount Lanakila
+  with: Not obtainable in Sword / Shield
+  reason: Sword and Shield have no Crabrawler, and the Sun/Moon location does not apply.
+  source: https://bulbapedia.bulbagarden.net/wiki/Crabrawler_(Pok%C3%A9mon)
+  checked: 2026-12-29

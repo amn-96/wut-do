@@ -11,6 +11,8 @@ const GAME_OPTIONS = DEX_GAMES.map(({ id, name }) => ({ id, label: name }));
 const number = (id: number) => `#${String(id).padStart(3, '0')}`;
 /** The highest a base stat goes (Blissey's HP). */
 const STAT_MAX = 255;
+/** More forms than this would push the stats off a 640x480 screen as chips. */
+const MAX_FORM_CHIPS = 3;
 
 const Types = ({ types }: { types: string[] }) => <span className="dex-types">{types.map((type) => <span key={type} className={`chip dex-type ${type.toLowerCase()}`}>{type}</span>)}</span>;
 
@@ -22,7 +24,9 @@ function Detail({ pack, gameId, id, onPick }: { pack: DexPack; gameId: string; i
   return (
     <div className="dex-detail">
       <section>
-        {forms.length > 1 && <div className="dex-forms">{forms.map((f) => <button key={f.label} className={`chip-btn${f === form ? ' on' : ''}`} aria-pressed={f === form} onClick={() => setFormLabel(f.label)}>{f.label || 'Standard'}</button>)}</div>}
+        {forms.length > MAX_FORM_CHIPS
+          ? <div className="dex-forms"><Select label="Form" value={form.label} options={forms.map((f) => ({ id: f.label, label: f.label || 'Standard' }))} onChange={setFormLabel} /></div>
+          : forms.length > 1 && <div className="dex-forms">{forms.map((f) => <button key={f.label} className={`chip-btn${f === form ? ' on' : ''}`} aria-pressed={f === form} onClick={() => setFormLabel(f.label)}>{f.label || 'Standard'}</button>)}</div>}
         <Types types={form.types} />
         <table className="dex-stats">
           <tbody>

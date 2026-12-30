@@ -123,5 +123,50 @@ export const DEX_PATCHES: DexPatch[] = [
       "usum"
     ],
     "removeAbility": "Stench"
+  },
+  {
+    "id": "espeon-frlg-trade",
+    "species": "Espeon",
+    "games": [
+      "frlg"
+    ],
+    "remove": "Level up with 220+ friendship during the day",
+    "add": "Trade to Ruby / Sapphire / Emerald and level up with 220+ friendship during the day"
+  },
+  {
+    "id": "umbreon-frlg-trade",
+    "species": "Umbreon",
+    "games": [
+      "frlg"
+    ],
+    "remove": "Level up with 220+ friendship at night",
+    "add": "Trade to Ruby / Sapphire / Emerald and level up with 220+ friendship at night"
+  },
+  {
+    "id": "milotic-frlg-trade",
+    "species": "Milotic",
+    "games": [
+      "frlg"
+    ],
+    "remove": "Level up with 170+ beauty",
+    "add": "Trade to Ruby / Sapphire / Emerald and level up with 170+ beauty"
+  },
+  {
+    "id": "glaceon-bdsp-ice-stone-unobtainable",
+    "species": "Glaceon",
+    "games": [
+      "bdsp"
+    ],
+    "remove": "Use Ice Stone",
+    "add": "Use Ice Stone (not legitimately obtainable)"
+  },
+  {
+    "id": "crabominable-swsh-absent",
+    "species": "Crabominable",
+    "games": [
+      "swsh"
+    ],
+    "remove": "Level up at Mount Lanakila",
+    "add": "Not obtainable in Sword / Shield"
   }
 ];

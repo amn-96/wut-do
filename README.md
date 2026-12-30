@@ -108,7 +108,7 @@ Then put it behind your reverse proxy (it only answers over https) and enter its
   - Steam: top rated community guides with their images, no account needed.
   - Pixel Guides and the RetroAchievements set guides.
   - RomM: your own library, with box art.
-- **Pokédex:** stats, types, abilities and evolutions per game, downloaded once from PokéAPI and then offline.
+- **Pokédex:** stats, types, abilities and evolutions per game, downloaded once from [PokéAPI](https://github.com/PokeAPI/pokeapi) and then offline. See [how the Pokédex works](docs/POKEDEX.md).
 - **Reader:** author's contents list, rewrap, find, bookmarks, remembered position, text size, scrollbar chapter jumping, image lightbox, three backgrounds, per-screen brightness, OLED burn-in protection.
 - **Overlay:** press the PiP-looking button while in the reader to activate the overlay mode. This works like Facebook chat heads (remember those??) and can swap your guide between screens at will or, for single screen devices, provide an unobtrusive single press to show and hide your guide.
 - **RetroAchievements:** a game's achievements, set guides, fallback box art.
@@ -169,6 +169,7 @@ A lot of the planning docs are AI-generated I have not cleaned these up yet. You
 - [Design](docs/DESIGN.md): the visual system. [Guiding principles](docs/APP_GUIDING_PRINCIPLES.md): what the app is for.
 - [AI features](docs/AI_FEATURES.md): summaries and search.
 - [Guide search](docs/GUIDE_SEARCH.md): how the RAG works, from splitting to ranking.
+- [Pokédex](docs/POKEDEX.md): data source, corrections, limits and attribution.
 - [Hub](docs/HUB.md): running the self-hosted server. [Hub API](docs/BACKEND_API.md).
 - [Roadmap](docs/ROADMAP.md). [Test fixtures](docs/FIXTURES.md). [Branding](docs/branding/): the icon and its generator.
 
@@ -188,6 +189,7 @@ The dev and performance target for this app is the Retroid Pocket Duo. I have a 
 
 - **Qualcomm AI Engine Direct (QNN) runtime**, in the Android APK for NPU acceleration: © Qualcomm Technologies, Inc., proprietary, redistributed in object code under the [Qualcomm AI Stack License](https://softwarecenter.qualcomm.com/api/download/software/licenses/ai_model_hub/v1/LICENSE.pdf). It is not covered by WutDo's AGPL licence.
 - **LiteRT and LiteRT-LM** (Google), Apache 2.0.
+- **[PokéAPI](https://github.com/PokeAPI/pokeapi)** data for the Pokédex, downloaded on request, under its [BSD 3-Clause licence](packages/web/src/pokeapi-license.txt). Pokémon and Pokémon character names are trademarks of Nintendo.
 - **EmbeddingGemma 2** (Google), Apache 2.0, downloaded on request and not part of the APK.
 
 ## License

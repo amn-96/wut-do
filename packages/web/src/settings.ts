@@ -90,7 +90,7 @@ const DEFAULTS: Settings = {
   ra: { username: '', apiKey: '' },
   artOff: [],
   homeSort: 'recent',
-  dexGame: 'e',
+  dexGame: 'pt',
   fontSize: DEFAULT_FONT,
   readerMargin: 8,
   pageMode: 'contents',

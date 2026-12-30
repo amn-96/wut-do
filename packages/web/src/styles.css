@@ -491,6 +491,7 @@ textarea.input.prompt { height: 220px; padding: 10px 12px; font: 400 15px/1.4 va
 .dex-detail section:last-child h2 { margin-top: 0; }
 .dex-detail p { margin: var(--space-1) 0; font-size: 16px; line-height: 22px; }
 .dex-forms { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-2); }
+.dex-forms .select { flex: 1; height: 44px; }
 .dex-detail .chip-btn { height: 40px; }
 .dex-stats { width: 100%; margin-top: var(--space-2); border-collapse: collapse; font-size: 16px; line-height: 22px; font-variant-numeric: tabular-nums; }
 .dex-stats th { width: 72px; font-weight: 500; text-align: left; color: var(--text-dim); white-space: nowrap; }

@@ -30,7 +30,7 @@ describe('pokedex', () => {
   });
 
   it.each([
-    ['frlg', ['Level up with 170+ beauty']],
+    ['frlg', ['Trade to Ruby / Sapphire / Emerald and level up with 170+ beauty']],
     ['pt', ['Level up with 170+ beauty']],
     ['bw', ['Trade holding Prism Scale']],
     ['oras', ['Trade holding Prism Scale', 'Level up with 170+ beauty']],
@@ -66,6 +66,9 @@ describe('pokedex', () => {
     ['la', 'Glaceon', ['Use Ice Stone', 'Level up at the Ice Rock (Alabaster Icelands)']],
     ['la', 'Probopass', ['Use Thunder Stone', 'Level up in the Coronet Highlands']],
     ['sv', 'Probopass', ['Use Thunder Stone']],
+    ['bdsp', 'Glaceon', ['Level up at Route 217', 'Use Ice Stone (not legitimately obtainable)']],
+    ['swsh', 'Crabominable', ['Not obtainable in Sword / Shield']],
+    ['sv', 'Crabominable', ['Use Ice Stone']],
   ])('evolves in %s: %s', (game, name, methods) => expect(into(game, name)).toEqual(methods));
 
   it('has patches in sync with patches.yaml (run `npm run dex-patches` after changing it)', () => {
@@ -117,6 +120,44 @@ describe('pokedex', () => {
   it.each(['Koffing', 'Weezing'])('gives %s Stench only from Gen 8', (name) => {
     expect(abilities('usum', name)).toEqual(['Levitate']);
     expect(abilities('swsh', name)).toEqual(['Levitate', 'Neutralizing Gas', 'Stench']);
+  });
+
+  it.each([
+    ['Charizard', 'bw', []],
+    ['Charizard', 'xy', ['Mega Charizard X', 'Mega Charizard Y']],
+    ['Charizard', 'lgpe', ['Mega Charizard X', 'Mega Charizard Y']],
+    ['Charizard', 'swsh', []],
+    ['Charizard', 'za', ['Mega Charizard X', 'Mega Charizard Y']],
+    ['Deoxys', 'rs', []],
+    ['Deoxys', 'e', ['Speed Forme']],
+    ['Deoxys', 'frlg', ['Attack Forme', 'Defense Forme']],
+    ['Deoxys', 'pt', ['Attack Forme', 'Defense Forme', 'Speed Forme']],
+    ['Rotom', 'dp', []],
+    ['Rotom', 'pt', ['Heat Rotom', 'Wash Rotom', 'Frost Rotom', 'Fan Rotom', 'Mow Rotom']],
+    ['Vulpix', 'bdsp', []],
+    ['Vulpix', 'la', ['Alolan Form']],
+    ['Raichu', 'la', []],
+    ['Shellos', 'pt', []],
+  ])('offers %s in %s the forms %j', (name, game, forms) => {
+    expect(find(game, name).forms.slice(1).map((f) => f.label)).toEqual(forms);
+  });
+
+  it('has only the Hisui Pokédex in Legends: Arceus', () => {
+    const names = dexList(pack, 'la').map((s) => s.name);
+    expect(names).toContain('Kleavor');
+    expect(names).not.toContain('Crabominable');
+    expect(names).not.toContain('Meowth');
+  });
+
+  it('types Arceus by form', () => {
+    const forms = find('pt', 'Arceus').forms;
+    expect(forms).toHaveLength(17);
+    expect(forms.find((f) => f.label === 'Fire Type')!.types).toEqual(['Fire']);
+  });
+
+  it.each([['Espeon', 'during the day'], ['Umbreon', 'at night']])('needs a trade for %s in FireRed', (name, time) => {
+    expect(into('frlg', name)).toEqual([`Trade to Ruby / Sapphire / Emerald and level up with 220+ friendship ${time}`]);
+    expect(into('e', name)).toEqual([`Level up with 220+ friendship ${time}`]);
   });
 
   it('lists regional forms from their generation on', () => {
