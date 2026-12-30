@@ -6,7 +6,7 @@
 
 WutDo retrieves walkthroughs from sites like GameFAQs, Neoseeker and Zelda Dungeon, and saves them for offline viewing at any time. Dual-screen or single-screen device friendly.
 
-Inspired by Pixel Guide and Pocket Codex.
+Inspired by Game Twin, Pixel Guide, and Pocket Codex.
 
 <p align="center">
   <img src="docs/media/home_screen_dark.png" width="45%" alt="WutDo library in dark theme, showing guide cards with box art">
@@ -178,7 +178,7 @@ A lot of the planning docs are AI-generated I have not cleaned these up yet. You
 
 ### AI
 
-This is obviously hella vibe coded. I am not a seasoned android app developer. I do a lot of python coding for work (physics simulation) so I know the fundamentals but not this language or area of expertise. I did learn a lot about web scraping spinning this up.
+This is obviously heavily AI-assisted. I am not a seasoned android app developer. I do a lot of python coding for work (physics simulation) so I know the fundamentals but not this language or area of expertise. I did learn a lot about web scraping spinning this up.
 
 ### Project State and Plans
 This is currently in early beta stage, so I haven't spend the usual time I do to clean things up like with my other projects yet. Expect issues and some slop-docs (with the exception of this readme, which will always be handwritten.). More importantly, I've written this app to give me the features that I wanted out of other apps that they couldn't give me. It's functional -- I've been using this exclusively for the last week or so and I have a vision for where it's gonna go.
