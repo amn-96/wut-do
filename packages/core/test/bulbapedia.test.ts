@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { BulbapediaProvider, type HttpClient, htmlToText, imageUrls, parseHtml } from '../src';
+import { BulbapediaProvider, type HttpClient, bulbapediaSpecies, htmlToText, imageUrls, parseHtml } from '../src';
 import { parseContents } from '../src/providers/bulbapedia';
 import { PAPER_INK, TYPE_COLOURS } from '../src/providers/bulbapedia/style';
 
@@ -70,6 +70,19 @@ describe.skipIf(!HAVE)('BulbapediaProvider (real fixtures)', () => {
     expect(page.html).toContain('Big Pearl');
   });
 
+  it('links the sprites and names of rebuilt tables and cards to its species', async () => {
+    answers['Walkthrough:X/Part_1'] = fx('plat-part3.json');
+    const page = await provider().fetchPage({} as never, { title: 'Part', url: 'https://bulbapedia.bulbagarden.net/wiki/Walkthrough:X/Part_1' });
+    const doc = await parseHtml(`<body>${page.html}</body>`);
+    const species = (el: Element) => bulbapediaSpecies(el.closest('a')?.getAttribute('href') ?? '');
+    const sprites = Array.from(doc.querySelectorAll('.bp-chip img, .bp-mon img'));
+    expect(sprites.length).toBeGreaterThan(20);
+    expect(sprites.map(species)).toEqual(sprites.map((img) => img.getAttribute('alt')));
+    const names = Array.from(doc.querySelectorAll('.bp-chip b, .bp-mon > div, .bp-who .bp-name'), (el) => bulbapediaSpecies(el.querySelector('a')?.getAttribute('href') ?? ''));
+    expect(names).toContain('Geodude');
+    expect(names).not.toContain(undefined);
+  });
+
   it('reads a real chapter\'s tables row by row, keeping only the versions a row is true for', async () => {
     const chapter = async (fixture: string) => {
       answers['Walkthrough:X/Part_1'] = fx(fixture);
@@ -106,6 +119,22 @@ describe.skipIf(!HAVE)('BulbapediaProvider (real fixtures)', () => {
     expect(await provider().fetchArtUrl(ref!)).toContain('Red_EN_boxart.png');
   });
 });
+
+it.each([
+  ['Geodude_(Pok%C3%A9mon)', 'Geodude'],
+  ['Geodude_(Pok%C3%A9mon)#Forms', 'Geodude'],
+  ['Nidoran%E2%99%80_(Pok%C3%A9mon)', 'Nidoran♀'],
+  ['Mr._Mime_(Pok%C3%A9mon)', 'Mr. Mime'],
+  ['Farfetch%27d_(Pok%C3%A9mon)', 'Farfetch’d'],
+  ['Type:_Null_(Pok%C3%A9mon)', 'Type: Null'],
+  ['Flab%C3%A9b%C3%A9_(Pok%C3%A9mon)', 'Flabébé'],
+  ['Route_201', undefined],
+  ['Pok%C3%A9mon_(species)', undefined],
+])('reads the species of /wiki/%s', (page, species) => {
+  expect(bulbapediaSpecies(`https://bulbapedia.bulbagarden.net/wiki/${page}`)).toBe(species);
+});
+
+it('takes no species from another site', () => expect(bulbapediaSpecies('https://example.com/wiki/Geodude_(Pok%C3%A9mon)')).toBeUndefined());
 
 it('keeps version marks apart from the word they follow in a chapter title', async () => {
   const doc = await parseHtml('<table><tbody><tr><th><a href="/wiki/Walkthrough:X/Part_1">Part 1</a></th><td><i>Naranja Academy<sup>S</sup>/Uva Academy<sup>V</sup></i></td></tr></tbody></table>');

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { PATCHES_FILE, patchesSource } from '../scripts/patches';
-import { DEX_FILES, DEX_GAMES, type DexCsv, type HttpClient, POKEAPI_COMMIT, applyPatch, dexDetail, dexList, downloadPokedex, parseCsv } from '../src';
+import { DEX_FILES, DEX_GAMES, type DexCsv, type HttpClient, POKEAPI_COMMIT, applyPatch, dexDetail, dexGameFor, dexList, downloadPokedex, parseCsv } from '../src';
 import { DEX_PATCHES } from '../src/pokedex/patches';
 
 const http: HttpClient = {
@@ -22,6 +22,26 @@ describe('pokedex', () => {
   it('reads quoted CSV cells', () => {
     expect(parseCsv('id,name\n1,"a, ""b""\nc"\n2,\n')).toEqual([{ id: '1', name: 'a, "b"\nc' }, { id: '2', name: '' }]);
   });
+
+  it.each([
+    ['Pokemon Platinum Version', 'pt'],
+    ['Pokémon Red Version', 'rb'],
+    ['Pokemon - Emerald Version (USA, Europe)', 'e'],
+    ['Pokémon Yellow Version: Special Pikachu Edition', 'y'],
+    ['Pokémon HeartGold and SoulSilver', 'hgss'],
+    ['Pokémon Fire Red Version', 'frlg'],
+    ['Pokemon Black Version 2', 'b2w2'],
+    ['Pokémon Black and White', 'bw'],
+    ['Pokémon Ultra Sun', 'usum'],
+    ["Pokémon: Let's Go, Eevee!", 'lgpe'],
+    ['Pokémon Omega Ruby and Alpha Sapphire', 'oras'],
+    ['Pokémon Legends: Z-A', 'za'],
+    ['Pokémon X and Y', 'xy'],
+    ['Pokémon Pinball: Ruby & Sapphire', undefined],
+    ['Pokémon Mystery Dungeon: Red Rescue Team', undefined],
+    ['Pokémon Radical Red', undefined],
+    ['Metroid: Zero Mission', undefined],
+  ])('reads %s as the game %s', (title, game) => expect(dexGameFor(title)).toBe(game));
 
   it('asks for every file and reports progress', async () => {
     const seen: number[] = [];

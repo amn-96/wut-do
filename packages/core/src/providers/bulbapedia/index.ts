@@ -13,6 +13,13 @@ const CRAWL_DELAY_MS = 5000;
 const NAMESPACE = 'Walkthrough:';
 const pageUrl = (title: string) => `${BASE}/wiki/${encodeURI(title.replace(/ /g, '_'))}`;
 
+/** The species a link to a Bulbapedia Pokémon page is about, spelled as PokéAPI spells it ("Farfetch’d"). */
+export function bulbapediaSpecies(href: string): string | undefined {
+  const { origin, pathname } = new URL(href, BASE);
+  if (origin !== BASE) return;
+  return decodeURIComponent(pathname).match(/^\/wiki\/(.+)_\(Pokémon\)$/)?.[1]!.replace(/_/g, ' ').replace(/'/g, '’');
+}
+
 type Entry = Pick<GuidePage, 'title' | 'url' | 'group'>;
 
 /**

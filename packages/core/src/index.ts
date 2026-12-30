@@ -12,7 +12,7 @@ export { GameFaqsProvider } from './providers/gamefaqs';
 export { NeoseekerProvider } from './providers/neoseeker';
 export { ZeldaDungeonProvider } from './providers/zeldadungeon';
 export { PixelGuidesProvider } from './providers/pixelguides';
-export { BulbapediaProvider } from './providers/bulbapedia';
+export { BulbapediaProvider, bulbapediaSpecies } from './providers/bulbapedia';
 export * from './providers/retroachievements';
 export * from './providers/retroachievements/guides';
 export * from './providers/romm';

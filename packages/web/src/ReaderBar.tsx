@@ -26,6 +26,10 @@ export interface Pager { prev?: () => void; next?: () => void }
 export interface Chrome {
   title: string; onBack: () => void; mode: Settings['readerBar']; panel: PanelProps; ai?: MenuAction[];
   findReq?: { q: string; n: number; scope?: SectionScope };
+  /** Takes a tapped guide link; true when it was handled. */
+  onLink?: (href: string) => boolean;
+  /** A new value opens the panel on the Pokédex. */
+  dexReq?: number;
   floating?: { icon: string; label: string; shown: boolean; working: boolean; onOpen: () => void };
 }
 
@@ -59,6 +63,7 @@ export function ReaderBar({ chrome, find, extras, chapters, pager }: { chrome: C
   const closeFind = () => { setFinding(false); find?.onQuery(''); };
   const findReq = chrome.findReq;
   useEffect(() => { if (findReq && find) { setFinding(true); setVisible(true); } }, [findReq]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (chrome.dexReq) { setPanelTab('dex'); setPanelOpen(true); } }, [chrome.dexReq]);
   const closePanel = () => setPanelOpen(false);
   const contents = extras?.contents;
   const section = contents?.entries[contents.current]?.label;

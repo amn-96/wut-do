@@ -60,6 +60,9 @@ const kids = (el: Element | null | undefined) => Array.from(el?.childNodes ?? []
   return node;
 });
 
+/** A sprite with the link around it, so tapping it still opens the Pokémon. */
+const linked = (sprite: Element | null | undefined) => (sprite?.parentElement?.tagName === 'A' ? sprite.parentElement : sprite ?? undefined);
+
 /** A single cell across the table: a section's name, a footnote, or a spacer. */
 type Full = { full: Element };
 const isFull = (row: Element) => cellsOf(row).length === 1 && span(cellsOf(row)[0]!) > 1;
@@ -131,7 +134,7 @@ function trainer({ sprite, title, details, icons }: { sprite: Element; title: El
 
 /** One party member of a trainer table: sprite, name and gender, level, and the item only if it holds one. */
 function chip(cell: Element): Element {
-  const sprite = cell.querySelector('img')!;
+  const sprite = linked(cell.querySelector('img'))!;
   const [, name, level, ...rest] = Array.from(cell.querySelectorAll('td'));
   const extra = rest.filter((td) => text(td) && text(td) !== 'No item');
   return make(cell, 'div', { class: 'bp-chip', 'data-line': '' }, sprite,
@@ -232,7 +235,7 @@ function wildTable(table: Element, own: Set<string>): Element | undefined {
 
 /** Sprite beside the name (with its form, if any). */
 function monCell(cell: Element): Element {
-  const sprite = cell.querySelector('img') ?? undefined;
+  const sprite = linked(cell.querySelector('img'));
   const words = cell.querySelector('table td') ?? cell;
   sprite?.remove();
   return make(cell, 'td', { class: 'bp-mon' }, sprite, make(cell, 'div', {}, ...kids(words)));
@@ -300,7 +303,7 @@ function partyMon(mon: Element): Element {
   const line = (label: string, from: Element | null) => (from ? make(mon, 'div', { class: 'bp-sub' }, spoken(mon, `${label}: `), ...kids(from)) : undefined);
   return make(mon, 'div', { class: 'bp-row' },
     make(mon, 'div', { class: 'bp-who' },
-      part('PKMNartbox')?.querySelector('img') ?? undefined,
+      linked(part('PKMNartbox')?.querySelector('img')),
       make(mon, 'div', { 'data-line': '' },
         make(mon, 'div', { class: 'bp-name' }, ...kids(part('PKMNnamebox'))),
         make(mon, 'div', { class: 'bp-types' }, spoken(mon, 'Types: '), ...types.map((type) => make(mon, 'div', { 'data-type': typeName(type) }, ...kids(type)))),

@@ -107,7 +107,7 @@ export function PagedReader({ pages, local, css, itemMention, fontSize, mode, se
 
   const onLink = (href: string) => {
     const i = findPage(pages, href);
-    if (i < 0) return false;
+    if (i < 0) return chrome.onLink?.(href) ?? false;
     go(i, href.split('#')[1]);
     return true;
   };

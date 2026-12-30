@@ -1,5 +1,6 @@
 import type { Bookmark, ViewDoc } from '@wutdo/core';
 import { Icon } from './Icon';
+import { DexTab, type DexView } from './Pokedex';
 import { brightnessSupported } from './brightness';
 import type { PageMode } from './PagedReader';
 import type { ContentsEntry } from './Sheet';
@@ -21,6 +22,8 @@ export interface PanelProps {
   onJump: (pos: Position) => void;
   /** Newest first; absent for guides that have no text for a model to read. */
   ai?: AiEntry[];
+  /** Set for the guides of a Pokémon game. */
+  dex?: DexView;
 }
 
 /** What only the inner reader knows: its contents list (shown from the bottom bar), the rewrap toggle (text) and page mode (multi-page). */
@@ -30,7 +33,7 @@ export interface PanelExtras {
   pageMode?: { value: PageMode; set: (m: PageMode) => void };
 }
 
-const TABS = [{ id: 'display', label: 'Display', icon: 'tune' }, { id: 'bookmarks', label: 'Bookmarks', icon: 'bookmarks' }, { id: 'ai', label: 'AI Content', icon: 'smart_toy' }] as const;
+const TABS = [{ id: 'display', label: 'Display', icon: 'tune' }, { id: 'bookmarks', label: 'Bookmarks', icon: 'bookmarks' }, { id: 'ai', label: 'AI Content', icon: 'smart_toy' }, { id: 'dex', label: 'Pokédex', icon: 'menu_book' }] as const;
 export type PanelTab = (typeof TABS)[number]['id'];
 
 /**
@@ -39,7 +42,7 @@ export type PanelTab = (typeof TABS)[number]['id'];
  */
 export function ReaderPanel({ panel, rewrap, pageMode, shown, tab, onTab, onClose }: PanelExtras & { panel: PanelProps; shown: boolean; tab: PanelTab; onTab: (tab: PanelTab) => void; onClose: () => void }) {
   const { kind, settings, set, bookmarks } = panel;
-  const tabs = TABS.filter((t) => (t.id !== 'bookmarks' || kind !== 'image') && (t.id !== 'ai' || panel.ai));
+  const tabs = TABS.filter((t) => (t.id !== 'bookmarks' || kind !== 'image') && (t.id !== 'ai' || panel.ai) && (t.id !== 'dex' || panel.dex));
   const active = tabs.some((t) => t.id === tab) ? tab : 'display';
   const font = (size: number) => set({ fontSize: Math.min(FONT_MAX, Math.max(FONT_MIN, size)) });
 
@@ -106,6 +109,7 @@ export function ReaderPanel({ panel, rewrap, pageMode, shown, tab, onTab, onClos
             )}
           </>
         )}
+        {active === 'dex' && panel.dex && <DexTab {...panel.dex} />}
         {active === 'ai' && panel.ai && (
           panel.ai.length === 0 ? <p className="note">Nothing here yet. Tap the sparkle in the top bar: Search answers a question about this guide, Help summarizes where you are.</p> : (
             <ul className="summaries">{panel.ai.map((entry) => (

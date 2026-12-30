@@ -10,6 +10,8 @@ export interface DexGame {
   id: string;
   name: string;
   gen: number;
+  /** Matches what `dexGameFor` leaves of a title: one of its versions or both. */
+  title: RegExp;
   /** Its version groups, expansions included. */
   groups: number[];
   /** Its own evolution methods say nothing about other games (side series and remakes). */
@@ -21,29 +23,39 @@ export interface DexGame {
 }
 
 export const DEX_GAMES: DexGame[] = [
-  { id: 'rb', name: 'Red / Blue', gen: 1, groups: [1] },
-  { id: 'y', name: 'Yellow', gen: 1, groups: [2] },
-  { id: 'gs', name: 'Gold / Silver', gen: 2, groups: [3] },
-  { id: 'c', name: 'Crystal', gen: 2, groups: [4] },
-  { id: 'rs', name: 'Ruby / Sapphire', gen: 3, groups: [5] },
-  { id: 'e', name: 'Emerald', gen: 3, groups: [6] },
-  { id: 'frlg', name: 'FireRed / LeafGreen', gen: 3, groups: [7] },
-  { id: 'dp', name: 'Diamond / Pearl', gen: 4, groups: [8] },
-  { id: 'pt', name: 'Platinum', gen: 4, groups: [9] },
-  { id: 'hgss', name: 'HeartGold / SoulSilver', gen: 4, groups: [10] },
-  { id: 'bw', name: 'Black / White', gen: 5, groups: [11] },
-  { id: 'b2w2', name: 'Black 2 / White 2', gen: 5, groups: [14] },
-  { id: 'xy', name: 'X / Y', gen: 6, groups: [15] },
-  { id: 'oras', name: 'Omega Ruby / Alpha Sapphire', gen: 6, groups: [16] },
-  { id: 'sm', name: 'Sun / Moon', gen: 7, groups: [17] },
-  { id: 'usum', name: 'Ultra Sun / Ultra Moon', gen: 7, groups: [18] },
-  { id: 'lgpe', name: "Let's Go Pikachu / Eevee", gen: 7, groups: [19], apart: true, noAbilities: true, has: (n) => n <= 151 || n === 808 || n === 809 },
-  { id: 'swsh', name: 'Sword / Shield', gen: 8, groups: [20, 21, 22] },
-  { id: 'bdsp', name: 'Brilliant Diamond / Shining Pearl', gen: 8, groups: [23], apart: true, has: (n) => n <= 493 },
-  { id: 'la', name: 'Legends: Arceus', gen: 8, groups: [24], apart: true, noAbilities: true, has: (n, pack) => pack.hisui.includes(n) },
-  { id: 'sv', name: 'Scarlet / Violet', gen: 9, groups: [25, 26, 27] },
-  { id: 'za', name: 'Legends: Z-A', gen: 9, groups: [30, 31], apart: true, noAbilities: true, has: (n, pack) => pack.za.includes(n) },
+  { id: 'rb', name: 'Red / Blue', gen: 1, title: /^(red|blue)( blue)?$/, groups: [1] },
+  { id: 'y', name: 'Yellow', gen: 1, title: /^yellow( special pikachu edition)?$/, groups: [2] },
+  { id: 'gs', name: 'Gold / Silver', gen: 2, title: /^(gold|silver)( silver)?$/, groups: [3] },
+  { id: 'c', name: 'Crystal', gen: 2, title: /^crystal$/, groups: [4] },
+  { id: 'rs', name: 'Ruby / Sapphire', gen: 3, title: /^(ruby|sapphire)( sapphire)?$/, groups: [5] },
+  { id: 'e', name: 'Emerald', gen: 3, title: /^emerald$/, groups: [6] },
+  { id: 'frlg', name: 'FireRed / LeafGreen', gen: 3, title: /^(fire ?red|leaf ?green)( leaf ?green)?$/, groups: [7] },
+  { id: 'dp', name: 'Diamond / Pearl', gen: 4, title: /^(diamond|pearl)( pearl)?$/, groups: [8] },
+  { id: 'pt', name: 'Platinum', gen: 4, title: /^platinum$/, groups: [9] },
+  { id: 'hgss', name: 'HeartGold / SoulSilver', gen: 4, title: /^(heart ?gold|soul ?silver)( soul ?silver)?$/, groups: [10] },
+  { id: 'bw', name: 'Black / White', gen: 5, title: /^(black|white)( white)?$/, groups: [11] },
+  { id: 'b2w2', name: 'Black 2 / White 2', gen: 5, title: /^(black 2|white 2)( white 2)?$/, groups: [14] },
+  { id: 'xy', name: 'X / Y', gen: 6, title: /^(x|y)( y)?$/, groups: [15] },
+  { id: 'oras', name: 'Omega Ruby / Alpha Sapphire', gen: 6, title: /^(omega ruby|alpha sapphire)( alpha sapphire)?$/, groups: [16] },
+  { id: 'sm', name: 'Sun / Moon', gen: 7, title: /^(sun|moon)( moon)?$/, groups: [17] },
+  { id: 'usum', name: 'Ultra Sun / Ultra Moon', gen: 7, title: /^ultra (sun|moon)( (ultra )?moon)?$/, groups: [18] },
+  { id: 'lgpe', name: "Let's Go Pikachu / Eevee", gen: 7, title: /^lets go (pikachu|eevee)( (lets go )?eevee)?$/, groups: [19], apart: true, noAbilities: true, has: (n) => n <= 151 || n === 808 || n === 809 },
+  { id: 'swsh', name: 'Sword / Shield', gen: 8, title: /^(sword|shield)( shield)?$/, groups: [20, 21, 22] },
+  { id: 'bdsp', name: 'Brilliant Diamond / Shining Pearl', gen: 8, title: /^(brilliant diamond|shining pearl)( shining pearl)?$/, groups: [23], apart: true, has: (n) => n <= 493 },
+  { id: 'la', name: 'Legends: Arceus', gen: 8, title: /^legends arceus$/, groups: [24], apart: true, noAbilities: true, has: (n, pack) => pack.hisui.includes(n) },
+  { id: 'sv', name: 'Scarlet / Violet', gen: 9, title: /^(scarlet|violet)( violet)?$/, groups: [25, 26, 27] },
+  { id: 'za', name: 'Legends: Z-A', gen: 9, title: /^legends z a$/, groups: [30, 31], apart: true, noAbilities: true, has: (n, pack) => pack.za.includes(n) },
 ];
+
+export const isPokemon = (title: string) => /pok[eé]mon/i.test(title.normalize('NFC'));
+
+/** The `DEX_GAMES` id of the game a title names, in RomM's style ("Pokemon Red Version") or a guide site's; none for spin-offs and hacks. */
+export function dexGameFor(title: string): string | undefined {
+  if (!isPokemon(title)) return;
+  const versions = title.normalize('NFD').replace(/\p{M}|['’]|\([^)]*\)|\[[^\]]*\]/gu, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ').replace(/\b(pokemon|version|and)\b/g, '').replace(/ +/g, ' ').trim();
+  return DEX_GAMES.find((game) => game.title.test(versions))?.id;
+}
 
 /** Alternate forms that not every later game has, by form identifier. */
 const FORM_GAMES: Array<[form: RegExp, games: string]> = [
