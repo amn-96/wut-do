@@ -14,7 +14,7 @@ A title that doesn't name one mainline game (spin-offs, hacks) keeps the last ga
 
 [PokéAPI](https://github.com/PokeAPI/pokeapi)'s CSV files (`data/v2/csv`), read at one pinned commit (`POKEAPI_COMMIT` in `packages/core/src/pokedex/build.ts`). Changing the data means changing that commit.
 
-The data is not part of the app. When you tap Download, the device fetches the CSVs from `raw.githubusercontent.com` the way it fetches guides (Settings > Fetch mode), so a configured hub caches them for your other devices. The web app with no hub fetches them directly. The device builds them into one compact pack and stores it locally. After that the Pokédex works offline. A release that changes the pack downloads it again.
+The data is not part of the app. It downloads the way a guide does, as its own provider (`core/src/providers/pokedex`): the hub keeps one finished archive of data and sprites, built when the hub starts without one, and the app downloads that file. Without a hub, or when the archive was built by other code, the device fetches the CSVs and sprites itself (Settings > Fetch mode) and builds the same thing. It stays out of the library and the hub's guide list. After that the Pokédex works offline. A release that changes the pack downloads it again.
 
 ## How a game's view is worked out
 

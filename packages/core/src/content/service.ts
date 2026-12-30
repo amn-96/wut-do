@@ -13,7 +13,7 @@ import { type GuideStore, MemoryGuideStore } from './store';
 import { GuideSync, type SyncRecord, type SyncSource, pickState } from './sync';
 import { type ViewDoc, toViewDoc } from './view';
 
-export const guideKey = (ref: Pick<GuideRef | DownloadTask, 'provider' | 'id'>) => `${ref.provider}:${ref.id}`;
+export const guideKey = (ref: Pick<GuideRef, 'provider' | 'id'>) => `${ref.provider}:${ref.id}`;
 
 const missingPages = (c: GuideContent) => (c.kind === 'pages' ? c.pages.filter((p) => p.missing).length : 0);
 const assetBytes = (assets: GuideContent['assets']) => Object.values(assets ?? {}).reduce((n, a) => n + a.bytes.length, 0);
@@ -31,7 +31,7 @@ export interface StorageUse { text: number; images: number; covers: number; prog
 export interface SearchStore { game: LibraryGame; guide: SavedGuide; onDevice: boolean; bytes: number; remove: () => Promise<void> }
 
 /** Pages and images come from scraping; the `hub-` phases from a hub archive (`done`/`total` are bytes while downloading, compressed bytes while unpacking). */
-export type DownloadPhase = 'pages' | 'images' | 'hub-found' | 'hub-download' | 'hub-unpack' | 'files';
+export type DownloadPhase = 'pages' | 'images' | 'hub-found' | 'hub-download' | 'hub-unpack';
 /** `fromHub`: look for the hub's archive even when `hubFirst` is off (the user picked the guide from the hub's list). */
 export type GuideOptions = {
   refresh?: boolean;
@@ -46,21 +46,12 @@ export type GuideOptions = {
 /** The user said no to downloading on-device after the hub could not be reached: ends the download without a failure to show. */
 class HubDeclined extends Error {}
 
-/** A download that is not a guide, run by the same queue. `progress` throws once it is cancelled. */
-export interface DownloadTask {
-  provider: 'task';
-  id: string;
-  title: string;
-  run(progress: (done: number, total: number, phase?: DownloadPhase) => void): Promise<void>;
-}
-export type QueueRef = GuideRef | DownloadTask;
-
 /** The download queue as the UI sees it. A new object each time it changes. */
 export interface DownloadState {
-  current?: { ref: QueueRef; done: number; total: number; phase?: DownloadPhase; images?: { done: number; total: number } };
-  queued: QueueRef[];
+  current?: { ref: GuideRef; done: number; total: number; phase?: DownloadPhase; images?: { done: number; total: number } };
+  queued: GuideRef[];
   /** Downloads that failed since last retried; `enqueue` the ref again to retry. */
-  failed: Array<{ ref: QueueRef; error: string; refresh?: boolean; fromHub?: boolean; libraryKey?: string }>;
+  failed: Array<{ ref: GuideRef; error: string; refresh?: boolean; fromHub?: boolean; libraryKey?: string }>;
 }
 
 export interface ContentServiceOptions {
@@ -182,7 +173,7 @@ export class ContentService {
   get hasHub() { return !!this.hub; }
 
   sources(): Array<{ id: ProviderId; name: string }> {
-    return this.providers.map((p) => ({ id: p.id, name: p.name }));
+    return this.providers.filter((p) => p.id !== 'pokedex').map((p) => ({ id: p.id, name: p.name }));
   }
 
   searchGames(provider: ProviderId, query: string, known: KnownIds = {}): Promise<Game[]> {
@@ -226,7 +217,7 @@ export class ContentService {
    * `refresh`. The promise settles when the job ends and never rejects: failures are in `downloads().failed`.
    * The queue is in memory only.
    */
-  enqueue(ref: QueueRef, opts: { refresh?: boolean; fromHub?: boolean; libraryKey?: string } = {}): Promise<void> {
+  enqueue(ref: GuideRef, opts: { refresh?: boolean; fromHub?: boolean; libraryKey?: string } = {}): Promise<void> {
     const key = guideKey(ref);
     let job = this.downloadJobs.get(key);
     if (!job) {
@@ -241,7 +232,7 @@ export class ContentService {
   }
 
   /** Drops a queued download, or stops the running one at its next page or image. Nothing partial is saved. */
-  cancelDownload(ref: QueueRef): void {
+  cancelDownload(ref: GuideRef): void {
     const key = guideKey(ref);
     const job = this.downloadJobs.get(key);
     if (!job) return;
@@ -251,11 +242,11 @@ export class ContentService {
     this.setDownloads({ queued: queued.filter((r) => guideKey(r) !== key), current: current && guideKey(current.ref) === key ? undefined : current });
   }
 
-  dismissFailed(ref: QueueRef): void {
+  dismissFailed(ref: GuideRef): void {
     this.setDownloads({ failed: this.downloadState.failed.filter((f) => guideKey(f.ref) !== guideKey(ref)) });
   }
 
-  private async runDownload(ref: QueueRef, key: string, opts: { refresh?: boolean; fromHub?: boolean; libraryKey?: string }, signal: AbortSignal): Promise<void> {
+  private async runDownload(ref: GuideRef, key: string, opts: { refresh?: boolean; fromHub?: boolean; libraryKey?: string }, signal: AbortSignal): Promise<void> {
     if (signal.aborted) return;
     const progress = (done: number, total: number, phase?: DownloadPhase, images?: { done: number; total: number }) => {
       signal.throwIfAborted();
@@ -265,8 +256,7 @@ export class ContentService {
     progress(0, 0);
     let error: string | undefined;
     try {
-      if (ref.provider === 'task') await ref.run(progress);
-      else await this.getGuide(ref, { ...opts, onProgress: progress, signal });
+      await this.getGuide(ref, { ...opts, onProgress: progress, signal });
     } catch (e) {
       if (!(e instanceof HubDeclined)) error = String((e as Error).message ?? e);
     }
@@ -319,6 +309,7 @@ export class ContentService {
     }
     opts.signal?.throwIfAborted();
     await this.store.put(key, content);
+    if (content.kind === 'pokedex') return content;
     const isNew = !(await this.find(key));
     const kept = isNew ? (await this.notes.all()).find((n) => n.key === key) : undefined;
     if (isNew && !kept) await this.sync.forget(key);
@@ -381,8 +372,9 @@ export class ContentService {
 
   private async offers(infos: HubArchiveInfo[]): Promise<HubGuides> {
     const local = new Set((await this.library()).map((g) => g.key));
-    const usable = infos.filter((info) => info.parser === PARSER_STAMPS[info.ref.provider]);
-    return { notSaved: usable.filter((info) => !local.has(info.key)).map((info) => info.ref), saved: new Set(usable.filter((info) => local.has(info.key)).map((info) => info.key)), otherParser: infos.length - usable.length };
+    const guides = infos.filter((info) => info.ref.provider !== 'pokedex');
+    const usable = guides.filter((info) => info.parser === PARSER_STAMPS[info.ref.provider]);
+    return { notSaved: usable.filter((info) => !local.has(info.key)).map((info) => info.ref), saved: new Set(usable.filter((info) => local.has(info.key)).map((info) => info.key)), otherParser: guides.length - usable.length };
   }
 
   /** The saved cover of a hub guide, without looking one up. */

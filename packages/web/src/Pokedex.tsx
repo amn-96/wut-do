@@ -1,7 +1,7 @@
-import { type ContentService, DEX_GAMES, type DexPack, type HttpClient, PAPER_INK, TYPE_COLOURS, dexDetail, dexList, guideKey } from '@wutdo/core';
+import { type ContentService, DEX_GAMES, type DexPack, PAPER_INK, TYPE_COLOURS, dexDetail, dexList, guideKey } from '@wutdo/core';
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import { onBack as onSystemBack } from './back';
-import { dexDownload, useDexPack } from './dexStore';
+import { dexKey, downloadDex, useDexPack } from './dexStore';
 import { Icon } from './Icon';
 import { ScrubBar } from './ScrubBar';
 import type { Settings } from './settings';
@@ -77,7 +77,6 @@ function Detail({ pack, gameId, id, onPick }: { pack: DexPack; gameId: string; i
 /** What the screen and the reader's panel tab are showing, held by whoever hosts them. */
 export interface DexView {
   service: ContentService;
-  http: HttpClient;
   gameId: string;
   onGame: (id: string) => void;
   /** The open species by name; kept while the picked game lacks it. */
@@ -85,15 +84,13 @@ export interface DexView {
   onPick: (name?: string) => void;
 }
 
-function useDex({ service, http, gameId, picked }: DexView) {
-  const pack = useDexPack();
+function useDex({ service, gameId, picked }: DexView) {
   const { current, queued, failed } = useDownloads(service);
-  const task = dexDownload(http);
-  const key = guideKey(task);
-  const running = current && guideKey(current.ref) === key ? current : undefined;
-  const waiting = queued.some((ref) => guideKey(ref) === key);
-  const error = failed.find((f) => guideKey(f.ref) === key)?.error;
-  const download = () => void service.enqueue(task);
+  const running = current && guideKey(current.ref) === dexKey ? current : undefined;
+  const waiting = queued.some((ref) => guideKey(ref) === dexKey);
+  const error = failed.find((f) => guideKey(f.ref) === dexKey)?.error;
+  const pack = useDexPack(!!running || waiting);
+  const download = () => void downloadDex(service);
   const species = useMemo(() => (pack ? dexList(pack, gameId) : []), [pack, gameId]);
   const open = species.find((s) => s.name === picked);
   return { pack, running, waiting, download, error, species, open };

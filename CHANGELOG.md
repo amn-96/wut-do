@@ -2,6 +2,18 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release workflow uses the section matching `VERSION` as the release notes, so add the section in the same commit that bumps `VERSION`.
 
+## [0.3.0-rc.4] - 2026-12-30
+The hub keeps a finished Pokédex.
+
+### Changed
+
+- The hub builds the Pokédex once, and your devices download it as a single file.
+- Android needs this version to use the hub's saved guides again.
+
+### Fixed
+
+- A request the hub never answers now fails after two minutes, so it can't hold up the downloads behind it.
+
 ## [0.3.0-rc.3] - 2026-12-30
 The Pokédex gets sprites and a scroll bar, and the hub's web app works better over a slow connection.
 

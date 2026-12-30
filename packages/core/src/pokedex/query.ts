@@ -1,4 +1,4 @@
-import type { DexEvolution, DexForm, DexPack, DexSpecies } from './build';
+import type { DexEvolution, DexForm, DexPack, DexSpecies } from '../types';
 import { DEX_PATCHES } from './patches';
 
 /** A correction to `species` in `games`, for the form labelled `form` or else the ordinary one: how it is evolved into, an ability it did not have, or a note on the form. */

@@ -1,23 +1,35 @@
-/** The offline Pokédex pack and its download, which runs in the same queue as the guides'. */
-import { DEX_VERSION, type DexPack, type DownloadTask, type HttpClient, downloadPokedex } from '@wutdo/core';
-import { useSyncExternalStore } from 'react';
-import { IndexedDbStateStore } from './idbStore';
+/** The offline Pokédex: downloaded through the guide queue like any guide, then read back from the guide store. */
+import { type ContentService, DEX_VERSION, type DexPack, POKEDEX_REF, guideKey, spriteUrl, toBase64 } from '@wutdo/core';
+import { useEffect, useSyncExternalStore } from 'react';
+import { IndexedDbGuideStore } from './idbStore';
 
-const packs = new IndexedDbStateStore<DexPack & { key: string }>('dex:');
+const store = new IndexedDbGuideStore();
+export const dexKey = guideKey(POKEDEX_REF);
 
-/** null until the stored pack has been looked up. */
+/** null until the saved Pokédex has been looked up. */
 let pack: DexPack | undefined | null = null;
 const listeners = new Set<() => void>();
-const setPack = (next?: DexPack) => { pack = next; listeners.forEach((listener) => listener()); };
-void packs.get('pack').then((stored) => setPack(stored?.version === DEX_VERSION ? stored : undefined));
 
-export const useDexPack = () => useSyncExternalStore((listener) => { listeners.add(listener); return () => { listeners.delete(listener); }; }, () => pack);
+async function load() {
+  const saved = await store.get(dexKey);
+  if (saved?.kind === 'pokedex' && saved.pack.version === DEX_VERSION) {
+    for (const species of saved.pack.species) {
+      const { type, bytes } = saved.assets![spriteUrl(species.id)]!;
+      species.sprite = `data:${type};base64,${toBase64(bytes)}`;
+    }
+    pack = saved.pack;
+  } else pack = undefined;
+  listeners.forEach((listener) => listener());
+}
 
-export const dexDownload = (http: HttpClient): DownloadTask => ({
-  provider: 'task', id: 'pokedex', title: 'Offline Pokédex',
-  async run(progress) {
-    const fresh = await downloadPokedex(http, (done, total) => progress(done, total, 'files'));
-    await packs.put({ ...fresh, key: 'pack' });
-    setPack(fresh);
-  },
-});
+/** `busy`: the download is queued or running; the store is read again when that ends. */
+export function useDexPack(busy: boolean) {
+  useEffect(() => { if (!busy && !pack) void load(); }, [busy]);
+  return useSyncExternalStore((listener) => { listeners.add(listener); return () => { listeners.delete(listener); }; }, () => pack);
+}
+
+export async function downloadDex(service: ContentService) {
+  // An outdated saved copy would otherwise be taken as already downloaded.
+  await service.removeSaved(dexKey);
+  void service.enqueue(POKEDEX_REF);
+}

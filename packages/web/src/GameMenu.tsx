@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState } from 'react';
-import { type ContentService, type GuideRef, type QueueRef, type LibraryGame, type SavedGuide, type StorageUse, guideKey } from '@wutdo/core';
+import { type ContentService, type GuideRef, type LibraryGame, type SavedGuide, type StorageUse, guideKey } from '@wutdo/core';
 import { Icon } from './Icon';
 import type { Position } from './position';
 import { Sheet } from './Sheet';
@@ -27,7 +27,7 @@ export function GameMenu({ game, service, onOpen, onDex, onAchievements, onChang
   const { err, guard } = useGuard();
   const downloads = useDownloads(service);
   const act = (fn: () => Promise<unknown>, close = false) => guard(async () => { await fn(); onChanged(); if (close) onClose(); });
-  const mine = (ref: Pick<QueueRef, 'provider' | 'id'>) => game.guides.some((g) => g.key === guideKey(ref));
+  const mine = (ref: Pick<GuideRef, 'provider' | 'id'>) => game.guides.some((g) => g.key === guideKey(ref));
   const working = downloads.queued.some(mine) || (!!downloads.current && mine(downloads.current.ref));
   const redownload = () => act(() => Promise.all(game.guides.map((g) => service.enqueue(g.ref, { refresh: true }))));
   const bookmarks = game.guides.flatMap((g) => g.bookmarks.map((b) => ({ guide: g, bookmark: b })));

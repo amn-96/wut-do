@@ -1,4 +1,4 @@
-import { type Bookmark, type ContentService, type HttpClient, type SavedGuide, type SectionScope, type SavedSearch, type SavedSummary, type ViewDoc, parseSummary, scopeOf } from '@wutdo/core';
+import { type Bookmark, type ContentService, type SavedGuide, type SectionScope, type SavedSearch, type SavedSummary, type ViewDoc, parseSummary, scopeOf } from '@wutdo/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AiSummary } from './AiSummary';
 import { wrap } from './FindBar';
@@ -37,7 +37,7 @@ const PLACE_PAUSE_MS = 10_000;
 const PLACE_GAP_MS = 5 * 60_000;
 
 /** Renders any ViewDoc. Knows nothing about which site the guide came from. */
-export function Reader({ doc, saved, title, guideKey, service, settings, setSettings, pokemon, onAiSettings, onBack }: { doc: ViewDoc; saved?: SavedGuide; title: string; guideKey: string; service: ContentService; settings: Settings; setSettings: (s: Settings) => void; /** Set for a Pokémon game's guide: `game` is the Pokédex game its title names, `species` reads a guide link that is about one Pokémon. */ pokemon?: { http: HttpClient; game?: string; species?: (href: string) => string | undefined }; /** Leaves the guide for the AI settings; absent where there are none. */ onAiSettings?: () => void; /** `synced` settles when the reading state has reached the hub, or failed to. */ onBack: (synced: Promise<void>) => void }) {
+export function Reader({ doc, saved, title, guideKey, service, settings, setSettings, pokemon, onAiSettings, onBack }: { doc: ViewDoc; saved?: SavedGuide; title: string; guideKey: string; service: ContentService; settings: Settings; setSettings: (s: Settings) => void; /** Set for a Pokémon game's guide: `game` is the Pokédex game its title names, `species` reads a guide link that is about one Pokémon. */ pokemon?: { game?: string; species?: (href: string) => string | undefined }; /** Leaves the guide for the AI settings; absent where there are none. */ onAiSettings?: () => void; /** `synced` settles when the reading state has reached the hub, or failed to. */ onBack: (synced: Promise<void>) => void }) {
   const initial = saved?.position;
   const here = useRef<Position>(initial ?? {});
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -91,7 +91,7 @@ export function Reader({ doc, saved, title, guideKey, service, settings, setSett
   const [species, setSpecies] = useState<string>();
   const [dexReq, setDexReq] = useState(0);
   const dex = pokemon && {
-    service, http: pokemon.http, gameId: dexGame ?? settings.dexGame, picked: species, onPick: setSpecies,
+    service, gameId: dexGame ?? settings.dexGame, picked: species, onPick: setSpecies,
     onGame: (id: string) => { setDexGame(id); setSettings({ ...settings, dexGame: id }); },
   };
   const onLink = (href: string) => {

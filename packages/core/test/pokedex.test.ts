@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { PATCHES_FILE, patchesSource } from '../scripts/patches';
-import { DEX_FILES, DEX_GAMES, type DexCsv, type HttpClient, POKEAPI_COMMIT, SPRITES_COMMIT, applyPatch, dexDetail, dexGameFor, dexList, downloadPokedex, parseCsv } from '../src';
+import { ContentService, DEFAULT_ASSET_LIMITS, DEX_FILES, DEX_GAMES, type DexCsv, type HttpClient, POKEAPI_COMMIT, POKEDEX_REF, PokedexProvider, SPRITES_COMMIT, applyPatch, dexDetail, dexGameFor, dexList, fetchGuideWithImages, parseCsv, spriteUrl, toBase64 } from '../src';
 import { DEX_PATCHES } from '../src/pokedex/patches';
 
 const http: HttpClient = {
@@ -14,7 +14,14 @@ const http: HttpClient = {
     return { status: 200, type: 'image/png', bytes: new TextEncoder().encode(url.split('/sprites/pokemon/')[1]!) };
   },
 };
-const pack = await downloadPokedex(http);
+/** As the app has it once loaded: the saved sprites put on their species. */
+async function download(client: HttpClient, onProgress?: (done: number, total: number) => void) {
+  const { content } = await fetchGuideWithImages(new PokedexProvider(client), POKEDEX_REF, client, DEFAULT_ASSET_LIMITS, onProgress);
+  if (content.kind !== 'pokedex') throw new Error(content.kind);
+  for (const species of content.pack.species) species.sprite = `data:image/png;base64,${toBase64(content.assets![spriteUrl(species.id)]!.bytes)}`;
+  return content.pack;
+}
+const pack = await download(http);
 
 const find = (game: string, name: string, patches = DEX_PATCHES) => dexDetail(pack, game, dexList(pack, game).find((s) => s.name === name)!.id, patches);
 /** How `name` is evolved into: the ordinary form's methods unless `form` names another. */
@@ -47,10 +54,13 @@ describe('pokedex', () => {
     ['Metroid: Zero Mission', undefined],
   ])('reads %s as the game %s', (title, game) => expect(dexGameFor(title)).toBe(game));
 
-  it('asks for every file and reports progress', async () => {
-    const seen: number[] = [];
-    await downloadPokedex(http, (done) => seen.push(done));
-    expect(seen.at(-1)).toBe(DEX_FILES.length + pack.species.length);
+  it('downloads as a guide that stays out of the library and the search sources', async () => {
+    const service = new ContentService([new PokedexProvider(http)], undefined, { http });
+    await service.enqueue(POKEDEX_REF);
+    expect(service.downloads().failed).toEqual([]);
+    expect((await service.getGuide(POKEDEX_REF)).kind).toBe('pokedex');
+    expect(await service.library()).toEqual([]);
+    expect(service.sources()).toEqual([]);
   });
 
   it('gives each species the sprite of the generation that introduced it', () => {
@@ -59,9 +69,9 @@ describe('pokedex', () => {
     expect(sprite('sv', 'Sylveon')).toBe('versions/generation-vi/x-y/700.png');
   });
 
-  it('fails the download when a sprite cannot be fetched', async () => {
+  it('fails the whole download when a sprite cannot be fetched', async () => {
     const broken: HttpClient = { ...http, getBytes: async () => ({ status: 404, type: 'text/plain', bytes: new Uint8Array() }) };
-    await expect(downloadPokedex(broken)).rejects.toThrow('sprites failed');
+    await expect(download(broken)).rejects.toThrow('images failed');
   });
 
   it.each([

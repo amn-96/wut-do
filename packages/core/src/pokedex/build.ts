@@ -1,11 +1,9 @@
-import { DEFAULT_ASSET_LIMITS, fetchAssets } from '../content/assets';
-import { toBase64 } from '../content/binaryJson';
-import type { HttpClient } from '../types';
+import type { DexEvolution, DexForm, DexPack, DexSpecies } from '../types';
 
 export const POKEAPI_COMMIT = 'acf7a9d3a061c6865648e8dc6ce970ae664962fc';
 export const SPRITES_COMMIT = '98a4cf94388cbe17071e060640be8a217a1c7a93';
 /** A stored pack with another value is rebuilt: raise the number when the pack's shape or the builder's output changes. */
-export const DEX_VERSION = `7:${POKEAPI_COMMIT}:${SPRITES_COMMIT}`;
+export const DEX_VERSION = `8:${POKEAPI_COMMIT}:${SPRITES_COMMIT}`;
 
 /** Each generation's last species and its sprites in PokeAPI/sprites. Later ones have no still in-game set, so they take the repo's default. */
 const SPRITE_SETS: Array<[last: number, folder: string]> = [
@@ -28,58 +26,6 @@ export const DEX_FILES = [
   'type_names', 'ability_names', 'item_names', 'move_names', 'location_names', 'pokemon_evolution',
 ] as const;
 export type DexCsv = Record<(typeof DEX_FILES)[number], string>;
-
-export interface DexForm {
-  /** PokeAPI's form identifier, such as `mega-x` or `alola`. */
-  id: string;
-  /** Empty for the species' default form, else the form's name. */
-  label: string;
-  /** Version group the form first appeared in. */
-  since: number;
-  /** Some species evolves from this form in particular. */
-  evolves?: boolean;
-  /** HP, Attack, Defense, Sp. Atk, Sp. Def, Speed as of the latest games. */
-  stats: number[];
-  types: number[];
-  /** [slot, ability id, hidden]. */
-  abilities: Array<[number, number, boolean]>;
-  /** Older values; each applies up to and including its generation. Stat id 9 is Gen 1's Special, ability id 0 an empty slot. */
-  past: { stats: Array<[gen: number, stat: number, value: number]>; types: Array<[gen: number, types: number[]]>; abilities: Array<[gen: number, slot: number, ability: number, hidden: boolean]> };
-}
-
-export interface DexEvolution {
-  group: number;
-  isDefault: boolean;
-  /** Regional form the method belongs to; empty for the ordinary one. */
-  form: string;
-  trigger: number;
-  holdsItem: boolean;
-  /** `{friendship}` stands for the threshold, which differs by generation. */
-  method: string;
-}
-
-export interface DexSpecies {
-  id: number;
-  name: string;
-  chain: number;
-  from?: number;
-  forms: DexForm[];
-  evolutions: DexEvolution[];
-  /** A data URL; added by the download, not the builder. */
-  sprite?: string;
-}
-
-export interface DexPack {
-  version: string;
-  /** Release order of each version group. */
-  groupOrder: Record<number, number>;
-  types: Record<number, string>;
-  abilities: Record<number, string>;
-  species: DexSpecies[];
-  /** Species numbers in the Hisui Pokédex, and in Z-A's Lumiose and Hyperspace ones. */
-  hisui: number[];
-  za: number[];
-}
 
 const ENGLISH = '9';
 const REGIONAL = /^(alola|galar|hisui|paldea)(?!-cap)/;
@@ -257,25 +203,4 @@ export function buildPokedex(csv: DexCsv): DexPack {
       })),
     })),
   };
-}
-
-export async function downloadPokedex(http: HttpClient, onProgress: (done: number, total: number) => void = () => {}): Promise<DexPack> {
-  const csv = {} as DexCsv;
-  for (const [i, file] of DEX_FILES.entries()) {
-    onProgress(i, DEX_FILES.length + SPECIES_COUNT);
-    const { status, text } = await http.get(`https://raw.githubusercontent.com/PokeAPI/pokeapi/${POKEAPI_COMMIT}/data/v2/csv/${file}.csv`);
-    if (status !== 200) throw new Error(`Downloading ${file}.csv failed (${status}).`);
-    csv[file] = text;
-  }
-  const pack = buildPokedex(csv);
-  const total = DEX_FILES.length + pack.species.length;
-  onProgress(DEX_FILES.length, total);
-  const { assets, failed } = await fetchAssets({ getBytes: (url) => http.getBytes!(url) }, pack.species.map((s) => spriteUrl(s.id)), DEFAULT_ASSET_LIMITS,
-    (done) => onProgress(DEX_FILES.length + done, total));
-  if (failed.length) throw new Error(`Downloading ${failed.length} sprites failed.`);
-  for (const species of pack.species) {
-    const { type, bytes } = assets[spriteUrl(species.id)]!;
-    species.sprite = `data:${type};base64,${toBase64(bytes)}`;
-  }
-  return pack;
 }

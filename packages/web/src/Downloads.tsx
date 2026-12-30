@@ -1,11 +1,11 @@
-import type { ContentService, QueueRef } from '@wutdo/core';
+import type { ContentService, GuideRef } from '@wutdo/core';
 import { guideKey } from '@wutdo/core';
 import type { ReactNode } from 'react';
 import { Icon } from './Icon';
 import { Sheet } from './Sheet';
 import { Empty, ProgressMeter, progressLabel, useDownloads } from './ui';
 
-const DownloadRow = ({ guide, status, meter, children }: { guide: QueueRef; status: string; meter?: ReactNode; children: ReactNode }) => (
+const DownloadRow = ({ guide, status, meter, children }: { guide: GuideRef; status: string; meter?: ReactNode; children: ReactNode }) => (
   <div className="row">
     <span className="row-main"><span className="row-title">{guide.title}</span><span className="row-meta">{status}</span>{meter}</span>
     {children}
@@ -15,7 +15,7 @@ const DownloadRow = ({ guide, status, meter, children }: { guide: QueueRef; stat
 /** The download queue: what is running, waiting and failed. */
 export function Downloads({ service, onAdd, onClose }: { service: ContentService; onAdd: () => void; onClose: () => void }) {
   const { current, queued, failed } = useDownloads(service);
-  const cancel = (ref: QueueRef) => <button className="tonal" onClick={() => service.cancelDownload(ref)}>Cancel</button>;
+  const cancel = (ref: GuideRef) => <button className="tonal" onClick={() => service.cancelDownload(ref)}>Cancel</button>;
   return (
     <Sheet title="Downloads" onClose={onClose}>
       {current && <DownloadRow guide={current.ref} status={progressLabel(current)} meter={<ProgressMeter {...current} />}>{cancel(current.ref)}</DownloadRow>}

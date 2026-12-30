@@ -30,7 +30,8 @@ export class ProxyHttpClient implements HttpClient {
   constructor(private proxyBase: string, private apiKey = '') {}
   private get auth(): Record<string, string> { return this.apiKey ? { authorization: `Bearer ${this.apiKey}` } : {}; }
   private call(query: string, headers: Record<string, string>): Promise<Response> {
-    return fetch(`${this.proxyBase}/api/v1/proxy?${this.fresh ? 'fresh=1&' : ''}${query}`, { headers }).catch(() => { throw new Error("Can't reach the hub (no connection)."); });
+    // A request a suspended app never gets an answer to would otherwise hold up the whole download queue.
+    return fetch(`${this.proxyBase}/api/v1/proxy?${this.fresh ? 'fresh=1&' : ''}${query}`, { headers, signal: AbortSignal.timeout(120_000) }).catch(() => { throw new Error("Can't reach the hub (no connection)."); });
   }
   async get(url: string, opts?: { headers?: Record<string, string> }): Promise<HttpResponse> {
     const res = await this.call(`url=${encodeURIComponent(url)}`, { ...opts?.headers, ...this.auth });
