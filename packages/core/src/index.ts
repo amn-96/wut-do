@@ -12,6 +12,7 @@ export { GameFaqsProvider } from './providers/gamefaqs';
 export { NeoseekerProvider } from './providers/neoseeker';
 export { ZeldaDungeonProvider } from './providers/zeldadungeon';
 export { PixelGuidesProvider } from './providers/pixelguides';
+export { BulbapediaProvider } from './providers/bulbapedia';
 export * from './providers/retroachievements';
 export * from './providers/retroachievements/guides';
 export * from './providers/romm';
@@ -35,12 +36,13 @@ import { GameFaqsProvider } from './providers/gamefaqs';
 import { NeoseekerProvider } from './providers/neoseeker';
 import { ZeldaDungeonProvider } from './providers/zeldadungeon';
 import { PixelGuidesProvider } from './providers/pixelguides';
+import { BulbapediaProvider } from './providers/bulbapedia';
 import { RetroAchievementsGuideProvider } from './providers/retroachievements/guides';
 import { SteamProvider } from './providers/steam';
 
 /** Registry of site folders. Add a new site here and nowhere else. */
 export function createProviders(http: HttpClient): GuideProvider[] {
-  return [new GameFaqsProvider(http), new NeoseekerProvider(http), new ZeldaDungeonProvider(http), new PixelGuidesProvider(http), new RetroAchievementsGuideProvider(http), new SteamProvider(http)];
+  return [new GameFaqsProvider(http), new NeoseekerProvider(http), new ZeldaDungeonProvider(http), new PixelGuidesProvider(http), new BulbapediaProvider(http), new RetroAchievementsGuideProvider(http), new SteamProvider(http)];
 }
 export * from './browser';
 export * from './content/section';

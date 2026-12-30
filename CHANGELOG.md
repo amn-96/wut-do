@@ -2,6 +2,12 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release workflow uses the section matching `VERSION` as the release notes, so add the section in the same commit that bumps `VERSION`.
 
+## [0.3.0]
+Pokémon walkthroughs from Bulbapedia.
+
+### Added
+- Bulbapedia as a guide source: each Pokémon game's walkthrough downloads as one chaptered guide with its images, readable offline. Downloads are paced, so a long game takes a few minutes.
+
 ## [0.2.2] - 2026-12-28
 Fully on-device embedding for RAG guide search (experimental). An on-device LLM for the answers is planned.
 

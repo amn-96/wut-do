@@ -105,6 +105,7 @@ Then put it behind your reverse proxy (it only answers over https) and enter its
   - GameFAQs: ranked game search, top guide picks, text guides, maps.
   - Neoseeker: text and HTML guides, map galleries, multi-page wiki walkthroughs (might be slow).
   - Zelda Dungeon: walkthroughs with their images.
+  - Bulbapedia: Pokémon walkthroughs with their images.
   - Steam: top rated community guides with their images, no account needed.
   - Pixel Guides and the RetroAchievements set guides.
   - RomM: your own library, with box art.
@@ -185,6 +186,7 @@ The dev and performance target for this app is the Retroid Pocket Duo. I have a 
 
 ## Third-party components
 
+- **Bulbapedia walkthroughs**, fetched on request and not part of the app: text by [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Bulbapedia:Copyrights) editors, [CC BY-NC-SA 2.5](https://creativecommons.org/licenses/by-nc-sa/2.5/).
 - **Qualcomm AI Engine Direct (QNN) runtime**, in the Android APK for NPU acceleration: © Qualcomm Technologies, Inc., proprietary, redistributed in object code under the [Qualcomm AI Stack License](https://softwarecenter.qualcomm.com/api/download/software/licenses/ai_model_hub/v1/LICENSE.pdf). It is not covered by WutDo's AGPL licence.
 - **LiteRT and LiteRT-LM** (Google), Apache 2.0.
 - **EmbeddingGemma 2** (Google), Apache 2.0, downloaded on request and not part of the APK.

@@ -5,7 +5,7 @@
 set -euo pipefail
 : "${KEY:?set KEY to a hub API key}"
 cd "$(dirname "$0")/.."
-F=packages/core/test/fixtures; mkdir -p $F/gamefaqs $F/neoseeker $F/zeldadungeon $F/steam $F/corpus/src
+F=packages/core/test/fixtures; mkdir -p $F/gamefaqs $F/neoseeker $F/zeldadungeon $F/steam $F/bulbapedia $F/corpus/src
 S=${SERVER:-http://127.0.0.1:8787}
 cap() {
   if [ -s "$2" ] && [ "${FORCE:-}" != 1 ]; then return; fi
@@ -54,3 +54,14 @@ for g in 28658-walkthrough 31680-e 39901-f 41089-g 41679-story 54125-debug 78288
   cap "https://www.neoseeker.com/parasite-eve/faqs/$g.html" $C/pe-$g.html
 done
 # images (bytes=1): img1.png, b1.jpg, heart.gif are one screenshot of each kind; save with ?bytes=1 by hand if needed.
+# Bulbapedia only answers a User-Agent that is not a browser's, which the hub sends for it.
+BP="https://bulbapedia.bulbagarden.net/w/api.php?format=json&formatversion=2"
+PARSE="$BP&action=parse&prop=text&redirects=1&disableeditsection=1&disabletoc=1&disablelimitreport=1&page=Walkthrough%3A"
+cap "$BP&action=query&list=allpages&apnamespace=108&apfilterredir=nonredirects&aplimit=max" $F/bulbapedia/games.json
+# the second batch: take apcontinue from games.json
+cap "$BP&action=query&list=allpages&apnamespace=108&apfilterredir=nonredirects&aplimit=max&apcontinue=$(python3 -c "import json,urllib.parse;print(urllib.parse.quote(json.load(open('$F/bulbapedia/games.json'))['continue']['apcontinue']))")" $F/bulbapedia/games-2.json
+cap "${PARSE}Pok%C3%A9mon_Red_and_Blue" $F/bulbapedia/rb-root.json
+cap "${PARSE}Pok%C3%A9mon_Red_and_Blue%2FPart_1" $F/bulbapedia/rb-part1.json
+cap "${PARSE}Pok%C3%A9mon_HeartGold_and_SoulSilver%2FPart_3" $F/bulbapedia/hgss-part3.json
+cap "${PARSE}Pok%C3%A9mon_Sword_and_Shield" $F/bulbapedia/swsh-root.json
+cap "${PARSE}Detective_Pikachu" $F/bulbapedia/detective-pikachu.json

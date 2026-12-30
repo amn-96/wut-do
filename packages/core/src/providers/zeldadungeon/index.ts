@@ -2,6 +2,7 @@ import type { ViewDoc } from '../../content/view';
 import { resolveUrl } from '../../html';
 import { type FetchGuideOptions, type Game, type GuideContent, type GuidePage, type GuideProvider, type GuideRef, type HttpClient, ProviderError } from '../../types';
 import { fetchDoc, fetchPageOrSkip, sleep } from '../shared';
+import { stripPaint } from '../stripPaint';
 import { ZD_CSS } from './style';
 
 const BASE = 'https://www.zeldadungeon.net';
@@ -92,10 +93,6 @@ export class ZeldaDungeonProvider implements GuideProvider {
 
 const normalize = (s: string) => s.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const rootPath = (url: string) => new URL(url).pathname;
-/** Site colours the reader themes must win over: legacy attributes, and style declarations that paint (the border shorthands carry a colour). */
-const COLOR_ATTRS = /^(bgcolor|color|text|link|vlink|alink|background|bordercolor)$/i;
-const COLOR_DECL = /color|^background|^(border|outline)(-(top|right|bottom|left))?$|^(fill|stroke)$/i;
-
 /** Exposed for tests: the homepage's game menu (desktop and mobile copies de-duplicated, interactive maps left out). */
 export function parseGames(doc: Document): Game[] {
   const out = new Map<string, Game>();
@@ -161,13 +158,7 @@ function cleanPage(doc: Document, url: string, root: string, intro?: 'intro'): s
     span.replaceWith(img);
   });
   body.querySelectorAll('script, style, iframe, noscript, form, ins, [data-fuse], .adsbygoogle, .mw-editsection, .toc, .navbox, .indicator').forEach((n) => n.remove());
-  body.querySelectorAll('*').forEach((el) => {
-    for (const attr of Array.from(el.attributes)) if (/^on/i.test(attr.name) || COLOR_ATTRS.test(attr.name)) el.removeAttribute(attr.name);
-    const style = el.getAttribute('style');
-    if (style === null) return;
-    const layout = style.split(';').map((d) => d.trim()).filter((d) => d && !COLOR_DECL.test(d.split(':')[0]!)).join('; ');
-    if (layout) el.setAttribute('style', layout); else el.removeAttribute('style');
-  });
+  stripPaint(body);
   let navs = 0;
   for (const ul of Array.from(body.querySelectorAll('ul, ol'))) {
     if (!chapterItems(ul, root).length) continue;
