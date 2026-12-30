@@ -88,7 +88,7 @@ export class BulbapediaProvider implements GuideProvider {
     const root = await fetchDoc(this.wiki, this.id, ref.url);
     const chapters = parseContents(root);
     root.querySelectorAll('a[href^="/wiki/Walkthrough:"]').forEach((link) => { if (isChapter(link)) link.closest('table')?.remove(); });
-    const intro = clean(root, ref.url);
+    const intro = clean(root, ref.url, ref.gameId);
     if (!chapters.length) return { kind: 'html', html: intro, baseUrl: ref.url };
     const pages: GuidePage[] = [{ title: 'Introduction', url: ref.url, html: intro }];
     await opts.onPage?.(pages[0]!);
@@ -102,9 +102,9 @@ export class BulbapediaProvider implements GuideProvider {
     return { kind: 'pages', pages };
   }
 
-  fetchPage(_ref: GuideRef, { title, url, group }: Entry): Promise<GuidePage> {
+  fetchPage({ gameId }: GuideRef, { title, url, group }: Entry): Promise<GuidePage> {
     const stub = { title, url, ...(group && { group }) };
-    return fetchPageOrSkip(this.wiki, this.id, stub, (doc) => ({ ...stub, html: clean(doc, url) }));
+    return fetchPageOrSkip(this.wiki, this.id, stub, (doc) => ({ ...stub, html: clean(doc, url, gameId) }));
   }
 }
 
@@ -139,7 +139,7 @@ function headingAbove(row: Element): string | undefined {
 }
 
 /** The page body without wiki chrome: styles, the contents list, previous/next bars, the project banner and site colours go. */
-function clean(doc: Document, url: string): string {
+function clean(doc: Document, url: string, game: string): string {
   const body = doc.querySelector('.mw-parser-output');
   if (!body) throw new ProviderError('bulbapedia', 'parse', `no walkthrough at ${url}`);
   body.querySelectorAll('style, script, link, .toc, .mw-editsection, .mw-collapsible-toggle-placeholder, .PKMNnone').forEach((n) => n.remove());
@@ -155,13 +155,15 @@ function clean(doc: Document, url: string): string {
   // A card `restyle` leaves alone has labels, values and moves in separate blocks; `htmlToText` reads each of these as one line.
   body.querySelectorAll('.partytrainer, .PKMNright, .PKMNmovebox').forEach((n) => n.setAttribute('data-line', ''));
   stripPaint(body);
+  // Bulbapedia draws the Pokémon Dollar by restyling "$" with its own font; the ruble sign is the closest glyph.
+  body.querySelectorAll('.pdollar').forEach((sign) => { sign.textContent = '₽'; });
   // Spacer rows and unused move slots would show as empty boxes once the site's colours are gone.
   body.querySelectorAll('tr, .PKMNmovebox').forEach((n) => { if (!n.textContent!.trim() && !n.querySelector('img')) n.remove(); });
   body.querySelectorAll('a.mw-file-description').forEach((a) => a.replaceWith(...Array.from(a.childNodes)));
   body.querySelectorAll('img, [typeof]').forEach((el) => {
     for (const attr of Array.from(el.attributes)) if (/^(data-|typeof$|loading$|decoding$)/.test(attr.name)) el.removeAttribute(attr.name);
   });
-  restyle(body);
+  restyle(body, game);
   absolutizeUrls(body, url);
   return body.innerHTML.replace(/<!--[\s\S]*?-->/g, '').trim();
 }

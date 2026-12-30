@@ -3,7 +3,8 @@
  * with its column headers (hidden by CSS) or `data-line` blocks, so `htmlToText` still reads rows with their meaning. A table
  * with any row of another shape is left as the wiki has it.
  */
-export function restyle(body: Element): void {
+export function restyle(body: Element, game: string): void {
+  const own = ownMarks(body, game);
   body.querySelectorAll('table').forEach((table) => {
     const [head] = rowsOf(table);
     const [first, second] = head ? cellsOf(head).map(text) : [];
@@ -11,7 +12,7 @@ export function restyle(body: Element): void {
       : first === 'Item' && second === 'Location' ? itemTable
       : first === 'Pokémon' && cellsOf(head!).some((cell) => text(cell) === 'Rate') ? wildTable
       : undefined;
-    const rebuilt = build?.(table);
+    const rebuilt = build?.(table, own);
     if (rebuilt) table.replaceWith(rebuilt);
   });
   // Inner boxes first: a box of floors holds a box each.
@@ -28,6 +29,18 @@ export function restyle(body: Element): void {
 }
 
 const text = (node: Node) => node.textContent!.replace(/\s+/g, ' ').trim();
+
+/** The version marks ("R", "B") that link to the guide's own game. */
+const ownMarks = (body: Element, game: string) => new Set(Array.from(body.querySelectorAll('th > a[title], td > a[title]'))
+  .filter((link) => link.getAttribute('title')!.replace(/ Versions?$/, '') === game && text(link).length <= 3)
+  .map(text));
+
+/** A version column says nothing when every row has the same marks and they take in all of the guide's own. */
+function saysNothing(rows: string[], own: Set<string>): boolean {
+  const [marks, ...others] = new Set(rows);
+  const has = marks?.split(' ') ?? [];
+  return !others.length && own.size > 0 && [...own].every((mark) => has.includes(mark));
+}
 const cellsOf = (row: Element) => Array.from(row.children);
 const rowsOf = (table: Element): Element[] =>
   Array.from(table.children).flatMap((child) => (child.tagName === 'TBODY' ? Array.from(child.children) : [child])).filter((child) => child.tagName === 'TR');
@@ -126,7 +139,7 @@ function chip(cell: Element): Element {
       ...extra.flatMap((td) => [' ', make(cell, 'small', {}, ...kids(td))])));
 }
 
-function itemTable(table: Element): Element | undefined {
+function itemTable(table: Element, own: Set<string>): Element | undefined {
   type Item = { lead: Element[]; where: Element; games: Element };
   const parsed: Array<Item | Full> = [];
   for (const row of rowsOf(table).slice(1)) {
@@ -135,7 +148,7 @@ function itemTable(table: Element): Element | undefined {
     if (cells.length < 3 || cells.some((cell) => cell.hasAttribute('rowspan'))) return;
     parsed.push({ lead: cells.slice(0, -2), where: cells.at(-2)!, games: cells.at(-1)! });
   }
-  const oneVersion = new Set(parsed.flatMap((row) => ('full' in row ? [] : [text(row.games)]))).size < 2;
+  const oneVersion = saysNothing(parsed.flatMap((row) => ('full' in row ? [] : [text(row.games)])), own);
   return make(table, 'table', { class: 'bp-list bp-items' },
     make(table, 'tr', { class: 'bp-head' }, header(table, 'Item'), header(table, 'Location'), header(table, 'Games', oneVersion)),
     ...parsed.map((row) => {
@@ -153,7 +166,7 @@ function itemTable(table: Element): Element | undefined {
 const MAX_RATE_COLUMNS = 4;
 const NO_RATE = /^(|-|0%)$/;
 
-function wildTable(table: Element): Element | undefined {
+function wildTable(table: Element, own: Set<string>): Element | undefined {
   const [head, second, ...body] = rowsOf(table);
   if (!second) return;
   const columns = cellsOf(head!);
@@ -181,7 +194,7 @@ function wildTable(table: Element): Element | undefined {
   }
 
   const marks = (row: Wild) => row.versions.map(text).filter(Boolean).join(' ');
-  const oneVersion = new Set(parsed.flatMap((row) => ('full' in row ? [] : [marks(row)]))).size < 2;
+  const oneVersion = saysNothing(parsed.flatMap((row) => ('full' in row ? [] : [marks(row)])), own);
   const listed = times.length > MAX_RATE_COLUMNS;
   const rateHeads = listed || !sub
     ? [header(table, 'Rate')]

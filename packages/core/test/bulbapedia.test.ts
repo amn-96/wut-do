@@ -57,7 +57,7 @@ describe.skipIf(!HAVE)('BulbapediaProvider (real fixtures)', () => {
 
   it('rebuilds tables and party cards, dropping spacer rows and empty move slots', async () => {
     answers['Walkthrough:Pokémon_Platinum/Part_3'] = fx('plat-part3.json');
-    const page = await provider().fetchPage({} as never, { title: 'Part 3', url: 'https://bulbapedia.bulbagarden.net/wiki/Walkthrough:Pok%C3%A9mon_Platinum/Part_3' });
+    const page = await provider().fetchPage({ gameId: 'Pokémon Platinum' } as never, { title: 'Part 3', url: 'https://bulbapedia.bulbagarden.net/wiki/Walkthrough:Pok%C3%A9mon_Platinum/Part_3' });
     const doc = await parseHtml(`<body>${page.html}</body>`);
     const blank = (n: Element) => !n.textContent!.trim() && !n.querySelector('img');
     expect(Array.from(doc.querySelectorAll('tr, .bp-move')).filter(blank)).toHaveLength(0);
@@ -79,7 +79,7 @@ describe.skipIf(!HAVE)('BulbapediaProvider (real fixtures)', () => {
     const text = htmlToText(plat.html);
     expect(text).toContain('Pokémon: Zubat; Games: Pt; Location: Grass; Level: 3; Rate Morn: 0%; Rate Day: 0%; Rate Night: 10%');
     expect(text).toContain('Item: Memo Pad; Location: Obtained from the Pokétch Company president after obtaining the Coal Badge; Games: Pt');
-    expect(text).toContain('Trainer: Darius, Youngster · Reward: $144; Pokémon: Geodude♂ Lv.9, Onix♂ Lv.9');
+    expect(text).toContain('Trainer: Darius, Youngster · Reward: ₽144; Pokémon: Geodude♂ Lv.9, Onix♂ Lv.9');
     expect(text).toMatch(/Geodude♂ Lv\.12, Types: Rock, Ground, Ability: Rock Head\n+Rock Throw, Rock · Physical/);
     expect(htmlToText((await chapter('hgss-part3.json')).html)).toContain('Pokémon: Weedle; Games: SS;');
     const rb = await chapter('rb-part1.json');
