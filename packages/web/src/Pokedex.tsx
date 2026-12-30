@@ -1,5 +1,5 @@
-import { DEX_GAMES, DEX_VERSION, type DexPack, type HttpClient, dexDetail, dexList, downloadPokedex } from '@wutdo/core';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { DEX_GAMES, DEX_VERSION, type DexPack, type HttpClient, PAPER_INK, TYPE_COLOURS, dexDetail, dexList, downloadPokedex } from '@wutdo/core';
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import { onBack as onSystemBack } from './back';
 import { Icon } from './Icon';
 import { IndexedDbStateStore } from './idbStore';
@@ -13,7 +13,12 @@ const STAT_MAX = 255;
 /** More forms than this would push the stats off a 640x480 screen as chips. */
 const MAX_FORM_CHIPS = 3;
 
-const Types = ({ types }: { types: string[] }) => <span className="dex-types">{types.map((type) => <span key={type} className={`chip dex-type ${type.toLowerCase()}`}>{type}</span>)}</span>;
+/** The battle cards' fills: the dark app theme takes the grey reader's colour, the light one paper's. */
+const typeFill = (type: string) => {
+  const [dark, , light] = TYPE_COLOURS[type]!;
+  return { '--type-dark': dark, '--type-light': light, '--type-ink': PAPER_INK } as CSSProperties;
+};
+const Types = ({ types }: { types: string[] }) => <span className="dex-types">{types.map((type) => <span key={type} className="chip dex-type" style={typeFill(type)}>{type}</span>)}</span>;
 
 function Detail({ pack, gameId, id, onPick }: { pack: DexPack; gameId: string; id: number; onPick: (name: string) => void }) {
   const { forms, chain } = useMemo(() => dexDetail(pack, gameId, id), [pack, gameId, id]);

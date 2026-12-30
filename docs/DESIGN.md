@@ -236,7 +236,7 @@ No supporting text under settings (principle 6).
 
 ### 7.5 Pokédex
 
-Home app bar: Tools (four squares) > Offline Pokédex; the same menu holds Browse Library (RomM) when it is set up. A top bar with Back, the title (number and name on a species) and the game select. Not downloaded: empty state with a Download button and a progress meter. List: search by name or number over a grid of cards (number, name, types), three across on 640 dp. Species: stats as labelled meters, types and abilities on the left; each evolution step with its methods on the right, species names tappable; regional forms switch with chips. Type colour is only a bar on the chip's left edge, so text keeps its contrast in every palette.
+Home app bar: Tools (four squares) > Offline Pokédex; the same menu holds Browse Library (RomM) when it is set up. A top bar with Back, the title (number and name on a species) and the game select. Not downloaded: empty state with a Download button and a progress meter. List: search by name or number over a grid of cards (number, name, types), three across on 640 dp. Species: stats as labelled meters, types and abilities on the left; each evolution step with its methods on the right, species names tappable; regional forms switch with chips. Type chips are filled with the battle cards' colours (3.3.1): the grey reader set in the dark theme, the paper set in the light one.
 
 The panel tab shows the same content in one column (the list in two), with the game picker on top. Tapping a Pokémon's name or sprite in a Bulbapedia guide opens the panel on it; the reading position does not move.
 

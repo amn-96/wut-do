@@ -13,6 +13,7 @@ export { NeoseekerProvider } from './providers/neoseeker';
 export { ZeldaDungeonProvider } from './providers/zeldadungeon';
 export { PixelGuidesProvider } from './providers/pixelguides';
 export { BulbapediaProvider, bulbapediaSpecies } from './providers/bulbapedia';
+export { PAPER_INK, TYPE_COLOURS } from './providers/bulbapedia/style';
 export * from './providers/retroachievements';
 export * from './providers/retroachievements/guides';
 export * from './providers/romm';
