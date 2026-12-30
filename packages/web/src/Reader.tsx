@@ -91,7 +91,7 @@ export function Reader({ doc, saved, title, guideKey, service, settings, setSett
   const [species, setSpecies] = useState<string>();
   const [dexReq, setDexReq] = useState(0);
   const dex = pokemon && {
-    http: pokemon.http, gameId: dexGame ?? settings.dexGame, picked: species, onPick: setSpecies,
+    service, http: pokemon.http, gameId: dexGame ?? settings.dexGame, picked: species, onPick: setSpecies,
     onGame: (id: string) => { setDexGame(id); setSettings({ ...settings, dexGame: id }); },
   };
   const onLink = (href: string) => {

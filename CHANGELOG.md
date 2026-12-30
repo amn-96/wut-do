@@ -9,7 +9,7 @@ Downloads carry on in the background.
 - Android shows a notification while anything is downloading, and when it finishes or fails out of sight.
 
 ### Fixed
-- The Pokédex download continues when you leave its screen.
+- The Pokédex download continues when you leave its screen, and is listed with your other downloads (web app too).
 - Add Game no longer stops at an unreachable RomM: after 5 seconds you pick a guide site instead.
 
 ## [0.3.0-rc.1] - 2026-12-30

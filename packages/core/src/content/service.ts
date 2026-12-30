@@ -13,7 +13,7 @@ import { type GuideStore, MemoryGuideStore } from './store';
 import { GuideSync, type SyncRecord, type SyncSource, pickState } from './sync';
 import { type ViewDoc, toViewDoc } from './view';
 
-export const guideKey = (ref: Pick<GuideRef, 'provider' | 'id'>) => `${ref.provider}:${ref.id}`;
+export const guideKey = (ref: Pick<GuideRef | DownloadTask, 'provider' | 'id'>) => `${ref.provider}:${ref.id}`;
 
 const missingPages = (c: GuideContent) => (c.kind === 'pages' ? c.pages.filter((p) => p.missing).length : 0);
 const assetBytes = (assets: GuideContent['assets']) => Object.values(assets ?? {}).reduce((n, a) => n + a.bytes.length, 0);
@@ -31,7 +31,7 @@ export interface StorageUse { text: number; images: number; covers: number; prog
 export interface SearchStore { game: LibraryGame; guide: SavedGuide; onDevice: boolean; bytes: number; remove: () => Promise<void> }
 
 /** Pages and images come from scraping; the `hub-` phases from a hub archive (`done`/`total` are bytes while downloading, compressed bytes while unpacking). */
-export type DownloadPhase = 'pages' | 'images' | 'hub-found' | 'hub-download' | 'hub-unpack';
+export type DownloadPhase = 'pages' | 'images' | 'hub-found' | 'hub-download' | 'hub-unpack' | 'files';
 /** `fromHub`: look for the hub's archive even when `hubFirst` is off (the user picked the guide from the hub's list). */
 export type GuideOptions = {
   refresh?: boolean;
@@ -46,12 +46,21 @@ export type GuideOptions = {
 /** The user said no to downloading on-device after the hub could not be reached: ends the download without a failure to show. */
 class HubDeclined extends Error {}
 
+/** A download that is not a guide, run by the same queue. `progress` throws once it is cancelled. */
+export interface DownloadTask {
+  provider: 'task';
+  id: string;
+  title: string;
+  run(progress: (done: number, total: number, phase?: DownloadPhase) => void): Promise<void>;
+}
+export type QueueRef = GuideRef | DownloadTask;
+
 /** The download queue as the UI sees it. A new object each time it changes. */
 export interface DownloadState {
-  current?: { ref: GuideRef; done: number; total: number; phase?: DownloadPhase; images?: { done: number; total: number } };
-  queued: GuideRef[];
+  current?: { ref: QueueRef; done: number; total: number; phase?: DownloadPhase; images?: { done: number; total: number } };
+  queued: QueueRef[];
   /** Downloads that failed since last retried; `enqueue` the ref again to retry. */
-  failed: Array<{ ref: GuideRef; error: string; refresh?: boolean; fromHub?: boolean; libraryKey?: string }>;
+  failed: Array<{ ref: QueueRef; error: string; refresh?: boolean; fromHub?: boolean; libraryKey?: string }>;
 }
 
 export interface ContentServiceOptions {
@@ -212,12 +221,12 @@ export class ContentService {
   }
 
   /**
-   * Queues a guide for download and returns at once; downloads run one at a time, in order, so a pile of requests never hammers a
+   * Queues a download and returns at once; downloads run one at a time, in order, so a pile of requests never hammers a
    * site. Queueing a guide that is already queued or downloading joins that job. A saved guide is not fetched again unless
    * `refresh`. The promise settles when the job ends and never rejects: failures are in `downloads().failed`.
    * The queue is in memory only.
    */
-  enqueue(ref: GuideRef, opts: { refresh?: boolean; fromHub?: boolean; libraryKey?: string } = {}): Promise<void> {
+  enqueue(ref: QueueRef, opts: { refresh?: boolean; fromHub?: boolean; libraryKey?: string } = {}): Promise<void> {
     const key = guideKey(ref);
     let job = this.downloadJobs.get(key);
     if (!job) {
@@ -232,7 +241,7 @@ export class ContentService {
   }
 
   /** Drops a queued download, or stops the running one at its next page or image. Nothing partial is saved. */
-  cancelDownload(ref: GuideRef): void {
+  cancelDownload(ref: QueueRef): void {
     const key = guideKey(ref);
     const job = this.downloadJobs.get(key);
     if (!job) return;
@@ -242,11 +251,11 @@ export class ContentService {
     this.setDownloads({ queued: queued.filter((r) => guideKey(r) !== key), current: current && guideKey(current.ref) === key ? undefined : current });
   }
 
-  dismissFailed(ref: GuideRef): void {
+  dismissFailed(ref: QueueRef): void {
     this.setDownloads({ failed: this.downloadState.failed.filter((f) => guideKey(f.ref) !== guideKey(ref)) });
   }
 
-  private async runDownload(ref: GuideRef, key: string, opts: { refresh?: boolean; fromHub?: boolean; libraryKey?: string }, signal: AbortSignal): Promise<void> {
+  private async runDownload(ref: QueueRef, key: string, opts: { refresh?: boolean; fromHub?: boolean; libraryKey?: string }, signal: AbortSignal): Promise<void> {
     if (signal.aborted) return;
     const progress = (done: number, total: number, phase?: DownloadPhase, images?: { done: number; total: number }) => {
       signal.throwIfAborted();
@@ -256,7 +265,8 @@ export class ContentService {
     progress(0, 0);
     let error: string | undefined;
     try {
-      await this.getGuide(ref, { ...opts, onProgress: progress, signal });
+      if (ref.provider === 'task') await ref.run(progress);
+      else await this.getGuide(ref, { ...opts, onProgress: progress, signal });
     } catch (e) {
       if (!(e instanceof HubDeclined)) error = String((e as Error).message ?? e);
     }

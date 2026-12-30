@@ -35,6 +35,7 @@ export function progressLabel({ done, total, phase, images }: NonNullable<Downlo
   if (phase === 'hub-download') return `Downloading ${fmt(done)} / ${fmt(total)}`;
   if (phase === 'hub-unpack') return `Unpacking ${Math.round((done / total) * 100)}%`;
   if (!total) return 'starting…';
+  if (phase === 'files') return `Downloading ${done} / ${total}`;
   return phase === 'images' ? `images ${done}/${total}` : `page ${done}/${total}${images ? ` · images ${images.done}/${images.total}` : ''}`;
 }
 export const ProgressMeter = ({ done, total }: { done: number; total: number }) => (

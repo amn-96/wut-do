@@ -62,6 +62,25 @@ describe('ContentService', () => {
   });
 });
 
+describe('queued tasks', () => {
+  it('runs a non-guide download in turn, keeps its failure for retry, and stops it on cancel', async () => {
+    const svc = new ContentService([fake().provider]);
+    const seen: string[] = [];
+    svc.subscribeDownloads(() => { const { current } = svc.downloads(); if (current) seen.push(`${current.ref.title} ${current.done}/${current.total}`); });
+    let fail = true;
+    const task = { provider: 'task' as const, id: 'dex', title: 'Pokédex', async run(progress: (done: number, total: number) => void) { progress(1, 2); if (fail) throw new Error('offline'); } };
+    await svc.enqueue(task);
+    expect(svc.downloads().failed.map((f) => f.error)).toEqual(['offline']);
+    fail = false;
+    await svc.enqueue(task);
+    expect(seen).toContain('Pokédex 1/2');
+    expect(svc.downloads()).toMatchObject({ current: undefined, queued: [], failed: [] });
+    const cancelled = svc.enqueue({ ...task, async run(progress) { svc.cancelDownload(task); progress(2, 2); } });
+    await cancelled;
+    expect(svc.downloads().failed).toEqual([]);
+  });
+});
+
 describe('library shelf', () => {
   const r = (id: string, gameId: string, gameTitle: string): GuideRef => ({ provider: 'neoseeker', id, gameId, gameTitle, title: `Guide ${id}`, format: 'txt', url: `https://x/${id}` });
   const setup = () => {

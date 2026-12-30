@@ -1,30 +1,23 @@
-/** The offline Pokédex pack and its download. Kept outside the screens so a download outlives them. */
-import { DEX_VERSION, type DexPack, type HttpClient, downloadPokedex } from '@wutdo/core';
+/** The offline Pokédex pack and its download, which runs in the same queue as the guides'. */
+import { DEX_VERSION, type DexPack, type DownloadTask, type HttpClient, downloadPokedex } from '@wutdo/core';
 import { useSyncExternalStore } from 'react';
 import { IndexedDbStateStore } from './idbStore';
 
 const packs = new IndexedDbStateStore<DexPack & { key: string }>('dex:');
-/** `pack` is null until the stored one has been looked up. */
-interface DexStore { pack: DexPack | undefined | null; progress?: { done: number; total: number }; error?: string }
 
-let state: DexStore = { pack: null };
+/** null until the stored pack has been looked up. */
+let pack: DexPack | undefined | null = null;
 const listeners = new Set<() => void>();
-const set = (change: Partial<DexStore>) => { state = { ...state, ...change }; listeners.forEach((listener) => listener()); };
+const setPack = (next?: DexPack) => { pack = next; listeners.forEach((listener) => listener()); };
+void packs.get('pack').then((stored) => setPack(stored?.version === DEX_VERSION ? stored : undefined));
 
-export const dexState = () => state;
-export const subscribeDex = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
-export const useDexStore = () => useSyncExternalStore(subscribeDex, dexState);
+export const useDexPack = () => useSyncExternalStore((listener) => { listeners.add(listener); return () => { listeners.delete(listener); }; }, () => pack);
 
-void packs.get('pack').then((stored) => set({ pack: stored?.version === DEX_VERSION ? stored : undefined }));
-
-export async function downloadDex(http: HttpClient) {
-  if (state.progress) return;
-  set({ progress: { done: 0, total: 1 }, error: undefined });
-  try {
-    const fresh = await downloadPokedex(http, (done, total) => set({ progress: { done, total } }));
+export const dexDownload = (http: HttpClient): DownloadTask => ({
+  provider: 'task', id: 'pokedex', title: 'Offline Pokédex',
+  async run(progress) {
+    const fresh = await downloadPokedex(http, (done, total) => progress(done, total, 'files'));
     await packs.put({ ...fresh, key: 'pack' });
-    set({ pack: fresh, progress: undefined });
-  } catch (e) {
-    set({ progress: undefined, error: String((e as Error).message ?? e) });
-  }
-}
+    setPack(fresh);
+  },
+});

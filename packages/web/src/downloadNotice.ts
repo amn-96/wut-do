@@ -1,7 +1,6 @@
-/** Android's download notification, over every kind of download: guides, the Pokédex and search models. */
+/** Android's download notification, over the download queue (guides, the Pokédex) and search models. */
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { type ContentService, guideKey } from '@wutdo/core';
-import { dexState, subscribeDex } from './dexStore';
 import { downloadState, subscribeDownload } from './localAi';
 import { fmt, progressLabel } from './ui';
 
@@ -22,20 +21,18 @@ let shown = '';
 export function watchDownloads(service: ContentService) {
   if (!Capacitor.isNativePlatform()) return () => {};
   const failures = () => {
-    const dex = dexState().error, model = downloadState();
+    const model = downloadState();
     return [
       ...service.downloads().failed.map((f) => ({ key: guideKey(f.ref), title: f.ref.title })),
-      ...(dex ? [{ key: 'dex', title: 'Offline Pokédex' }] : []),
       ...(model?.error ? [{ key: model.name, title: 'Search model' }] : []),
     ];
   };
   const update = () => {
     const { current, queued } = service.downloads();
-    const dex = dexState().progress, model = downloadState();
+    const model = downloadState();
     const running: Running[] = [];
     if (current) running.push({ title: current.ref.title, text: progressLabel(current), done: current.done, total: current.total });
     else if (queued[0]) running.push({ title: queued[0].title, text: 'starting…', done: 0, total: 0 });
-    if (dex) running.push({ title: 'Offline Pokédex', text: `${dex.done} / ${dex.total}`, ...dex });
     if (model && !model.error) running.push({ title: 'Search model', text: `${fmt(model.received)} / ${fmt(model.total)}`, done: model.received, total: model.total });
 
     const [first] = running;
@@ -57,7 +54,7 @@ export function watchDownloads(service: ContentService) {
       shown = '';
     }
   };
-  const removers = [service.subscribeDownloads(update), subscribeDex(update), subscribeDownload(update)];
+  const removers = [service.subscribeDownloads(update), subscribeDownload(update)];
   update();
   return () => removers.forEach((remove) => remove());
 }
