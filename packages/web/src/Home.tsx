@@ -1,6 +1,6 @@
 import { Achievements } from './Achievements';
 import { PanelMenu } from './OverlayUi';
-import { type ContentService, type GuideRef, HubError, type HubGuides, type LibraryGame, type RetroAchievementsClient, type SavedGuide, type SavedAsset, gameKey, guideKey, matchesGame, resumeGuide } from '@wutdo/core';
+import { type ContentService, type GuideRef, HubError, type HubGuides, type LibraryGame, type RetroAchievementsClient, type SavedGuide, type SavedAsset, gameKey, guideKey, isPokemon, matchesGame, resumeGuide } from '@wutdo/core';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Downloads } from './Downloads';
 import { GameMenu } from './GameMenu';
@@ -75,7 +75,8 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
   onSettings: () => void;
   /** Opens the RomM library; unset when RomM is not configured. */
   onRomm?: () => void;
-  onDex: () => void;
+  /** `title`: the game to show it for. */
+  onDex: (title?: string) => void;
   /** Set when a RetroAchievements login is entered. */
   ra?: RetroAchievementsClient;
   sort: HomeSort;
@@ -255,7 +256,8 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
       )}
       <Toast message={toast} onDone={() => setToast('')} />
       {showDownloads && <Downloads service={service} onAdd={() => { setShowDownloads(false); onAdd(); }} onClose={() => setShowDownloads(false)} />}
-      {menuGame && <GameMenu game={menuGame} service={service} onOpen={open} onAchievements={ra && (() => { setMenuKey(null); setRaKey(menuGame.key); })} onChanged={reload} onClose={() => setMenuKey(null)} />}
+      {/* Unmounted, not closed, under the Pokédex, so Back returns to it. */}
+      {menuGame && shown && <GameMenu game={menuGame} service={service} onOpen={open} onDex={isPokemon(menuGame.title) ? () => onDex(menuGame.title) : undefined} onAchievements={ra && (() => { setMenuKey(null); setRaKey(menuGame.key); })} onChanged={reload} onClose={() => setMenuKey(null)} />}
       {ra && raGame && <Achievements game={raGame} service={service} client={ra} onOpen={(guide) => { setRaKey(null); void open(guide); }} onChanged={reload} onClose={() => setRaKey(null)} />}
     </main>
   );

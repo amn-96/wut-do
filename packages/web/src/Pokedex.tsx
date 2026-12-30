@@ -15,11 +15,11 @@ const MAX_FORM_CHIPS = 3;
 
 const Types = ({ types }: { types: string[] }) => <span className="dex-types">{types.map((type) => <span key={type} className={`chip dex-type ${type.toLowerCase()}`}>{type}</span>)}</span>;
 
-function Detail({ pack, gameId, id, onPick }: { pack: DexPack; gameId: string; id: number; onPick: (id: number) => void }) {
+function Detail({ pack, gameId, id, onPick }: { pack: DexPack; gameId: string; id: number; onPick: (name: string) => void }) {
   const { forms, chain } = useMemo(() => dexDetail(pack, gameId, id), [pack, gameId, id]);
   const [formLabel, setFormLabel] = useState('');
   const form = forms.find((f) => f.label === formLabel) ?? forms[0]!;
-  const species = (end: { id: number; name: string }) => <button className={`chip-btn${end.id === id ? ' on' : ''}`} onClick={() => onPick(end.id)}>{end.name}</button>;
+  const species = (end: { id: number; name: string }) => <button className={`chip-btn${end.id === id ? ' on' : ''}`} onClick={() => onPick(end.name)}>{end.name}</button>;
   return (
     <div className="dex-detail">
       <section>
@@ -51,13 +51,20 @@ function Detail({ pack, gameId, id, onPick }: { pack: DexPack; gameId: string; i
   );
 }
 
-export function Pokedex({ http, gameId, onGame, onClose }: { http: HttpClient; gameId: string; onGame: (id: string) => void; onClose: () => void }) {
+/** What the screen and the reader's panel tab are showing, held by whoever hosts them. */
+export interface DexView {
+  http: HttpClient;
+  gameId: string;
+  onGame: (id: string) => void;
+  /** The open species by name; kept while the picked game lacks it. */
+  picked?: string;
+  onPick: (name?: string) => void;
+}
+
+function useDex({ http, gameId, picked }: DexView) {
   /** null until the stored pack has been looked up. */
   const [pack, setPack] = useState<DexPack | undefined | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number }>();
-  const [query, setQuery] = useState('');
-  const [picked, setPicked] = useState<number>();
-  const listY = useRef(0);
   const { err, guard, retry } = useGuard();
   useEffect(() => { void packs.get('pack').then((stored) => setPack(stored?.version === DEX_VERSION ? stored : undefined)); }, []);
   const download = () => guard(async () => {
@@ -67,23 +74,26 @@ export function Pokedex({ http, gameId, onGame, onClose }: { http: HttpClient; g
       setPack(fresh);
     } finally { setProgress(undefined); }
   });
-
   const species = useMemo(() => (pack ? dexList(pack, gameId) : []), [pack, gameId]);
+  const open = species.find((s) => s.name === picked);
+  return { pack, progress, download, err, retry, species, open };
+}
+
+const GameSelect = ({ gameId, onGame }: DexView) => <div className="dex-game"><Select label="Game" value={gameId} options={GAME_OPTIONS} onChange={onGame} /></div>;
+
+/** The download prompt, the searchable list or the open species. Scrolls the panel it is in, or else the page. */
+function DexBody({ dex: { pack, progress, download, err, retry, species, open }, view: { gameId, picked, onPick } }: { dex: ReturnType<typeof useDex>; view: DexView }) {
+  const [query, setQuery] = useState('');
+  const root = useRef<HTMLDivElement>(null);
+  const listY = useRef(0);
+  const scroller = () => root.current!.closest('.panel-body') ?? document.documentElement;
   const wanted = query.trim().toLowerCase();
   const shown = species.filter((s) => s.name.toLowerCase().includes(wanted) || String(s.id) === wanted.replace(/^#?0*/, ''));
-  // A species the newly picked game lacks falls back to the list.
-  const open = species.find((s) => s.id === picked);
-  const pick = (id: number) => { if (!open) listY.current = window.scrollY; setPicked(id); };
-  const back = () => (open ? setPicked(undefined) : onClose());
-  useEffect(() => onSystemBack(back), [!!open, onClose]);
-  // Braces: scrollTo returns a promise in current Chromium, which React would take for a cleanup.
-  useEffect(() => { window.scrollTo(0, open ? 0 : listY.current); }, [open?.id]);
+  const pick = (name: string) => { if (!open) listY.current = scroller().scrollTop; onPick(name); };
+  useEffect(() => { scroller().scrollTop = open ? 0 : listY.current; }, [open?.id]);
 
   return (
-    <main className="dex">
-      <TopBar title={open ? `${number(open.id)} ${open.name}` : 'Pokédex'} onBack={back}>
-        {pack && <div className="dex-game"><Select label="Game" value={gameId} options={GAME_OPTIONS} onChange={onGame} /></div>}
-      </TopBar>
+    <div className="dex-body" ref={root}>
       {pack === undefined && (
         <>
           <Empty icon="download" title="Pokédex not downloaded">Stats, types, abilities and evolutions for each game, kept on this device for offline use.</Empty>
@@ -96,16 +106,50 @@ export function Pokedex({ http, gameId, onGame, onClose }: { http: HttpClient; g
       {pack && open && <Detail key={open.id} pack={pack} gameId={gameId} id={open.id} onPick={pick} />}
       {pack && !open && (
         <>
+          {picked && <p className="note">{picked} is not in {DEX_GAMES.find((g) => g.id === gameId)!.name}.</p>}
           <div className="field">
             <Icon name="search" />
             <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name or number" aria-label="Search Pokémon" />
           </div>
           <div className="dex-list">
-            {shown.map((s) => <button key={s.id} className="dex-row" onClick={() => pick(s.id)}><small>{number(s.id)}</small><b>{s.name}</b><Types types={s.types} /></button>)}
+            {shown.map((s) => <button key={s.id} className="dex-row" onClick={() => pick(s.name)}><small>{number(s.id)}</small><b>{s.name}</b><Types types={s.types} /></button>)}
           </div>
           {shown.length === 0 && <Empty icon="filter_list_off" title="Nothing matches" />}
         </>
       )}
+    </div>
+  );
+}
+
+export function Pokedex({ onClose, ...chosen }: Omit<DexView, 'picked' | 'onPick'> & { onClose: () => void }) {
+  const [picked, onPick] = useState<string>();
+  const view = { ...chosen, picked, onPick };
+  const dex = useDex(view);
+  const { pack, open } = dex;
+  const back = () => (open ? onPick(undefined) : onClose());
+  useEffect(() => onSystemBack(back), [!!open, onClose]);
+  return (
+    <main className="dex">
+      <TopBar title={open ? `${number(open.id)} ${open.name}` : 'Pokédex'} onBack={back}>{pack && <GameSelect {...view} />}</TopBar>
+      <DexBody dex={dex} view={view} />
     </main>
+  );
+}
+
+/** The reader panel's Pokédex: the same content under a header that fits the panel. */
+export function DexTab(view: DexView) {
+  const dex = useDex(view);
+  const { pack, open } = dex;
+  return (
+    <div className="dex-tab">
+      {pack && <GameSelect {...view} />}
+      {open && (
+        <header>
+          <button className="icon-btn" onClick={() => view.onPick(undefined)} aria-label="All Pokémon"><Icon name="arrow_back" /></button>
+          <h2>{number(open.id)} {open.name}</h2>
+        </header>
+      )}
+      <DexBody dex={dex} view={view} />
+    </div>
   );
 }

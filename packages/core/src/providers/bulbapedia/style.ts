@@ -118,6 +118,7 @@ table.bp-list tbody, div.bp-list { border-radius: 20px; overflow: hidden; }
 .bp-trainers td:first-child > img:first-child { flex: none; }
 .bp-trainers td:first-child > div { min-width: 0; }
 .bp-chip { display: flex; align-items: center; gap: 4px; padding: 2px 12px 2px 4px; border-radius: 999px; background: var(--bp-card2); font-size: .85em; }
+.bp-chip > a, .bp-who > a { display: flex; flex: none; }
 .bp-chip img { width: 36px; height: 36px; image-rendering: pixelated; }
 .bp-chip > div > small { display: block; color: var(--reader-dim); } .bp-chip small { font-size: 1em; }
 .bp-items tr:not([class]) { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; column-gap: 12px; min-height: 44px; }
@@ -131,7 +132,7 @@ table.bp-grid { display: table; border-collapse: collapse; font-variant-numeric:
 .bp-grid .bp-head th { height: auto; color: var(--reader-dim); font-size: .7em; letter-spacing: .06em; text-transform: uppercase; }
 .bp-grid :is(.bp-head th:first-child, td.bp-mon, .bp-group th, .bp-note td) { text-align: left; }
 .bp-grid .bp-group th { height: auto; padding-top: 10px; font-weight: 600; }
-.bp-mon > img { width: 38px; height: 38px; margin-right: 8px; vertical-align: middle; image-rendering: pixelated; }
+.bp-mon > img, .bp-mon > a > img { width: 38px; height: 38px; margin-right: 8px; vertical-align: middle; image-rendering: pixelated; }
 .bp-mon > div { display: inline-block; vertical-align: middle; }
 .bp-mon small { display: block; color: var(--reader-dim); font-size: .75em; }
 .bp-rate { display: block; box-sizing: border-box; min-width: 3.2em; padding: 4px 2px; border-radius: 8px; background: color-mix(in srgb, var(--reader-link) min(var(--p, 0) * 1.6%, 40%), transparent); }
@@ -143,7 +144,7 @@ table.bp-grid { display: table; border-collapse: collapse; font-variant-numeric:
 .bp-lead > div { min-width: 0; } .bp-lead .bp-name { font-size: 1.15em; }
 .bp-reward { margin-left: auto; text-align: right; } .bp-reward::after { content: "reward"; display: block; color: var(--reader-dim); font-size: .8em; }
 .bp-row { display: grid; grid-template-columns: minmax(0, 11.5em) minmax(0, 1fr); align-items: center; gap: 8px 10px; }
-.bp-who { display: flex; align-items: center; gap: 8px; } .bp-who > img { width: 56px; height: 56px; flex: none; } .bp-who > div { min-width: 0; }
+.bp-who { display: flex; align-items: center; gap: 8px; } .bp-who > img, .bp-who > a > img { width: 56px; height: 56px; flex: none; } .bp-who > div { min-width: 0; }
 .bp-who .PKMNlevel { color: var(--reader-dim); font-size: .8em; }
 .bp-types { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; } .bp-types > div { text-transform: capitalize; padding: 0 8px; border-radius: 999px; font-size: .7em; font-weight: 600; }
 .bp-moves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; align-self: center; }
@@ -152,14 +153,14 @@ table.bp-grid { display: table; border-collapse: collapse; font-variant-numeric:
 @container (max-width: 34em) {
   .bp-row { grid-template-columns: minmax(0, 1fr); }
   .bp-list tr, .bp-lead, .bp-row { padding-inline: 10px; }
-  .bp-mon > img { width: 30px; height: 30px; margin-right: 4px; }
+  .bp-mon > img, .bp-mon > a > img { width: 30px; height: 30px; margin-right: 4px; }
   .bp-grid :is(td, th) { padding-inline: 2px; }
   .bp-grid .bp-head th { letter-spacing: 0; }
 }
 /* A vertical screen: up to four rate columns leave no room beside the sprite, so it goes above the name. */
 @container (max-width: 26em) {
   table.bp-grid { font-size: 85%; overflow-wrap: anywhere; }
-  .bp-mon > img { display: block; margin: 0; }
+  .bp-mon > img, .bp-mon > a > img { display: block; margin: 0; }
   .bp-rate { min-width: 0; padding-inline: 0; }
   .bp-none::after { font-size: 1rem; }
 }

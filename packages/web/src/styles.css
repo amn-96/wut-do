@@ -326,6 +326,8 @@ body:has(.scrim, .panel.shown, .lightbox, .overlay) { overflow: hidden; }
 .panel-body { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-3); }
 .panel .contents .row { min-height: 56px; padding: 0 var(--space-4); border-radius: var(--radius-full); }
 .panel .contents .row.current { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+/* Four tabs: each takes its label's width, or the longer names run together. */
+.panel .tabs:has(> :nth-child(4)) > button { flex: auto; font-size: 13px; }
 .panel .tonal { align-self: flex-start; }
 
 .txt-raw { padding: 4px 12px; font-family: var(--font-mono); font-variant-ligatures: none; white-space: pre; overflow-x: auto; line-height: var(--reader-lh-mono); }
@@ -476,7 +478,6 @@ textarea.input.prompt { height: 220px; padding: 10px 12px; font: 400 15px/1.4 va
 .dex .top-bar h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dex-game { width: 240px; flex: none; }
 .dex-game .select { height: 44px; }
-.dex > .field { flex: none; }
 .dex-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(188px, 1fr)); gap: var(--space-2); margin-top: var(--space-3); }
 .dex-row { display: grid; justify-items: start; gap: 2px; padding: var(--space-2) var(--space-3); border-radius: var(--radius-m); background: var(--md-surface-container-high); text-align: left; content-visibility: auto; contain-intrinsic-size: auto 88px; }
 .dex-row small { color: var(--text-dim); font-size: 13px; line-height: 16px; font-variant-numeric: tabular-nums; }
@@ -502,3 +503,12 @@ textarea.input.prompt { height: 220px; padding: 10px 12px; font: 400 15px/1.4 va
 .dex-edge div { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .dex-edge small { color: var(--text-dim); }
 .dex-download { max-width: 320px; margin: 0 auto; text-align: center; }
+.dex-tab { display: flex; flex-direction: column; gap: var(--space-2); }
+.dex-tab .dex-game { width: auto; }
+.dex-tab header { display: flex; align-items: center; gap: var(--space-1); }
+.dex-tab header h2 { font: 600 19px/26px var(--font-ui); }
+.dex-tab .dex-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dex-tab .dex-row { align-content: start; padding-inline: var(--space-2); }
+.dex-tab .dex-row .dex-types { flex-wrap: wrap; }
+.dex-tab .dex-row .dex-type { padding-inline: 4px; font-size: 12px; }
+.dex-tab .dex-detail { grid-template-columns: minmax(0, 1fr); }

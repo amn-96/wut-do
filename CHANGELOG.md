@@ -8,6 +8,7 @@ Pokémon game walkthroughs from Bulbapedia and a fully offline Pokédex are now 
 ### Added
 - **Bulbapedia walkthroughs:** full guides for each Pokémon game, with trainer, boss, item and wild Pokémon tables made to fit your screen.
 - **Offline Pokédex:** stats, types, abilities and evolutions as they are in your game. Download it once and it works anywhere.
+- Open the Pokédex from a game's menu, or tap a Pokémon in its guide to look it up.
 
 ### Changed
 - Guide search and AI summaries make better sense of tables.

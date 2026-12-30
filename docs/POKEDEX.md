@@ -2,6 +2,14 @@
 
 Stats, types, abilities, forms and evolution methods, as they were in the game you pick.
 
+## Where to open it
+
+- The book button on home, or the Pokédex row in a Pokémon game's menu, which picks that game.
+- The Pokédex tab in the side panel of any guide to a Pokémon game. The guide's title picks the game, and you can change it there.
+- A Pokémon's name or sprite in a Bulbapedia guide, which opens the tab on it. The boss cards' large art isn't linked on Bulbapedia, so tap the name.
+
+A title that doesn't name one mainline game (spin-offs, hacks) keeps the last game you picked (`dexGameFor` in `query.ts`).
+
 ## Where the data comes from
 
 [PokéAPI](https://github.com/PokeAPI/pokeapi)'s CSV files (`data/v2/csv`), read at one pinned commit (`POKEAPI_COMMIT` in `packages/core/src/pokedex/build.ts`). Changing the data means changing that commit.

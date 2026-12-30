@@ -12,11 +12,13 @@ const day = (t?: number) => (t ? new Date(t).toLocaleDateString() : '');
  * long-press or overflow button; anything else that knows a game key (the controller's X, later) opens it the same way, through
  * `Home`'s `menuKey` state.
  */
-export function GameMenu({ game, service, onOpen, onAchievements, onChanged, onClose }: {
+export function GameMenu({ game, service, onOpen, onDex, onAchievements, onChanged, onClose }: {
   game: LibraryGame;
   service: ContentService;
   /** Opens a guide, at `pos` when given (a bookmark), else where it was left. */
   onOpen: (guide: SavedGuide, pos?: Position) => void;
+  /** Set for Pokémon games. */
+  onDex?: () => void;
   /** Unset when RetroAchievements is not set up. */
   onAchievements?: () => void;
   onChanged: () => void;
@@ -84,6 +86,7 @@ export function GameMenu({ game, service, onOpen, onAchievements, onChanged, onC
         {!!g.failedImages?.length && <button className="row" onClick={() => retryImages(g)}><Icon name="refresh" /><span className="row-main"><span className="row-title">Retry {g.failedImages.length} missing images</span></span></button>}
         </Fragment>
       ))}
+      {onDex && <button className="row" onClick={onDex}><Icon name="menu_book" /><span className="row-main"><span className="row-title">Pokédex</span></span></button>}
       {bookmarks.length > 0 && <h3>Bookmarks</h3>}
       {bookmarks.map(({ guide, bookmark }) => (
         <button key={bookmark.id} className="row" onClick={() => onOpen(guide, bookmark.pos)}>
