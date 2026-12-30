@@ -1,6 +1,6 @@
 # WutDo: UI design
 
-Target: Android (Capacitor + React/CSS) on dual-screen retro handhelds (Retroid Pocket Duo: 1920x1080 top, 1280x960 bottom; AYN Thor). The guide lives on one landscape screen, 16:9 or 4:3, short height, controller plus touch. Portrait phones are not a target. Current stand-in UI: `packages/web/src` (`App.tsx`, `Home.tsx`, `Reader.tsx`, `ReaderPanel.tsx`, `TextReader.tsx`, `styles.css`).
+Target: Android (Capacitor + React/CSS) on dual-screen retro handhelds (Retroid Pocket Duo: 1920x1080 top, 1280x960 bottom; AYN Thor). The guide lives on one screen, short height, controller plus touch. Primary shapes are 4:3 to roughly square; 16:9 and vertical screens are supported extras. Current stand-in UI: `packages/web/src` (`App.tsx`, `Home.tsx`, `Reader.tsx`, `ReaderPanel.tsx`, `TextReader.tsx`, `styles.css`).
 
 ## 1. What we take from romm_sync
 
@@ -89,6 +89,21 @@ text >= 4.5:1, including text on glass over pure white or black content.
 
 Reader backgrounds are neutral and independent of the palette: Paper `#f2f2ee` / `#1b1b1a`, Grey `#2d2f33` / `#e6e6e6`, OLED `#000` /
 `#dcdcdc`. Only chrome takes the accent. `--reader-measure: 80ch`, `--reader-lh-mono: 1.35`, `--reader-lh-prose: 1.55`.
+
+### 3.3.1 Pokémon type colors (Bulbapedia guides)
+Base colors are Bulbapedia's type palette, shown at one lightness per reader background. Tweaks: on grey and black, Electric is less brown, Dark is purple-black and Normal is lighter; on light, Dark is darker.
+
+Grey:
+
+![Type colors on grey](media/bulbapedia-types-grey.png)
+
+Black:
+
+![Type colors on black](media/bulbapedia-types-black.png)
+
+Light:
+
+![Type colors on light](media/bulbapedia-types-light.png)
 
 ### 3.4 Selection controls
 
@@ -226,6 +241,7 @@ Home app bar button (book). A top bar with Back, the title (number and name on a
 ## 8. Handheld-specific rules (checklist)
 
 - Test viewports (CSS px): 640x480 (Duo bottom, 4:3; 1280x960 at density 2.0) and ~832x468 (Duo top, 16:9; 1920x1080 at ~2.3), minus system bars. Passing = no content needs a second scroll area inside the reader and no control below 48dp.
+- Guide pages are also checked at 720x720 and 412x915 by `packages/server/test/layout.test.ts`, which needs Chromium (`CHROMIUM_PATH`) and the gitignored fixtures (`tools/capture-fixtures.sh`); it skips without them, including in CI.
 - No sticky footers anywhere; bars overlay, they do not push.
 - Soft keyboard: only input screens; use `visualViewport` to keep the focused result or hit visible.
 - Prefer sheets/popovers anchored to the triggering button over full-screen dialogs.

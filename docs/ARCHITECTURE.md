@@ -128,6 +128,12 @@ homepage `#menu-games` entries (`/<game>-walkthrough/`, interactive maps dropped
 - A guide is one page; its `.subSection`s become `pages`. *Hollow Knight* 3005043947: 36 sections, 207 images, 11 MB, 23 s through an empty hub cache.
 - Mature games list no guides without the `wants_mature_content` cookie, so the device client and the hub send it (`SITE_COOKIES` in `http.ts`). Guide pages answer 429 to `accept-encoding: identity`, so the hub sends no such header.
 - Art is the app's `library_600x900.jpg` on Steam's CDN; some apps have none.
+**Bulbapedia** (`providers/bulbapedia`): Pokémon walkthroughs (MediaWiki `Walkthrough:` namespace) through `api.php`. Text is CC BY-NC-SA 2.5.
+- The host is behind Cloudflare too, but the other way round: a browser User-Agent from a non-browser client is challenged (403), one that says what it is passes. `SITE_AGENTS` (`http.ts`) sends it from the device, the hub and `FetchHttpClient`.
+- Games are the namespace's pages without a `/` (`list=allpages`, redirects left out); search filters them in the app. A game's guide is its contents table's subpages in order (DLC under its own name), grouped by the table's heading rows. A game without chapters is one `html` page.
+- robots.txt asks for a 5 s Crawl-delay: chapters and list batches are paced so (a 34-part game takes about 3 minutes before images). Images (`archives.bulbagarden.net`) are fetched like any guide's.
+- Trainer, item and wild Pokémon tables and party cards are rebuilt at parse time (`restyle.ts`), so guides saved before a change keep their old markup until re-downloaded. `BULBA_CSS` styles them, and replaces the site's own `<style>` blocks and inline colours for everything else. Type colours: `docs/DESIGN.md` 3.3.1.
+
 **RetroAchievements**: `API_GetGameInfoAndUserProgress` / `API_GetGameList` with the user key.
 **YouTube**: hub `/media/resolve` via yt-dlp; not in the image and not wired in the client.
 **AI**: see `docs/AI_FEATURES.md`.

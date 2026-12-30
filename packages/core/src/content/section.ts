@@ -1,5 +1,6 @@
 import type { ChatMessage } from '../ai';
 import type { ReadingPosition } from './game';
+import { htmlToText } from './htmlText';
 import type { ViewDoc } from './view';
 
 /** The part of a guide the reader is in, as plain text, with a marker where the screen is. */
@@ -38,19 +39,6 @@ export function parseSummary(reply: string): GuideSummary | undefined {
     const parsed = JSON.parse(reply) as Partial<GuideSummary>;
     return Array.isArray(parsed.key_items) && typeof parsed.summary === 'string' && Array.isArray(parsed.steps) ? (parsed as GuideSummary) : undefined;
   } catch { return undefined; }
-}
-
-const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", nbsp: ' ' };
-
-export function htmlToText(html: string): string {
-  return html
-    .replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, '')
-    .replace(/<br\s*\/?>|<\/(p|div|li|h[1-6]|tr|ul|ol|section)>/gi, '\n')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (_, name: string) => ENTITIES[name]!)
-    .replace(/[ \t]+\n/g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
 }
 
 /** `text` with the marker inserted at `focus` (a character offset). Past `max` characters, keeps the stretch around the marker. */

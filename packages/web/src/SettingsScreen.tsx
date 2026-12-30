@@ -177,6 +177,7 @@ const APP_ID = 'io.github.amn_96.wutdo';
 const REPO = 'https://github.com/amn-96/wut-do';
 const LIBRETRO_THUMBNAILS = 'https://github.com/libretro-thumbnails/libretro-thumbnails';
 const POKEAPI = 'https://github.com/PokeAPI/pokeapi';
+const BULBAPEDIA = 'https://bulbapedia.bulbagarden.net/wiki/Bulbapedia:Copyrights';
 const QNN_LICENSE = 'https://softwarecenter.qualcomm.com/api/download/software/licenses/ai_model_hub/v1/LICENSE.pdf';
 /** Obtainium's redirect page hands the app config to Obtainium, or offers to install it when it is missing. */
 const OBTAINIUM = `https://apps.obtainium.imranr.dev/redirect?r=${encodeURIComponent(`obtainium://app/${encodeURIComponent(JSON.stringify({ id: APP_ID, url: REPO, author: 'amn-96', name: 'WutDo' }))}`)}`;
@@ -229,6 +230,11 @@ function AboutPage({ service }: { service: ContentService }) {
             </div>
           </div>
           <p className="note">Pokédex data from PokéAPI (BSD-3-Clause). Pokémon and Pokémon character names are trademarks of Nintendo. WutDo is not affiliated with Nintendo, Game Freak or The Pokémon Company.</p>
+          <div className="toggle-row">
+            Bulbapedia
+            <button className="tonal" onClick={() => Browser.open({ url: BULBAPEDIA })} aria-label="Bulbapedia copyright and licence"><Icon name="description" />Licence</button>
+          </div>
+          <p className="note">Pokémon walkthroughs © Bulbapedia editors, CC BY-NC-SA 2.5.</p>
           {Capacitor.isNativePlatform() && <>
             <div className="toggle-row">
               Qualcomm AI Engine Direct

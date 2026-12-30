@@ -2,12 +2,13 @@ import { localizeImages } from '@wutdo/core';
 import { Browser } from '@capacitor/browser';
 import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Lightbox } from './Lightbox';
+import { frameCss } from './frameCss';
 import { Sheet } from './Sheet';
 import { TAP_EVENT } from './ReaderBar';
 import { type Filler, createFiller, sectionAt } from './fill';
 import { FRAME_READY } from './transition';
 
-const TOKENS = ['--reader-bg', '--reader-fg', '--reader-dim', '--reader-code-bg', '--reader-hit', '--reader-hit-cur', '--reader-on-hit-cur', '--reader-link', '--hairline', '--surface-sel'];
+const TOKENS = ['--reader-bg', '--reader-fg', '--reader-dim', '--reader-code-bg', '--reader-hit', '--reader-hit-cur', '--reader-on-hit-cur', '--reader-link', '--reader-is-paper', '--reader-is-oled', '--hairline', '--surface-sel'];
 
 /** The frame is its own document, so the reader tokens are copied in as resolved values. */
 const readTokens = () => {
@@ -23,20 +24,6 @@ const tokenCss = () => `:root { ${readTokens()} }`;
  */
 const SANDBOX = navigator.vendor.startsWith('Apple') ? 'allow-same-origin allow-scripts' : 'allow-same-origin';
 const NO_SCRIPTS = `<meta http-equiv="Content-Security-Policy" content="script-src 'none'">`;
-
-const css = (fontSize: number) => `
-  body { margin: 0; padding: 4px 2px; font: ${fontSize}px/var(--reader-lh-prose, 1.55) system-ui, sans-serif; background: var(--reader-bg); color: var(--reader-fg); overflow: hidden; }
-  a { color: var(--reader-link); } img { max-width: 100%; height: auto; }
-  table { border-collapse: collapse; display: block; max-width: 100%; overflow-x: auto; margin: 0 0 1em; }
-  th, td { border: 1px solid var(--hairline); padding: 4px 6px; vertical-align: top; } th { background: var(--surface-sel); }
-  pre { overflow-x: auto; background: var(--reader-code-bg); padding: 8px; font-size: 0.8em; border-radius: 10px; }
-  .gs-page-title { font-size: 1.4em; border-bottom: 1px solid var(--hairline); padding-bottom: 4px; margin-top: 1.5em; }
-  .gs-page:first-child .gs-page-title { margin-top: 0; }
-  .thumb, .thumbinner { max-width: 100%; } .alert { border-left: 3px solid var(--reader-dim); padding: 4px 10px; margin: 0 0 1em; }
-  .gs-spoiler:not(.gs-shown) { background: var(--surface-sel); color: transparent !important; border-radius: 3px; cursor: pointer; }
-  .gs-spoiler:not(.gs-shown) * { visibility: hidden; }
-  .gs-pending { overflow: hidden; }
-  mark.gs-hit { background: var(--reader-hit); color: inherit; } mark.gs-hit.gs-cur { background: var(--reader-hit-cur); color: var(--reader-on-hit-cur); }`;
 
 const SIZED_IMG = /<img\b(?=[^>]*\swidth=)(?=[^>]*\sheight=)[^>]*>/gi;
 /** Images start loading this far (px) before they scroll into view. */
@@ -165,7 +152,7 @@ export function HtmlFrame({ html, bodies, local, css: providerCss, fontSize, onL
   const font = useRef(fontSize);
   const [zoomed, setZoomed] = useState<{ src: string; alt: string }>();
   const [external, setExternal] = useState<URL>();
-  const srcDoc = useMemo(() => `<!doctype html><meta charset="utf-8">${NO_SCRIPTS}<style id="gs-tokens">${tokenCss()}</style><style>${css(font.current)}</style>${providerCss ? `<style>${providerCss}</style>` : ''}${localizeImages(deferImages(html), local)}`, [html, local, providerCss]);
+  const srcDoc = useMemo(() => `<!doctype html><meta charset="utf-8">${NO_SCRIPTS}<style id="gs-tokens">${tokenCss()}</style><style>${frameCss(font.current)}</style>${providerCss ? `<style>${providerCss}</style>` : ''}${localizeImages(deferImages(html), local)}`, [html, local, providerCss]);
 
   useEffect(() => {
     const frame = ref.current;

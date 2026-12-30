@@ -351,7 +351,7 @@ mark.gs-cur { background: var(--reader-hit-cur); color: var(--reader-on-hit-cur)
 .pager-bar .section span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .reader:has(.pager-bar) { padding-bottom: calc(var(--bar-h) + 2 * var(--float) + env(safe-area-inset-bottom)); }
 .reader:has(.pager-bar) .scrub { bottom: calc(var(--bar-h) + 3 * var(--float) + env(safe-area-inset-bottom)); }
-.page-title { margin: var(--space-2) var(--space-3); font: 500 22px/28px var(--font-ui); }
+.page-title { margin: var(--space-2) var(--space-3); font: 500 22px/28px var(--font-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .img-guide { margin: var(--space-2) var(--space-3); }
 .img-guide figcaption { font: 500 12px/16px var(--font-ui); color: var(--reader-dim); }
 .img-guide .img-scroll { overflow: auto; }

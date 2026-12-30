@@ -6,13 +6,20 @@ export const DEFAULT_UA =
 /** Sent with every request to the site. Steam hides a mature game's guides behind a warning without this one. */
 export const SITE_COOKIES: Record<string, string> = { 'steamcommunity.com': 'wants_mature_content=1' };
 
+/**
+ * Sent instead of a browser User-Agent. Bulbapedia (Cloudflare) challenges a browser one coming from anything but a browser, and
+ * answers a client that says what it is.
+ */
+export const SITE_AGENTS: Record<string, string> = { 'bulbapedia.bulbagarden.net': 'WutDo (game guide reader)', 'archives.bulbagarden.net': 'WutDo (game guide reader)' };
+const agentFor = (url: string) => SITE_AGENTS[new URL(url).hostname] ?? DEFAULT_UA;
+
 export class FetchHttpClient implements HttpClient {
   async get(url: string, opts?: { headers?: Record<string, string> }): Promise<HttpResponse> {
-    const res = await fetch(url, { headers: { 'user-agent': DEFAULT_UA, ...opts?.headers }, redirect: 'follow' });
+    const res = await fetch(url, { headers: { 'user-agent': agentFor(url), ...opts?.headers }, redirect: 'follow' });
     return { status: res.status, text: await res.text(), url: res.url };
   }
   async getBytes(url: string): Promise<BytesResponse> {
-    const res = await fetch(url, { headers: { 'user-agent': DEFAULT_UA }, redirect: 'follow' });
+    const res = await fetch(url, { headers: { 'user-agent': agentFor(url) }, redirect: 'follow' });
     return { status: res.status, type: res.headers.get('content-type') ?? '', bytes: new Uint8Array(await res.arrayBuffer()) };
   }
 }

@@ -56,9 +56,10 @@
   --reader-hit-cur: #FFC83C;
   --reader-on-hit-cur: #1A1400;
   --reader-link: #8AB4F8;
+  --reader-is-paper: 0%; --reader-is-oled: 0%; /* which background, for colours a guide frame picks per background */
   --reader-measure: 80ch;
   --reader-lh-mono: 1.35; --reader-lh-prose: 1.55;
 }
-:root[data-reader="paper"] { --reader-bg: #f2f2ee; --reader-fg: #1b1b1a; --reader-dim: #5a5a56; --reader-code-bg: #e6e6e0; --reader-hit: rgba(255, 190, 0, .45); --reader-hit-cur: #1A5E8C; --reader-on-hit-cur: #fff; --reader-link: #1A5E8C; }
-:root[data-reader="oled"] { --reader-bg: #000; --reader-fg: #DCDCDC; --reader-dim: #9A9A9A; --reader-code-bg: #141414; }
+:root[data-reader="paper"] { --reader-is-paper: 100%; --reader-bg: #f2f2ee; --reader-fg: #1b1b1a; --reader-dim: #5a5a56; --reader-code-bg: #e6e6e0; --reader-hit: rgba(255, 190, 0, .45); --reader-hit-cur: #1A5E8C; --reader-on-hit-cur: #fff; --reader-link: #1A5E8C; }
+:root[data-reader="oled"] { --reader-is-oled: 100%; --reader-bg: #000; --reader-fg: #DCDCDC; --reader-dim: #9A9A9A; --reader-code-bg: #141414; }
 :root[data-perf="low"] { --glass-a: 100%; --glass-blur: none; --shadow: none; }

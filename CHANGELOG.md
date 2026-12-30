@@ -2,12 +2,18 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release workflow uses the section matching `VERSION` as the release notes, so add the section in the same commit that bumps `VERSION`.
 
-## [0.3.0]
-An offline Pokédex.
+## [0.2.3-rc.1] - 2026-12-29
+An offline Pokédex and Pokémon walkthroughs from Bulbapedia.
 
 ### Added
-- **Pokédex** (book button on Home): stats, types, abilities, alternate forms and evolution methods as they were in the game you pick, from Red / Blue to Legends: Z-A. Evolution methods and abilities PokéAPI has wrong are corrected from Bulbapedia.
-- It is not part of the app download: one tap fetches the data from PokéAPI (through your hub, which caches it, when one is set up) and keeps it for offline use, in the app and the web app.
+- **Pokédex** (book button on Home): stats, types, abilities, alternate forms and evolution methods as they were in the game you pick, from Red / Blue to Legends: Z-A, with mistakes in PokéAPI's data corrected from Bulbapedia.
+- The Pokédex is not part of the app download: one tap fetches it (through your hub, when one is set up) and keeps it for offline use.
+- **Bulbapedia as a guide source:** each game's walkthrough downloads as one chaptered guide with its images. Downloads are paced, so a long game takes a few minutes.
+- Its trainer, boss, item and wild Pokémon tables are redrawn to fit handheld screens, with moves coloured by type.
+
+### Changed
+- A guide page's heading stays on one line; the full title is in Contents.
+- Guide search and AI summaries read tables row by row, with each value under its column name. Guides with tables are re-indexed on their next search.
 
 ## [0.2.2] - 2026-12-28
 Fully on-device embedding for RAG guide search (experimental). An on-device LLM for the answers is planned.
