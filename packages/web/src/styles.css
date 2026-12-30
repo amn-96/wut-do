@@ -468,3 +468,36 @@ textarea.input.prompt { height: 220px; padding: 10px 12px; font: 400 15px/1.4 va
 .color-channel { display: flex; align-items: center; gap: var(--space-3); min-height: 44px; font: 600 16px/22px var(--font-ui); color: var(--text-dim); }
 .color-channel input { flex: 1; accent-color: var(--md-primary); }
 .color-channel .value { width: 3ch; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Pokédex */
+.dex { padding: 0 var(--space-4) var(--space-5); }
+.dex .top-bar { margin: 0 calc(var(--space-4) * -1) var(--space-2); }
+.dex .top-bar h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dex-game { width: 240px; flex: none; }
+.dex-game .select { height: 44px; }
+.dex > .field { flex: none; }
+.dex-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(188px, 1fr)); gap: var(--space-2); margin-top: var(--space-3); }
+.dex-row { display: grid; justify-items: start; gap: 2px; padding: var(--space-2) var(--space-3); border-radius: var(--radius-m); background: var(--md-surface-container-high); text-align: left; content-visibility: auto; contain-intrinsic-size: auto 88px; }
+.dex-row small { color: var(--text-dim); font-size: 13px; line-height: 16px; font-variant-numeric: tabular-nums; }
+.dex-types { display: flex; gap: var(--space-1); }
+.dex-type { max-width: none; border-left: 4px solid var(--type, var(--hairline)); }
+.dex-type.normal { --type: #9fa19f; } .dex-type.fighting { --type: #ff8000; } .dex-type.flying { --type: #81b9ef; } .dex-type.poison { --type: #9141cb; }
+.dex-type.ground { --type: #915121; } .dex-type.rock { --type: #afa981; } .dex-type.bug { --type: #91a119; } .dex-type.ghost { --type: #704170; }
+.dex-type.steel { --type: #60a1b8; } .dex-type.fire { --type: #e62829; } .dex-type.water { --type: #2980ef; } .dex-type.grass { --type: #3fa129; }
+.dex-type.electric { --type: #fac000; } .dex-type.psychic { --type: #ef4179; } .dex-type.ice { --type: #3dcef3; } .dex-type.dragon { --type: #5060e1; }
+.dex-type.dark { --type: #624d4e; } .dex-type.fairy { --type: #ef70ef; }
+.dex-detail { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: var(--space-4); align-items: start; }
+.dex-detail h2 { margin: var(--space-3) 0 var(--space-1); font: 500 16px/22px var(--font-ui); color: var(--md-primary); }
+.dex-detail section:last-child h2 { margin-top: 0; }
+.dex-detail p { margin: var(--space-1) 0; font-size: 16px; line-height: 22px; }
+.dex-forms { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-2); }
+.dex-forms .select { flex: 1; height: 44px; }
+.dex-detail .chip-btn { height: 40px; }
+.dex-stats { width: 100%; margin-top: var(--space-2); border-collapse: collapse; font-size: 16px; line-height: 22px; font-variant-numeric: tabular-nums; }
+.dex-stats th { width: 72px; font-weight: 500; text-align: left; color: var(--text-dim); white-space: nowrap; }
+.dex-stats td:nth-child(2) { width: 40px; padding-right: var(--space-3); text-align: right; }
+.dex-stats .meter { margin: 0; height: 8px; }
+.dex-edge { padding: var(--space-2) 0; border-top: 1px solid var(--hairline); }
+.dex-edge div { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.dex-edge small { color: var(--text-dim); }
+.dex-download { max-width: 320px; margin: 0 auto; text-align: center; }

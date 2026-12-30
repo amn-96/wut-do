@@ -64,7 +64,7 @@ const byTitle = (a: string, b: string) => a.localeCompare(b, undefined, { numeri
  * long-press or the overflow button opens its menu. Art is filled in lazily, one game at a time: RomM's when it has the game,
  * else scraped from a guide site.
  */
-export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, onRomm, ra, sort, onSort }: {
+export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, onRomm, onDex, ra, sort, onSort }: {
   service: ContentService;
   /** False while another screen covers home; reloads the list each time it returns. */
   active: boolean;
@@ -75,6 +75,7 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
   onSettings: () => void;
   /** Opens the RomM library; unset when RomM is not configured. */
   onRomm?: () => void;
+  onDex: () => void;
   /** Set when a RetroAchievements login is entered. */
   ra?: RetroAchievementsClient;
   sort: HomeSort;
@@ -209,6 +210,7 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
             {onRomm && <button className="icon-btn" onClick={onRomm} aria-label="RomM library"><img className="romm-logo" src={rommLogo} alt="" draggable={false} /></button>}
           </>
         )}
+        <button className="icon-btn" onClick={onDex} aria-label="Pokédex" title="Pokédex"><Icon name="menu_book" /></button>
         <PanelMenu />
         <button className="icon-btn" onClick={onSettings} aria-label="Settings"><Icon name="settings" /></button>
       </header>

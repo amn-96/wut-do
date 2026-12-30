@@ -1,6 +1,6 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { type CoverArtSource, FetchHttpClient, type HttpClient, RetroAchievementsClient } from '@wutdo/core';
-import { artHttp } from './boxart';
+import { publicHttp } from './boxart';
 import { type HubAddress, hubFetch } from './hubLink';
 import type { Settings } from './settings';
 
@@ -34,5 +34,5 @@ export const raCoverArt = (client: RetroAchievementsClient): CoverArtSource => (
     const gameId = await client.findGameId(game);
     return gameId ? client.boxArtUrl(gameId) : undefined;
   },
-  http: artHttp(),
+  http: publicHttp(),
 });

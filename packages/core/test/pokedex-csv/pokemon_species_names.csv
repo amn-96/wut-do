@@ -1,0 +1,222 @@
+pokemon_species_id,local_language_id,name,genus
+12,9,Butterfree,Butterfly Pokémon
+35,9,Clefairy,Fairy Pokémon
+36,9,Clefable,Fairy Pokémon
+52,9,Meowth,Scratch Cat Pokémon
+53,9,Persian,Classy Cat Pokémon
+63,9,Abra,Psi Pokémon
+64,9,Kadabra,Psi Pokémon
+65,9,Alakazam,Psi Pokémon
+81,9,Magnemite,Magnet Pokémon
+82,9,Magneton,Magnet Pokémon
+94,9,Gengar,Shadow Pokémon
+112,9,Rhydon,Drill Pokémon
+113,9,Chansey,Egg Pokémon
+123,9,Scyther,Mantis Pokémon
+133,9,Eevee,Evolution Pokémon
+234,9,Stantler,Big Horn Pokémon
+349,9,Feebas,Fish Pokémon
+350,9,Milotic,Tender Pokémon
+440,9,Happiny,Playhouse Pokémon
+462,9,Magnezone,Magnet Area Pokémon
+470,9,Leafeon,Verdant Pokémon
+700,9,Sylveon,Intertwining Pokémon
+863,9,Perrserker,Viking Pokémon
+900,9,Kleavor,Axe Pokémon
+299,9,Nosepass,Compass Pokémon
+471,9,Glaceon,Fresh Snow Pokémon
+476,9,Probopass,Compass Pokémon
+109,9,Koffing,Poison Gas Pokémon
+110,9,Weezing,Poison Gas Pokémon
+6,9,Charizard,Flame Pokémon
+25,9,Pikachu,Mouse Pokémon
+26,9,Raichu,Mouse Pokémon
+37,9,Vulpix,Fox Pokémon
+196,9,Espeon,Sun Pokémon
+197,9,Umbreon,Moonlight Pokémon
+386,9,Deoxys,DNA Pokémon
+422,9,Shellos,Sea Slug Pokémon
+479,9,Rotom,Plasma Pokémon
+493,9,Arceus,Alpha Pokémon
+739,9,Crabrawler,Boxing Pokémon
+740,9,Crabominable,Woolly Crab Pokémon
+19,1,コラッタ,ねずみポケモン
+19,2,Koratta,
+19,3,꼬렛,쥐포켓몬
+19,4,小拉達,鼠寶可夢
+19,5,Rattata,Pokémon Souris
+19,6,Rattfratz,Maus
+19,7,Rattata,Pokémon Ratón
+19,8,Rattata,Pokémon Topo
+19,9,Rattata,Mouse Pokémon
+19,11,コラッタ,ねずみポケモン
+19,12,小拉达,鼠宝可梦
+19,14,Rattata,Pokémon Ratón
+20,1,ラッタ,ねずみポケモン
+20,2,Ratta,
+20,3,레트라,쥐포켓몬
+20,4,拉達,鼠寶可夢
+20,5,Rattatac,Pokémon Souris
+20,6,Rattikarl,Maus
+20,7,Raticate,Pokémon Ratón
+20,8,Raticate,Pokémon Topo
+20,9,Raticate,Mouse Pokémon
+20,11,ラッタ,ねずみポケモン
+20,12,拉达,鼠宝可梦
+20,14,Raticate,Pokémon Ratón
+102,1,タマタマ,たまごポケモン
+102,2,Tamatama,
+102,3,아라리,알포켓몬
+102,4,蛋蛋,蛋寶可夢
+102,5,Noeunoeuf,Pokémon Œuf
+102,6,Owei,Ei-Pokémon
+102,7,Exeggcute,Pokémon Huevo
+102,8,Exeggcute,Pokémon Uovo
+102,9,Exeggcute,Egg Pokémon
+102,11,タマタマ,たまごポケモン
+102,12,蛋蛋,蛋宝可梦
+102,14,Exeggcute,Pokémon Huevo
+103,1,ナッシー,やしのみポケモン
+103,2,Nassy,
+103,3,나시,야자열매포켓몬
+103,4,椰蛋樹,椰子寶可夢
+103,5,Noadkoko,Pokémon Fruitpalme
+103,6,Kokowei,Palmfrucht-Pokémon
+103,7,Exeggutor,Pokémon Coco
+103,8,Exeggutor,Pokémon Nocecocco
+103,9,Exeggutor,Coconut Pokémon
+103,11,ナッシー,やしのみポケモン
+103,12,椰蛋树,椰子宝可梦
+103,14,Exeggutor,Pokémon Coco
+104,1,カラカラ,こどくポケモン
+104,2,Karakara,
+104,3,탕구리,고독포켓몬
+104,4,卡拉卡拉,孤獨寶可夢
+104,5,Osselait,Pokémon Solitaire
+104,6,Tragosso,Einsam-Pokémon
+104,7,Cubone,Pokémon Solitario
+104,8,Cubone,Pokémon Solitario
+104,9,Cubone,Lonely Pokémon
+104,11,カラカラ,こどくポケモン
+104,12,卡拉卡拉,孤独宝可梦
+104,14,Cubone,Pokémon Solitario
+105,1,ガラガラ,ほねずきポケモン
+105,2,Garagara,
+105,3,텅구리,뼈다귀포켓몬
+105,4,嘎啦嘎啦,愛骨寶可夢
+105,5,Ossatueur,Pokémon Gard’Os
+105,6,Knogga,Knochenfan-Pokémon
+105,7,Marowak,Pokémon Apilahueso
+105,8,Marowak,Pokémon Guardaossi
+105,9,Marowak,Bone Keeper Pokémon
+105,11,ガラガラ,ほねずきポケモン
+105,12,嘎啦嘎啦,爱骨宝可梦
+105,14,Marowak,Pokémon Apilahueso
+669,1,フラベベ,いちりんポケモン
+669,2,Flabebe,
+669,3,플라베베,한송이포켓몬
+669,4,花蓓蓓,單朵寶可夢
+669,5,Flabébé,Pokémon Uniflore
+669,6,Flabébé,Einblütler
+669,7,Flabébé,Pokémon Monoflor
+669,8,Flabébé,Pokémon Monofiore
+669,9,Flabébé,Single Bloom Pokémon
+669,11,フラベベ,いちりんポケモン
+669,12,花蓓蓓,单朵宝可梦
+669,14,Flabébé,Pokémon Monoflor
+670,1,フラエッテ,いちりんポケモン
+670,2,Floette,
+670,3,플라엣테,한송이포켓몬
+670,4,花葉蒂,單朵寶可夢
+670,5,Floette,Pokémon Uniflore
+670,6,Floette,Einblütler
+670,7,Floette,Pokémon Monoflor
+670,8,Floette,Pokémon Monofiore
+670,9,Floette,Single Bloom Pokémon
+670,11,フラエッテ,いちりんポケモン
+670,12,花叶蒂,单朵宝可梦
+670,14,Floette,Pokémon Monoflor
+671,1,フラージェス,ガーデンポケモン
+671,2,Florges,
+671,3,플라제스,가든포켓몬
+671,4,花潔夫人,花園寶可夢
+671,5,Florges,Pokémon Jardin
+671,6,Florges,Garten
+671,7,Florges,Pokémon Jardín
+671,8,Florges,Pokémon Giardino
+671,9,Florges,Garden Pokémon
+671,11,フラージェス,ガーデンポケモン
+671,12,花洁夫人,花园宝可梦
+671,14,Florges,Pokémon Jardín
+890,1,ムゲンダイナ,キョダイポケモン
+890,2,Mugendina,
+890,3,무한다이노,거대포켓몬
+890,4,無極汰那,超極巨寶可夢
+890,5,Éthernatos,Pokémon Giga
+890,6,Endynalos,Giganten-Pokémon
+890,7,Eternatus,Pokémon Gigantesco
+890,8,Eternatus,Pokémon Gigante
+890,9,Eternatus,Gigantic Pokémon
+890,11,ムゲンダイナ,キョダイポケモン
+890,12,无极汰那,超极巨宝可梦
+890,14,Eternatus,Pokémon Gigantesco
+658,1,ゲッコウガ,しのびポケモン
+658,2,Gekkouga,
+658,3,개굴닌자,시노비포켓몬
+658,4,甲賀忍蛙,忍者寶可夢
+658,5,Amphinobi,Pokémon Ninja
+658,6,Quajutsu,Ninja
+658,7,Greninja,Pokémon Ninja
+658,8,Greninja,Pokémon Ninja
+658,9,Greninja,Ninja Pokémon
+658,11,ゲッコウガ,しのびポケモン
+658,12,甲贺忍蛙,忍者宝可梦
+658,14,Greninja,Pokémon Ninja
+194,1,ウパー,みずうおポケモン
+194,2,Upah,
+194,3,우파,수어포켓몬
+194,4,烏波,水魚寶可夢
+194,5,Axoloto,Pokémon Poisson
+194,6,Felino,Fisch-Pokémon
+194,7,Wooper,Pokémon Pez Agua
+194,8,Wooper,Pokémon Acquapesce
+194,9,Wooper,Water Fish Pokémon
+194,11,ウパー,みずうおポケモン
+194,12,乌波,水鱼宝可梦
+194,14,Wooper,Pokémon Pez Agua
+550,1,バスラオ,らんぼうポケモン
+550,2,Bassrao,
+550,3,배쓰나이,흉포포켓몬
+550,4,野蠻鱸魚,粗暴寶可夢
+550,5,Bargantua,Pokémon Violent
+550,6,Barschuft,Grobheits-Pokémon
+550,7,Basculin,Pokémon Violento
+550,8,Basculin,Pokémon Irruenza
+550,9,Basculin,Hostile Pokémon
+550,11,バスラオ,らんぼうポケモン
+550,12,野蛮鲈鱼,粗暴宝可梦
+550,14,Basculin,Pokémon Violento
+902,1,イダイトウ,おおうおポケモン
+902,2,Idaitou,
+902,3,대쓰여너,큰물고기포켓몬
+902,4,幽尾玄魚,大魚寶可夢
+902,5,Paragruel,Pokémon Poissigrand
+902,6,Salmagnis,Großfisch-Pokémon
+902,7,Basculegion,Pokémon Gran Pez
+902,8,Basculegion,Pokémon Pescegrosso
+902,9,Basculegion,Big Fish Pokémon
+902,11,イダイトウ,おおうおポケモン
+902,12,幽尾玄鱼,大鱼宝可梦
+902,14,Basculegion,Pokémon Gran Pez
+980,1,ドオー,とげうおポケモン
+980,2,Dooh,
+980,3,토오,가시물고기포켓몬
+980,4,土王,刺魚寶可夢
+980,5,Terraiste,Poissépine
+980,6,Suelord,Dornfisch
+980,7,Clodsire,Pokémon Pez Púas
+980,8,Clodsire,Pokémon Pescespine
+980,9,Clodsire,Spiny Fish Pokémon
+980,11,ドオー,とげうおポケモン
+980,12,土王,刺鱼宝可梦
+980,14,Clodsire,Pokémon Pez Púas

@@ -1,0 +1,380 @@
+pokemon_form_id,local_language_id,form_name,pokemon_name
+10137,9,Mega Alakazam,Mega Alakazam
+10138,9,Mega Gengar,Mega Gengar
+10209,9,Alolan Form,Alolan Meowth
+10210,9,Alolan Form,Alolan Persian
+10318,9,,Partner Eevee
+10320,9,Galarian Form,Galarian Meowth
+10367,9,Gigantamax Form,Gigantamax Butterfree
+10369,9,Gigantamax Form,Gigantamax Meowth
+10371,9,Gigantamax Form,Gigantamax Gengar
+10374,9,Gigantamax Form,Gigantamax Eevee
+10503,9,Mega Clefable,Mega Clefable
+10326,9,Galarian Form,Galarian Weezing
+386,9,Normal Forme,Normal Deoxys
+422,9,West Sea,West Shellos
+479,9,Rotom,
+493,9,Normal Type,Normal Arceus
+10031,9,Attack Forme,Attack Deoxys
+10032,9,Defense Forme,Defense Deoxys
+10033,9,Speed Forme,Speed Deoxys
+10039,9,East Sea,East Shellos
+10041,9,Bug Type,Bug Arceus
+10042,9,Dark Type,Dark Arceus
+10043,9,Dragon Type,Dragon Arceus
+10044,9,Electric Type,Electric Arceus
+10045,9,Fighting Type,Fighting Arceus
+10046,9,Fire Type,Fire Arceus
+10047,9,Flying Type,Flying Arceus
+10048,9,Ghost Type,Ghost Arceus
+10049,9,Grass Type,Grass Arceus
+10050,9,Ground Type,Ground Arceus
+10051,9,Ice Type,Ice Arceus
+10052,9,Poison Type,Poison Arceus
+10053,9,Psychic Type,Psychic Arceus
+10054,9,Rock Type,Rock Arceus
+10055,9,Steel Type,Steel Arceus
+10056,9,Water Type,Water Arceus
+10057,9,??? Type,??? Arceus
+10058,9,Heat Rotom,Heat Rotom
+10059,9,Wash Rotom,Wash Rotom
+10060,9,Frost Rotom,Frost Rotom
+10061,9,Fan Rotom,Fan Rotom
+10062,9,Mow Rotom,Mow Rotom
+10085,9,Fairy Type,Fairy Arceus
+10134,9,Mega Charizard X,Mega Charizard X
+10135,9,Mega Charizard Y,Mega Charizard Y
+10182,9,Pikachu Rock Star,Pikachu Rock Star
+10183,9,Pikachu Belle,Pikachu Belle
+10184,9,Pikachu Pop Star,Pikachu Pop Star
+10185,9,Pikachu Ph.D.,Pikachu Ph.D.
+10186,9,Pikachu Libre,Pikachu Libre
+10187,9,Cosplay Pikachu,Cosplay Pikachu
+10196,9,Original Cap,Original Cap Pikachu
+10197,9,Hoenn Cap,Hoenn Cap Pikachu
+10198,9,Sinnoh Cap,Sinnoh Cap Pikachu
+10199,9,Unova Cap,Unova Cap Pikachu
+10200,9,Kalos Cap,Kalos Cap Pikachu
+10201,9,Alola Cap,Alola Cap Pikachu
+10202,9,Alolan Form,Alolan Raichu
+10205,9,Alolan Form,Alolan Vulpix
+10267,9,Partner Cap,Partner Cap Pikachu
+10317,9,,Partner Pikachu
+10319,9,World Cap,World Cap Pikachu
+10365,9,Gigantamax Form,Gigantamax Charizard
+10368,9,Gigantamax Form,Gigantamax Pikachu
+10529,9,Mega Raichu X,Mega Raichu X
+10530,9,Mega Raichu Y,Mega Raichu Y
+10540,9,Mega Crabominable,Mega Crabominable
+669,1,あかいはな,
+669,3,빨간 꽃,
+669,4,紅花,
+669,5,Fleur Rouge,Flabébé Rouge
+669,6,Rotblütler,Flabébé (Rot)
+669,7,Flor Roja,
+669,8,Fiore Rosso,
+669,9,Red Flower,Red Flabébé
+669,11,あかいはな,
+669,12,红花,
+669,14,Flor Roja,
+670,1,あかいはな,
+670,3,빨간 꽃,
+670,4,紅花,
+670,5,Fleur Rouge,Floette Rouge
+670,6,Rotblütler,Floette (Rot)
+670,7,Flor Roja,
+670,8,Fiore Rosso,
+670,9,Red Flower,Red Floette
+670,11,あかいはな,
+670,12,红花,
+670,14,Flor Roja,
+671,1,あかいはな,
+671,3,빨간 꽃,
+671,4,紅花,
+671,5,Fleur Rouge,Florges Rouge
+671,6,Rotblütler,Florges (Rot)
+671,7,Flor Roja,
+671,8,Fiore Rosso,
+671,9,Red Flower,Red Florges
+671,11,あかいはな,
+671,12,红花,
+671,14,Flor Roja,
+10103,1,きいろのはな,
+10103,3,노란 꽃,
+10103,4,黃花,
+10103,5,Fleur Jaune,Flabébé Jaune
+10103,6,Gelbblütler,Flabébé (Gelb)
+10103,7,Flor Amarilla,
+10103,8,Fiore Giallo,
+10103,9,Yellow Flower,Yellow Flabébé
+10103,11,きいろのはな,
+10103,12,黄花,
+10103,14,Flor Amarilla,
+10104,1,オレンジいろのはな,
+10104,3,오렌지색 꽃,
+10104,4,橙花,
+10104,5,Fleur Orange,Flabébé Orange
+10104,6,Orangeblütler,Flabébé (Orange)
+10104,7,Flor Naranja,
+10104,8,Fiore Arancione,
+10104,9,Orange Flower,Orange Flabébé
+10104,11,オレンジいろのはな,
+10104,12,橙花,
+10104,14,Flor Naranja,
+10105,1,あおいはな,
+10105,3,파란 꽃,
+10105,4,藍花,
+10105,5,Fleur Bleue,Flabébé Bleu
+10105,6,Blaublütler,Flabébé (Blau)
+10105,7,Flor Azul,
+10105,8,Fiore Blu,
+10105,9,Blue Flower,Blue Flabébé
+10105,11,あおいはな,
+10105,12,蓝花,
+10105,14,Flor Azul,
+10106,1,しろいはな,
+10106,3,하얀 꽃,
+10106,4,白花,
+10106,5,Fleur Blanche,Flabébé Blanc
+10106,6,Weißblütler,Flabébé (Weiß)
+10106,7,Flor Blanca,
+10106,8,Fiore Bianco,
+10106,9,White Flower,White Flabébé
+10106,11,しろいはな,
+10106,12,白花,
+10106,14,Flor Blanca,
+10107,1,きいろのはな,
+10107,3,노란 꽃,
+10107,4,黃花,
+10107,5,Fleur Jaune,Floette Jaune
+10107,6,Gelbblütler,Floette (Gelb)
+10107,7,Flor Amarilla,
+10107,8,Fiore Giallo,
+10107,9,Yellow Flower,Yellow Floette
+10107,11,きいろのはな,
+10107,12,黄花,
+10107,14,Flor Amarilla,
+10108,1,オレンジいろのはな,
+10108,3,오렌지색 꽃,
+10108,4,橙花,
+10108,5,Fleur Orange,Floette Orange
+10108,6,Orangeblütler,Floette (Orange)
+10108,7,Flor Naranja,
+10108,8,Fiore Arancione,
+10108,9,Orange Flower,Orange Floette
+10108,11,オレンジいろのはな,
+10108,12,橙花,
+10108,14,Flor Naranja,
+10109,1,あおいはな,
+10109,3,파란 꽃,
+10109,4,藍花,
+10109,5,Fleur Bleue,Floette Bleu
+10109,6,Blaublütler,Floette (Blau)
+10109,7,Flor Azul,
+10109,8,Fiore Blu,
+10109,9,Blue Flower,Blue Floette
+10109,11,あおいはな,
+10109,12,蓝花,
+10109,14,Flor Azul,
+10110,1,しろいはな,
+10110,3,하얀 꽃,
+10110,4,白花,
+10110,5,Fleur Blanche,Floette Blanc
+10110,6,Weißblütler,Floette (Weiß)
+10110,7,Flor Blanca,
+10110,8,Fiore Bianco,
+10110,9,White Flower,White Floette
+10110,11,しろいはな,
+10110,12,白花,
+10110,14,Flor Blanca,
+10111,1,きいろのはな,
+10111,3,노란 꽃,
+10111,4,黃花,
+10111,5,Fleur Jaune,Florges Jaune
+10111,6,Gelbblütler,Florges (Gelb)
+10111,7,Flor Amarilla,
+10111,8,Fiore Giallo,
+10111,9,Yellow Flower,Yellow Florges
+10111,11,きいろのはな,
+10111,12,黄花,
+10111,14,Flor Amarilla,
+10112,1,オレンジいろのはな,
+10112,3,오렌지색 꽃,
+10112,4,橙花,
+10112,5,Fleur Orange,Florges Orange
+10112,6,Orangeblütler,Florges (Orange)
+10112,7,Flor Naranja,
+10112,8,Fiore Arancione,
+10112,9,Orange Flower,Orange Florges
+10112,11,オレンジいろのはな,
+10112,12,橙花,
+10112,14,Flor Naranja,
+10113,1,あおいはな,
+10113,3,파란 꽃,
+10113,4,藍花,
+10113,5,Fleur Bleue,Florges Bleu
+10113,6,Blaublütler,Florges (Blau)
+10113,7,Flor Azul,
+10113,8,Fiore Blu,
+10113,9,Blue Flower,Blue Florges
+10113,11,あおいはな,
+10113,12,蓝花,
+10113,14,Flor Azul,
+10114,1,しろいはな,
+10114,3,하얀 꽃,
+10114,4,白花,
+10114,5,Fleur Blanche,Florges Blanc
+10114,6,Weißblütler,Florges (Weiß)
+10114,7,Flor Blanca,
+10114,8,Fiore Bianco,
+10114,9,White Flower,White Florges
+10114,11,しろいはな,
+10114,12,白花,
+10114,14,Flor Blanca,
+10163,1,えいえんのはな,
+10163,3,영원의 꽃,
+10163,4,永恆之花,
+10163,5,Fleur Éternelle,Floette Éternel
+10163,6,Ewigblütler,Floette (Ewigblütler)
+10163,7,Flor Eterna,
+10163,8,Fiore Eterno,
+10163,9,Eternal Flower,Eternal Floette
+10163,11,えいえんのはな,
+10163,12,永恒之花,
+10163,14,Flor Eterna,
+10193,1,アローラのすがた,
+10193,3,알로라의 모습,
+10193,4,阿羅拉的樣子,
+10193,5,Forme d’Alola,Rattata d’Alola
+10193,6,Alola-Form,Alola Rattfratz
+10193,7,Forma de Alola,
+10193,8,Forma di Alola,
+10193,9,Alolan Form,Alolan Rattata
+10193,11,アローラのすがた,
+10193,12,阿罗拉的样子,
+10193,14,Forma de Alola,
+10194,1,アローラのすがた,
+10194,3,알로라의 모습,
+10194,4,阿羅拉的樣子,
+10194,5,Forme d’Alola,Rattatac d’Alola
+10194,6,Alola-Form,Alola Rattikarl
+10194,7,Forma de Alola,
+10194,8,Forma di Alola,
+10194,9,Alolan Form,Alolan Raticate
+10194,11,アローラのすがた,
+10194,12,阿罗拉的样子,
+10194,14,Forma de Alola,
+10195,5,,Rattatac d’Alola Dominant
+10195,6,Totemform,Totem Alola Rattikarl
+10195,9,,Totem Alolan Raticate
+10216,1,アローラのすがた,
+10216,3,알로라의 모습,
+10216,4,阿羅拉的樣子,
+10216,5,Forme d’Alola,Noadkoko d’Alola
+10216,6,Alola-Form,Alola Kokowei
+10216,7,Forma de Alola,
+10216,8,Forma di Alola,
+10216,9,Alolan Form,Alolan Exeggutor
+10216,11,アローラのすがた,
+10216,12,阿罗拉的样子,
+10216,14,Forma de Alola,
+10217,1,アローラのすがた,
+10217,3,알로라의 모습,
+10217,4,阿羅拉的樣子,
+10217,5,Forme d’Alola,Ossatueur d’Alola
+10217,6,Alola-Form,Alola Knogga
+10217,7,Forma de Alola,
+10217,8,Forma di Alola,
+10217,9,Alolan Form,Alolan Marowak
+10217,11,アローラのすがた,
+10217,12,阿罗拉的样子,
+10217,14,Forma de Alola,
+10268,3,알로라의 모습,
+10268,5,,Ossatueur d’Alola Dominant
+10268,6,Totemform,Totem Alola Knogga
+10268,9,,Totem Alolan Marowak
+10359,1,ムゲンダイマックス,
+10359,3,무한다이맥스,
+10359,4,無極巨化,
+10359,5,Infinimax,Éthernatos Infinimax
+10359,6,Unendynamax,Unendynamax-Endynalos
+10359,7,Dinamax Infinito,
+10359,8,Dynamax Infinito,
+10359,9,Eternamax,Eternamax Eternatus
+10359,11,ムゲンダイマックス,
+10359,12,无极巨化,
+10359,14,Dinamax Infinito,
+10521,1,メガフラエッテ,
+10521,4,超級花葉蒂,
+10521,5,Méga-Floette,Méga-Floette
+10521,9,Mega Floette,Mega Floette
+10521,11,メガフラエッテ,
+10521,12,超级花叶蒂,
+10218,5,,Amphinobi Synergie
+10218,6,Freundschaftsaktform,Battle Bond Quajutsu
+10218,9,,Battle Bond Greninja
+10219,1,サトシゲッコウガ,
+10219,3,지우개굴닌자,
+10219,4,小智版甲賀忍蛙,
+10219,5,Forme Sacha,Amphinobi Forme Sacha
+10219,6,Ash-Form,Ash Quajutsu
+10219,7,Forma Ash,
+10219,8,Forma Ash,
+10219,9,Ash-Greninja,Ash’s Greninja
+10219,11,サトシゲッコウガ,
+10219,12,小智版甲贺忍蛙,
+10219,14,Forma Ash,
+10519,1,メガゲッコウガ,
+10519,4,超級甲賀忍蛙,
+10519,5,Méga-Amphinobi,Méga-Amphinobi
+10519,9,Mega Greninja,Mega Greninja
+10519,11,メガゲッコウガ,
+10519,12,超级甲贺忍蛙,
+550,1,あかすじのすがた,
+550,3,적색근의 모습,
+550,4,紅條紋的樣子,
+550,5,Motif Rouge,Bargantua Rouge
+550,6,Rotlinige Form,Rotliniges Barschuft
+550,7,Forma Raya Roja,
+550,8,Forma Linearossa,
+550,9,Red-Striped Form,Red-Striped Basculin
+550,11,あかすじのすがた,
+550,12,红条纹的样子,
+550,14,Forma Raya Roja,
+902,1,オスのすがた,
+902,4,雄性的樣子,
+902,5,Mâle,Paragruel Mâle
+902,9,Male,Male Basculegion
+902,11,オスのすがた,
+902,12,雄性的样子,
+10066,1,あおすじのすがた,
+10066,3,청색근의 모습,
+10066,4,藍條紋的樣子,
+10066,5,Motif Bleu,Bargantua Bleu
+10066,6,Blaulinige Form,Blauliniges Barschuft
+10066,7,Forma Raya Azul,
+10066,8,Forma Lineablu,
+10066,9,Blue-Striped Form,Blue-Striped Basculin
+10066,11,あおすじのすがた,
+10066,12,蓝条纹的样子,
+10066,14,Forma Raya Azul,
+10416,1,しろすじのすがた,
+10416,4,白條紋的樣子,
+10416,5,Motif Blanc,Bargantua Blanc
+10416,6,Weißlinienform,Weißliniges Barschuft
+10416,9,White-Striped Form,White-Striped Basculin
+10416,11,しろすじのすがた,
+10416,12,白条纹的样子,
+10417,1,メスのすがた,
+10417,4,雌性的樣子,
+10417,5,Femelle,Paragruel Femelle
+10417,6,Weiblich,Barschuft ♀
+10417,9,Female,Female Basculegion
+10417,11,メスのすがた,
+10417,12,雌性的样子,
+10422,1,パルデアのすがた,
+10422,4,帕底亞的樣子,
+10422,5,Forme de Paldea,Axoloto de Paldea
+10422,9,Paldean Form,Paldean Wooper
+10422,11,パルデアのすがた,
+10422,12,帕底亚的样子,

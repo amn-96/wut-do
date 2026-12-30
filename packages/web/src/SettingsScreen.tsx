@@ -10,6 +10,7 @@ import { hosted } from './hubLink';
 import { Icon } from './Icon';
 import { type SpeedRun, activeBackend, cancelDownload, downloadModels, downloading, modelBytes, onDevice, removeModel, speedLine, speedTest, testNpu, useDeviceAi, useDownload } from './localAi';
 import appVersion from '../../../VERSION?raw';
+import pokeapiLicense from './pokeapi-license.txt?raw';
 import { raClient } from './ra';
 import { rommClient } from './romm';
 import { AppearanceFields } from './Appearance';
@@ -175,6 +176,7 @@ function AppearancePage({ settings, set }: { settings: Settings; set: (patch: Pa
 const APP_ID = 'io.github.amn_96.wutdo';
 const REPO = 'https://github.com/amn-96/wut-do';
 const LIBRETRO_THUMBNAILS = 'https://github.com/libretro-thumbnails/libretro-thumbnails';
+const POKEAPI = 'https://github.com/PokeAPI/pokeapi';
 const QNN_LICENSE = 'https://softwarecenter.qualcomm.com/api/download/software/licenses/ai_model_hub/v1/LICENSE.pdf';
 /** Obtainium's redirect page hands the app config to Obtainium, or offers to install it when it is missing. */
 const OBTAINIUM = `https://apps.obtainium.imranr.dev/redirect?r=${encodeURIComponent(`obtainium://app/${encodeURIComponent(JSON.stringify({ id: APP_ID, url: REPO, author: 'amn-96', name: 'WutDo' }))}`)}`;
@@ -187,6 +189,7 @@ const GitHubMark = () => (
 function AboutPage({ service }: { service: ContentService }) {
   const [backupMsg, setBackupMsg] = useState('');
   const [changelog, setChangelog] = useState(false);
+  const [dexLicense, setDexLicense] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   const backup = async (fn: () => Promise<string>) => { try { setBackupMsg(await fn()); } catch (e) { setBackupMsg(`Failed: ${(e as Error).message}`); } };
   const storage = useLibraryStorage(service, backupMsg);
@@ -218,6 +221,14 @@ function AboutPage({ service }: { service: ContentService }) {
             libretro-thumbnails
             <button className="tonal" onClick={() => Browser.open({ url: LIBRETRO_THUMBNAILS })} aria-label="libretro-thumbnails on GitHub"><GitHubMark />GitHub</button>
           </div>
+          <div className="toggle-row">
+            PokéAPI
+            <div className="actions">
+              <button className="tonal" onClick={() => setDexLicense(true)} aria-label="PokéAPI licence"><Icon name="description" />Licence</button>
+              <button className="tonal" onClick={() => Browser.open({ url: POKEAPI })} aria-label="PokéAPI on GitHub"><GitHubMark />GitHub</button>
+            </div>
+          </div>
+          <p className="note">Pokédex data from PokéAPI (BSD-3-Clause). Pokémon and Pokémon character names are trademarks of Nintendo. WutDo is not affiliated with Nintendo, Game Freak or The Pokémon Company.</p>
           {Capacitor.isNativePlatform() && <>
             <div className="toggle-row">
               Qualcomm AI Engine Direct
@@ -227,6 +238,11 @@ function AboutPage({ service }: { service: ContentService }) {
           </>}
         </Card>
       {changelog && <Changelog onClose={() => setChangelog(false)} />}
+      {dexLicense && (
+        <Sheet title="PokéAPI licence" onClose={() => setDexLicense(false)}>
+          {pokeapiLicense.split('\n\n').map((paragraph) => <p key={paragraph} className="change">{paragraph}</p>)}
+        </Sheet>
+      )}
     </>
   );
 }

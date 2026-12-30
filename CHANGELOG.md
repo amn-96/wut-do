@@ -2,6 +2,13 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release workflow uses the section matching `VERSION` as the release notes, so add the section in the same commit that bumps `VERSION`.
 
+## [0.3.0]
+An offline Pokédex.
+
+### Added
+- **Pokédex** (book button on Home): stats, types, abilities, alternate forms and evolution methods as they were in the game you pick, from Red / Blue to Legends: Z-A. Evolution methods and abilities PokéAPI has wrong are corrected from Bulbapedia.
+- It is not part of the app download: one tap fetches the data from PokéAPI (through your hub, which caches it, when one is set up) and keeps it for offline use, in the app and the web app.
+
 ## [0.2.2] - 2026-12-28
 Fully on-device embedding for RAG guide search (experimental). An on-device LLM for the answers is planned.
 
