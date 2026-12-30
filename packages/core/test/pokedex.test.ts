@@ -16,6 +16,8 @@ const find = (game: string, name: string, patches = DEX_PATCHES) => dexDetail(pa
 /** How `name` is evolved into, the ordinary form's methods. */
 const into = (game: string, name: string, patches = DEX_PATCHES) => find(game, name, patches).chain.find((e) => e.to.name === name && !e.form)?.methods;
 
+const abilities = (game: string, name: string, patches = DEX_PATCHES) => find(game, name, patches).forms[0]!.abilities.map((a) => a.name);
+
 describe('pokedex', () => {
   it('reads quoted CSV cells', () => {
     expect(parseCsv('id,name\n1,"a, ""b""\nc"\n2,\n')).toEqual([{ id: '1', name: 'a, "b"\nc' }, { id: '2', name: '' }]);
@@ -79,6 +81,7 @@ describe('pokedex', () => {
         const before = methods.get(patch.species) ?? into(game.id, patch.species, []) ?? [];
         if (patch.remove) expect(before, patch.id).toContain(patch.remove);
         if (patch.add) expect(before, patch.id).not.toContain(patch.add);
+        if (patch.removeAbility) expect(abilities(game.id, patch.species, []), patch.id).toContain(patch.removeAbility);
         methods.set(patch.species, applyPatch(before, patch));
       }
     }
@@ -109,6 +112,11 @@ describe('pokedex', () => {
     expect(find('rb', 'Magnemite').forms[0]!.types).toEqual(['Electric']);
     expect(find('b2w2', 'Clefairy').forms[0]!.types).toEqual(['Normal']);
     expect(find('xy', 'Clefairy').forms[0]!.types).toEqual(['Fairy']);
+  });
+
+  it.each(['Koffing', 'Weezing'])('gives %s Stench only from Gen 8', (name) => {
+    expect(abilities('usum', name)).toEqual(['Levitate']);
+    expect(abilities('swsh', name)).toEqual(['Levitate', 'Neutralizing Gas', 'Stench']);
   });
 
   it('lists regional forms from their generation on', () => {

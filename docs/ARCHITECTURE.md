@@ -183,7 +183,7 @@ Data is PokeAPI's CSVs (BSD-3) at a pinned commit (`POKEAPI_COMMIT`), fetched fr
 - **Existence:** a species or regional form exists from the version group its form was introduced in (Let's Go and BDSP are also limited by number).
 - **Evolutions:** PokeAPI tags a method with the version group that introduced or changed it. A game gets the latest default method at or before it plus its own rows (ORAS Milotic: trade and beauty); with no default yet, the latest rows. Legends, Let's Go and BDSP rows apply only to their own game, unless nothing else explains the evolution, which is then labelled with that game.
 - The data says 160 friendship for every generation; 220 before Gen 8 is applied here.
-- **Corrections:** where PokeAPI is wrong about a method, `patches.yaml` adds, removes or replaces it per game, with the reason and Bulbapedia source. `npm run dex-patches` regenerates `patches.ts` (the app has no YAML parser), and `query.ts` applies it, so a stored pack needs no rebuild. The tests fail on a patch the data no longer needs, and on a `POKEAPI_COMMIT` bump until the CSV excerpt is cut again.
+- **Corrections:** where PokeAPI is wrong, `patches.yaml` adds, removes or replaces an evolution method, or removes an ability, per game, with the reason and Bulbapedia source. `npm run dex-patches` regenerates `patches.ts` (the app has no YAML parser), and `query.ts` applies it, so a stored pack needs no rebuild. The tests fail on a patch the data no longer needs, and on a `POKEAPI_COMMIT` bump until the CSV excerpt is cut again.
 `core/test/pokedex-csv/` is an excerpt of the CSVs for the tests.
 
 ## Box art

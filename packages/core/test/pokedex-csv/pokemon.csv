@@ -37,3 +37,5 @@ id,identifier,species_id,height,weight,base_experience,order,is_default
 299,nosepass,299,10,970,75,401,1
 471,glaceon,471,8,259,184,223,1
 476,probopass,476,14,3400,184,402,1
+109,koffing,109,6,10,68,173,1
+110,weezing,110,12,95,172,174,1

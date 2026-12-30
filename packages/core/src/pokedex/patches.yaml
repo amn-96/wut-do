@@ -1,5 +1,6 @@
-# Corrections to PokeAPI's evolution methods. Run `npm run dex-patches` after editing.
-# `species` is what is evolved into; each entry takes one of `add`, `remove`, or `replace` + `with`.
+# Corrections to PokeAPI's data. Run `npm run dex-patches` after editing.
+# Each entry takes one of `add`, `remove` or `replace` + `with` (evolution methods, `species` being what is evolved into),
+# or `remove_ability` (an ability `species` did not have in those games).
 
 - id: milotic-bdsp-prism-scale
   species: Milotic
@@ -93,4 +94,20 @@
   with: Trade to Diamond / Pearl / Platinum and level up at Mt. Coronet
   reason: Johto and Kanto have no magnetic field.
   source: https://bulbapedia.bulbagarden.net/wiki/Special_magnetic_field
+  checked: 2026-12-29
+
+- id: koffing-no-stench-before-gen8
+  species: Koffing
+  games: [bw, b2w2, xy, oras, sm, usum]
+  remove_ability: Stench
+  reason: Hidden Stench is Gen 8 onwards.
+  source: https://bulbapedia.bulbagarden.net/wiki/Koffing_(Pok%C3%A9mon)
+  checked: 2026-12-29
+
+- id: weezing-no-stench-before-gen8
+  species: Weezing
+  games: [bw, b2w2, xy, oras, sm, usum]
+  remove_ability: Stench
+  reason: Hidden Stench is Gen 8 onwards.
+  source: https://bulbapedia.bulbagarden.net/wiki/Weezing_(Pok%C3%A9mon)
   checked: 2026-12-29

@@ -37,3 +37,6 @@ id,identifier,form_identifier,pokemon_id,introduced_in_version_group_id,is_defau
 299,nosepass,,299,5,1,0,0,1,438
 471,glaceon,,471,8,1,0,0,1,229
 476,probopass,,476,8,1,0,0,1,439
+109,koffing,,109,28,1,0,0,1,178
+110,weezing,,110,28,1,0,0,1,179
+10326,weezing-galar,galar,10167,20,1,0,0,2,180

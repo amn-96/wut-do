@@ -97,5 +97,31 @@ export const DEX_PATCHES: DexPatch[] = [
     ],
     "remove": "Level up at Mt. Coronet",
     "add": "Trade to Diamond / Pearl / Platinum and level up at Mt. Coronet"
+  },
+  {
+    "id": "koffing-no-stench-before-gen8",
+    "species": "Koffing",
+    "games": [
+      "bw",
+      "b2w2",
+      "xy",
+      "oras",
+      "sm",
+      "usum"
+    ],
+    "removeAbility": "Stench"
+  },
+  {
+    "id": "weezing-no-stench-before-gen8",
+    "species": "Weezing",
+    "games": [
+      "bw",
+      "b2w2",
+      "xy",
+      "oras",
+      "sm",
+      "usum"
+    ],
+    "removeAbility": "Stench"
   }
 ];
