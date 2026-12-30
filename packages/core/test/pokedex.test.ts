@@ -13,8 +13,8 @@ const http: HttpClient = {
 const pack = await downloadPokedex(http);
 
 const find = (game: string, name: string, patches = DEX_PATCHES) => dexDetail(pack, game, dexList(pack, game).find((s) => s.name === name)!.id, patches);
-/** How `name` is evolved into, the ordinary form's methods. */
-const into = (game: string, name: string, patches = DEX_PATCHES) => find(game, name, patches).chain.find((e) => e.to.name === name && !e.form)?.methods;
+/** How `name` is evolved into: the ordinary form's methods unless `form` names another. */
+const into = (game: string, name: string, patches = DEX_PATCHES, form = '') => find(game, name, patches).chain.find((e) => e.to.name === name && e.form === form)?.methods;
 
 const abilities = (game: string, name: string, patches = DEX_PATCHES) => find(game, name, patches).forms[0]!.abilities.map((a) => a.name);
 
@@ -81,11 +81,13 @@ describe('pokedex', () => {
     for (const game of DEX_GAMES) {
       const methods = new Map<string, string[]>();
       for (const patch of DEX_PATCHES.filter((p) => p.games.includes(game.id))) {
-        const before = methods.get(patch.species) ?? into(game.id, patch.species, []) ?? [];
+        const key = `${patch.species} ${patch.form ?? ''}`;
+        const before = methods.get(key) ?? into(game.id, patch.species, [], patch.form) ?? [];
         if (patch.remove) expect(before, patch.id).toContain(patch.remove);
         if (patch.add) expect(before, patch.id).not.toContain(patch.add);
         if (patch.removeAbility) expect(abilities(game.id, patch.species, []), patch.id).toContain(patch.removeAbility);
-        methods.set(patch.species, applyPatch(before, patch));
+        if (patch.note) expect(find(game.id, patch.species, []).forms.map((f) => f.label), patch.id).toContain(patch.form);
+        methods.set(key, applyPatch(before, patch));
       }
     }
   });
@@ -158,6 +160,21 @@ describe('pokedex', () => {
   it.each([['Espeon', 'during the day'], ['Umbreon', 'at night']])('needs a trade for %s in FireRed', (name, time) => {
     expect(into('frlg', name)).toEqual([`Trade to Ruby / Sapphire / Emerald and level up with 220+ friendship ${time}`]);
     expect(into('e', name)).toEqual([`Level up with 220+ friendship ${time}`]);
+  });
+
+  it.each([
+    ['Raticate', 'Level 20'],
+    ['Persian', 'Level 28'],
+    ['Raichu', "Doesn't evolve in Let's Go. In-game trade at Saffron City"],
+    ['Marowak', "Doesn't evolve in Let's Go. In-game trade at Fuchsia City"],
+  ])('evolves Alolan %s the Let\'s Go way', (name, method) => expect(into('lgpe', name, DEX_PATCHES, 'Alolan Form')).toEqual([method]));
+
+  it('notes forms a game has but never gave out', () => {
+    const eternal = (game: string) => find(game, 'Floette').forms.find((f) => f.label === 'Eternal Flower');
+    expect(eternal('xy')!.note).toBe('Never released for this game.');
+    expect(eternal('za')!.note).toBeUndefined();
+    expect(eternal('sv')).toBeUndefined();
+    expect(find('swsh', 'Eternatus').forms.map((f) => !!f.note)).toEqual([false, true]);
   });
 
   it('lists regional forms from their generation on', () => {

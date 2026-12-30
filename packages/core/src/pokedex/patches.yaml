@@ -1,6 +1,7 @@
 # Corrections to PokeAPI's data. Run `npm run dex-patches` after editing.
 # Each entry takes one of `add`, `remove` or `replace` + `with` (evolution methods, `species` being what is evolved into),
-# or `remove_ability` (an ability `species` did not have in those games).
+# `remove_ability` (an ability `species` did not have in those games) or `note` (shown on a form, e.g. one that can't be
+# obtained). `form` picks an alternate form by its label; without it an entry is about the ordinary one.
 
 - id: milotic-bdsp-prism-scale
   species: Milotic
@@ -155,4 +156,72 @@
   with: Not obtainable in Sword / Shield
   reason: Sword and Shield have no Crabrawler, and the Sun/Moon location does not apply.
   source: https://bulbapedia.bulbagarden.net/wiki/Crabrawler_(Pok%C3%A9mon)
+  checked: 2026-12-29
+
+- id: floette-eternal-unreleased
+  species: Floette
+  form: Eternal Flower
+  games: [xy, oras, sm, usum]
+  note: Never released for this game.
+  reason: The form is in these games' data but was unobtainable until Legends Z-A.
+  source: https://bulbapedia.bulbagarden.net/wiki/Floette_(Pok%C3%A9mon)
+  checked: 2026-12-29
+
+- id: eternatus-eternamax-unobtainable
+  species: Eternatus
+  form: Eternamax
+  games: [swsh]
+  note: Can't be obtained. It is only the form fought in the story.
+  reason: The player can't use Eternamax Eternatus.
+  source: https://bulbapedia.bulbagarden.net/wiki/Eternatus_(Pok%C3%A9mon)
+  checked: 2026-12-29
+
+- id: raticate-alola-lgpe-any-time
+  species: Raticate
+  form: Alolan Form
+  games: [lgpe]
+  replace: Level 20 at night
+  with: "Level 20"
+  reason: Let's Go has no time of day.
+  source: https://bulbapedia.bulbagarden.net/wiki/Raticate_(Pok%C3%A9mon)
+  checked: 2026-12-29
+
+- id: persian-alola-lgpe-level
+  species: Persian
+  form: Alolan Form
+  games: [lgpe]
+  replace: Level up with 220+ friendship
+  with: "Level 28"
+  reason: Alolan Meowth evolves by level in Let's Go.
+  source: https://bulbapedia.bulbagarden.net/wiki/Persian_(Pok%C3%A9mon)
+  checked: 2026-12-29
+
+- id: raichu-alola-lgpe-trade-only
+  species: Raichu
+  form: Alolan Form
+  games: [lgpe]
+  replace: Use Thunder Stone in Alola
+  with: "Doesn't evolve in Let's Go. In-game trade at Saffron City"
+  reason: Let's Go evolves only the Kantonian form; the Alolan one comes from an in-game trade.
+  source: https://bulbapedia.bulbagarden.net/wiki/Raichu_(Pok%C3%A9mon)
+  checked: 2026-12-29
+
+- id: exeggutor-alola-lgpe-trade-only
+  species: Exeggutor
+  form: Alolan Form
+  games: [lgpe]
+  replace: Use Leaf Stone in Alola
+  with: "Doesn't evolve in Let's Go. In-game trade at the Pokémon League"
+  reason: Let's Go evolves only the Kantonian form; the Alolan one comes from an in-game trade.
+  source: https://bulbapedia.bulbagarden.net/wiki/Exeggutor_(Pok%C3%A9mon)
+  checked: 2026-12-29
+
+- id: marowak-alola-lgpe-trade-only
+  species: Marowak
+  form: Alolan Form
+  games: [lgpe]
+  replace: Level 28 at night in Alola
+  with: "Doesn't evolve in Let's Go. In-game trade at Fuchsia City"
+  reason: Let's Go evolves only the Kantonian form; the Alolan one comes from an in-game trade.
+  source: https://bulbapedia.bulbagarden.net/wiki/Marowak_(Pok%C3%A9mon)
   checked: 2026-12-29

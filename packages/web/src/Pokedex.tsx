@@ -27,6 +27,7 @@ function Detail({ pack, gameId, id, onPick }: { pack: DexPack; gameId: string; i
           ? <div className="dex-forms"><Select label="Form" value={form.label} options={forms.map((f) => ({ id: f.label, label: f.label || 'Standard' }))} onChange={setFormLabel} /></div>
           : forms.length > 1 && <div className="dex-forms">{forms.map((f) => <button key={f.label} className={`chip-btn${f === form ? ' on' : ''}`} aria-pressed={f === form} onClick={() => setFormLabel(f.label)}>{f.label || 'Standard'}</button>)}</div>}
         <Types types={form.types} />
+        {form.note && <p className="note">{form.note}</p>}
         <table className="dex-stats">
           <tbody>
             {form.stats.map((s) => <tr key={s.label}><th>{s.label}</th><td>{s.value}</td><td><div className="meter"><div style={{ width: `${(s.value / STAT_MAX) * 100}%` }} /></div></td></tr>)}

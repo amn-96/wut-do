@@ -1,8 +1,8 @@
 import type { DexEvolution, DexForm, DexPack, DexSpecies } from './build';
 import { DEX_PATCHES } from './patches';
 
-/** A correction to the ordinary form of `species` in `games`: how it is evolved into, or an ability it did not have. */
-export interface DexPatch { id: string; species: string; games: string[]; remove?: string; add?: string; removeAbility?: string }
+/** A correction to `species` in `games`, for the form labelled `form` or else the ordinary one: how it is evolved into, an ability it did not have, or a note on the form. */
+export interface DexPatch { id: string; species: string; form?: string; games: string[]; remove?: string; add?: string; removeAbility?: string; note?: string }
 
 export const applyPatch = (methods: string[], { remove, add }: DexPatch) => [...methods.filter((method) => method !== remove), ...(add ? [add] : [])];
 
@@ -54,6 +54,7 @@ const FORM_GAMES: Array<[form: RegExp, games: string]> = [
   [/^hisui/, 'la sv za'],
   [/^paldea/, 'sv'],
   [/^ash$/, 'sm usum'],
+  [/^eternal$/, 'xy oras sm usum za'],
   [/^ultra$/, 'usum'],
   [/^starter$/, 'lgpe'],
   [/^eternamax$/, 'swsh'],
@@ -132,18 +133,21 @@ export function dexDetail(pack: DexPack, gameId: string, id: number, patches = D
   const { game, released, forms, exists } = inGame(pack, gameId);
   const species = pack.species.find((s) => s.id === id)!;
   const family = pack.species.filter((s) => s.chain === species.chain && exists(s));
-  const patchesFor = (name: string) => patches.filter((p) => p.species === name && p.games.includes(gameId));
+  const patchesFor = (name: string, form = '') => patches.filter((p) => p.species === name && (p.form ?? '') === form && p.games.includes(gameId));
   const chain = family.flatMap((to) => {
     const from = family.find((s) => s.id === to.from);
     if (!from) return [];
     return [...new Set(to.evolutions.map((e) => e.form))].flatMap((form) => {
       const upstream = methodsFor(pack, game, released, to.evolutions.filter((e) => e.form === form));
-      const methods = form ? upstream : patchesFor(to.name).reduce(applyPatch, upstream);
+      const methods = patchesFor(to.name, form).reduce(applyPatch, upstream);
       return methods.length ? [{ from: { id: from.id, name: from.name }, to: { id: to.id, name: to.name }, form, methods }] : [];
     });
   });
   const removed = patchesFor(species.name).map((p) => p.removeAbility);
-  const shown = forms(species).map((form) => formAt(pack, form, game))
-    .map((form) => (form.label ? form : { ...form, abilities: form.abilities.filter((a) => !removed.includes(a.name)) }));
+  const shown = forms(species).map((form) => formAt(pack, form, game)).map((form) => ({
+    ...form,
+    abilities: form.label ? form.abilities : form.abilities.filter((a) => !removed.includes(a.name)),
+    note: patchesFor(species.name, form.label).find((p) => p.note)?.note,
+  }));
   return { id, name: species.name, forms: shown, chain };
 }

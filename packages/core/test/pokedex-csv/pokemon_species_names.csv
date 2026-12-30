@@ -40,3 +40,123 @@ pokemon_species_id,local_language_id,name,genus
 493,9,Arceus,Alpha Pokémon
 739,9,Crabrawler,Boxing Pokémon
 740,9,Crabominable,Woolly Crab Pokémon
+19,1,コラッタ,ねずみポケモン
+19,2,Koratta,
+19,3,꼬렛,쥐포켓몬
+19,4,小拉達,鼠寶可夢
+19,5,Rattata,Pokémon Souris
+19,6,Rattfratz,Maus
+19,7,Rattata,Pokémon Ratón
+19,8,Rattata,Pokémon Topo
+19,9,Rattata,Mouse Pokémon
+19,11,コラッタ,ねずみポケモン
+19,12,小拉达,鼠宝可梦
+19,14,Rattata,Pokémon Ratón
+20,1,ラッタ,ねずみポケモン
+20,2,Ratta,
+20,3,레트라,쥐포켓몬
+20,4,拉達,鼠寶可夢
+20,5,Rattatac,Pokémon Souris
+20,6,Rattikarl,Maus
+20,7,Raticate,Pokémon Ratón
+20,8,Raticate,Pokémon Topo
+20,9,Raticate,Mouse Pokémon
+20,11,ラッタ,ねずみポケモン
+20,12,拉达,鼠宝可梦
+20,14,Raticate,Pokémon Ratón
+102,1,タマタマ,たまごポケモン
+102,2,Tamatama,
+102,3,아라리,알포켓몬
+102,4,蛋蛋,蛋寶可夢
+102,5,Noeunoeuf,Pokémon Œuf
+102,6,Owei,Ei-Pokémon
+102,7,Exeggcute,Pokémon Huevo
+102,8,Exeggcute,Pokémon Uovo
+102,9,Exeggcute,Egg Pokémon
+102,11,タマタマ,たまごポケモン
+102,12,蛋蛋,蛋宝可梦
+102,14,Exeggcute,Pokémon Huevo
+103,1,ナッシー,やしのみポケモン
+103,2,Nassy,
+103,3,나시,야자열매포켓몬
+103,4,椰蛋樹,椰子寶可夢
+103,5,Noadkoko,Pokémon Fruitpalme
+103,6,Kokowei,Palmfrucht-Pokémon
+103,7,Exeggutor,Pokémon Coco
+103,8,Exeggutor,Pokémon Nocecocco
+103,9,Exeggutor,Coconut Pokémon
+103,11,ナッシー,やしのみポケモン
+103,12,椰蛋树,椰子宝可梦
+103,14,Exeggutor,Pokémon Coco
+104,1,カラカラ,こどくポケモン
+104,2,Karakara,
+104,3,탕구리,고독포켓몬
+104,4,卡拉卡拉,孤獨寶可夢
+104,5,Osselait,Pokémon Solitaire
+104,6,Tragosso,Einsam-Pokémon
+104,7,Cubone,Pokémon Solitario
+104,8,Cubone,Pokémon Solitario
+104,9,Cubone,Lonely Pokémon
+104,11,カラカラ,こどくポケモン
+104,12,卡拉卡拉,孤独宝可梦
+104,14,Cubone,Pokémon Solitario
+105,1,ガラガラ,ほねずきポケモン
+105,2,Garagara,
+105,3,텅구리,뼈다귀포켓몬
+105,4,嘎啦嘎啦,愛骨寶可夢
+105,5,Ossatueur,Pokémon Gard’Os
+105,6,Knogga,Knochenfan-Pokémon
+105,7,Marowak,Pokémon Apilahueso
+105,8,Marowak,Pokémon Guardaossi
+105,9,Marowak,Bone Keeper Pokémon
+105,11,ガラガラ,ほねずきポケモン
+105,12,嘎啦嘎啦,爱骨宝可梦
+105,14,Marowak,Pokémon Apilahueso
+669,1,フラベベ,いちりんポケモン
+669,2,Flabebe,
+669,3,플라베베,한송이포켓몬
+669,4,花蓓蓓,單朵寶可夢
+669,5,Flabébé,Pokémon Uniflore
+669,6,Flabébé,Einblütler
+669,7,Flabébé,Pokémon Monoflor
+669,8,Flabébé,Pokémon Monofiore
+669,9,Flabébé,Single Bloom Pokémon
+669,11,フラベベ,いちりんポケモン
+669,12,花蓓蓓,单朵宝可梦
+669,14,Flabébé,Pokémon Monoflor
+670,1,フラエッテ,いちりんポケモン
+670,2,Floette,
+670,3,플라엣테,한송이포켓몬
+670,4,花葉蒂,單朵寶可夢
+670,5,Floette,Pokémon Uniflore
+670,6,Floette,Einblütler
+670,7,Floette,Pokémon Monoflor
+670,8,Floette,Pokémon Monofiore
+670,9,Floette,Single Bloom Pokémon
+670,11,フラエッテ,いちりんポケモン
+670,12,花叶蒂,单朵宝可梦
+670,14,Floette,Pokémon Monoflor
+671,1,フラージェス,ガーデンポケモン
+671,2,Florges,
+671,3,플라제스,가든포켓몬
+671,4,花潔夫人,花園寶可夢
+671,5,Florges,Pokémon Jardin
+671,6,Florges,Garten
+671,7,Florges,Pokémon Jardín
+671,8,Florges,Pokémon Giardino
+671,9,Florges,Garden Pokémon
+671,11,フラージェス,ガーデンポケモン
+671,12,花洁夫人,花园宝可梦
+671,14,Florges,Pokémon Jardín
+890,1,ムゲンダイナ,キョダイポケモン
+890,2,Mugendina,
+890,3,무한다이노,거대포켓몬
+890,4,無極汰那,超極巨寶可夢
+890,5,Éthernatos,Pokémon Giga
+890,6,Endynalos,Giganten-Pokémon
+890,7,Eternatus,Pokémon Gigantesco
+890,8,Eternatus,Pokémon Gigante
+890,9,Eternatus,Gigantic Pokémon
+890,11,ムゲンダイナ,キョダイポケモン
+890,12,无极汰那,超极巨宝可梦
+890,14,Eternatus,Pokémon Gigantesco

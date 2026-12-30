@@ -20,16 +20,18 @@ What exists in the game, not only what can legitimately be obtained. When Bulbap
 
 ## Corrections
 
-Where PokéAPI is wrong or incomplete, [`patches.yaml`](../packages/core/src/pokedex/patches.yaml) fixes it, per game. An entry adds, removes or replaces an evolution method, or removes an ability.
+Where PokéAPI is wrong or incomplete, [`patches.yaml`](../packages/core/src/pokedex/patches.yaml) fixes it, per game. An entry adds, removes or replaces an evolution method, removes an ability, or puts a note on a form, such as one the game never gave out.
 
 Each correction is checked against [Bulbapedia](https://bulbapedia.bulbagarden.net/) and records the reason, the source page and the date checked. `npm run dex-patches` turns the file into the code the app reads. Tests fail when that code is out of date, or when a patch no longer changes anything.
+
+Issues reporting mistakes are welcome at <https://github.com/amn-96/wut-do/issues>: errors can realistically only be found case by case.
 
 ## Known limits
 
 - **Older games' levels and items** are only as accurate as PokéAPI's version tagging. Errors are patched as they are found; the data has not been audited.
 - **Species lists:** apart from the three games above, a game lists every species released up to then, including ones it doesn't contain. The same applies to their forms.
 - **Methods from another game** are shown, labelled with that game, when nothing else explains an evolution.
-- **Regional forms' evolution methods** also appear in later games that lack the form.
+- **Regional forms** of Alola, Galar and Hisui are shown in Sword / Shield, Scarlet / Violet and Legends: Z-A even where that game lacks the particular one, and their evolution methods also appear in other later games.
 - **Omitted games:** Colosseum, XD, Champions, the Japanese-only Red, Green and Blue, and spin-offs such as GO.
 - **Legends: Z-A** data is incomplete upstream.
 

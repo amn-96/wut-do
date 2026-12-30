@@ -168,5 +168,76 @@ export const DEX_PATCHES: DexPatch[] = [
     ],
     "remove": "Level up at Mount Lanakila",
     "add": "Not obtainable in Sword / Shield"
+  },
+  {
+    "id": "floette-eternal-unreleased",
+    "species": "Floette",
+    "form": "Eternal Flower",
+    "games": [
+      "xy",
+      "oras",
+      "sm",
+      "usum"
+    ],
+    "note": "Never released for this game."
+  },
+  {
+    "id": "eternatus-eternamax-unobtainable",
+    "species": "Eternatus",
+    "form": "Eternamax",
+    "games": [
+      "swsh"
+    ],
+    "note": "Can't be obtained. It is only the form fought in the story."
+  },
+  {
+    "id": "raticate-alola-lgpe-any-time",
+    "species": "Raticate",
+    "form": "Alolan Form",
+    "games": [
+      "lgpe"
+    ],
+    "remove": "Level 20 at night",
+    "add": "Level 20"
+  },
+  {
+    "id": "persian-alola-lgpe-level",
+    "species": "Persian",
+    "form": "Alolan Form",
+    "games": [
+      "lgpe"
+    ],
+    "remove": "Level up with 220+ friendship",
+    "add": "Level 28"
+  },
+  {
+    "id": "raichu-alola-lgpe-trade-only",
+    "species": "Raichu",
+    "form": "Alolan Form",
+    "games": [
+      "lgpe"
+    ],
+    "remove": "Use Thunder Stone in Alola",
+    "add": "Doesn't evolve in Let's Go. In-game trade at Saffron City"
+  },
+  {
+    "id": "exeggutor-alola-lgpe-trade-only",
+    "species": "Exeggutor",
+    "form": "Alolan Form",
+    "games": [
+      "lgpe"
+    ],
+    "remove": "Use Leaf Stone in Alola",
+    "add": "Doesn't evolve in Let's Go. In-game trade at the Pokémon League"
+  },
+  {
+    "id": "marowak-alola-lgpe-trade-only",
+    "species": "Marowak",
+    "form": "Alolan Form",
+    "games": [
+      "lgpe"
+    ],
+    "remove": "Level 28 at night in Alola",
+    "add": "Doesn't evolve in Let's Go. In-game trade at Fuchsia City"
   }
 ];
