@@ -330,3 +330,51 @@ pokemon_form_id,local_language_id,form_name,pokemon_name
 10519,9,Mega Greninja,Mega Greninja
 10519,11,メガゲッコウガ,
 10519,12,超级甲贺忍蛙,
+550,1,あかすじのすがた,
+550,3,적색근의 모습,
+550,4,紅條紋的樣子,
+550,5,Motif Rouge,Bargantua Rouge
+550,6,Rotlinige Form,Rotliniges Barschuft
+550,7,Forma Raya Roja,
+550,8,Forma Linearossa,
+550,9,Red-Striped Form,Red-Striped Basculin
+550,11,あかすじのすがた,
+550,12,红条纹的样子,
+550,14,Forma Raya Roja,
+902,1,オスのすがた,
+902,4,雄性的樣子,
+902,5,Mâle,Paragruel Mâle
+902,9,Male,Male Basculegion
+902,11,オスのすがた,
+902,12,雄性的样子,
+10066,1,あおすじのすがた,
+10066,3,청색근의 모습,
+10066,4,藍條紋的樣子,
+10066,5,Motif Bleu,Bargantua Bleu
+10066,6,Blaulinige Form,Blauliniges Barschuft
+10066,7,Forma Raya Azul,
+10066,8,Forma Lineablu,
+10066,9,Blue-Striped Form,Blue-Striped Basculin
+10066,11,あおすじのすがた,
+10066,12,蓝条纹的样子,
+10066,14,Forma Raya Azul,
+10416,1,しろすじのすがた,
+10416,4,白條紋的樣子,
+10416,5,Motif Blanc,Bargantua Blanc
+10416,6,Weißlinienform,Weißliniges Barschuft
+10416,9,White-Striped Form,White-Striped Basculin
+10416,11,しろすじのすがた,
+10416,12,白条纹的样子,
+10417,1,メスのすがた,
+10417,4,雌性的樣子,
+10417,5,Femelle,Paragruel Femelle
+10417,6,Weiblich,Barschuft ♀
+10417,9,Female,Female Basculegion
+10417,11,メスのすがた,
+10417,12,雌性的样子,
+10422,1,パルデアのすがた,
+10422,4,帕底亞的樣子,
+10422,5,Forme de Paldea,Axoloto de Paldea
+10422,9,Paldean Form,Paldean Wooper
+10422,11,パルデアのすがた,
+10422,12,帕底亚的样子,

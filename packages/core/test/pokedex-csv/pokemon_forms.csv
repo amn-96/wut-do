@@ -138,3 +138,11 @@ id,identifier,form_identifier,pokemon_id,introduced_in_version_group_id,is_defau
 10218,greninja-battle-bond,battle-bond,10116,17,1,0,0,2,878
 10219,greninja-ash,ash,10117,17,1,1,0,3,879
 10519,greninja-mega,mega,10294,31,1,1,1,4,880
+194,wooper,,194,3,1,0,0,1,300
+550,basculin-red-striped,red-striped,550,11,1,0,0,1,739
+902,basculegion-male,male,902,24,1,0,0,1,1306
+980,clodsire,,980,25,1,0,0,1,1417
+10066,basculin-blue-striped,blue-striped,10016,11,1,0,0,2,740
+10416,basculin-white-striped,white-striped,10247,24,1,0,0,3,1346
+10417,basculegion-female,female,10248,24,1,0,0,2,1347
+10422,wooper-paldea,paldea,10253,25,1,0,0,2,1352

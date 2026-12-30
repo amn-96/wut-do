@@ -110,3 +110,107 @@ ability_id,local_language_id,name
 210,11,きずなへんげ
 210,12,牵绊变身
 210,14,Fuerte Afecto
+6,1,しめりけ
+6,3,습기
+6,4,濕氣
+6,5,Moiteur
+6,6,Feuchtigkeit
+6,7,Humedad
+6,8,Umidità
+6,9,Damp
+6,11,しめりけ
+6,12,湿气
+6,14,Humedad
+11,1,ちょすい
+11,3,저수
+11,4,儲水
+11,5,Absorbe-Eau
+11,6,H2O-Absorber
+11,7,Absorbe Agua
+11,8,Assorbacqua
+11,9,Water Absorb
+11,11,ちょすい
+11,12,储水
+11,14,Absorbeagua
+33,1,すいすい
+33,3,쓱쓱
+33,4,悠游自如
+33,5,Glissade
+33,6,Wassertempo
+33,7,Nado Rápido
+33,8,Nuotovelox
+33,11,すいすい
+33,12,悠游自如
+33,14,Nado Rápido
+38,1,どくのトゲ
+38,3,독가시
+38,4,毒刺
+38,5,Point Poison
+38,6,Giftdorn
+38,7,Punto Tóxico
+38,8,Velenopunto
+38,9,Poison Point
+38,11,どくのトゲ
+38,12,毒刺
+38,14,Punto Tóxico
+69,1,いしあたま
+69,3,돌머리
+69,4,堅硬腦袋
+69,5,Tête de Roc
+69,6,Steinhaupt
+69,7,Cabeza Roca
+69,8,Testadura
+69,11,いしあたま
+69,12,坚硬脑袋
+69,14,Cabeza Roca
+91,1,てきおうりょく
+91,3,적응력
+91,4,適應力
+91,5,Adaptabilité
+91,6,Anpassung
+91,7,Adaptable
+91,8,Adattabilità
+91,11,てきおうりょく
+91,12,适应力
+91,14,Adaptable
+104,1,かたやぶり
+104,3,틀깨기
+104,4,破格
+104,5,Brise Moule
+104,6,Überbrückung
+104,7,Rompemoldes
+104,8,Rompiforma
+104,9,Mold Breaker
+104,11,かたやぶり
+104,12,破格
+104,14,Rompemoldes
+109,1,てんねん
+109,3,천진
+109,4,純樸
+109,5,Inconscient
+109,6,Unkenntnis
+109,7,Ignorante
+109,8,Imprudenza
+109,11,てんねん
+109,12,纯朴
+109,14,Ignorancia
+120,1,すてみ
+120,3,이판사판
+120,4,捨身
+120,5,Téméraire
+120,6,Achtlos
+120,7,Audaz
+120,8,Temerarietà
+120,11,すてみ
+120,12,舍身
+120,14,Audaz
+155,1,びびり
+155,3,주눅
+155,4,膽怯
+155,5,Phobique
+155,6,Hasenfuß
+155,7,Cobardía
+155,8,Paura
+155,11,びびり
+155,12,胆怯
+155,14,Cobardía

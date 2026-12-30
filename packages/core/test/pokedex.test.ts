@@ -86,7 +86,7 @@ describe('pokedex', () => {
         if (patch.remove) expect(before, patch.id).toContain(patch.remove);
         if (patch.add) expect(before, patch.id).not.toContain(patch.add);
         if (patch.removeAbility) expect(abilities(game.id, patch.species, []), patch.id).toContain(patch.removeAbility);
-        if (patch.note) expect(find(game.id, patch.species, []).forms.map((f) => f.label), patch.id).toContain(patch.form);
+        if (patch.note) expect(find(game.id, patch.species, []).forms.map((f) => f.label), patch.id).toContain(patch.form ?? '');
         methods.set(key, applyPatch(before, patch));
       }
     }
@@ -171,6 +171,18 @@ describe('pokedex', () => {
 
   it.each([['sv', ['', 'Battle Bond Greninja']], ['za', ['', 'Mega Greninja']]])('lists ability-only forms in %s only if it has abilities', (game, forms) => {
     expect(find(game, 'Greninja').forms.map((f) => f.label)).toEqual(forms);
+  });
+
+  it.each([
+    ['la', ['', 'White-Striped Form']],
+    ['za', ['', 'White-Striped Form']],
+  ])('keeps a %s form that only differs by ability when it has its own evolution', (game, forms) => {
+    expect(find(game, 'Basculin').forms.map((f) => f.label)).toEqual(forms);
+  });
+
+  it('says Clodsire cannot be had in Z-A', () => {
+    expect(find('za', 'Clodsire').forms[0]!.note).toBe('Not obtainable in Legends: Z-A.');
+    expect(find('sv', 'Clodsire').forms[0]!.note).toBeUndefined();
   });
 
   it.each([

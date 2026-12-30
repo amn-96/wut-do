@@ -225,3 +225,11 @@
   reason: Let's Go evolves only the Kantonian form; the Alolan one comes from an in-game trade.
   source: https://bulbapedia.bulbagarden.net/wiki/Marowak_(Pok%C3%A9mon)
   checked: 2026-12-29
+
+- id: clodsire-za-absent
+  species: Clodsire
+  games: [za]
+  note: 'Not obtainable in Legends: Z-A.'
+  reason: Z-A has no Paldean Wooper (nor any Wooper) to evolve from, so no evolution method is listed.
+  source: https://bulbapedia.bulbagarden.net/wiki/Clodsire_(Pokémon)
+  checked: 2026-12-29

@@ -2,7 +2,7 @@ import type { HttpClient } from '../types';
 
 export const POKEAPI_COMMIT = 'acf7a9d3a061c6865648e8dc6ce970ae664962fc';
 /** A stored pack with another value is rebuilt: raise the number when the pack's shape or the builder's output changes. */
-export const DEX_VERSION = `4:${POKEAPI_COMMIT}`;
+export const DEX_VERSION = `5:${POKEAPI_COMMIT}`;
 
 export const DEX_FILES = [
   'version_groups', 'pokemon', 'pokemon_species', 'pokemon_species_names', 'pokemon_dex_numbers', 'pokemon_forms', 'pokemon_form_names',
@@ -18,6 +18,8 @@ export interface DexForm {
   label: string;
   /** Version group the form first appeared in. */
   since: number;
+  /** Some species evolves from this form in particular. */
+  evolves?: boolean;
   /** HP, Attack, Defense, Sp. Atk, Sp. Def, Speed as of the latest games. */
   stats: number[];
   types: number[];
@@ -161,6 +163,7 @@ export function buildPokedex(csv: DexCsv): DexPack {
   const formTypes = groupBy(rows('pokemon_form_types'), 'pokemon_form_id');
   const pokemonName = englishNames(rows('pokemon_form_names'), 'pokemon_form_id', 'pokemon_name');
   const formsOf = new Map<string, DexForm[]>();
+  const evolvingForms = new Set(rows('pokemon_evolution').map((row) => row.required_pokemon_form_id));
   /** What tells a species' forms apart, to leave out the cosmetic ones. */
   const seen = new Map<string, Set<string>>();
   const isDefault = (row: Row) => row.is_default === '1' && row.pokemon_id === speciesOf.get(row.pokemon_id!);
@@ -174,6 +177,7 @@ export function buildPokedex(csv: DexCsv): DexPack {
       id,
       label: '',
       since: Number(row.introduced_in_version_group_id),
+      evolves: evolvingForms.has(row.id) || undefined,
       stats: stats.get(pokemon)!.filter((s) => Number(s.stat_id) <= 6).map((s) => Number(s.base_stat)),
       types: (formTypes.get(row.id!) ?? types.get(pokemon)!).map((t) => Number(t.type_id)),
       abilities: (abilities.get(pokemon) ?? []).map((a) => [Number(a.slot), Number(a.ability_id), a.is_hidden === '1']),

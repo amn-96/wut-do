@@ -145,10 +145,11 @@ export function dexDetail(pack: DexPack, gameId: string, id: number, patches = D
     });
   });
   const removed = patchesFor(species.name).map((p) => p.removeAbility);
-  const listed = forms(species).map((form) => formAt(pack, form, game));
-  // Without abilities, forms with the same types and stats are indistinguishable.
+  const available = forms(species);
+  const listed = available.map((form) => formAt(pack, form, game));
+  // Without abilities, forms with the same types and stats differ only in what they evolve into, if at all.
   const traits = listed.map((form) => JSON.stringify([form.types, form.stats]));
-  const distinct = game.noAbilities ? listed.filter((_, i) => traits.indexOf(traits[i]!) === i) : listed;
+  const distinct = game.noAbilities ? listed.filter((_, i) => available[i]!.evolves || traits.indexOf(traits[i]!) === i) : listed;
   const shown = distinct.map((form) => ({
     ...form,
     abilities: form.label ? form.abilities : form.abilities.filter((a) => !removed.includes(a.name)),

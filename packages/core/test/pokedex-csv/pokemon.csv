@@ -107,3 +107,11 @@ id,identifier,species_id,height,weight,base_experience,order,is_default
 10116,greninja-battle-bond,658,15,400,239,789,0
 10117,greninja-ash,658,15,400,288,790,0
 10294,greninja-mega,658,15,400,,,0
+194,wooper,194,4,85,42,291,1
+550,basculin-red-striped,550,10,180,161,666,1
+902,basculegion-male,902,30,1100,265,,1
+980,clodsire,980,18,2230,151,1009,1
+10016,basculin-blue-striped,550,10,180,161,667,0
+10247,basculin-white-striped,550,10,180,161,,0
+10248,basculegion-female,902,30,1100,265,,0
+10253,wooper-paldea,194,4,110,42,,0

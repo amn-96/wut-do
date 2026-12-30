@@ -11,7 +11,7 @@ The data is not part of the app. When you tap Download, the device fetches the C
 ## How a game's view is worked out
 
 - **Stats, types and abilities:** PokéAPI records what they were before later changes, and the game's generation picks the value.
-- **What exists:** species and forms appear from the game that introduced them. Let's Go, Brilliant Diamond / Shining Pearl and Legends: Arceus are limited to their own species. Megas, regional forms and other forms that later games dropped are listed per game (`query.ts`). Cosmetic forms, Gigantamax and Totem forms are left out, as are forms that differ only by ability in games without abilities.
+- **What exists:** species and forms appear from the game that introduced them. Let's Go, Brilliant Diamond / Shining Pearl and Legends: Arceus are limited to their own species. Megas, regional forms and other forms that later games dropped are listed per game (`query.ts`). Cosmetic forms, Gigantamax and Totem forms are left out, as are forms that differ only by ability in games without abilities, unless they have their own evolution (White-Striped Basculin).
 - **Evolution methods:** PokéAPI tags a method with the game that introduced or changed it. A game gets the latest standard method up to its release, plus its own. Methods from the side series and remakes apply only to their own game.
 
 ## What gets shown
