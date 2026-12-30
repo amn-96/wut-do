@@ -6,7 +6,7 @@ Stats, types, abilities, forms and evolution methods, as they were in the game y
 
 [PokéAPI](https://github.com/PokeAPI/pokeapi)'s CSV files (`data/v2/csv`), read at one pinned commit (`POKEAPI_COMMIT` in `packages/core/src/pokedex/build.ts`). Changing the data means changing that commit.
 
-The data is not part of the app. When you tap Download, the device fetches the CSVs from `raw.githubusercontent.com`, builds them into one compact pack and stores it locally. After that the Pokédex works offline. A release that changes the pack downloads it again.
+The data is not part of the app. When you tap Download, the device fetches the CSVs from `raw.githubusercontent.com` the way it fetches guides (Settings > Fetch mode), so a configured hub caches them for your other devices. The web app with no hub fetches them directly. The device builds them into one compact pack and stores it locally. After that the Pokédex works offline. A release that changes the pack downloads it again.
 
 ## How a game's view is worked out
 

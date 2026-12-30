@@ -1,7 +1,6 @@
-import { DEX_GAMES, DEX_VERSION, type DexPack, dexDetail, dexList, downloadPokedex } from '@wutdo/core';
+import { DEX_GAMES, DEX_VERSION, type DexPack, type HttpClient, dexDetail, dexList, downloadPokedex } from '@wutdo/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { onBack as onSystemBack } from './back';
-import { publicHttp } from './boxart';
 import { Icon } from './Icon';
 import { IndexedDbStateStore } from './idbStore';
 import { Empty, Notice, ProgressMeter, Select, TopBar, useGuard } from './ui';
@@ -51,7 +50,7 @@ function Detail({ pack, gameId, id, onPick }: { pack: DexPack; gameId: string; i
   );
 }
 
-export function Pokedex({ gameId, onGame, onClose }: { gameId: string; onGame: (id: string) => void; onClose: () => void }) {
+export function Pokedex({ http, gameId, onGame, onClose }: { http: HttpClient; gameId: string; onGame: (id: string) => void; onClose: () => void }) {
   /** null until the stored pack has been looked up. */
   const [pack, setPack] = useState<DexPack | undefined | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number }>();
@@ -62,7 +61,7 @@ export function Pokedex({ gameId, onGame, onClose }: { gameId: string; onGame: (
   useEffect(() => { void packs.get('pack').then((stored) => setPack(stored?.version === DEX_VERSION ? stored : undefined)); }, []);
   const download = () => guard(async () => {
     try {
-      const fresh = await downloadPokedex(publicHttp(), (done, total) => setProgress({ done, total }));
+      const fresh = await downloadPokedex(http, (done, total) => setProgress({ done, total }));
       await packs.put({ ...fresh, key: 'pack' });
       setPack(fresh);
     } finally { setProgress(undefined); }

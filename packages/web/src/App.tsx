@@ -8,7 +8,7 @@ import { createDeviceHttp, log } from './deviceHttp';
 import { Login } from './hub/Login';
 import { type HubCredentials, type HubFeatures, hosted, hubAddress, useHubGrant } from './hubLink';
 import { Home } from './Home';
-import { libretroCoverArt } from './boxart';
+import { libretroCoverArt, publicHttp } from './boxart';
 import { GAMES, IndexedDbGuideStore, IndexedDbRecordStore, IndexedDbStateStore, NOTES, embeddings, localEmbeddings, migrateLegacyData } from './idbStore';
 import { onBackground } from './lifecycle';
 import { hubRaClient, raClient, raConfigured, raCoverArt } from './ra';
@@ -133,7 +133,7 @@ export function App() {
       <div className="shell" hidden={!!open}>
         <Home service={service} active={view === 'home' && !open} shown={view !== 'add' && view !== 'dex'} onOpenGuide={openGuide} onAdd={() => go('add')} onSettings={() => go('settings')} onRomm={romm && (() => go('romm'))} onDex={() => go('dex')} ra={ra} sort={settings.homeSort} onSort={(homeSort) => setSettings((s) => ({ ...s, homeSort }))} />
         {view === 'add' && <><TopBar title="Add Game" onBack={() => go(parent('add'))} /><Search service={service} sources={sources} onOpen={openGuide} initial={addFrom ?? undefined} library={romm} onQueued={() => go('home', () => document.querySelector('.fab'))} /></>}
-        {view === 'dex' && <Pokedex gameId={settings.dexGame} onGame={(dexGame) => setSettings((s) => ({ ...s, dexGame }))} onClose={() => go('home')} />}
+        {view === 'dex' && <Pokedex http={Capacitor.isNativePlatform() || hosted || settings.serverUrl ? http : publicHttp()} gameId={settings.dexGame} onGame={(dexGame) => setSettings((s) => ({ ...s, dexGame }))} onClose={() => go('home')} />}
         {romm && rommOpen && <RommBrowser client={romm} shown={view === 'romm'} sources={sources} onSearch={searchFromRomm} onClose={() => go('home')} />}
         {isSettings(view) && <div key={view} className="overlay glass"><div className="settings-page"><SettingsPage view={view} service={service} settings={base} setSettings={setSettings} hubAccounts={fromHub} onSignOut={reloadFeatures} onOpen={go} onBack={() => go(parent(view))} /></div></div>}
       </div>
