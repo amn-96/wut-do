@@ -65,7 +65,7 @@ describe('findMatches', () => {
   });
 });
 
-// Regression floor over real guides (14 TXT guides, 9 authors; gitignored, see docs/FIXTURES.md). Spot checks pin exact lines.
+// Regression floor over real guides (14 TXT guides, 9 authors; gitignored, built by scripts/capture-fixtures.sh and scripts/build-corpus.ts). Spot checks pin exact lines.
 const CORPUS = new URL('./fixtures/corpus/', import.meta.url);
 const HAVE = existsSync(new URL('gf-ct-55027.txt', CORPUS));
 describe.skipIf(!HAVE)('declaredToc on the real-guide corpus', () => {

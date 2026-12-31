@@ -1,8 +1,8 @@
 # Guide search: how the RAG works
 
-Reference for the search inside guides: what is stored, how guides are cut up, how passages are ranked, and what was tried or passed over. How to use and configure it is in [AI features](AI_FEATURES.md#guide-search).
+Reference for the search inside guides: what is stored, how guides are cut up, how passages are ranked, and what was tried or passed over. How to use and configure it is in [AI features](ai.md#guide-search).
 
-<p align="center"><img src="media/guide_search_pwa.png" width="80%" alt="A question about the Ancestor's Cave of Rest, the answer, and the guide passages it came from"></p>
+<p align="center"><img src="../media/guide_search_pwa.png" width="80%" alt="A question about the Ancestor's Cave of Rest, the answer, and the guide passages it came from"></p>
 
 ```
 Embed, once per guide:
@@ -151,7 +151,7 @@ One run each, timing the embedding alone, with the default CPU thread count. Hea
 | Chonkie for splitting | No. Covers only the splitting by size, and knows nothing of guide sections or jump positions. |
 | Vector database, or Orama's own vector search | No need at a few hundred vectors. |
 | Embedding when a guide is downloaded | No. It would need the server at that moment and spend time on guides never searched. First search or the Embed button instead. |
-| Model on the device | Optional on Android ([On this device](AI_FEATURES.md#on-this-device)); vectors under `embed-local:<guide key>`. Answers still need the chat model. |
+| Model on the device | Optional on Android ([On this device](ai.md#on-this-device)); vectors under `embed-local:<guide key>`. Answers still need the chat model. |
 
 **Models.** Any embedding model on an OpenAI-compatible endpoint works. EmbeddingGemma 300M is recommended: 768 dimensions, about 330 MB, and about three times as fast as Qwen3-Embedding 0.6B on the same CPU (different server software, so a rough comparison). Nomic Embed v1.5 has a prompt but has not been tested.
 
@@ -163,6 +163,6 @@ Run the quality test before and after, against a real model:
 AI_BASE_URL=http://host:4000/v1 npx tsx scripts/eval-search.ts <embedding model>
 ```
 
-It needs the fixture guides (see [Fixtures](FIXTURES.md)). Vectors are cached in the temp folder, so ranking changes rerun at once; splitting or prompt changes embed again, here and on every device.
+It needs the fixture guides (see [Fixtures](../testing/fixtures.md)). Vectors are cached in the temp folder, so ranking changes rerun at once; splitting or prompt changes embed again, here and on every device.
 
 Ideas, roughly in order of worth: more test questions, above all real ones that missed; site HTML guides in the test; a reranker; weighting the two halves; filler lists for other languages.

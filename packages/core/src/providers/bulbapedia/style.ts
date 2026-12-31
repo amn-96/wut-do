@@ -1,6 +1,6 @@
 /**
- * Bulbapedia's type palette at one lightness per reader background (grey, OLED, paper), with Electric, Dark and Normal adjusted;
- * see docs/DESIGN.md. Grey and OLED carry white text, paper `PAPER_INK`: every pair is at least 4.5:1.
+ * Bulbapedia's type palette at one lightness per reader background (grey, OLED, paper), with Electric, Dark and Normal adjusted.
+ * Grey and OLED carry white text, paper `PAPER_INK`: every pair is at least 4.5:1.
  */
 export const TYPE_COLOURS: Record<string, readonly [grey: string, oled: string, paper: string]> = {
   Normal: ['#717470', '#717470', '#cfd1cf'],

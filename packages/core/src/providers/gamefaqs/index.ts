@@ -16,7 +16,7 @@ th.ffaq, td.ffaq { border: 1px solid currentColor; padding: 0.25em 0.5em; text-a
 
 /**
  * Selectors verified against real pages (test/fixtures/gamefaqs, captured 2026-10-01).
- * Fetching needs a real browser engine (Cloudflare): see docs/ARCHITECTURE.md. Search is a plain GET to /search_advanced?game=; it is
+ * Fetching needs a real browser engine (Cloudflare). Search is a plain GET to /search_advanced?game=; it is
  * reliable once the host is warmed (server BrowserFetcher loads the homepage first, verified cold and warm 2026-10-19). A
  * degraded page is still detected and retried in searchGames, so no form-submit capability is needed.
  */

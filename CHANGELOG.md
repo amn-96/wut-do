@@ -2,6 +2,14 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release workflow uses the section matching `VERSION` as the release notes, so add the section in the same commit that bumps `VERSION`. A final release folds its release candidates under it, each in a `<details>` block.
 
+## [0.3.3] - Unreleased
+Documentation cleanup.
+
+### Changed
+
+- Docs are split into topic folders with an index at `docs/README.md`.
+- The hub rebuilds its guide archives once after updating; guide parsing is unchanged.
+
 ## [0.3.2] - 2026-12-30
 Animated sprites move again, and the Pokédex goes back faster.
 

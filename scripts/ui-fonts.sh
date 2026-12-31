@@ -1,5 +1,5 @@
 #!/bin/bash
-# Fills UI_FONT_DIR for `npm run ui-shots` (docs/UI_TESTING.md). Needs curl and a Debian trixie apt index (`apt-get update`); no root.
+# Fills UI_FONT_DIR for `npm run ui-shots`. Needs curl and a Debian trixie apt index (`apt-get update`); no root.
 set -euo pipefail
 dir=${UI_FONT_DIR:-${ANDROID_DEV:-$HOME/android-dev}/uifonts}
 work=$(mktemp -d)

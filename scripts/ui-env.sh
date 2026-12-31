@@ -1,4 +1,4 @@
-# Headless browsers and device fonts for `npm run ui-shots` on a machine without root. Source it. See docs/UI_TESTING.md.
+# Headless browsers and device fonts for `npm run ui-shots` on a machine without root. Source it.
 ANDROID_DEV=${ANDROID_DEV:-$HOME/android-dev}
 source "$ANDROID_DEV/env.sh"
 source "$ANDROID_DEV/chromelibs/env.sh"

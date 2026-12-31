@@ -8,7 +8,7 @@ const CHROMIUM = process.env.CHROMIUM_PATH ?? chromium.executablePath();
 const fixture = (name: string) => new URL(`../../core/test/fixtures/bulbapedia/${name}.json`, import.meta.url);
 const CHAPTERS = ['plat-part3', 'hgss-part3', 'rb-part1'];
 
-/** Screen sizes in CSS px, docs/DESIGN.md section 8. */
+/** Screen sizes in CSS px: the handheld's bottom (4:3) and top (16:9) screens, plus square and phone portrait. */
 const SCREENS = { square: [720, 720], '4:3': [640, 480], '16:9': [832, 468], vertical: [412, 915] } as const;
 /** The reader's default side margins, and its default and a large font size. */
 const MARGIN = 8, FONTS = [17, 24];

@@ -1,7 +1,7 @@
 # Hub (self-hosted scraping server)
 
 The app fetches guides on the device. The hub is optional: a small server that fetches with headless Chromium, caches raw pages and
-images for all your devices, and fetches from sites that need a real browser when a device can't. API reference and env vars: `docs/BACKEND_API.md`.
+images for all your devices, and fetches from sites that need a real browser when a device can't. API reference and env vars: [api.md](api.md).
 
 ## Run it
 
@@ -33,6 +33,8 @@ To update: `git pull && docker compose up -d --build`.
 
 The admin key is stored in `data/api_keys.txt`. Add more keys there (one per line) or generate one with `docker compose run --rm hub keygen`.
 
+To choose your own key instead, set `API_KEYS=<key>` in `.env` (it appears in `docker inspect`, so the file is the tidier choice).
+
 ## `wh`: guides from the command line
 
 `wh` works with the guides in the hub's cache and never contacts a site. Run it on the hub's host:
@@ -52,7 +54,7 @@ docker compose exec hub wh ls zelda   # one command
 | `jobs` | What is building, queued, failed or missing images |
 
 A guide is listed when its search or index page and its first page are cached, which is the case once a device has looked it up through the hub. A guide builds even with images missing, since some are dead at the source; check `info`, as images that were never fetched count the same.
-To choose your own key instead, set `API_KEYS=<key>` in `.env` (it appears in `docker inspect`, so the file is the tidier choice).
+
 The API answers only over https (`426` otherwise), so devices need a TLS reverse proxy in front that sends `X-Forwarded-Proto`: set `TRUSTED_PROXY=1` in `.env`, and `HUB_BIND` if the proxy
 is on another machine. Without a proxy only the hub's own machine can connect, which in Docker means nothing outside the container.
 
@@ -91,7 +93,7 @@ Set these in the hub's `.env` and every connected app uses them: `ROMM_URL` and 
 `RA_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_MODEL` and, for guide search, `OPENAI_EMBEDDING_MODEL`.
 
 - **Android app:** pairing over https copies the credentials to the device, which then calls RomM and RetroAchievements directly, with or without the hub. `ROMM_URL` must therefore be
-  an address the device can reach. AI goes through the hub, and directly to the model only when the hub is down (`docs/AI_FEATURES.md`). Changes in `.env` arrive the next time the app starts with the hub in reach. Untick Settings > Integrations > Use Hub-Configured Credentials to use the device's own, or tick Use My Own AI Server under AI Providers to do so for AI alone.
+  an address the device can reach. AI goes through the hub, and directly to the model only when the hub is down ([AI](../features/ai.md)). Changes in `.env` arrive the next time the app starts with the hub in reach. Untick Settings > Integrations > Use Hub-Configured Credentials to use the device's own, or tick Use My Own AI Server under AI Providers to do so for AI alone.
 - **Web app:** its calls go through the hub, which keeps the credentials.
 
 Everyone connected shares these accounts. Revoking a device deletes its copy only once that app next reaches the hub; to cut off a lost device, also rotate the tokens.
@@ -112,7 +114,7 @@ namespaces, set `CHROMIUM_SANDBOX=0` in `.env` and drop the `seccomp=` and `cap_
 ## Where to host it
 
 Cloudflare is harsher on datacenter IPs: from a VPS, GameFAQs works and Neoseeker stays on its challenge page (403); from a home
-(residential) IP both work. See `docs/ARCHITECTURE.md` and `docs/findings/2026-12-cloudflare.md`.
+(residential) IP both work.
 
 ## Admin page
 
@@ -129,3 +131,23 @@ Guides are read in the app or the web app, not here. Develop it with `npm run de
 ## Responsible use
 
 The hub is for your own devices. Do not expose it to the public internet or share your keys: the guides it caches belong to their authors and sites, and pages are fetched at a deliberately low rate. Follow each site's terms of use, and use it for personal reading and offline backup, not redistribution.
+
+## Design notes
+Debian trixie-slim + Node 24 + apt Chromium (~370 MB compressed, 1.38 GB unpacked). 
+- **Debian, not Alpine.** Alpine was not smaller (448 MB / 1.58 GB with `chromium` and `font-noto`), and with the Chromium sandbox on its renderer is killed by seccomp-bpf (`pwritev2`, which musl issues), forcing
+  `--no-sandbox`. Not the Playwright image: it bundles three browsers plus the toolchain; the hub needs one Chromium driven over CDP by `playwright-core`.
+- **Chromium sandbox kept.** Docker's default seccomp profile blocks the user-namespace syscalls Chromium needs. Compose uses Playwright's `seccomp-chromium.json` (Docker's default plus `clone`/`unshare`/`setns`)
+  and adds back only `SYS_CHROOT` (the namespace sandbox's `chroot("/proc/self/fdinfo/")` fails without it). All other capabilities dropped, uid 1000, read-only root filesystem, `/tmp` tmpfs. Playwright
+  adds `--no-sandbox` itself unless launched with `chromiumSandbox: true` (`CHROMIUM_SANDBOX`, default on). The host needs unprivileged user namespaces (Debian 13: on).
+- **yt-dlp left out** (~35 MB standalone binary; nothing in the app uses `/media/resolve` yet): it answers `501`.
+- Chromium starts on the first browser fetch and closes after 120 s idle (cookies kept in memory, so a cleared challenge survives). Idle hub ~100 MB; during fetches 300-620 MB, peak 713 MB on a cold
+  Neoseeker challenge, up to 1.5 cores. Pages load no images, media or fonts, and main-frame navigations are limited to the allowlist.
+
+**Security model** (details in [api.md](api.md)): Bearer API key on every endpoint except `GET /healthz`; keys hashed and compared in constant time, rotation by listing several; token-bucket rate limits per key
+and per IP plus a failed-auth throttle; `/proxy` only fetches https allowlisted hosts, plain fetches connect only to public addresses (SSRF, DNS rebinding) and re-check the allowlist on each of at most 3
+redirects; `/ai/chat` only to exact `AI_ALLOW_BASE_URLS`; logs never contain headers or bodies; unauthenticated requests 401, loopback and off-list URLs 403.
+
+**Deployment decision (2026-12-14): the hub runs on a home server, published through Pangolin** (VPS edge, WireGuard tunnel via Newt). Inbound requests arrive through the VPS; outbound fetches
+leave from the home connection, which is what Cloudflare scores (a VPS-hosted hub cannot pass Neoseeker). Pangolin resource auth is off (the app cannot pass an SSO page), so the hub key is the only gate.
+Memory cap 1536 MB (`HUB_MEM`; the 768 MB default leaves too little headroom for a cold Neoseeker challenge; `memswap_limit` follows it). Pangolin health checks must use `GET /healthz` over http: the hub
+returns 404 on `/`, which marks the target unhealthy (503).

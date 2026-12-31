@@ -1,4 +1,4 @@
-// Screenshots the app in headless Chromium and WebKit with device fonts. See docs/UI_TESTING.md.
+// Screenshots the app in headless Chromium and WebKit with device fonts.
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -8,7 +8,7 @@ import { createServer } from 'vite';
 
 const fontDir = process.env.UI_FONT_DIR;
 const shotsDir = resolve(process.env.UI_SHOTS_DIR || join(tmpdir(), 'wutdo-ui-shots'));
-const SETUP_HELP = 'Set up the browsers and fonts as in docs/UI_TESTING.md.';
+const SETUP_HELP = 'Set up the browsers and fonts as in docs/testing/ui_testing.md.';
 
 // What each engine's device draws for the app's font stacks: Android WebView, and iPhone Safari (Inter and DejaVu stand in for SF Pro and SF Mono).
 // Each engine sees only its own folder: WebKit skips system-ui here and would take a "Roboto" that no iPhone has.

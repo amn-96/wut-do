@@ -26,7 +26,7 @@ Inspired by Game Twin, Pixel Guide, and Pocket Codex.
 - **Offline library.** Guides saved with images and box art; pin, finish, queue and back up.
 - **A reader built for handhelds.** Custom brightness, scrollbar chapter jumping, bookmarks, find, tap-to-enlarge images, rewrap and remembered position.
 - **Overlay.** Float your guide over the game, chat-head style.
-- **Pokédex.** Stats, moves, evolutions and more, per game ([details](docs/POKEDEX.md)).
+- **Pokédex.** Stats, moves, evolutions and more, per game ([details](docs/sources_and_providers/pokedex.md)).
 - **Easy on the eyes.** Themes including Material You, paper, grey and OLED-black backgrounds, low performance mode and burn-in protection.
 - **AI summaries** (optional). Key items and steps for where you are.
 - **Smart Guide Search** (optional). Ask a question, get an answer linked to the guide.
@@ -89,7 +89,7 @@ The hub is a small self-hosted app (one Docker container) that fetches guides wi
 - **Fetch modes.** Auto, Server, and Device. Auto mode currently uses the hub when it answers and can fallback to the device. It'll normally work in tandem with the webview hax on the android app-side to get you trouble-free one-tap guide downloads (I've tested this on cloudflare challenges on Zelda Dungeon and it worked well). 
 - **Web app.** Open `/app/` on your hub and install it on an iPhone, iPad, PC, whatever runs a PWA. Same library, reader, AI features and offline reading, minus the Android-only stuff (overlay, system brightness, Material You).
 - **Set up integrations once.** Put your RomM, RetroAchievements and AI details in the hub's `.env` and every connected device picks them up.
-- **Devices and admin page.** Pair each device with a one-time code, so it gets its own key (revokable from the hub). The admin page at your hub's address shows cache use and metrics, manages devices, archived guides and settings. The `wh` command on the hub's host [builds archives from its cache](docs/HUB.md#wh-guides-from-the-command-line).
+- **Devices and admin page.** Pair each device with a one-time code, so it gets its own key (revokable from the hub). The admin page at your hub's address shows cache use and metrics, manages devices, archived guides and settings. The `wh` command on the hub's host [builds archives from its cache](docs/hub/setup.md#wh-guides-from-the-command-line).
 - Hardened by default: read-only container, dropped capabilities, rate limits and an allowlist of hosts.
 
 ## Install
@@ -131,7 +131,7 @@ docker compose -f compose.hub.yaml up -d
 docker compose -f compose.hub.yaml logs hub     # first start prints your admin key
 ```
 
-Then put it behind your reverse proxy (it only answers over https) and enter its URL and key in the app under Settings > Hub. The [Hub guide](docs/HUB.md) covers the proxy, pairing devices, updating, building from source and where to host it.
+Then put it behind your reverse proxy (it only answers over https) and enter its URL and key in the app under Settings > Hub. The [Hub guide](docs/hub/setup.md) covers the proxy, pairing devices, updating, building from source and where to host it.
 
 ## Box art
 
@@ -162,13 +162,12 @@ Code layout: `packages/core` holds all the logic (providers, content layer, cach
 
 A lot of the planning docs are AI-generated I have not cleaned these up yet. You've been warned. 
 
-- [Architecture](docs/ARCHITECTURE.md): providers, the content layer, fetching and Cloudflare findings.
-- [Design](docs/DESIGN.md): the visual system. [Guiding principles](docs/APP_GUIDING_PRINCIPLES.md): what the app is for.
-- [AI features](docs/AI_FEATURES.md): summaries and search.
-- [Guide search](docs/GUIDE_SEARCH.md): how the RAG works, from splitting to ranking.
-- [Pokédex](docs/POKEDEX.md): data source, corrections, limits and attribution.
-- [Hub](docs/HUB.md): running the self-hosted server. [Hub API](docs/BACKEND_API.md).
-- [Roadmap](docs/ROADMAP.md). [Test fixtures](docs/FIXTURES.md). [Branding](docs/branding/): the icon and its generator.
+- [Docs index](docs/README.md): where to find everything.
+- [Architecture](docs/ARCHITECTURE.md). [Sources](docs/sources_and_providers/README.md). [Design](docs/design_layout/principles.md).
+- [AI features](docs/features/ai.md): summaries and search. [Guide search](docs/features/guide_search.md): how the RAG works.
+- [Pokédex](docs/sources_and_providers/pokedex.md): data source, corrections, limits and attribution.
+- [Hub](docs/hub/setup.md): running the self-hosted server. [Hub API](docs/hub/api.md).
+- [Roadmap](docs/ROADMAP.md). [Test fixtures](docs/testing/fixtures.md). [Branding](docs/branding/): the icon and its generator.
 
 ## Disclosures
 

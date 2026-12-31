@@ -4,7 +4,7 @@
 // --profile adds the top JS self-time functions (V8 sampling profile) of each scenario to the JSON; --trace adds the main thread's
 // biggest browser events (layout, style, paint, ...). --only measures just those scenarios (the others still run, unmeasured, so state stays consistent).
 // Needs adb on PATH, the device connected (ADB_SERIAL picks one if several are connected), the debug APK installed and saved guides on the device:
-// "Chrono Trigger" with a long text guide. Writes tools/perf/results/<label>.json and prints a table. See docs/findings/2026-12-reader-perf.md.
+// "Chrono Trigger" with a long text guide. Writes tools/perf/results/<label>.json and prints a table.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

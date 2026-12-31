@@ -43,7 +43,7 @@ What exists in the game, not only what can legitimately be obtained. When Bulbap
 
 ## Corrections
 
-Where PokéAPI is wrong or incomplete, [`patches.yaml`](../packages/core/src/pokedex/patches.yaml) fixes it, per game. An entry adds, removes or replaces an evolution method, removes an ability, or puts a note on a form, such as one the game never gave out.
+Where PokéAPI is wrong or incomplete, [`patches.yaml`](../../packages/core/src/pokedex/patches.yaml) fixes it, per game. An entry adds, removes or replaces an evolution method, removes an ability, or puts a note on a form, such as one the game never gave out.
 
 Each correction is checked against [Bulbapedia](https://bulbapedia.bulbagarden.net/) and records the reason, the source page and the date checked. `npm run dex-patches` turns the file into the code the app reads. Tests fail when that code is out of date, or when a patch no longer changes anything.
 
@@ -64,8 +64,18 @@ Issues reporting mistakes are welcome at <https://github.com/amn-96/wut-do/issue
 
 Each Pokémon has one front sprite from the games that introduced it: Red / Blue, Crystal, Emerald, Platinum, Black / White and X / Y. Sun / Moon onwards has no complete still set, so #722 and later use PokeAPI's default sprite. Mega and regional forms show their species' sprite. They come from [PokeAPI/sprites](https://github.com/PokeAPI/sprites) at a pinned commit (`SPRITES_COMMIT`), packed with the data, including into the APK.
 
+## Internals (`core/src/pokedex`)
+Data is PokeAPI's CSVs (BSD-3) at a pinned commit (`POKEAPI_COMMIT`). `buildPokedex` is pure and turns the CSVs into a `DexPack`; the builder on the `pokedex-data` branch adds each species' sprite as a data URL and writes the pack the web app imports as an asset (so the APK holds it and the `/app` service worker precaches it). It is read into memory when the Pokédex is first opened and never stored. Movesets are lists of move ids in one pool (`learnsets`), shared by every form and game with the same list.
+`query.ts` resolves a pack for one game:
+- **Past values:** a `*_past` row holds up to and including its generation. Gen 1 shows the single Special stat.
+- **Existence:** a species or form exists from the version group its form was introduced in (Let's Go, BDSP and Legends: Arceus are also limited by species; `FORM_GAMES` lists the forms later games dropped).
+- **Evolutions:** PokeAPI tags a method with the version group that introduced or changed it. A game gets the latest default method at or before it plus its own rows (ORAS Milotic: trade and beauty); with no default yet, the latest rows. Legends, Let's Go and BDSP rows apply only to their own game, unless nothing else explains the evolution, which is then labelled with that game.
+- The data says 160 friendship for every generation; 220 before Gen 8 is applied here.
+- **Corrections:** where PokeAPI is wrong, `patches.yaml` adds, removes or replaces an evolution method, or removes an ability, per game, with the reason and Bulbapedia source. `npm run dex-patches` regenerates `patches.ts` (the app has no YAML parser), and `query.ts` applies it, so a stored pack needs no rebuild. The tests fail on a patch the data no longer needs, and on a `POKEAPI_COMMIT` bump until the CSV excerpt is cut again.
+`core/test/pokedex-csv/` is an excerpt of the CSVs for the tests.
+
 ## Attribution
 
-Pokédex data is from [PokéAPI](https://github.com/PokeAPI/pokeapi), Copyright (c) © 2013–2023 Paul Hallett and PokéAPI contributors, under the [BSD 3-Clause licence](../packages/web/src/pokeapi-license.txt). The app shows the same licence under Settings > About. Sprite images are © Nintendo, Creatures Inc. and GAME FREAK Inc.
+Pokédex data is from [PokéAPI](https://github.com/PokeAPI/pokeapi), Copyright (c) © 2013–2023 Paul Hallett and PokéAPI contributors, under the [BSD 3-Clause licence](../../packages/web/src/pokeapi-license.txt). The app shows the same licence under Settings > About. Sprite images are © Nintendo, Creatures Inc. and GAME FREAK Inc.
 
 Pokémon and Pokémon character names are trademarks of Nintendo. WutDo is not affiliated with or endorsed by Nintendo, Game Freak, The Pokémon Company or PokéAPI.

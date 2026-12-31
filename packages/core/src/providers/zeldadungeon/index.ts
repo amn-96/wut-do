@@ -9,7 +9,7 @@ const BASE = 'https://www.zeldadungeon.net';
 
 /**
  * Selectors verified against real pages (test/fixtures/zeldadungeon, captured 2026-12-14); fetching needs a real browser engine
- * (Cloudflare, see docs/ARCHITECTURE.md). The site is WordPress and Zelda-only, so there is no search endpoint: games are the
+ * (Cloudflare). The site is WordPress and Zelda-only, so there is no search endpoint: games are the
  * homepage's `#menu-games` entries (`/<game>-walkthrough/`), and `searchGames` filters them.
  * - A game's page lists its chapters in the first `ul` of links one level below it (`/<game>-walkthrough/<chapter>/`); the chapters
  *   are the walkthrough. Other one-level links on the page (BotW: shrines, side quests, korok seeds, DLC) are separate guides.

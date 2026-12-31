@@ -6,7 +6,7 @@ const BASE = 'https://www.neoseeker.com';
 
 /**
  * Selectors/endpoints verified against real pages (test/fixtures/neoseeker, captured 2026-10-19).
- * Fetching needs a real browser engine (Cloudflare): see docs/ARCHITECTURE.md.
+ * Fetching needs a real browser engine (Cloudflare).
  *
  * - Search: the site's own header search is JSONP, `/api_proxy/itemtitles/?keywords=&type_filter[0]=Game&callback=display_products`
  *   (found in mobile_core_guest.js). The page-level `/?q=` form is ignored server side. Through a browser fetcher the JSON arrives

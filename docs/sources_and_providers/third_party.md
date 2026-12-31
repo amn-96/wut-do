@@ -1,4 +1,13 @@
-# Game Twin code used in WutDo
+# Third-party code and data
+
+| What | Terms | Where |
+|---|---|---|
+| Game Twin (overlay mode) | GPL-3.0-or-later | below |
+| PokéAPI data and sprites | BSD-3; sprites © Nintendo, Creatures, GAME FREAK | [pokedex.md](pokedex.md#attribution) |
+| Bulbapedia text | CC BY-NC-SA 2.5 | [bulbapedia.md](bulbapedia.md) |
+| Qualcomm QNN runtime | Qualcomm notice | `licenses/qualcomm-qnn-notice.txt` |
+
+## Game Twin code used in WutDo
 
 WutDo's overlay mode is adapted from **Game Twin** by Mert Aslantürk.
 
@@ -14,7 +23,7 @@ Copyright (c) 2026 Mert Aslantürk (Game Twin, GPL-3.0-or-later)
 Modified for WutDo, <YYYY-MM-DD>: <summary>
 ```
 
-## Files
+### Files
 
 | WutDo file | Adapted from | What changed |
 |---|---|---|

@@ -1,6 +1,6 @@
-# Scraping strategy
+# Fetching
 
-How a guide gets from a Cloudflare-protected site to the reader, and what happens when a page is blocked. Measurements and the browser-engine rationale are in `docs/ARCHITECTURE.md` (Fetching) and `docs/findings/2026-12-cloudflare.md`; this is the decision flow.
+GameFAQs, Neoseeker and Zelda Dungeon need a real browser engine (Cloudflare). Everything else uses plain HTTP. Be gentle: requests are serialized per host, cached, and backed off after a 429 or 403. Challenge-solving services are not used.
 
 ## Who fetches
 
@@ -10,7 +10,7 @@ How a guide gets from a Cloudflare-protected site to the reader, and what happen
 | On device | Device WebView only (`DeviceHttpClient` -> `BrowserFetcher`) |
 | Server only | Hub only; no device fallback, no challenge prompt |
 
-Only the three hosts in `BROWSER_HOSTS` (GameFAQs, Neoseeker, Zelda Dungeon) go through a browser engine. Everything else uses plain HTTP, including Bulbapedia, which is also behind Cloudflare (see [Bulbapedia](#bulbapedia)).
+Only the three hosts in `BROWSER_HOSTS` (GameFAQs, Neoseeker, Zelda Dungeon) go through a browser engine. Everything else uses plain HTTP, including [Bulbapedia](bulbapedia.md).
 
 ## One request in Auto mode
 
@@ -37,25 +37,6 @@ A provider that reads a multi-page guide goes through `fetchPageOrSkip` (`provid
 
 A provider that adds a multi-page loop implements `fetchPage` and builds each page with it, so the first download and the retry share one parser.
 
-## Known behaviour
+## Two clients, one fetcher
 
-- Cloudflare challenges individual pages, not whole paths. Zelda Dungeon's `/wiki/Walkthrough:Lord_Jabu-Jabu%27s_Belly_(Ocarina_of_Time)` returned 403 from the hub every time (both `%27` and a raw `'`), while other `/wiki/Walkthrough:` pages and the old `/ocarina-of-time-walkthrough/inside-jabu-jabus-belly/` page passed (2026-12-18). The same page also challenges a normal desktop browser. Expect blocks on arbitrary pages.
-- The hub log records host and status, not the URL, so a 403 cannot be tied to a chapter from the log alone.
-- A plain HTTP client (curl, fetch, OkHttp-style) is not an option for these hosts: clearance is bound to the browser's TLS fingerprint.
-
-## Bulbapedia
-
-**Identification.** Requests to the Bulbagarden hosts (`bulbapedia.bulbagarden.net`, `archives.bulbagarden.net`) send `User-Agent: WutDo (game guide reader)` from the device and the hub (`SITE_AGENTS`, `core/src/http.ts`). With the browser User-Agent the app uses elsewhere, Cloudflare answered curl and Node with a 403 challenge; with this one it answered 200 (2026-12-29). Android's native HTTP has not been tried.
-
-**Crawl pacing.** robots.txt asks for `Crawl-delay: 5`.
-- Chapter requests and the game list's batches are 5 s apart.
-- Images are not paced; they download 4 at a time, as for other sites. A walkthrough has about 500-1200 images, which at 5 s each would take 40-100 minutes.
-- Retrying missing pages is not paced.
-
-**Pokémon links.** A Pokémon's name in a walkthrough opens the [offline Pokédex](POKEDEX.md). The Pokédex builds on demand in a separate branch and is copied into the app at build time.
-
-## Not done
-
-- Falling back to a site's alternate URL for a page (Zelda Dungeon's older chapter pages) is possible but unbuilt; the content differs from the wiki page and is unchecked.
-- Retrying skipped pages automatically (instead of from the menu).
-- Skipping pages for failures other than a block.
+`FallbackHttpClient` (`core/src/http.ts`) combines the device and the hub. Both browser paths share `BrowserFetcher` (`core/src/browser.ts`); each platform only supplies a `BrowserDriver`: a hidden WebView on the device, Chromium on the hub. The hub cannot prompt, so a challenge it cannot clear is a 403.

@@ -31,7 +31,7 @@ Search, in the same menu, takes a question about the open guide. It lists the pa
 - **Model name matters:** Gemma, Qwen and Nomic embedding models want their input marked in their own way, chosen by a word in the model name. An alias without it still works, unmarked.
 - **What is sent:** every passage once to the embedding model; each question to both models, with 8 passages to the chat model.
 
-`scripts/eval-search.ts` measures how often the right passage is found, on 24 questions about two fixture guides. Run it before changing splitting or ranking. How it all works, and what else was considered: [Guide search](GUIDE_SEARCH.md).
+`scripts/eval-search.ts` measures how often the right passage is found, on 24 questions about two fixture guides. Run it before changing splitting or ranking. How it all works, and what else was considered: [Guide search](guide_search.md).
 
 ## On this device
 The Android app can run the embedding model itself, so guide search works offline. It is EmbeddingGemma 2 270M, downloaded from [litert-community](https://huggingface.co/litert-community/embeddinggemma-2-text-270m-litert-lm) in Settings > Integrations > AI Providers, and not part of the APK. Answers still need a chat model; without one that is configured and reachable, search shows the passages and stops. Summaries always need one.
@@ -97,7 +97,7 @@ Set `OPENAI_BASE_URL` (ends in `/v1`), `OPENAI_MODEL` and, if the server checks 
 - Anyone with a hub login or a paired device can use the model. Only the hub's general rate limit applies, which is sized for guide images.
 - A reply may take `AI_TIMEOUT_MS` (2 minutes by default); raise it for slow models. The limit on a direct connection from the Android app is 5 minutes.
 
-Endpoint details: `POST /ai/hub/chat/completions` in `docs/BACKEND_API.md`. `POST /ai/chat` is a separate passthrough, off by default, that the app does not use.
+Endpoint details: `POST /ai/hub/chat/completions` in the [hub API](../hub/api.md). `POST /ai/chat` is a separate passthrough, off by default, that the app does not use.
 
 ## Not built
 Images in the context (#37), answers from a model on the device, reranking.

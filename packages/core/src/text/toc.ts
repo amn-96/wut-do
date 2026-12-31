@@ -17,7 +17,7 @@ const NUMBER = /^\s*(?:-?Section\s+)?((?:\d+-[A-Z]{1,2}(?=[:.)\s])|\d+(?:\.\d+)*
 /**
  * Most classic TXT guides declare their own contents list (often with Ctrl+F search codes). This reads that list and finds where
  * each entry starts in the body. It never rewrites the text and never invents headings the author did not list; guides without a
- * declared list get no index (heading styles vary too much to infer reliably; see docs/ARCHITECTURE.md).
+ * declared list get no index (heading styles vary too much to infer reliably).
  */
 export function declaredToc(text: string): TocEntry[] {
   const lines = text.replace(/\r\n?/g, '\n').split('\n');

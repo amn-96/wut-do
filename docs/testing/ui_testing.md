@@ -8,7 +8,7 @@
 | `UI_SHOTS_DIR` | Where screenshots go. Default: `wutdo-ui-shots` in the temp folder. |
 | `CHROMIUM_PATH` | Chromium to use instead of the one `playwright-core` expects. |
 
-Each run first copies in the Pokédex (`npm run pokedex`, see [POKEDEX.md](POKEDEX.md)). It needs Linux: fonts are selected through fontconfig.
+Each run first copies in the Pokédex (`npm run pokedex`, see [Pokédex](../sources_and_providers/pokedex.md)). It needs Linux: fonts are selected through fontconfig.
 
 ## Fonts
 

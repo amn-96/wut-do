@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Profiles the app's WebView on a device over adb + Chrome DevTools Protocol. See docs/PROFILING.md.
+// Profiles the app's WebView on a device over adb + Chrome DevTools Protocol. The app must be in the foreground (not folded) and the device otherwise left alone while it runs.
 import { execFileSync } from 'node:child_process';
 import WebSocket from 'ws';
 
