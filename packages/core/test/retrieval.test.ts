@@ -9,7 +9,7 @@ const pages = toViewDoc({ kind: 'pages', pages: [
 ] });
 
 describe.skipIf(!existsSync(CORPUS))('chunkGuide on real text guides', () => {
-  it.each(existsSync(CORPUS) ? readdirSync(CORPUS) : [])('%s: keeps every word, in order, at the right line', (file) => {
+  it.each(existsSync(CORPUS) ? readdirSync(CORPUS).filter((file) => file.endsWith('.txt')) : [])('%s: keeps every word, in order, at the right line', (file) => {
     const doc = toViewDoc({ kind: 'txt', text: readFileSync(new URL(file, CORPUS), 'utf8') });
     if (doc.kind !== 'text') throw new Error('not text');
     const chunks = chunkGuide(doc);

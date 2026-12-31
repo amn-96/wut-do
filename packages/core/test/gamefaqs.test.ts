@@ -81,7 +81,7 @@ describe.skipIf(!HAVE)('GameFaqsProvider (real fixtures)', () => {
     }
   });
 
-  it('fetches an HTML guide as one chapter per ?page=N, without the cross-page contents list', async () => {
+  it.skipIf(!existsSync(new URL('./fixtures/gamefaqs/guide-html.html', import.meta.url)))('fetches an HTML guide as one chapter per ?page=N, without the cross-page contents list', async () => {
     const p = new GameFaqsProvider(stub({ '?page=1': fx('guide-html.html'), '/faqs/72649': fx('guide-html.html') }), { pageDelayMs: 0 });
     const ref = { provider: 'gamefaqs' as const, id: '72649', gameId: 'ps/197341', title: 't', format: 'txt' as const, url: 'https://gamefaqs.gamespot.com/ps/197341-final-fantasy-vii/faqs/72649' };
     const c = await p.fetchGuide(ref);
