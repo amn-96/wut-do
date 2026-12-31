@@ -8,6 +8,7 @@ A smaller Android app: on-device guide search downloads what it needs.
 ### Changed
 - **The Android app shrinks from 47 MB to 26 MB.** Set up the on-device AI engine in Settings > Integrations > AI Providers, which downloads only what your chip can use, along with the model.
 - **If you already use on-device search,** your models are kept, but search on this device stops until you download the engine from the same page.
+- Attributions in Settings > About are collapsed; tap a name for its details.
 
 ## [0.3.0-rc.4] - 2026-12-30
 Better behaviour away from your hub, a finished Pokédex on the hub, and a hub command line.
