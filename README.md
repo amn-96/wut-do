@@ -22,22 +22,17 @@ Inspired by Game Twin, Pixel Guide, and Pocket Codex.
 
 ## Features
 
-- **One-tap scraping.** Pick a game and a source and WutDo downloads the guide. It just works™️, no browsing to the website yourself. It's more reliable with a hub, because the server can drive headless browsers and the retrieval process can failover between your device and the server.
-- **Offline library.** Guides are saved with their images, grouped by game with box art. Pin games, mark them finished, queue downloads in the background, check storage use, and back up or restore everything as a file.
-- **A reader built for handhelds.** Text guides as the author wrote them, parsed into sections. I've added some quality of life features: custom brightness within the reader, drag the scrollbar to jump between chapters, add bookmarks, find text, tap images to enlarge them, rewrap text to look neater, and of course, it remembers your position. 
-- **Overlay:** press the PiP-looking button while in the reader to activate the overlay mode. This works like Facebook chat heads (remember those??) and can swap your guide between screens at will or, for single screen devices, provide an unobtrusive single press to show and hide your guide.
-- **Pokédex:** stats, types, abilities, evolutions, moves and sprites per game, from [PokéAPI](https://github.com/PokeAPI/pokeapi). Built into the Android app and the hub's web app. See [how the Pokédex works](docs/POKEDEX.md).
-- **Easy on the eyes.** A UI that I hope is easy to use and stays out of the way. The reader has paper, grey and OLED-black backgrounds, and I've thrown in a number of themes including Material You. A "low performance" mode for lower-end devices and OLED burn-in protection, natch.
-- **AI summaries** (optional): Hit that stupid AI button, pick Help, and it'll look at where you are and figure out the key items to get and the steps to follow to complete the section of the game you're on. Every summary you ask for is saved for ~~your embarrassment at asking for help~~ posterity. API Keys are BYOB and this works with any OpenAI-compatible endpoint.
-- **Smart Guide Search (RAG)** (optional): Ask a question in your own words and get an answer pulled from the guide you're reading, with links that jump to the spots it came from. Answers are saved next to your summaries, so you can reopen them offline. Needs an embedding model, either on the same endpoint or on your device.
-
-  > Smart Guide Search can generate its embeddings on-device using EmbeddingGemma 2, so you can have fully offline smart search (without the LLM summary). NPU acceleration is supported on Snapdragon chips like the SD 8 Elite. Requires a separate download (~300MB).
-
-<p align="center"><img src="docs/media/guide_search_pwa.png" width="80%" alt="Smart Guide Search in the hub's web app on a tablet: a question about the Ancestor's Cave of Rest, the answer, and the guide passages it came from"><br><em>Smart Guide Search in the hub's installable web app, on a tablet</em></p>
-
-- **WutDo Hub**: Connect to your own "hub" server to unlock a data-hoarder approved scrape and cache server. This is actually the first thing I designed when I started looking into my own spin on the offline guide apps because I really wanted a 'central server' type of thing for this content. I've got a few more ideas on what to do with this.
-- **RomM** (optional): Link it to your RomM server and you can download guides just by picking a game from your library. The app will also scrape artwork from RomM; other games get [libretro-thumbnails box art](#box-art).
-- **RetroAchievements** (optional): Long-press a game to see its achievements and set guide (when there is one). It also fills in box art neither RomM nor libretro-thumbnails has, and set guides show up in search even without a login.
+- **One-tap scraping.** Pick a game and a source, and it just works™️.
+- **Offline library.** Guides saved with images and box art; pin, finish, queue and back up.
+- **A reader built for handhelds.** Custom brightness, scrollbar chapter jumping, bookmarks, find, tap-to-enlarge images, rewrap and remembered position.
+- **Overlay.** Float your guide over the game, chat-head style.
+- **Pokédex.** Stats, moves, evolutions and more, per game ([details](docs/POKEDEX.md)).
+- **Easy on the eyes.** Themes including Material You, paper, grey and OLED-black backgrounds, low performance mode and burn-in protection.
+- **AI summaries** (optional). Key items and steps for where you are.
+- **Smart Guide Search** (optional). Ask a question, get an answer linked to the guide.
+- **WutDo Hub** (optional). Your own scrape, cache and sync server.
+- **RomM** (optional). Guides and artwork from your library.
+- **RetroAchievements** (optional). Achievements and set guides.
 
 ### Guide sources
 
@@ -53,13 +48,20 @@ Inspired by Game Twin, Pixel Guide, and Pocket Codex.
 
 WutDo was built to be self-hosted, and enable some features I personally wanted. It currently supports the following integrations. 
 
-- **WutDo Hub.** Runs on your own server and works with your device for a seamless download experience. Every guide you scrape is cached on the hub, so you can (nearly) instantly send it to your other devices without hammering guide sites, keep your progress backed up, and read your guides cross-platform in its installable web app. 
+- **WutDo Hub.** Runs on your own server and works with your device for a seamless download experience. Every guide you scrape is cached on the hub, so you can (nearly) instantly send it to your other devices without hammering guide sites, keep your progress backed up, and read your guides cross-platform in its installable web app. This is actually the first thing I designed when I started looking into my own spin on the offline guide apps because I really wanted a 'central server' type of thing for this content. I've got a few more ideas on what to do with this.
 
 - **Local AI models.** Connect any OpenAI-compatible endpoint for guide summaries and questions. Features are designed to work with smaller local AI models (primarily tested: Gemma 4 12B, Qwen3.6-35B-A3B). Add an embedding model to ask questions like "where do I find this item" and get an answer from the guide, with links to the spots it came from. I recommend [EmbeddingGemma 300M](https://huggingface.co/google/embeddinggemma-300m): it's what this was tested with, it finds the right passages, and it's light enough to run on a CPU.
 
-- **Your own RomM server.** Get rich artwork and find guides for the games straight from your library.
+  - **AI summaries:** Hit that stupid AI button, pick Help, and it'll look at where you are and figure out the key items to get and the steps to follow to complete the section of the game you're on. Every summary you ask for is saved for ~~your embarrassment at asking for help~~ posterity. API keys are BYOB.
+  - **Smart Guide Search (RAG):** Answers are saved next to your summaries, so you can reopen them offline.
 
-- **RetroAchievements.** Log in to see a game's achievements and grab its set guide.
+    > Smart Guide Search can generate its embeddings on-device using EmbeddingGemma 2, so you can have fully offline smart search (without the LLM summary). NPU acceleration is supported on Snapdragon chips like the SD 8 Elite. Requires a separate download (~300MB).
+
+  <p align="center"><img src="docs/media/guide_search_pwa.png" width="80%" alt="Smart Guide Search in the hub's web app on a tablet: a question about the Ancestor's Cave of Rest, the answer, and the guide passages it came from"><br><em>Smart Guide Search in the hub's installable web app, on a tablet</em></p>
+
+- **Your own RomM server.** Get rich artwork and find guides for the games straight from your library. Games without RomM artwork get [libretro-thumbnails box art](#box-art).
+
+- **RetroAchievements.** Log in to see a game's achievements and grab its set guide. Long-press a game to open them. It also fills in box art neither RomM nor libretro-thumbnails has, and set guides show up in search even without a login.
 
 The app works fine on its own. In my opinion the parts I use most get unlocked by these personal integrations, and there will be more as I think of them.
 
@@ -76,7 +78,7 @@ Not yet: gamepad navigation, YouTube walkthroughs. See [the roadmap](docs/ROADMA
 
 ## Hub features
 
-The hub is a small self-hosted app (one Docker container) that fetches guides with headless Chromium and caches a copy of everything it downloads. This means, if you have multiple devices, every time you pull a guide on one, you can download it to the other one, *fast*. Really fast. 
+The hub is a small self-hosted app (one Docker container) that fetches guides with headless Chromium, caches them, and serves the installable web app (PWA), so you can read on an iPhone, iPad or PC too.
 
 <p align="center"><img src="docs/media/hub-cache-demo.gif" width="720" alt="The same Zelda Dungeon walkthrough downloaded twice (video at 3x speed). On the left, the app took 47.1 seconds to scrape from Zelda Dungeon. On the right, the hub delivered a ready-made copy in 2.9 seconds. 16x faster."></p>
 
