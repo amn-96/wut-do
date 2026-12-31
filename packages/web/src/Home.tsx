@@ -1,6 +1,6 @@
 import { Achievements } from './Achievements';
 import { PanelMenu } from './OverlayUi';
-import { type ContentService, type GuideRef, HubError, type HubGuides, type LibraryGame, type RetroAchievementsClient, type SavedGuide, type SavedAsset, gameKey, guideKey, isPokemon, matchesGame, resumeGuide, reconnectHub } from '@wutdo/core';
+import { type ContentService, type GuideRef, HubError, type HubGuides, type LibraryGame, type RetroAchievementsClient, type SavedGuide, type SavedAsset, gameKey, guideKey, isPokemon, matchesGame, resumeGuide, reconnectHub, PARSER_STAMPS } from '@wutdo/core';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Downloads } from './Downloads';
 import { GameMenu } from './GameMenu';
@@ -23,8 +23,9 @@ type Source = { id: string; name: string };
 const SourceIcons = ({ sources }: { sources: Source[] }) => <span className="sources">{sources.map(({ id, name }) => <SourceIcon key={id} id={id} label={name} />)}</span>;
 
 /** `onHub`: one of its guides is also on the hub. `sources`: the guide sites of the game's guides, so two copies of a game from different sites tell apart. */
-function GameTile({ game, sources, artUrl, matching, onHub, syncing, onOpen, onMenu }: { game: LibraryGame; sources: Source[]; artUrl?: string; matching: boolean; onHub: boolean; syncing: boolean; onOpen: () => void; onMenu: () => void }) {
-  const hub = (onHub || syncing) && <span className={`badge-hub${syncing ? ' syncing' : ''}`} title={syncing ? 'Syncing' : 'On the hub'}><Icon name={syncing ? 'sync' : 'cloud'} /></span>;
+function GameTile({ game, sources, artUrl, matching, onHub, outdated, syncing, onOpen, onMenu }: { game: LibraryGame; sources: Source[]; artUrl?: string; matching: boolean; onHub: boolean; outdated: boolean; syncing: boolean; onOpen: () => void; onMenu: () => void }) {
+  const [state, label] = syncing ? [' syncing', 'Syncing'] : outdated ? [' update', 'Update available'] : ['', 'On the hub'];
+  const hub = (onHub || syncing) && <span className={`badge-hub${state}`} title={label}><Icon name={syncing ? 'sync' : outdated ? 'cloud_download' : 'cloud'} /></span>;
   return (
     <div className={`tile${artUrl ? '' : ' blank'}${game.finished ? ' finished' : ''}`} onContextMenu={(e) => { e.preventDefault(); onMenu(); }} data-game={game.key}>
       <button className="tile-main" onClick={onOpen} aria-label={`Open ${game.title}`}>
@@ -193,8 +194,12 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
   if (sort === 'title') games.sort((a, b) => Number(b.pinned) - Number(a.pinned) || byTitle(a.title, b.title));
   const offered = sort === 'title' ? [...hubGuides].sort((a, b) => byTitle(a.gameTitle ?? a.title, b.gameTitle ?? b.title)) : hubGuides;
   const completed = games.filter((g) => g.finished);
-  const tile = (g: LibraryGame) => <GameTile key={g.key} game={g} sources={[...new Set(g.guides.map((guide) => guide.ref.provider))].map(source)} artUrl={artUrls(g.key)} matching={matching === g.key} onHub={g.guides.some((guide) => hubList?.saved.has(guide.key))} syncing={g.guides.some((guide) => syncing.has(guide.key))} onOpen={() => open(resumeGuide(g))} onMenu={() => setMenuKey(g.key)} />;
+  /** Saved by older parser code than this app's, with a copy on the hub from this code. */
+  const outdated = (guide: SavedGuide) => hubUp && !!hubList?.saved.has(guide.key) && guide.parser !== PARSER_STAMPS[guide.ref.provider];
+  const tile = (g: LibraryGame) => <GameTile key={g.key} game={g} sources={[...new Set(g.guides.map((guide) => guide.ref.provider))].map(source)} artUrl={artUrls(g.key)} matching={matching === g.key} onHub={g.guides.some((guide) => hubList?.saved.has(guide.key))} outdated={g.guides.some(outdated)} syncing={g.guides.some((guide) => syncing.has(guide.key))} onOpen={() => open(resumeGuide(g))} onMenu={() => setMenuKey(g.key)} />;
   const guides = (all ?? []).flatMap((g) => g.guides);
+  const updates = guides.filter(outdated);
+  const updateAll = () => void Promise.all(updates.map((g) => service.enqueue(g.ref, { refresh: true, fromHub: true }))).then(reload);
   const source = (id: string): Source => service.sources().find((known) => known.id === id) ?? { id, name: id };
   const menuGame = all?.find((g) => g.key === menuKey);
   const raGame = all?.find((g) => g.key === raKey);
@@ -224,6 +229,7 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
           { image: pokedexIcon, label: 'Offline Pokédex', onPick: onDex },
           ...(onRomm ? [{ image: rommLogo, label: 'Browse Library', onPick: onRomm }] : []),
           ...(down ? [{ icon: 'dns', label: 'Reconnect to Hub', onPick: () => void reconnect() }] : []),
+          ...(updates.length ? [{ icon: 'cloud_download', label: 'Refresh Guides from Hub', onPick: updateAll }] : []),
         ]} />
         <PanelMenu />
         <button className="icon-btn" onClick={onSettings} aria-label="Settings"><Icon name="settings" /></button>
@@ -268,7 +274,7 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
       <Toast message={toast} onDone={() => setToast('')} />
       {showDownloads && <Downloads service={service} onAdd={() => { setShowDownloads(false); onAdd(); }} onClose={() => setShowDownloads(false)} />}
       {/* Unmounted, not closed, under the Pokédex, so Back returns to it. */}
-      {menuGame && shown && <GameMenu game={menuGame} service={service} onOpen={open} onDex={isPokemon(menuGame.title) ? () => onDex(menuGame.title) : undefined} onAchievements={ra && (() => { setMenuKey(null); setRaKey(menuGame.key); })} onChanged={reload} onClose={() => setMenuKey(null)} />}
+      {menuGame && shown && <GameMenu game={menuGame} service={service} updates={menuGame.guides.filter(outdated)} onOpen={open} onDex={isPokemon(menuGame.title) ? () => onDex(menuGame.title) : undefined} onAchievements={ra && (() => { setMenuKey(null); setRaKey(menuGame.key); })} onChanged={reload} onClose={() => setMenuKey(null)} />}
       {ra && raGame && <Achievements game={raGame} service={service} client={ra} onOpen={(guide) => { setRaKey(null); void open(guide); }} onChanged={reload} onClose={() => setRaKey(null)} />}
     </main>
   );

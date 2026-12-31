@@ -71,6 +71,19 @@ describe('downloading through the hub', () => {
     expect(await second.hubGuides()).toEqual({ notSaved: [], saved: new Set([guideKey(ref)]), otherParser: 0 });
   });
 
+  it('replaces a saved copy with the hub archive without scraping', async () => {
+    const { hub } = fakeHub();
+    const mine = scraper();
+    const svc = new ContentService([mine.provider], undefined, { hub, hubFirst: true, hubFoundHoldMs: 0 });
+    await svc.getGuide({ ...ref, id: '2', gameId: 'other' });
+    await svc.getGuide(ref, { libraryKey: 'neoseeker:other' });
+    await hub.upload(ref, await packArchive(ref, guide), PARSER_STAMPS[ref.provider]);
+    await svc.enqueue(ref, { refresh: true, fromHub: true });
+    expect((await svc.libraryGames()).map((game) => game.key)).toEqual(['neoseeker:other']);
+    expect(await svc.getGuide(ref)).toEqual(guide);
+    expect(mine.calls.fetch).toBe(2);
+  });
+
   it('keeps the hub list to show while the hub is out of reach, without archives this app version cannot read', async () => {
     const { hub } = fakeHub();
     const hubLists = new MemoryRecordStore<HubList>();

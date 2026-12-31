@@ -32,7 +32,10 @@ export interface SearchStore { game: LibraryGame; guide: SavedGuide; onDevice: b
 
 /** Pages and images come from scraping; the `hub-` phases from a hub archive (`done`/`total` are bytes while downloading, compressed bytes while unpacking). */
 export type DownloadPhase = 'pages' | 'images' | 'hub-found' | 'hub-download' | 'hub-unpack';
-/** `fromHub`: look for the hub's archive even when `hubFirst` is off (the user picked the guide from the hub's list). */
+/**
+ * `fromHub`: look for the hub's archive even when `hubFirst` is off (the user picked the guide from the hub's list). With
+ * `refresh`, the hub's archive replaces the saved copy instead of the site being scraped again.
+ */
 export type GuideOptions = {
   refresh?: boolean;
   fromHub?: boolean;
@@ -294,8 +297,9 @@ export class ContentService {
   private async download(ref: GuideRef, key: string, opts: GuideOptions): Promise<GuideContent> {
     const http = this.http;
     // Downloads run one at a time (the queue), so the flag only covers this guide's requests plus any search made meanwhile.
-    if (http && opts.refresh) http.fresh = true;
-    const hubCopy = opts.refresh ? undefined : await this.fromHub(ref, key, opts);
+    const rescrape = opts.refresh && !opts.fromHub;
+    if (http && rescrape) http.fresh = true;
+    const hubCopy = rescrape ? undefined : await this.fromHub(ref, key, opts);
     let content = hubCopy === 'on-device' ? undefined : hubCopy;
     let failedImages: string[] = [];
     try {
@@ -312,7 +316,7 @@ export class ContentService {
     const isNew = !(await this.find(key));
     const kept = isNew ? (await this.notes.all()).find((n) => n.key === key) : undefined;
     if (isNew && !kept) await this.sync.forget(key);
-    const home = opts.libraryKey ?? gameKey(ref);
+    const home = opts.libraryKey ?? (await this.find(key))?.game.key ?? gameKey(ref);
     await this.update(home, (game) => {
       const prev = game.guides.find((g) => g.key === key) ?? kept;
       game.guides = [...game.guides.filter((g) => g !== prev), { bookmarks: [], ...prev, key, ref, savedAt: this.now(), ...sizes(content), failedImages, missingPages: missingPages(content), parser: PARSER_STAMPS[ref.provider] }];

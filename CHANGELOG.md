@@ -5,9 +5,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release wo
 ## [0.3.1] - 2026-12-30
 Sharper images in Bulbapedia and Zelda Dungeon guides.
 
+### Added
+
+- **Update from hub:** a game shows when your hub has a newer copy of a saved guide. Update one game from its menu, or all of them with Refresh Guides from Hub in Tools.
+
 ### Changed
 
-- **Guide images are sharper:** Bulbapedia and Zelda Dungeon guides now save copies up to 1024px wide (sprites up to 128px), shown at the same size as before. Download a guide again to get them.
+- **Guide images are sharper:** Bulbapedia and Zelda Dungeon guides now save copies up to 1024px wide (sprites up to 128px), shown at the same size as before. Update or download a guide again to get them.
 - Saved PNG guide images are recompressed when that makes them smaller.
 
 ## [0.3.0] - 2026-12-30

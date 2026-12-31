@@ -12,9 +12,11 @@ const day = (t?: number) => (t ? new Date(t).toLocaleDateString() : '');
  * long-press or overflow button; anything else that knows a game key (the controller's X, later) opens it the same way, through
  * `Home`'s `menuKey` state.
  */
-export function GameMenu({ game, service, onOpen, onDex, onAchievements, onChanged, onClose }: {
+export function GameMenu({ game, service, updates, onOpen, onDex, onAchievements, onChanged, onClose }: {
   game: LibraryGame;
   service: ContentService;
+  /** The game's guides the hub has a newer copy of. */
+  updates: SavedGuide[];
   /** Opens a guide, at `pos` when given (a bookmark), else where it was left. */
   onOpen: (guide: SavedGuide, pos?: Position) => void;
   /** Set for Pokémon games. */
@@ -30,6 +32,7 @@ export function GameMenu({ game, service, onOpen, onDex, onAchievements, onChang
   const mine = (ref: Pick<GuideRef, 'provider' | 'id'>) => game.guides.some((g) => g.key === guideKey(ref));
   const working = downloads.queued.some(mine) || (!!downloads.current && mine(downloads.current.ref));
   const redownload = () => act(() => Promise.all(game.guides.map((g) => service.enqueue(g.ref, { refresh: true }))));
+  const update = () => act(() => Promise.all(updates.map((g) => service.enqueue(g.ref, { refresh: true, fromHub: true }))));
   const bookmarks = game.guides.flatMap((g) => g.bookmarks.map((b) => ({ guide: g, bookmark: b })));
   const retryImages = (g: SavedGuide) => act(() => service.retryImages(g.key));
   const retryPages = (g: SavedGuide) => act(() => service.retryPages(g.key));
@@ -63,7 +66,9 @@ export function GameMenu({ game, service, onOpen, onDex, onAchievements, onChang
         </div>
         <div>
           {service.hasHub && <button className={`tonal${syncOn ? ' on' : ''}`} aria-pressed={syncOn} aria-label="Sync" title="Sync" onClick={() => { setSyncOn(!syncOn); void service.sync.setOn(keys, !syncOn); }}><Icon name="sync" /></button>}
-          <button className="tonal" disabled={working} aria-label="Re-download" title="Re-download" onClick={redownload}><Icon name="downloading" /></button>
+          {updates.length
+            ? <button className="tonal update" disabled={working} aria-label="Update from hub" title="Update from hub" onClick={update}><Icon name="cloud_download" /></button>
+            : <button className="tonal" disabled={working} aria-label="Re-download" title="Re-download" onClick={redownload}><Icon name="downloading" /></button>}
           {service.hasHub && <button className="tonal" disabled={upload === 'busy'} aria-label="Upload to hub" title="Upload to hub" onClick={uploadAll}><Icon name="cloud_upload" /></button>}
           <button className="filled danger" aria-label="Delete" title="Delete" onClick={() => setDeleting(true)}><Icon name="delete" /></button>
         </div>
@@ -71,7 +76,7 @@ export function GameMenu({ game, service, onOpen, onDex, onAchievements, onChang
       {upload !== 'idle' && <p className="note" role="status">{upload === 'busy' ? `Uploading ${fmt(size)} to hub…` : 'Uploaded to hub.'}</p>}
       {downloads.current && mine(downloads.current.ref) && <p className="note" role="status">Re-downloading {downloads.current.ref.title}: {progressLabel(downloads.current)}</p>}
       <Notice err={err} />
-      <h3>Guides <small>{fmt(size)}</small></h3>
+      <h3>Guides</h3>
       {game.guides.map((g) => (
         <Fragment key={g.key}>
         <button className="row" onClick={() => onOpen(g)}>
@@ -79,6 +84,7 @@ export function GameMenu({ game, service, onOpen, onDex, onAchievements, onChang
             <span className="row-title">{g.ref.title}</span>
             <span className="row-meta">{[service.sources().find((source) => source.id === g.ref.provider)?.name, g.ref.author, fmt(g.bytes), g.lastReadAt ? `read ${day(g.lastReadAt)}` : `saved ${day(g.savedAt)}`].filter(Boolean).join(' · ')}</span>
           </span>
+          {updates.includes(g) && <span className="chip new">Update</span>}
           {!g.lastReadAt && <span className="chip new">New</span>}
           {g.key === game.lastGuide && <span className="chip tint">Last read</span>}
         </button>

@@ -199,7 +199,7 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 .tile .badge-hub .material-symbols-rounded { font-size: 16px; }
 /* Reversed: the glyph's arrows point counterclockwise. */
 .tile .badge-hub.syncing .material-symbols-rounded { font-size: 18px; animation: spin 1s linear infinite reverse; }
-.tile .art .badge-new, .chip.new { background: var(--md-tertiary, var(--md-primary)); color: var(--md-on-tertiary, var(--md-on-primary)); }
+.tile .art .badge-new, .chip.new, .tile .badge-hub.update, .menu-actions.icons button.update { background: var(--md-tertiary, var(--md-primary)); color: var(--md-on-tertiary, var(--md-on-primary)); }
 .tile .art .badge-new { z-index: 1; position: absolute; left: 6px; bottom: 6px; padding: 0 8px; border-radius: var(--radius-full); font: 600 14px/22px var(--font-ui); }
 .fab.busy { max-width: calc(100vw - 2 * var(--space-4)); height: 66px; padding-bottom: 10px; text-align: left; }
 .fab-text { display: flex; flex-direction: column; min-width: 0; }
