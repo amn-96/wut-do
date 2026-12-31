@@ -41,6 +41,19 @@ export function sharpen(img: Element): void {
   if (shown) img.setAttribute('data-display-width', String(shown));
 }
 
+/**
+ * Offers `sharpen` a larger copy of a MediaWiki thumbnail: the wiki serves any thumbnail width, and the original at its own.
+ * Sprites and icons (shown up to 64px) keep the sizes the page lists.
+ */
+export function offerLargeThumb(img: Element): void {
+  const src = img.getAttribute('src')!;
+  const fileWidth = Number(img.getAttribute('data-file-width'));
+  if (!fileWidth || !src.includes('/thumb/') || Number(img.getAttribute('width')) <= 64) return;
+  const width = Math.min(fileWidth, MAX_IMAGE_PX);
+  const url = width < fileWidth ? src.replace(/\/\d+px-(?=[^/]*$)/, `/${width}px-`) : src.replace('/thumb/', '/').replace(/\/[^/]*$/, '');
+  img.setAttribute('srcset', `${url} ${width}w`);
+}
+
 /** Make image sources and links absolute so saved HTML stands alone. Lazy-loaded images carry the real URL in `data-src`. */
 export function absolutizeUrls(el: Element, base: string): void {
   for (const img of Array.from(el.querySelectorAll('img'))) {

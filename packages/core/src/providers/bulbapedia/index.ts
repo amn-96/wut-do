@@ -1,7 +1,7 @@
 import type { ViewDoc } from '../../content/view';
 import { resolveUrl } from '../../html';
 import { type FetchGuideOptions, type Game, type GuideContent, type GuidePage, type GuideProvider, type GuideRef, type HttpClient, ProviderError } from '../../types';
-import { absolutizeUrls, fetchDoc, fetchPageOrSkip, fetchText, sharpen, sleep } from '../shared';
+import { absolutizeUrls, fetchDoc, fetchPageOrSkip, fetchText, offerLargeThumb, sharpen, sleep } from '../shared';
 import { stripPaint } from '../stripPaint';
 import { restyle } from './restyle';
 import { BULBA_CSS } from './style';
@@ -143,19 +143,6 @@ function headingAbove(row: Element): string | undefined {
       return text === 'Contents' ? undefined : text || undefined;
     }
   }
-}
-
-/**
- * The wiki's `srcset` stops at twice the shown size; it serves any thumbnail width, and the original at its own. Sprites and
- * icons (shown up to 64px) keep the `srcset` sizes.
- */
-function offerLargeThumb(img: Element): void {
-  const src = img.getAttribute('src')!;
-  const fileWidth = Number(img.getAttribute('data-file-width'));
-  if (!fileWidth || !src.includes('/thumb/') || Number(img.getAttribute('width')) <= 64) return;
-  const width = Math.min(fileWidth, 1024);
-  const url = width < fileWidth ? src.replace(/\/\d+px-(?=[^/]*$)/, `/${width}px-`) : src.replace('/thumb/', '/').replace(/\/[^/]*$/, '');
-  img.setAttribute('srcset', `${url} ${width}w`);
 }
 
 /** The page body without wiki chrome: styles, the contents list, previous/next bars, the project banner and site colours go. */

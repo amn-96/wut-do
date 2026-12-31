@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_ASSET_LIMITS, fetchGuideWithImages, parseHtml, type GuideProvider, type GuideRef, type HttpClient } from '../src';
+import { DEFAULT_ASSET_LIMITS, ZeldaDungeonProvider, fetchGuideWithImages, imageUrls, parseHtml, type GuideProvider, type GuideRef, type HttpClient } from '../src';
 import { sharpen } from '../src/providers/shared';
 
 const img = async (html: string) => (await parseHtml(html)).querySelector('img')!;
@@ -19,6 +19,19 @@ describe('sharper guide images', () => {
     const sprite = await img('<img src="s-50.png" width="50" srcset="s-75.png 1.5x, s-100.png 2x">');
     sharpen(sprite);
     expect(sprite.getAttribute('src')).toBe('s-100.png');
+  });
+
+  it('asks a Zelda wiki page for up to 1024px of each lazy image', async () => {
+    const thumb = (name: string, fileWidth: number) =>
+      `<a class="mw-file-description" href="/wiki/File:${name}"><noscript><img src="/wiki/images/thumb/a/a8/${name}/400px-${name}" width="400" data-file-width="${fileWidth}"></noscript><span class="lazy-image-placeholder" data-mw-src="/wiki/images/thumb/a/a8/${name}/400px-${name}"></span></a>`;
+    const url = 'https://www.zeldadungeon.net/wiki/Walkthrough:X';
+    const text = `<div id="mw-content-text">${thumb('big.jpg', 1920)}${thumb('small.jpg', 640)}</div>`;
+    const http: HttpClient = { get: async () => ({ status: 200, text, url }) };
+    const page = await new ZeldaDungeonProvider(http).fetchPage({ provider: 'zeldadungeon', gameId: 'x', id: 'x', title: 'X', url, format: 'html' }, { title: 'X', url });
+    expect(imageUrls({ kind: 'pages', pages: [page] })).toEqual([
+      'https://www.zeldadungeon.net/wiki/images/thumb/a/a8/big.jpg/1024px-big.jpg',
+      'https://www.zeldadungeon.net/wiki/images/a/a8/small.jpg',
+    ]);
   });
 
   it('shows a larger copy at the site size and keeps the recompressed bytes only when they are smaller', async () => {

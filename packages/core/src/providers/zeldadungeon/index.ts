@@ -1,7 +1,7 @@
 import type { ViewDoc } from '../../content/view';
 import { resolveUrl } from '../../html';
 import { type FetchGuideOptions, type Game, type GuideContent, type GuidePage, type GuideProvider, type GuideRef, type HttpClient, ProviderError } from '../../types';
-import { fetchDoc, fetchPageOrSkip, sharpen, sleep } from '../shared';
+import { fetchDoc, fetchPageOrSkip, offerLargeThumb, sharpen, sleep } from '../shared';
 import { stripPaint } from '../stripPaint';
 import { ZD_CSS } from './style';
 
@@ -152,9 +152,13 @@ function cleanPage(doc: Document, url: string, root: string, intro?: 'intro'): s
     if (cut >= 0) Array.from(body.children).slice(cut).forEach((n) => n.remove());
   }
   body.querySelectorAll('.lazy-image-placeholder').forEach((span) => {
-    const img = doc.createElement('img');
-    img.setAttribute('src', span.getAttribute('data-mw-src')!);
-    img.setAttribute('alt', span.getAttribute('data-alt') ?? '');
+    // The `<noscript>` twin of a placeholder carries the original's width.
+    let img = span.previousElementSibling?.querySelector('img');
+    if (!img) {
+      img = doc.createElement('img');
+      img.setAttribute('src', span.getAttribute('data-mw-src')!);
+      img.setAttribute('alt', span.getAttribute('data-alt') ?? '');
+    }
     span.replaceWith(img);
   });
   body.querySelectorAll('script, style, iframe, noscript, form, ins, [data-fuse], .adsbygoogle, .mw-editsection, .toc, .navbox, .indicator').forEach((n) => n.remove());
@@ -168,9 +172,10 @@ function cleanPage(doc: Document, url: string, root: string, intro?: 'intro'): s
   for (const img of Array.from(body.querySelectorAll('img'))) {
     const src = img.getAttribute('data-src') || img.getAttribute('src');
     if (!src) { img.remove(); continue; }
+    offerLargeThumb(img);
     sharpen(img);
     img.setAttribute('src', absolute(img.getAttribute('src') || src, url));
-    ['srcset', 'sizes', 'data-src', 'decoding', 'fetchpriority'].forEach((a) => img.removeAttribute(a));
+    ['srcset', 'sizes', 'data-src', 'data-file-width', 'data-file-height', 'decoding', 'loading', 'fetchpriority'].forEach((a) => img.removeAttribute(a));
     const link = img.parentElement;
     if (link?.tagName === 'A' && (link.classList.contains('mw-file-description') || /\.(jpe?g|png|gif|webp)(\?|$)/i.test(link.getAttribute('href') ?? ''))) link.replaceWith(img);
   }
