@@ -40,7 +40,9 @@ export class SteamGridDbClient {
     }
     const want = normalizeRommName(game.title);
     const found = await this.call<{ id: number; name: string }>(`/search/autocomplete/${encodeURIComponent(game.title)}`);
-    const match = found.find((g) => normalizeRommName(g.name) === want) ?? found.find((g) => ` ${normalizeRommName(g.name)} `.includes(` ${want} `));
+    const names = found.map((g) => ({ id: g.id, name: ` ${normalizeRommName(g.name)} ` }));
+    // Guide sites drop series prefixes ("The Legend of Zelda:"), while bundles and spin-offs add words at the end.
+    const match = names.find((g) => g.name === ` ${want} `) ?? names.find((g) => g.name.endsWith(` ${want} `)) ?? names.find((g) => g.name.includes(` ${want} `));
     return match && this.grid(`game/${match.id}`);
   }
 }

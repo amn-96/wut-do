@@ -12,7 +12,8 @@ export const SITE_COOKIES: Record<string, string> = { 'steamcommunity.com': 'wan
  * answers a client that says what it is.
  */
 export const SITE_AGENTS: Record<string, string> = { 'bulbapedia.bulbagarden.net': 'WutDo (game guide reader)', 'archives.bulbagarden.net': 'WutDo (game guide reader)' };
-const agentFor = (url: string) => SITE_AGENTS[new URL(url).hostname] ?? DEFAULT_UA;
+// The hub web app fetches its own relative addresses, which `new URL` rejects.
+const agentFor = (url: string) => (URL.canParse(url) && SITE_AGENTS[new URL(url).hostname]) || DEFAULT_UA;
 
 export class FetchHttpClient implements HttpClient {
   async get(url: string, opts?: { headers?: Record<string, string> }): Promise<HttpResponse> {

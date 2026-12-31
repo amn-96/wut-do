@@ -2,6 +2,14 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release workflow uses the section matching `VERSION` as the release notes, so add the section in the same commit that bumps `VERSION`. A final release folds its release candidates under it, each in a `<details>` block.
 
+## [0.3.4] - Unreleased
+Cover art fixes.
+
+### Fixed
+
+- The hub web app saves RomM covers and thumbnails again; it had not fetched them since 0.3.0.
+- SteamGridDB no longer picks a bundle or spin-off over the game itself when a guide leaves off the series name.
+
 ## [0.3.3] - 2026-12-31
 Bugfixes for "Available on the Hub", and SteamGridDB as an artwork provider.
 

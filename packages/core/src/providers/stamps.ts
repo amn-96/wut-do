@@ -7,6 +7,6 @@ export const PARSER_STAMPS: Record<string, string> = {
   'retroachievements': 'fd9c9daf1c26',
   'romm': 'deaf3f46ddbf',
   'steam': '799ac3d0ee9a',
-  'steamgriddb': '7a1e039c9ba5',
+  'steamgriddb': 'fbaf64dce6df',
   'zeldadungeon': '09e429d675bb'
 };

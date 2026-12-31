@@ -45,6 +45,14 @@ describe('SteamGridDB covers', () => {
     expect(await client(answers).sgdb.coverUrl({ title: 'Halo', sources: [] })).toBeUndefined();
   });
 
+  it('takes a name ending in the title over a bundle listed first', async () => {
+    const answers = {
+      '/search/autocomplete/A%20Link%20to%20the%20Past': [{ id: 1, name: 'The Legend of Zelda: A Link to the Past & Four Swords' }, { id: 2, name: 'The Legend of Zelda: A Link to the Past' }],
+      [`/grids/game/2${PORTRAIT}`]: [{ url: 'lttp' }],
+    };
+    expect(await client(answers).sgdb.coverUrl({ title: 'A Link to the Past', sources: [] })).toBe('lttp');
+  });
+
   it('matches names written without accents or apostrophes', async () => {
     const answers = {
       '/search/autocomplete/Pokemon%20Links': [{ id: 6, name: "Pokémon Link's" }],
