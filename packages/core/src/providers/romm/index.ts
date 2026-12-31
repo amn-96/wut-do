@@ -16,6 +16,8 @@ export interface RommCollection { id: number; name: string; romCount: number; sm
 export interface RommRom { id: number; name: string; platform: string; platformSlug: string; coverSmallUrl?: string; coverLargeUrl?: string; /** Set by RomM's own Steam lookup, which covers PC games only. */ steamId?: number }
 export type RommScope = { platformId: number } | { collectionId: number; smart: boolean };
 
+/** An unreachable library must not hold up the guide sites. */
+const SEARCH_TIMEOUT_MS = 5000;
 const LIST_PARAMS = { with_char_index: 'false', with_rom_id_index: 'false', with_provider_metadata: 'false', order_by: 'name', order_dir: 'asc' };
 
 /** Lowercase, `&` as "and", no punctuation or articles: "The Legend of Zelda: A Link to the Past" = "legend of zelda link to past". */
@@ -86,7 +88,11 @@ export class RommClient {
 
   /** Library games matching the name, for the Add Game list. */
   async searchRoms(term: string): Promise<RommRom[]> {
-    return (await this.search(term, 40)).map(this.rom);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new RommError('RomM did not answer')), SEARCH_TIMEOUT_MS); });
+    try {
+      return (await Promise.race([this.search(term, 40), late])).map(this.rom);
+    } finally { clearTimeout(timer); }
   }
 
   private search = async (term: string, limit = 20) => (await this.call<{ items: RawRom[] }>('GET', '/api/roms', { ...LIST_PARAMS, search_term: term, limit })).items;

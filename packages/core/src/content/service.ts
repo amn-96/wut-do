@@ -1,6 +1,6 @@
 import type { ByteHttpClient, FetchGuideOptions, Game, GuideContent, GuidePage, GuideProvider, GuideRef, HttpClient, KnownIds, ProviderId, SavedAsset } from '../types';
 import { ProviderError } from '../types';
-import { type HubArchiveInfo, type HubArchiveSource, HubError } from '../hub';
+import { type HubArchiveInfo, type HubArchiveSource, HubError, hubState } from '../hub';
 import { PARSER_STAMPS } from '../providers/stamps';
 import { packArchive, unpackArchive } from './archive';
 import { type AssetLimits, DEFAULT_ASSET_LIMITS, fetchAssets, fetchGuideWithImages, imageUrls, sizeImages } from './assets';
@@ -173,7 +173,7 @@ export class ContentService {
   get hasHub() { return !!this.hub; }
 
   sources(): Array<{ id: ProviderId; name: string }> {
-    return this.providers.map((p) => ({ id: p.id, name: p.name }));
+    return this.providers.filter((p) => p.id !== 'pokedex').map((p) => ({ id: p.id, name: p.name }));
   }
 
   searchGames(provider: ProviderId, query: string, known: KnownIds = {}): Promise<Game[]> {
@@ -212,7 +212,7 @@ export class ContentService {
   }
 
   /**
-   * Queues a guide for download and returns at once; downloads run one at a time, in order, so a pile of requests never hammers a
+   * Queues a download and returns at once; downloads run one at a time, in order, so a pile of requests never hammers a
    * site. Queueing a guide that is already queued or downloading joins that job. A saved guide is not fetched again unless
    * `refresh`. The promise settles when the job ends and never rejects: failures are in `downloads().failed`.
    * The queue is in memory only.
@@ -309,6 +309,7 @@ export class ContentService {
     }
     opts.signal?.throwIfAborted();
     await this.store.put(key, content);
+    if (content.kind === 'pokedex') return content;
     const isNew = !(await this.find(key));
     const kept = isNew ? (await this.notes.all()).find((n) => n.key === key) : undefined;
     if (isNew && !kept) await this.sync.forget(key);
@@ -329,6 +330,8 @@ export class ContentService {
    */
   private async fromHub(ref: GuideRef, key: string, opts: GuideOptions): Promise<GuideContent | 'on-device' | undefined> {
     if (!this.hub || !(this.hubFirst || opts.fromHub)) return undefined;
+    // Already known to be unreachable: asking again about on-device would only get in the way.
+    if (hubState() !== 'up' && this.confirmHubFallback) return 'on-device';
     let info;
     try {
       info = await this.hub.info(key);
@@ -371,8 +374,9 @@ export class ContentService {
 
   private async offers(infos: HubArchiveInfo[]): Promise<HubGuides> {
     const local = new Set((await this.library()).map((g) => g.key));
-    const usable = infos.filter((info) => info.parser === PARSER_STAMPS[info.ref.provider]);
-    return { notSaved: usable.filter((info) => !local.has(info.key)).map((info) => info.ref), saved: new Set(usable.filter((info) => local.has(info.key)).map((info) => info.key)), otherParser: infos.length - usable.length };
+    const guides = infos.filter((info) => info.ref.provider !== 'pokedex');
+    const usable = guides.filter((info) => info.parser === PARSER_STAMPS[info.ref.provider]);
+    return { notSaved: usable.filter((info) => !local.has(info.key)).map((info) => info.ref), saved: new Set(usable.filter((info) => local.has(info.key)).map((info) => info.key)), otherParser: guides.length - usable.length };
   }
 
   /** The saved cover of a hub guide, without looking one up. */

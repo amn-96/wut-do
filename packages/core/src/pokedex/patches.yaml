@@ -1,0 +1,227 @@
+# Corrections to PokeAPI's data. Run `npm run dex-patches` after editing.
+# Each entry takes one of `add`, `remove` or `replace` + `with` (evolution methods, `species` being what is evolved into),
+# `remove_ability` (an ability `species` did not have in those games) or `note` (shown on a form, e.g. one that can't be
+# obtained). `form` picks an alternate form by its label; without it an entry is about the ordinary one.
+
+- id: milotic-bdsp-prism-scale
+  species: Milotic
+  games: [bdsp]
+  replace: Trade holding Meteorite
+  with: Trade holding Prism Scale
+  reason: Upstream has Prism Scale's Gen 5 game index, which is Meteorite's item id.
+  source: https://bulbapedia.bulbagarden.net/wiki/Feebas
+  checked: 2026-12-29
+
+- id: probopass-swsh-thunder-stone
+  species: Probopass
+  games: [swsh, la]
+  replace: Level up at Blush Mountain
+  with: Use Thunder Stone
+  reason: Upstream files the Thunder Stone under Scarlet/Violet only; it dates from Gen 8.
+  source: https://bulbapedia.bulbagarden.net/wiki/Special_magnetic_field
+  checked: 2026-12-29
+
+- id: probopass-swsh-no-canyon
+  species: Probopass
+  games: [swsh, la]
+  remove: Level up at Vast Poni Canyon
+  reason: Left over from Alola for want of the Thunder Stone row.
+  source: https://bulbapedia.bulbagarden.net/wiki/Special_magnetic_field
+  checked: 2026-12-29
+
+- id: probopass-la-coronet
+  species: Probopass
+  games: [la]
+  add: Level up in the Coronet Highlands
+  reason: Legends Arceus has the magnetic field as well as the stone.
+  source: https://bulbapedia.bulbagarden.net/wiki/Special_magnetic_field
+  checked: 2026-12-29
+
+- id: magnezone-la-coronet
+  species: Magnezone
+  games: [la]
+  add: Level up in the Coronet Highlands
+  reason: Legends Arceus has the magnetic field as well as the stone.
+  source: https://bulbapedia.bulbagarden.net/wiki/Special_magnetic_field
+  checked: 2026-12-29
+
+- id: leafeon-la-moss-rock
+  species: Leafeon
+  games: [la]
+  add: Level up at the Moss Rock (Obsidian Fieldlands)
+  reason: Legends Arceus has the Moss Rock as well as the stone.
+  source: https://bulbapedia.bulbagarden.net/wiki/Moss_Rock
+  checked: 2026-12-29
+
+- id: glaceon-la-ice-rock
+  species: Glaceon
+  games: [la]
+  add: Level up at the Ice Rock (Alabaster Icelands)
+  reason: Legends Arceus has the Ice Rock as well as the stone.
+  source: https://bulbapedia.bulbagarden.net/wiki/Ice_Rock
+  checked: 2026-12-29
+
+- id: leafeon-hgss-trade
+  species: Leafeon
+  games: [hgss]
+  replace: Level up at Eterna Forest
+  with: Trade to Diamond / Pearl / Platinum and level up at Eterna Forest
+  reason: Johto and Kanto have no Moss Rock.
+  source: https://bulbapedia.bulbagarden.net/wiki/Moss_Rock
+  checked: 2026-12-29
+
+- id: glaceon-hgss-trade
+  species: Glaceon
+  games: [hgss]
+  replace: Level up at Route 217
+  with: Trade to Diamond / Pearl / Platinum and level up at Route 217
+  reason: Johto and Kanto have no Ice Rock.
+  source: https://bulbapedia.bulbagarden.net/wiki/Ice_Rock
+  checked: 2026-12-29
+
+- id: magnezone-hgss-trade
+  species: Magnezone
+  games: [hgss]
+  replace: Level up at Mt. Coronet
+  with: Trade to Diamond / Pearl / Platinum and level up at Mt. Coronet
+  reason: Johto and Kanto have no magnetic field.
+  source: https://bulbapedia.bulbagarden.net/wiki/Special_magnetic_field
+  checked: 2026-12-29
+
+- id: probopass-hgss-trade
+  species: Probopass
+  games: [hgss]
+  replace: Level up at Mt. Coronet
+  with: Trade to Diamond / Pearl / Platinum and level up at Mt. Coronet
+  reason: Johto and Kanto have no magnetic field.
+  source: https://bulbapedia.bulbagarden.net/wiki/Special_magnetic_field
+  checked: 2026-12-29
+
+- id: koffing-no-stench-before-gen8
+  species: Koffing
+  games: [bw, b2w2, xy, oras, sm, usum]
+  remove_ability: Stench
+  reason: Hidden Stench is Gen 8 onwards.
+  source: https://bulbapedia.bulbagarden.net/wiki/Koffing_(Pok%C3%A9mon)
+  checked: 2026-12-29
+
+- id: weezing-no-stench-before-gen8
+  species: Weezing
+  games: [bw, b2w2, xy, oras, sm, usum]
+  remove_ability: Stench
+  reason: Hidden Stench is Gen 8 onwards.
+  source: https://bulbapedia.bulbagarden.net/wiki/Weezing_(Pok%C3%A9mon)
+  checked: 2026-12-29
+
+- id: espeon-frlg-trade
+  species: Espeon
+  games: [frlg]
+  replace: Level up with 220+ friendship during the day
+  with: Trade to Ruby / Sapphire / Emerald and level up with 220+ friendship during the day
+  reason: FireRed and LeafGreen have no day and night.
+  source: https://bulbapedia.bulbagarden.net/wiki/Espeon_(Pok%C3%A9mon)
+  checked: 2026-12-29
+
+- id: umbreon-frlg-trade
+  species: Umbreon
+  games: [frlg]
+  replace: Level up with 220+ friendship at night
+  with: Trade to Ruby / Sapphire / Emerald and level up with 220+ friendship at night
+  reason: FireRed and LeafGreen have no day and night.
+  source: https://bulbapedia.bulbagarden.net/wiki/Umbreon_(Pok%C3%A9mon)
+  checked: 2026-12-29
+
+- id: milotic-frlg-trade
+  species: Milotic
+  games: [frlg]
+  replace: Level up with 170+ beauty
+  with: Trade to Ruby / Sapphire / Emerald and level up with 170+ beauty
+  reason: FireRed and LeafGreen have no way to raise Beauty.
+  source: https://bulbapedia.bulbagarden.net/wiki/Feebas_(Pok%C3%A9mon)
+  checked: 2026-12-29
+
+- id: glaceon-bdsp-ice-stone-unobtainable
+  species: Glaceon
+  games: [bdsp]
+  replace: Use Ice Stone
+  with: Use Ice Stone (not legitimately obtainable)
+  reason: The Ice Stone works in BDSP but the game gives no legitimate way to get one.
+  source: https://bulbapedia.bulbagarden.net/wiki/Ice_Rock
+  checked: 2026-12-29
+
+- id: crabominable-swsh-absent
+  species: Crabominable
+  games: [swsh]
+  replace: Level up at Mount Lanakila
+  with: Not obtainable in Sword / Shield
+  reason: Sword and Shield have no Crabrawler, and the Sun/Moon location does not apply.
+  source: https://bulbapedia.bulbagarden.net/wiki/Crabrawler_(Pok%C3%A9mon)
+  checked: 2026-12-29
+
+- id: floette-eternal-unreleased
+  species: Floette
+  form: Eternal Flower
+  games: [xy, oras, sm, usum]
+  note: Never released for this game.
+  reason: The form is in these games' data but was unobtainable until Legends Z-A.
+  source: https://bulbapedia.bulbagarden.net/wiki/Floette_(Pok%C3%A9mon)
+  checked: 2026-12-29
+
+- id: eternatus-eternamax-unobtainable
+  species: Eternatus
+  form: Eternamax
+  games: [swsh]
+  note: Can't be obtained. It is only the form fought in the story.
+  reason: The player can't use Eternamax Eternatus.
+  source: https://bulbapedia.bulbagarden.net/wiki/Eternatus_(Pok%C3%A9mon)
+  checked: 2026-12-29
+
+- id: raticate-alola-lgpe-any-time
+  species: Raticate
+  form: Alolan Form
+  games: [lgpe]
+  replace: Level 20 at night
+  with: "Level 20"
+  reason: Let's Go has no time of day.
+  source: https://bulbapedia.bulbagarden.net/wiki/Raticate_(Pok%C3%A9mon)
+  checked: 2026-12-29
+
+- id: persian-alola-lgpe-level
+  species: Persian
+  form: Alolan Form
+  games: [lgpe]
+  replace: Level up with 220+ friendship
+  with: "Level 28"
+  reason: Alolan Meowth evolves by level in Let's Go.
+  source: https://bulbapedia.bulbagarden.net/wiki/Persian_(Pok%C3%A9mon)
+  checked: 2026-12-29
+
+- id: raichu-alola-lgpe-trade-only
+  species: Raichu
+  form: Alolan Form
+  games: [lgpe]
+  replace: Use Thunder Stone in Alola
+  with: "Doesn't evolve in Let's Go. In-game trade at Saffron City"
+  reason: Let's Go evolves only the Kantonian form; the Alolan one comes from an in-game trade.
+  source: https://bulbapedia.bulbagarden.net/wiki/Raichu_(Pok%C3%A9mon)
+  checked: 2026-12-29
+
+- id: exeggutor-alola-lgpe-trade-only
+  species: Exeggutor
+  form: Alolan Form
+  games: [lgpe]
+  replace: Use Leaf Stone in Alola
+  with: "Doesn't evolve in Let's Go. In-game trade at the Pokémon League"
+  reason: Let's Go evolves only the Kantonian form; the Alolan one comes from an in-game trade.
+  source: https://bulbapedia.bulbagarden.net/wiki/Exeggutor_(Pok%C3%A9mon)
+  checked: 2026-12-29
+
+- id: marowak-alola-lgpe-trade-only
+  species: Marowak
+  form: Alolan Form
+  games: [lgpe]
+  replace: Level 28 at night in Alola
+  with: "Doesn't evolve in Let's Go. In-game trade at Fuchsia City"
+  reason: Let's Go evolves only the Kantonian form; the Alolan one comes from an in-game trade.
+  source: https://bulbapedia.bulbagarden.net/wiki/Marowak_(Pok%C3%A9mon)
+  checked: 2026-12-29

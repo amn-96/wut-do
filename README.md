@@ -6,7 +6,7 @@
 
 WutDo retrieves walkthroughs from sites like GameFAQs, Neoseeker and Zelda Dungeon, and saves them for offline viewing at any time. Dual-screen or single-screen device friendly.
 
-Inspired by Pixel Guide and Pocket Codex.
+Inspired by Game Twin, Pixel Guide, and Pocket Codex.
 
 <p align="center">
   <img src="docs/media/home_screen_dark.png" width="45%" alt="WutDo library in dark theme, showing guide cards with box art">
@@ -80,7 +80,7 @@ The hub is a small self-hosted app (one Docker container) that fetches guides wi
 - **Fetch modes.** Auto, Server, and Device. Auto mode currently uses the hub when it answers and can fallback to the device. It'll normally work in tandem with the webview hax on the android app-side to get you trouble-free one-tap guide downloads (I've tested this on cloudflare challenges on Zelda Dungeon and it worked well). 
 - **Web app.** Open `/app/` on your hub and install it on an iPhone, iPad, PC, whatever runs a PWA. Same library, reader, AI features and offline reading, minus the Android-only stuff (overlay, system brightness, Material You).
 - **Set up integrations once.** Put your RomM, RetroAchievements and AI details in the hub's `.env` and every connected device picks them up.
-- **Devices and admin page.** Pair each device with a one-time code, so it gets its own key (revokable from the hub). The admin page at your hub's address shows cache use and metrics, manages devices, archived guides and settings, and can even pre-cache guides.
+- **Devices and admin page.** Pair each device with a one-time code, so it gets its own key (revokable from the hub). The admin page at your hub's address shows cache use and metrics, manages devices, archived guides and settings. The `wh` command on the hub's host [builds archives from its cache](docs/HUB.md#wh-guides-from-the-command-line).
 - Hardened by default: read-only container, dropped capabilities, rate limits and an allowlist of hosts.
 
 ### Hub quickstart
@@ -105,9 +105,11 @@ Then put it behind your reverse proxy (it only answers over https) and enter its
   - GameFAQs: ranked game search, top guide picks, text guides, maps.
   - Neoseeker: text and HTML guides, map galleries, multi-page wiki walkthroughs (might be slow).
   - Zelda Dungeon: walkthroughs with their images.
+  - Bulbapedia: Pokémon walkthroughs with their images.
   - Steam: top rated community guides with their images, no account needed.
   - Pixel Guides and the RetroAchievements set guides.
   - RomM: your own library, with box art.
+- **Pokédex:** stats, types, abilities, evolutions and sprites per game, downloaded once (about 3 MB) from [PokéAPI](https://github.com/PokeAPI/pokeapi) and then offline. See [how the Pokédex works](docs/POKEDEX.md).
 - **Reader:** author's contents list, rewrap, find, bookmarks, remembered position, text size, scrollbar chapter jumping, image lightbox, three backgrounds, per-screen brightness, OLED burn-in protection.
 - **Overlay:** press the PiP-looking button while in the reader to activate the overlay mode. This works like Facebook chat heads (remember those??) and can swap your guide between screens at will or, for single screen devices, provide an unobtrusive single press to show and hide your guide.
 - **RetroAchievements:** a game's achievements, set guides, fallback box art.
@@ -168,6 +170,7 @@ A lot of the planning docs are AI-generated I have not cleaned these up yet. You
 - [Design](docs/DESIGN.md): the visual system. [Guiding principles](docs/APP_GUIDING_PRINCIPLES.md): what the app is for.
 - [AI features](docs/AI_FEATURES.md): summaries and search.
 - [Guide search](docs/GUIDE_SEARCH.md): how the RAG works, from splitting to ranking.
+- [Pokédex](docs/POKEDEX.md): data source, corrections, limits and attribution.
 - [Hub](docs/HUB.md): running the self-hosted server. [Hub API](docs/BACKEND_API.md).
 - [Roadmap](docs/ROADMAP.md). [Test fixtures](docs/FIXTURES.md). [Branding](docs/branding/): the icon and its generator.
 
@@ -175,7 +178,7 @@ A lot of the planning docs are AI-generated I have not cleaned these up yet. You
 
 ### AI
 
-This is obviously hella vibe coded. I am not a seasoned android app developer. I do a lot of python coding for work (physics simulation) so I know the fundamentals but not this language or area of expertise. I did learn a lot about web scraping spinning this up.
+This is obviously heavily AI-assisted. I am not a seasoned android app developer. I do a lot of python coding for work (physics simulation) so I know the fundamentals but not this language or area of expertise. I did learn a lot about web scraping spinning this up.
 
 ### Project State and Plans
 This is currently in early beta stage, so I haven't spend the usual time I do to clean things up like with my other projects yet. Expect issues and some slop-docs (with the exception of this readme, which will always be handwritten.). More importantly, I've written this app to give me the features that I wanted out of other apps that they couldn't give me. It's functional -- I've been using this exclusively for the last week or so and I have a vision for where it's gonna go.
@@ -185,12 +188,14 @@ The dev and performance target for this app is the Retroid Pocket Duo. I have a 
 
 ## Third-party components
 
-- **Qualcomm AI Engine Direct (QNN) runtime**, for NPU acceleration on Android, downloaded on request from Qualcomm's Maven Central release and not part of the APK: © Qualcomm Technologies, Inc., proprietary, under the [Qualcomm AI Stack License](https://softwarecenter.qualcomm.com/api/download/software/licenses/ai_model_hub/v1/LICENSE.pdf). It is not covered by WutDo's AGPL licence.
+- **Bulbapedia walkthroughs**, fetched on request and not part of the app: text by [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Bulbapedia:Copyrights) editors, [CC BY-NC-SA 2.5](https://creativecommons.org/licenses/by-nc-sa/2.5/).
+- **Qualcomm AI Engine Direct (QNN) runtime**, for NPU acceleration on Android: © Qualcomm Technologies, Inc., proprietary, redistributed in object code under the Qualcomm AI Stack License, which is `LICENSE.pdf` inside [the package](https://repo1.maven.org/maven2/com/qualcomm/qti/qnn-runtime/2.53.0/) ([notices](licenses/qualcomm-qnn-notice.txt)). The APK carries its Hexagon libraries (Skels); the app downloads the rest on request from Qualcomm's Maven Central release. It is not covered by WutDo's AGPL license.
 - **LiteRT and LiteRT-LM** (Google), Apache 2.0; their native libraries are downloaded on request.
+- **[PokéAPI](https://github.com/PokeAPI/pokeapi)** data for the Pokédex, downloaded on request, under its [BSD 3-Clause license](packages/web/src/pokeapi-license.txt). Sprites are from [PokeAPI/sprites](https://github.com/PokeAPI/sprites); the images are © Nintendo, Creatures Inc. and GAME FREAK Inc. Pokémon and Pokémon character names are trademarks of Nintendo.
 - **EmbeddingGemma 2** (Google), Apache 2.0, downloaded on request and not part of the APK.
 
 ## License
 
 [AGPL-3.0](LICENSE). If you run a modified hub for other people, offer them its source.
 
-**Additional permission under GNU AGPL version 3, section 7:** if you modify this program, or any covered work, by linking or combining it with the Qualcomm AI Engine Direct (QNN) runtime libraries, the licensors grant you additional permission to convey the resulting work. Those libraries remain under [Qualcomm's own licence](#third-party-components).
+**Additional permission under GNU AGPL version 3, section 7:** if you modify this program, or any covered work, by linking or combining it with the Qualcomm AI Engine Direct (QNN) runtime libraries, the licensors grant you additional permission to convey the resulting work. Those libraries remain under [Qualcomm's own license](#third-party-components).

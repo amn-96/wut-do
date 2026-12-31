@@ -9,6 +9,8 @@ export type HomeSort = 'recent' | 'title';
 
 export interface Settings {
   serverUrl: string;
+  /** Offline Mode: nothing is sent to the hub. */
+  offlineMode: boolean;
   /** Bearer key of the paired hub. Never part of a backup (those hold games only). */
   serverApiKey: string;
   /**
@@ -38,6 +40,8 @@ export interface Settings {
   artOff: ArtProvider[];
   /** Order of the home grid; pinned games lead in both. */
   homeSort: HomeSort;
+  /** The game the Pokédex shows, an id of `DEX_GAMES`. */
+  dexGame: string;
   fontSize: number;
   /** Reader side margin in px, so text clears the screen edge on devices without a black bezel. */
   readerMargin: number;
@@ -76,6 +80,7 @@ const DEFAULTS: Settings = {
   // In a browser: the host the UI was served from, so it works from other LAN devices. In the app the page origin is the app itself.
   serverUrl: Capacitor.isNativePlatform() ? '' : `http://${location.hostname}:8787`,
   serverApiKey: '',
+  offlineMode: false,
   fetchMode: 'auto',
   hideDeviceWarning: false,
   ai: { baseUrl: '', apiKey: '', model: '' },
@@ -88,6 +93,7 @@ const DEFAULTS: Settings = {
   ra: { username: '', apiKey: '' },
   artOff: [],
   homeSort: 'recent',
+  dexGame: 'pt',
   fontSize: DEFAULT_FONT,
   readerMargin: 8,
   pageMode: 'contents',

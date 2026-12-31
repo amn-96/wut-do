@@ -1,0 +1,54 @@
+# The offline Pokédex
+
+Stats, types, abilities, forms and evolution methods, as they were in the game you pick.
+
+## Where to open it
+
+- The book button on home, or the Pokédex row in a Pokémon game's menu, which picks that game.
+- The Pokédex tab in the side panel of any guide to a Pokémon game. The guide's title picks the game, and you can change it there.
+- A Pokémon's name or sprite in a Bulbapedia guide, which opens the tab on it. The boss cards' large art isn't linked on Bulbapedia, so tap the name.
+
+A title that doesn't name one mainline game (spin-offs, hacks) keeps the last game you picked (`dexGameFor` in `query.ts`).
+
+## Where the data comes from
+
+[PokéAPI](https://github.com/PokeAPI/pokeapi)'s CSV files (`data/v2/csv`), read at one pinned commit (`POKEAPI_COMMIT` in `packages/core/src/pokedex/build.ts`). Changing the data means changing that commit.
+
+The data is not part of the app. It downloads the way a guide does, as its own provider (`core/src/providers/pokedex`): the hub keeps one finished archive of data and sprites, built when the hub starts without one, and the app downloads that file. Without a hub, or when the archive was built by other code, the device fetches the CSVs and sprites itself (Settings > Fetch mode) and builds the same thing. It stays out of the library and the hub's guide list. After that the Pokédex works offline. A release that changes the pack downloads it again.
+
+## How a game's view is worked out
+
+- **Stats, types and abilities:** PokéAPI records what they were before later changes, and the game's generation picks the value.
+- **What exists:** species and forms appear from the game that introduced them. Let's Go, Brilliant Diamond / Shining Pearl, Legends: Arceus and Legends: Z-A are limited to their own species (for Z-A, the Lumiose and Hyperspace Pokédexes, the latter from Mega Dimension). Megas, regional forms and other forms that later games dropped are listed per game (`query.ts`). Cosmetic forms, Gigantamax and Totem forms are left out, as are forms that differ only by ability in games without abilities, unless they have their own evolution (White-Striped Basculin).
+- **Evolution methods:** PokéAPI tags a method with the game that introduced or changed it. A game gets the latest standard method up to its release, plus its own. Methods from the side series and remakes apply only to their own game.
+
+## What gets shown
+
+What exists in the game, not only what can legitimately be obtained. When Bulbapedia confirms something can't be, it stays listed with a note (the Ice Stone in Brilliant Diamond / Shining Pearl). A method the game can't perform at all says to trade to a game that can.
+
+## Corrections
+
+Where PokéAPI is wrong or incomplete, [`patches.yaml`](../packages/core/src/pokedex/patches.yaml) fixes it, per game. An entry adds, removes or replaces an evolution method, removes an ability, or puts a note on a form, such as one the game never gave out.
+
+Each correction is checked against [Bulbapedia](https://bulbapedia.bulbagarden.net/) and records the reason, the source page and the date checked. `npm run dex-patches` turns the file into the code the app reads. Tests fail when that code is out of date, or when a patch no longer changes anything.
+
+Issues reporting mistakes are welcome at <https://github.com/amn-96/wut-do/issues>: errors can realistically only be found case by case.
+
+## Known limits
+
+- **Older games' levels and items** are only as accurate as PokéAPI's version tagging. Errors are patched as they are found; the data has not been audited.
+- **Species lists:** apart from the four games above, a game lists every species released up to then, including ones it doesn't contain. The same applies to their forms.
+- **Methods from another game** are shown, labelled with that game, when nothing else explains an evolution.
+- **Regional forms** of Alola, Galar and Hisui are shown in Sword / Shield, Scarlet / Violet and Legends: Z-A even where the game lacks the particular one, along with their evolution methods.
+- **Omitted games:** Colosseum, XD, Champions, the Japanese-only Red, Green and Blue, and spin-offs such as GO.
+- **Legends: Z-A** evolution and form data is incomplete upstream.
+
+## Sprites
+
+Each Pokémon has one front sprite from the games that introduced it: Red / Blue, Crystal, Emerald, Platinum, Black / White and X / Y. Sun / Moon onwards has no complete still set, so #722 and later use PokeAPI's default sprite. Mega and regional forms show their species' sprite. They come from [PokeAPI/sprites](https://github.com/PokeAPI/sprites) at a pinned commit (`SPRITES_COMMIT`), downloaded with the data and not shipped with WutDo.
+
+## Attribution
+
+Pokédex data is from [PokéAPI](https://github.com/PokeAPI/pokeapi), Copyright (c) © 2013–2023 Paul Hallett and PokéAPI contributors, under the [BSD 3-Clause licence](../packages/web/src/pokeapi-license.txt). The app shows the same licence under Settings > About. Sprite images are © Nintendo, Creatures Inc. and GAME FREAK Inc.
+
+Pokémon and Pokémon character names are trademarks of Nintendo. WutDo is not affiliated with or endorsed by Nintendo, Game Freak, The Pokémon Company or PokéAPI.

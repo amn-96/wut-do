@@ -1,4 +1,4 @@
-import { type ArtProvider, type Backend, type ContentService, DEFAULT_SUMMARY_PROMPT, type DeviceAi, GENERIC_MODEL, type StorageUse, downloadPlan, installedBackends, installedModels, missingEngine, npuModelFor, CHECK_COUNT, pairWithHub } from '@wutdo/core';
+import { type ArtProvider, type Backend, type ContentService, DEFAULT_SUMMARY_PROMPT, type DeviceAi, GENERIC_MODEL, type StorageUse, downloadPlan, installedBackends, installedModels, missingEngine, npuModelFor, CHECK_COUNT, pairWithHub, fetchHub, reconnectHub } from '@wutdo/core';
 import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
 import { type Dispatch, type ReactNode, type SetStateAction, useEffect, useRef, useState } from 'react';
@@ -10,6 +10,7 @@ import { hosted } from './hubLink';
 import { Icon } from './Icon';
 import { type SpeedRun, activeBackend, cancelDownload, downloadModels, downloading, modelBytes, onDevice, removeModel, speedLine, speedTest, testNpu, useDeviceAi, useDownload } from './localAi';
 import appVersion from '../../../VERSION?raw';
+import pokeapiLicense from './pokeapi-license.txt?raw';
 import { raClient } from './ra';
 import { rommClient } from './romm';
 import { AppearanceFields } from './Appearance';
@@ -91,7 +92,7 @@ export function SettingsPage({ view, ...props }: PageProps & { view: SettingsVie
       <TopBar title={PAGES[view].title} onBack={onBack} />
       <main className="screen settings">
         {view === 'appearance' && <AppearancePage settings={settings} set={set} />}
-        {view === 'hub' && (hosted ? <SignOutCard onSignOut={props.onSignOut} /> : <HubCard settings={settings} set={set} />)}
+        {view === 'hub' && (hosted ? <SignOutCard settings={settings} set={set} onSignOut={props.onSignOut} /> : <HubCard settings={settings} set={set} />)}
         {view === 'integrations' && !hosted && <HubOverride label="Use Hub-Configured Credentials" disabled={!Object.keys(hubAccounts).length} checked={settings.hubCredentials} onChange={(hubCredentials) => set({ hubCredentials })} />}
         {view === 'metadata' && <MetadataPage settings={settings} set={set} setSettings={setSettings} hubAccounts={hubAccounts} />}
         {view === 'aiProviders' && !hosted && (
@@ -175,7 +176,10 @@ function AppearancePage({ settings, set }: { settings: Settings; set: (patch: Pa
 const APP_ID = 'io.github.amn_96.wutdo';
 const REPO = 'https://github.com/amn-96/wut-do';
 const LIBRETRO_THUMBNAILS = 'https://github.com/libretro-thumbnails/libretro-thumbnails';
-const QNN_LICENSE = 'https://softwarecenter.qualcomm.com/api/download/software/licenses/ai_model_hub/v1/LICENSE.pdf';
+const POKEAPI = 'https://github.com/PokeAPI/pokeapi';
+const BULBAPEDIA = 'https://bulbapedia.bulbagarden.net/wiki/Bulbapedia:Copyrights';
+/** The license text is LICENSE.pdf inside the package listed here; Qualcomm hosts no copy on its own. */
+const QNN_LICENSE = 'https://repo1.maven.org/maven2/com/qualcomm/qti/qnn-runtime/2.53.0/';
 /** Obtainium's redirect page hands the app config to Obtainium, or offers to install it when it is missing. */
 const OBTAINIUM = `https://apps.obtainium.imranr.dev/redirect?r=${encodeURIComponent(`obtainium://app/${encodeURIComponent(JSON.stringify({ id: APP_ID, url: REPO, author: 'amn-96', name: 'WutDo' }))}`)}`;
 
@@ -187,6 +191,7 @@ const GitHubMark = () => (
 function AboutPage({ service }: { service: ContentService }) {
   const [backupMsg, setBackupMsg] = useState('');
   const [changelog, setChangelog] = useState(false);
+  const [dexLicense, setDexLicense] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   const backup = async (fn: () => Promise<string>) => { try { setBackupMsg(await fn()); } catch (e) { setBackupMsg(`Failed: ${(e as Error).message}`); } };
   const storage = useLibraryStorage(service, backupMsg);
@@ -218,15 +223,33 @@ function AboutPage({ service }: { service: ContentService }) {
             libretro-thumbnails
             <button className="tonal" onClick={() => Browser.open({ url: LIBRETRO_THUMBNAILS })} aria-label="libretro-thumbnails on GitHub"><GitHubMark />GitHub</button>
           </div>
+          <div className="toggle-row">
+            PokéAPI
+            <div className="actions">
+              <button className="tonal" onClick={() => setDexLicense(true)} aria-label="PokéAPI license"><Icon name="description" />License</button>
+              <button className="tonal" onClick={() => Browser.open({ url: POKEAPI })} aria-label="PokéAPI on GitHub"><GitHubMark />GitHub</button>
+            </div>
+          </div>
+          <p className="note">Pokédex data from PokéAPI (BSD-3-Clause). Sprites from PokeAPI/sprites, images © Nintendo, Creatures Inc. and GAME FREAK Inc. Pokémon and Pokémon character names are trademarks of Nintendo. WutDo is not affiliated with Nintendo, Game Freak or The Pokémon Company.</p>
+          <div className="toggle-row">
+            Bulbapedia
+            <button className="tonal" onClick={() => Browser.open({ url: BULBAPEDIA })} aria-label="Bulbapedia copyright and license"><Icon name="description" />License</button>
+          </div>
+          <p className="note">Pokémon walkthroughs © Bulbapedia editors, CC BY-NC-SA 2.5. Pokémon Dollar sign by LiliCharlie and NeonMerlin, Wikimedia Commons, CC BY-SA 3.0.</p>
           {Capacitor.isNativePlatform() && <>
             <div className="toggle-row">
               Qualcomm AI Engine Direct
-              <button className="tonal" onClick={() => Browser.open({ url: QNN_LICENSE })} aria-label="Qualcomm AI Engine Direct licence"><Icon name="description" />Licence</button>
+              <button className="tonal" onClick={() => Browser.open({ url: QNN_LICENSE })} aria-label="Qualcomm AI Engine Direct license"><Icon name="description" />License</button>
             </div>
-            <p className="note">NPU runtime © Qualcomm Technologies, Inc., downloaded on request. Proprietary, under Qualcomm's own licence.</p>
+            <p className="note">NPU runtime © Qualcomm Technologies, Inc., partly in the app and partly downloaded on request. Proprietary, under Qualcomm's own license.</p>
           </>}
         </Card>
       {changelog && <Changelog onClose={() => setChangelog(false)} />}
+      {dexLicense && (
+        <Sheet title="PokéAPI license" onClose={() => setDexLicense(false)}>
+          {pokeapiLicense.split('\n\n').map((paragraph) => <p key={paragraph} className="change">{paragraph}</p>)}
+        </Sheet>
+      )}
     </>
   );
 }
@@ -276,6 +299,7 @@ function HubCard({ settings, set }: { settings: Settings; set: (patch: Partial<S
     setMsg('Pairing...');
     try {
       const { key } = await pairWithHub(normalizeServerUrl(settings.serverUrl), code, deviceName);
+      reconnectHub();
       set({ serverApiKey: key });
       setCode('');
       setMsg('Paired. This device now has its own key.');
@@ -283,13 +307,14 @@ function HubCard({ settings, set }: { settings: Settings; set: (patch: Partial<S
       setMsg((e as Error).message);
     }
   };
-  const health = () => fetch(`${normalizeServerUrl(settings.serverUrl)}/api/v1/health`, { headers: { authorization: `Bearer ${settings.serverApiKey}` } });
+  const health = () => fetchHub(`${normalizeServerUrl(settings.serverUrl)}/api/v1/health`, { headers: { authorization: `Bearer ${settings.serverApiKey}` }, signal: AbortSignal.timeout(8_000) });
   useEffect(() => {
     if (!settings.serverUrl || !settings.serverApiKey) return;
     health().then((res) => (res.ok ? res.json() : undefined)).then((body) => { if (body?.device) setDeviceName(body.device); }, () => {});
   }, [settings.serverUrl, settings.serverApiKey]);
   const test = async () => {
     setMsg('Testing...');
+    reconnectHub();
     try {
       const res = await health();
       setMsg({ 200: 'Connected.', 401: 'Server reached, but the API key was rejected.', 426: 'The hub requires https.', 429: 'Too many failed attempts from this network; wait 10 minutes.' }[res.status] ?? `Server answered ${res.status}.`);
@@ -299,6 +324,7 @@ function HubCard({ settings, set }: { settings: Settings; set: (patch: Partial<S
   };
   return (
     <Card title="Guide hub">
+        <OfflineToggle settings={settings} set={set} />
         <Field label="Server URL">{urlInput(settings.serverUrl, (serverUrl) => set({ serverUrl }))}</Field>
         {/^http:/i.test(settings.serverUrl) && <p className="note" role="alert">The hub requires https.</p>}
         <Field label="API key">{keyInput(settings.serverApiKey, (serverApiKey) => set({ serverApiKey }), showKey, () => setShowKey(!showKey))}</Field>
@@ -315,7 +341,7 @@ function HubCard({ settings, set }: { settings: Settings; set: (patch: Partial<S
           <Field label="Fetch mode"><Choice label="Fetch mode" cols={3} value={settings.fetchMode} onChange={(fetchMode) => (fetchMode !== 'server' && !settings.hideDeviceWarning ? setWarning(fetchMode) : set({ fetchMode }))} options={[{ id: 'auto', label: 'Auto', icon: 'auto_mode' }, { id: 'device', label: 'On device', icon: 'smartphone' }, { id: 'server', label: 'Server only', icon: 'dns' }]} /></Field>
         )}
         <div className="actions">
-          <button className="filled" disabled={!settings.serverUrl || (Capacitor.isNativePlatform() && settings.fetchMode === 'device')} onClick={test}><Icon name="network_check" />Test connection</button>
+          <button className="filled" disabled={!settings.serverUrl || settings.offlineMode || (Capacitor.isNativePlatform() && settings.fetchMode === 'device')} onClick={test}><Icon name="network_check" />Test connection</button>
           {msg && <span className="note" role="status">{msg}</span>}
         </div>
         {Capacitor.isNativePlatform() && <details className="log"><summary>Fetch log</summary><pre className="note">{fetchLog.join('\n') || 'Nothing fetched yet.'}</pre></details>}
@@ -324,11 +350,14 @@ function HubCard({ settings, set }: { settings: Settings; set: (patch: Partial<S
   );
 }
 
-function SignOutCard({ onSignOut }: { onSignOut: () => Promise<void> }) {
+const OfflineToggle = ({ settings, set }: { settings: Settings; set: (patch: Partial<Settings>) => void }) => <Toggle label="Offline Mode" checked={settings.offlineMode} onChange={(offlineMode) => set({ offlineMode })} />;
+
+function SignOutCard({ settings, set, onSignOut }: { settings: Settings; set: (patch: Partial<Settings>) => void; onSignOut: () => Promise<void> }) {
   const { err, guard } = useGuard();
   return (
     <Card title="Guide hub">
       <Notice err={err} />
+      <OfflineToggle settings={settings} set={set} />
       <div className="actions"><button className="tonal" onClick={() => void guard(async () => { await api('/logout', { method: 'POST' }); await onSignOut(); })}><Icon name="logout" />Log out</button></div>
     </Card>
   );
@@ -489,7 +518,7 @@ function OnDeviceCard({ own, set }: { own: Settings['localAi']; set: (patch: Par
   return (
     <Card title="On this device (experimental)">
       <Field label="Search model"><Choice label="Search model" cols={2} value={own.search} onChange={(search) => set({ search })} options={[{ id: 'server', label: 'Server', icon: 'dns' }, { id: 'device', label: 'This device', icon: 'smartphone' }]} /></Field>
-      {!device.arm64 ? <p className="note">Running a model here needs a 64-bit ARM device.</p> : !offered ? (
+      {!offered ? (
         <>
           <p className="note">Guide search can run here, with no server. Nothing for it is in the app yet: set up checks your chip and offers the downloads that fit it.</p>
           <div className="actions"><button className="filled" onClick={() => setSetup(true)}><Icon name="download" />Set up</button></div>
@@ -513,8 +542,8 @@ function OnDeviceCard({ own, set }: { own: Settings['localAi']; set: (patch: Par
         )}
         {npu && missingEngine(device, npu).length > 0 && (
           <>
-            <p className="note">The NPU engine includes Qualcomm's proprietary QNN runtime, fetched from Maven Central. Downloading it accepts Qualcomm's licence.</p>
-            <div className="actions"><button className="tonal" onClick={() => Browser.open({ url: QNN_LICENSE })}><Icon name="description" />Qualcomm licence</button></div>
+            <p className="note">The NPU engine uses Qualcomm's proprietary QNN runtime, partly fetched from Maven Central. Downloading it accepts Qualcomm's license.</p>
+            <div className="actions"><button className="tonal" onClick={() => Browser.open({ url: QNN_LICENSE })}><Icon name="description" />Qualcomm license</button></div>
           </>
         )}
         {download?.error && <p className="note" role="alert">{download.error}</p>}

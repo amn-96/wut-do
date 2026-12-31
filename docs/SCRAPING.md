@@ -10,7 +10,7 @@ How a guide gets from a Cloudflare-protected site to the reader, and what happen
 | On device | Device WebView only (`DeviceHttpClient` -> `BrowserFetcher`) |
 | Server only | Hub only; no device fallback, no challenge prompt |
 
-Only the three Cloudflare hosts (`BROWSER_HOSTS`) go through a browser engine. Everything else uses plain HTTP.
+Only the three hosts in `BROWSER_HOSTS` (GameFAQs, Neoseeker, Zelda Dungeon) go through a browser engine. Everything else uses plain HTTP, including Bulbapedia, which is also behind Cloudflare (see [Bulbapedia](#bulbapedia)).
 
 ## One request in Auto mode
 
@@ -42,6 +42,15 @@ A provider that adds a multi-page loop implements `fetchPage` and builds each pa
 - Cloudflare challenges individual pages, not whole paths. Zelda Dungeon's `/wiki/Walkthrough:Lord_Jabu-Jabu%27s_Belly_(Ocarina_of_Time)` returned 403 from the hub every time (both `%27` and a raw `'`), while other `/wiki/Walkthrough:` pages and the old `/ocarina-of-time-walkthrough/inside-jabu-jabus-belly/` page passed (2026-12-18). The same page also challenges a normal desktop browser. Expect blocks on arbitrary pages.
 - The hub log records host and status, not the URL, so a 403 cannot be tied to a chapter from the log alone.
 - A plain HTTP client (curl, fetch, OkHttp-style) is not an option for these hosts: clearance is bound to the browser's TLS fingerprint.
+
+## Bulbapedia
+
+**Identification.** Requests to the Bulbagarden hosts (`bulbapedia.bulbagarden.net`, `archives.bulbagarden.net`) send `User-Agent: WutDo (game guide reader)` from the device and the hub (`SITE_AGENTS`, `core/src/http.ts`). With the browser User-Agent the app uses elsewhere, Cloudflare answered curl and Node with a 403 challenge; with this one it answered 200 (2026-12-29). Android's native HTTP has not been tried.
+
+**Crawl pacing.** robots.txt asks for `Crawl-delay: 5`.
+- Chapter requests and the game list's batches are 5 s apart.
+- Images are not paced; they download 4 at a time, as for other sites. A walkthrough has about 500-1200 images, which at 5 s each would take 40-100 minutes.
+- Retrying missing pages is not paced.
 
 ## Not done
 

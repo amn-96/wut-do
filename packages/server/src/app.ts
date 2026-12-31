@@ -2,11 +2,13 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { join } from 'node:path';
-import { ContentService, type GuideRef, PARSER_STAMPS, RommClient, type RommRom, type RommTransport, type SyncPatch, createProviders } from '@wutdo/core';
+import { type GuideRef, PARSER_STAMPS, POKEDEX_REF, RommClient, type RommRom, type RommTransport, type SyncPatch, createProviders, imageUrls } from '@wutdo/core';
 import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
+import { compress } from 'hono/compress';
 import { cors } from 'hono/cors';
 import { createArchives } from './archives.js';
+import { cachedGuides } from './catalogue.js';
 import { type AuthVariables, arrivedSecurely, guards } from './auth.js';
 import type { Config } from './config.js';
 import { createDevices } from './devices.js';
@@ -28,7 +30,7 @@ const rommTransport: RommTransport = async ({ method, url, headers, body }) => {
 
 const jsonBody = <T>(c: Context) => c.req.json<T>().catch(() => { throw new HttpError(400, 'invalid JSON body'); });
 
-export function createApp(config: Config, fetchers: Fetchers, log: (line: string) => void = (line) => console.log(line)) {
+export function createApp(config: Config, fetchers: Fetchers, log: (line: string) => void = (line) => console.log(line), { buildPokedex = false } = {}) {
   const metrics = createMetrics();
   const emit = (event: string, fields: Record<string, unknown>) => {
     metrics.record(event, fields);
@@ -170,11 +172,12 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
 
   const archives = createArchives(join(config.dataDir, 'archives'));
   const providers = createProviders(upstream.http);
-  // listTtlMs 0: every search and listing goes through the disk cache, so purging it takes effect at once.
-  const content = new ContentService(providers, undefined, { listTtlMs: 0 });
-  const precache = createPrecache({ live: upstream.http, gaps: upstream.gapHttp }, archives, () => config.browserImageConcurrency, emit, config.jobWorkers);
+  const precache = createPrecache(upstream, archives, () => config.browserImageConcurrency, emit, config.jobWorkers);
   // A deploy that changes a parser stamp hides every older archive from devices; rebuild them from the cached pages.
-  void archives.list().then((infos) => infos.filter((info) => info.parser !== PARSER_STAMPS[info.ref.provider]).forEach((info) => precache.enqueue(info.ref, HUB, true)));
+  void archives.list().then((infos) => {
+    infos.filter((info) => info.parser !== PARSER_STAMPS[info.ref.provider]).forEach((info) => precache.enqueue(info.ref, HUB));
+    if (buildPokedex && !infos.some((info) => info.ref.provider === 'pokedex')) precache.enqueue(POKEDEX_REF, HUB);
+  });
   const archiveKey = (c: Context) => c.req.query('key') ?? '';
 
   /**
@@ -217,37 +220,35 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
   api.post('/archives/build', async (c) => {
     const { ref } = await jsonBody<{ ref?: GuideRef }>(c);
     if (!ref || !providers.some((known) => known.id === ref.provider)) return c.json({ error: 'ref with a known provider required' }, 400);
-    return c.json(precache.enqueue(ref, c.get('device')?.name ?? (c.get('role') === 'viewer' ? 'Web' : HUB), true), 202);
+    return c.json(precache.enqueue(ref, c.get('device')?.name ?? (c.get('role') === 'viewer' ? 'Web' : HUB)), 202);
   });
 
-  /** GET /jobs  Pre-cache and archive-build jobs since start, oldest first, each with its `source` (device name or "Hub"). */
+  /** GET /jobs  Archive-build jobs since start, oldest first, each with its `source` (device name or "Hub"). */
   api.get('/jobs', (c) => c.json(precache.list()));
 
   api.use('/hub/*', admin);
 
-  /** GET /hub/search?q=&providers=a,b  Games matching `q` on the listed providers (default all); a provider that fails reports `error` and the others still answer. */
-  api.get('/hub/search', async (c) => {
-    const query = c.req.query('q')?.trim();
-    if (!query) return c.json({ error: 'q required' }, 400);
-    const only = c.req.query('providers')?.split(',');
-    return c.json(await Promise.all(content.sources().filter(({ id }) => !only || only.includes(id)).map(({ id, name }) =>
-      content.searchGames(id, query).then((games) => ({ provider: id, name, games }), (e: Error) => ({ provider: id, name, games: [], error: e.message })))));
+  /** GET /hub/guides  The guides the cache holds, as `wh` names them. */
+  api.get('/hub/guides', async (c) => c.json(await cachedGuides(upstream, archives)));
+
+  /** GET /hub/guides/info?name=  What building that guide from the cache would give, and its archive if it has one. */
+  api.get('/hub/guides/info', async (c) => {
+    const found = (await cachedGuides(upstream, archives)).find((guide) => guide.name === c.req.query('name'));
+    if (!found) return c.json({ error: 'no such guide' }, 404);
+    const archive = await archives.info(`${found.ref.provider}:${found.ref.id}`);
+    const built = await precache.read(found.ref, true).then(({ content, failed }) => ({ pages: content.kind === 'pages' ? content.pages.length : 1, images: imageUrls(content).length - failed.length, missingImages: failed }), (e: Error) => ({ error: e.message }));
+    return c.json({ ...found, archive, ...built });
   });
 
-  /** GET /hub/guides?provider=&gameId=&title=&url=  The guides of one game as returned by /hub/search, best first. */
-  api.get('/hub/guides', async (c) => {
-    const { provider, gameId, title, url } = c.req.query();
-    if (!providers.some((known) => known.id === provider) || !gameId || !title || !url) return c.json({ error: 'provider, gameId, title and url required' }, 400);
-    return c.json(await content.listGuides({ provider: provider as GuideRef['provider'], id: gameId, title, url }));
+  /** POST /hub/build {name} or {all: true}  Queues archive builds from the cache alone; `all` takes every guide without a current archive. */
+  api.post('/hub/build', async (c) => {
+    const { name, all } = await jsonBody<{ name?: string; all?: boolean }>(c);
+    const chosen = (await cachedGuides(upstream, archives)).filter((guide) => (all ? guide.state !== 'built' : guide.name === name));
+    if (!all && !chosen.length) return c.json({ error: 'no such guide' }, 404);
+    for (const guide of chosen) precache.enqueue(guide.ref, 'wh', true);
+    return c.json(chosen.map((guide) => guide.name), 202);
   });
-
-  /** POST /hub/precache {ref}  Queues a guide (a ref from /hub/guides): its pages, then every image, are fetched into the cache. */
-  api.post('/hub/precache', async (c) => {
-    const { ref } = await jsonBody<{ ref?: GuideRef }>(c);
-    if (!ref || !providers.some((known) => known.id === ref.provider)) return c.json({ error: 'ref with a known provider required' }, 400);
-    return c.json(precache.enqueue(ref, HUB), 202);
-  });
-  api.get('/hub/sources', (c) => c.json(content.sources()));
+  api.get('/hub/sources', (c) => c.json(providers.map(({ id, name }) => ({ id, name }))));
   api.get('/hub/metrics', (c) => c.json(metrics.snapshot()));
 
   api.get('/cache', admin, async (c) => c.json(await upstream.cache.stats()));
@@ -326,6 +327,8 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
   const app = new Hono<{ Variables: Variables }>();
   // Liveness only: no auth, no body, nothing about the deployment. For the container healthcheck and uptime monitors.
   app.get('/healthz', (c) => c.text('ok'));
+  // Ahead of every route: the web app, guide pages and the Pokédex's CSVs are text, often fetched over a slow link.
+  app.use(compress());
   // The admin page: static files, no auth (its data calls carry the session or key). Registered before the request log so loading it is not logged or counted.
   app.get('/', (c) => c.redirect('/admin'));
   app.get('/admin', serveStatic({ root: config.uiDir, path: 'hub.html' }));

@@ -166,7 +166,7 @@ describe('runtime settings', () => {
     for (const body of [{ cachePageTtlHours: -1 }, { browserImageConcurrency: 0 }, { rateBurst: 1.5 }, { ratePerMin: '5' }, { nope: 1 }, { cachePageTtlHours: 5, browserIdleMs: 1 }, [], 'x']) {
       expect((await ask('/settings', ADMIN, put(body))).status, JSON.stringify(body)).toBe(400);
     }
-    expect(await (await ask('/settings', ADMIN)).json()).toMatchObject({ cachePageTtlHours: 168 });
+    expect(await (await ask('/settings', ADMIN)).json()).toMatchObject({ cachePageTtlHours: 720 });
   });
 
   it('overrides env and survives a restart', async () => {

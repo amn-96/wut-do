@@ -33,6 +33,7 @@ The README's "Currently implemented" list is the short version of Done.
 - A Flutter rebuild for a more native feel. The Capacitor app has to be solid first, and the core tests act as the port's spec.
 - Store the AI, RomM and hub keys in the Android Keystore instead of localStorage (backups never include settings).
 - Right-stick scrolling of the bottom screen while a game runs on the top screen.
+- Pokédex data from a ROM hack, read from the user's own ROM inside the app (a much larger scope change).
 
 ## Smaller follow-ups
 - HTML guide bookmarks show "N% through"; label them from the nearest heading.

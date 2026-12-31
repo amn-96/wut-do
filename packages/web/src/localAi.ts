@@ -1,5 +1,5 @@
 import { Capacitor, type PluginListenerHandle, registerPlugin } from '@capacitor/core';
-import { type Backend, type DeviceAi, ENGINE_VERSION, GENERIC_MODEL, type LocalModel, CHECK_COUNT, checkInputs, checkScore, cosine, documentInputs, downloadPlan, installedBackends, installedModels, loadableFor, localModelUrl, pickBackend, unusedEngine } from '@wutdo/core';
+import { type Backend, type DeviceAi, ENGINE_VERSION, GENERIC_MODEL, type LocalModel, CHECK_COUNT, checkInputs, checkScore, cosine, documentInputs, downloadPlan, installedBackends, installedModels, engineFor, localModelUrl, pickBackend } from '@wutdo/core';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { inBatches } from './ai';
 import { log } from './deviceHttp';
@@ -10,7 +10,7 @@ interface LocalAiPlugin {
   /** Resolves once the file is verified. A cancelled one rejects with code `cancelled` and resumes next time. */
   download(options: { url: string; name: string; size: number; sha256: string; engine?: string; offset?: number }): Promise<void>;
   cancelDownload(): Promise<void>;
-  remove(options: { name: string; engine?: string }): Promise<void>;
+  remove(options: { name: string }): Promise<void>;
   embed(options: { file: string; backend: Backend; inputs: string[]; engine: string; libs: string[] }): Promise<{ vectors: number[][]; loadMs: number; ms: number }>;
   addListener(event: 'progress', listener: (progress: { received: number }) => void): Promise<PluginListenerHandle>;
 }
@@ -20,7 +20,7 @@ export const onDevice = Capacitor.isNativePlatform();
 
 const readDevice = () => LocalAi.deviceInfo({ engine: ENGINE_VERSION });
 const embed = (model: LocalModel, backend: Backend, inputs: string[]) =>
-  LocalAi.embed({ file: model.file, backend, inputs, engine: ENGINE_VERSION, libs: loadableFor(model) });
+  LocalAi.embed({ file: model.file, backend, inputs, engine: ENGINE_VERSION, libs: engineFor(model).map(({ file }) => file) });
 
 // ---- model and engine files ----
 /** The running download of what one model needs, `name`d by its file, or how the last one failed. Kept here so it outlives the settings page. */
@@ -33,7 +33,9 @@ const listeners = new Set<() => void>();
 const setDownload = (next?: Download) => { download = next; listeners.forEach((listener) => listener()); };
 if (onDevice) void LocalAi.addListener('progress', ({ received }) => { if (download && !download.error) setDownload({ ...download, received: fetched + received }); });
 
-export const useDownload = () => useSyncExternalStore((listener) => { listeners.add(listener); return () => { listeners.delete(listener); }; }, () => download);
+export const downloadState = () => download;
+export const subscribeDownload = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
+export const useDownload = () => useSyncExternalStore(subscribeDownload, downloadState);
 export const downloading = () => !!download && !download.error;
 
 /** Fetches whatever these models still lack, engine included. */
@@ -61,11 +63,7 @@ export async function downloadModels(models: LocalModel[]) {
   setDownload();
 }
 export const cancelDownload = () => { cancelled = true; return LocalAi.cancelDownload(); };
-/** Deletes the model, and the libraries nothing left needs. */
-export async function removeModel({ file }: LocalModel) {
-  await LocalAi.remove({ name: file });
-  for (const name of unusedEngine(await readDevice())) await LocalAi.remove({ name, engine: ENGINE_VERSION });
-}
+export const removeModel = ({ file }: LocalModel) => LocalAi.remove({ name: file });
 
 /** Disk the downloaded models and engine take; they are outside the browser's storage estimate. */
 export async function modelBytes() {

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ContentService, type GuideProvider, type GuideRef, ProxyHttpClient } from '../src';
+import { ContentService, type GuideProvider, type GuideRef, ProxyHttpClient, reconnectHub } from '../src';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { reconnectHub(); vi.unstubAllGlobals(); });
 
 describe('ProxyHttpClient', () => {
   it('sends the hub key as a Bearer header on pages and images, and none without a key', async () => {

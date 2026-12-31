@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core';
-import { ContentService, type GuideOptions, type GuideRef, HubArchives, HubFirstHttpClient, HubSync, type ProviderId, ProxyHttpClient, type RommRom, type SavedGuide, type ViewDoc, createProviders, gameKey, guideKey } from '@wutdo/core';
+import { ContentService, type GuideOptions, type GuideRef, HubArchives, HubFirstHttpClient, HubSync, type ProviderId, ProxyHttpClient, type RommRom, type SavedGuide, type ViewDoc, createProviders, bulbapediaSpecies, dexGameFor, gameKey, guideKey, isPokemon, setHubOffline } from '@wutdo/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { IdleDim, useBurnInShift } from './burnin';
@@ -17,6 +17,8 @@ import { RommBrowser } from './RommBrowser';
 import { hubRommClient, rommClient, rommConfigured, rommCoverArt } from './romm';
 import { Search } from './Search';
 import { shrinkArt } from './thumb';
+import { watchDownloads } from './downloadNotice';
+import { Pokedex } from './Pokedex';
 import { PAGES, SettingsPage, type SettingsView } from './SettingsScreen';
 import { type HubAccounts, useSettings } from './settings';
 import { useApplyTheme } from './theme';
@@ -25,15 +27,17 @@ import { TopBar } from './ui';
 import { onBack } from './back';
 
 interface Open { ref: GuideRef; doc: ViewDoc; saved?: SavedGuide }
-type View = 'home' | 'add' | 'romm' | SettingsView;
+type View = 'home' | 'add' | 'romm' | 'dex' | SettingsView;
 /** Screens that lie over home, which keeps its scroll position underneath. */
-const isSettings = (v: View): v is SettingsView => v !== 'home' && v !== 'add' && v !== 'romm';
+const isSettings = (v: View): v is SettingsView => v !== 'home' && v !== 'add' && v !== 'romm' && v !== 'dex';
 const isOverlay = (v: View) => v === 'romm' || isSettings(v);
 
 const tileArt = (ref: GuideRef) => document.querySelector(`[data-game="${CSS.escape(gameKey(ref))}"] .art`);
 
 export function App() {
   const [stored, setSettings] = useSettings();
+  // Before any effect runs, the children's included.
+  setHubOffline(stored.offlineMode);
   // A browser has no system accent, so Material You falls back to the custom color.
   const base = hosted && stored.palette === 'dynamic' ? { ...stored, palette: 'custom' as const } : stored;
   const hub = useMemo(() => hubAddress(stored), [stored.serverUrl, stored.serverApiKey]);
@@ -79,13 +83,10 @@ export function App() {
     localEmbeddings,
     log,
     hubFirst: fetchMode !== 'device',
-    confirmHubFallback: http instanceof HubFirstHttpClient ? async (reason) => {
-      const onDevice = confirm(`Hub is unreachable (${reason}). Download on-device?`);
-      if (onDevice) http.hubDown();
-      return onDevice;
-    } : undefined,
+    confirmHubFallback: http instanceof HubFirstHttpClient ? async (reason) => confirm(`Hub is unreachable (${reason}). Download on-device?`) : undefined,
   }), [http, romm, ra, hub, fetchMode]);
   useEffect(() => service.setArtOff(settings.artOff), [service, settings.artOff]);
+  useEffect(() => watchDownloads(service), [service]);
   const sources = service.sources();
   useEffect(() => onBackground(() => service.sync.pause()), [service]);
   const signedIn = hosted && !!features;
@@ -101,7 +102,7 @@ export function App() {
       setView(to);
       if (to === 'romm') setRommOpen(true);
       if (to === 'home') { setRommOpen(false); setAddFrom(null); }
-      if (to === 'add' || view === 'add') window.scrollTo(0, 0);
+      if (to === 'add' || view === 'add' || to === 'dex' || view === 'dex') window.scrollTo(0, 0);
     };
     const back = to === parent(view) || to === 'home';
     if ((view === 'home' && to === 'add') || (view === 'add' && to === 'home')) tile ??= () => document.querySelector('.fab');
@@ -110,8 +111,8 @@ export function App() {
     else show();
   };
   const searchFromRomm = (pid: ProviderId, rom: RommRom) => { setAddFrom({ pid, rom }); go('add'); };
-  // Back from a sub-screen goes to its parent. At home (and in the reader and RomM browser, which handle their own) the system default applies.
-  const subScreen = view !== 'home' && view !== 'romm' && !open;
+  // Back from a sub-screen goes to its parent. At home (and in the reader, RomM browser and Pokédex, which handle their own) the system default applies.
+  const subScreen = view !== 'home' && view !== 'romm' && view !== 'dex' && !open;
   useEffect(() => {
     if (!subScreen) return;
     return onBack(() => go(parent(view)));
@@ -124,14 +125,23 @@ export function App() {
   };
   const closeGuide = () => transition('close', () => { flushSync(() => setOpen(null)); window.scrollTo(0, returnY.current); }, () => tileArt(open!.ref));
 
+  const openTitle = open && (open.ref.gameTitle ?? open.ref.title);
+  const pokemon = openTitle && isPokemon(openTitle) ? { game: dexGameFor(openTitle), species: open.ref.provider === 'bulbapedia' ? bulbapediaSpecies : undefined } : undefined;
+  const openDex = (title?: string) => {
+    const dexGame = title && dexGameFor(title);
+    if (dexGame) setSettings((s) => ({ ...s, dexGame }));
+    go('dex');
+  };
+
   if (!ready || (hosted && features === undefined)) return null;
   if (hosted && !features) return <Login onIn={reloadFeatures} />;
   return (
     <>
-      {open && <Reader service={service} doc={open.doc} saved={open.saved} title={open.ref.title} guideKey={guideKey(open.ref)} settings={settings} setSettings={(next) => setSettings({ ...next, romm: stored.romm, ra: stored.ra, ai: stored.ai })} onAiSettings={hosted ? undefined : async () => { await closeGuide(); await animationDone; go('aiProviders'); }} onBack={closeGuide} />}
+      {open && <Reader service={service} doc={open.doc} saved={open.saved} title={open.ref.title} guideKey={guideKey(open.ref)} settings={settings} pokemon={pokemon} setSettings={(next) => setSettings({ ...next, romm: stored.romm, ra: stored.ra, ai: stored.ai })} onAiSettings={hosted ? undefined : async () => { await closeGuide(); await animationDone; go('aiProviders'); }} onBack={closeGuide} />}
       <div className="shell" hidden={!!open}>
-        <Home service={service} active={view === 'home' && !open} shown={view !== 'add'} onOpenGuide={openGuide} onAdd={() => go('add')} onSettings={() => go('settings')} onRomm={romm && (() => go('romm'))} ra={ra} sort={settings.homeSort} onSort={(homeSort) => setSettings((s) => ({ ...s, homeSort }))} />
+        <Home service={service} active={view === 'home' && !open} shown={view !== 'add' && view !== 'dex'} onOpenGuide={openGuide} onAdd={() => go('add')} onSettings={() => go('settings')} onRomm={romm && (() => go('romm'))} onDex={openDex} ra={ra} sort={settings.homeSort} onSort={(homeSort) => setSettings((s) => ({ ...s, homeSort }))} />
         {view === 'add' && <><TopBar title="Add Game" onBack={() => go(parent('add'))} /><Search service={service} sources={sources} onOpen={openGuide} initial={addFrom ?? undefined} library={romm} onQueued={() => go('home', () => document.querySelector('.fab'))} /></>}
+        {view === 'dex' && <Pokedex settings={settings} service={service} gameId={settings.dexGame} onGame={(dexGame) => setSettings((s) => ({ ...s, dexGame }))} onClose={() => go('home')} />}
         {romm && rommOpen && <RommBrowser client={romm} shown={view === 'romm'} sources={sources} onSearch={searchFromRomm} onClose={() => go('home')} />}
         {isSettings(view) && <div key={view} className="overlay glass"><div className="settings-page"><SettingsPage view={view} service={service} settings={base} setSettings={setSettings} hubAccounts={fromHub} onSignOut={reloadFeatures} onOpen={go} onBack={() => go(parent(view))} /></div></div>}
       </div>

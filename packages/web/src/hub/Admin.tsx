@@ -4,7 +4,6 @@ import type { Settings } from '../settings';
 import { Notice } from '../ui';
 import { Archives } from './Archives';
 import { type PrecacheJob, type Session, type Source, saveKey, savedKey, usePoll } from './api';
-import { Browse } from './Browse';
 import { Devices } from './Devices';
 import { HubSettings } from './HubSettings';
 import { Jobs } from './Jobs';
@@ -24,7 +23,6 @@ function Guides({ romm }: { romm: boolean }) {
   const sources = usePoll<Source[]>('/hub/sources', 600_000).value ?? [];
   return (
     <>
-      <Browse jobs={jobs} sources={sources} />
       <Jobs jobs={jobs} />
       <Archives romm={romm} sources={sources} />
     </>

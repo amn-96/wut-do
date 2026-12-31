@@ -2,8 +2,8 @@ package io.github.amn_96.wutdo
 
 import android.content.Context
 import android.os.Build
-import android.os.Process
 import android.os.SystemClock
+import android.system.Os
 import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
@@ -38,7 +38,7 @@ private const val PROGRESS_INTERVAL_MS = 250
 
 /**
  * On-device embedding models (LiteRT-LM): downloads them and the native libraries they run on, and runs them.
- * The APK has none of those libraries, only LiteRT-LM's classes.
+ * The APK has LiteRT-LM's classes and the Hexagon skels; every other library is downloaded.
  * Kotlin because LiteRT-LM ships Java 25 class files, which the JDK 21 javac cannot read.
  */
 @CapacitorPlugin(name = "LocalAi")
@@ -61,7 +61,6 @@ class LocalAiPlugin : Plugin() {
     fun deviceInfo(call: PluginCall) {
         val device = JSObject()
         device.put("soc", if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Build.SOC_MODEL else "")
-        device.put("arm64", Process.is64Bit() && Build.SUPPORTED_ABIS[0] == "arm64-v8a")
         device.put(NPU_CRASHED, preferences.getBoolean(NPU_CRASHED, false))
         device.put("files", installed(modelsDir))
         device.put("engine", installed(engineDir(call.getString("engine")!!)))
@@ -106,12 +105,10 @@ class LocalAiPlugin : Plugin() {
     @PluginMethod
     fun remove(call: PluginCall) {
         val name = call.getString("name")!!
-        val version = call.getString("engine")
         inference.execute {
             if (name == loadedWith?.first) closeEngine()
-            val dir = version?.let(::engineDir) ?: modelsDir
-            File(dir, name).delete()
-            File(dir, name + PART).delete()
+            File(modelsDir, name).delete()
+            File(modelsDir, name + PART).delete()
             call.resolve()
         }
     }
@@ -168,7 +165,11 @@ class LocalAiPlugin : Plugin() {
         // Before LiteRT-LM's first use: it takes libraries already in the process, and finds none in the APK.
         libs.forEach { System.load(File(libDir, it).path) }
         val target = when (backend) {
-            "npu" -> Backend.NPU(libDir.path)
+            "npu" -> {
+                // The DSP opens its Skel from the APK's libraries; LiteRT puts libDir in front of this and keeps it.
+                Os.setenv("ADSP_LIBRARY_PATH", context.applicationInfo.nativeLibraryDir, true)
+                Backend.NPU(libDir.path)
+            }
             "gpu" -> Backend.GPU()
             else -> Backend.CPU()
         }

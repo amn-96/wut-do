@@ -128,6 +128,12 @@ homepage `#menu-games` entries (`/<game>-walkthrough/`, interactive maps dropped
 - A guide is one page; its `.subSection`s become `pages`. *Hollow Knight* 3005043947: 36 sections, 207 images, 11 MB, 23 s through an empty hub cache.
 - Mature games list no guides without the `wants_mature_content` cookie, so the device client and the hub send it (`SITE_COOKIES` in `http.ts`). Guide pages answer 429 to `accept-encoding: identity`, so the hub sends no such header.
 - Art is the app's `library_600x900.jpg` on Steam's CDN; some apps have none.
+**Bulbapedia** (`providers/bulbapedia`): Pokémon walkthroughs (MediaWiki `Walkthrough:` namespace) through `api.php`. Text is CC BY-NC-SA 2.5.
+- The host is behind Cloudflare too, but the other way round: a browser User-Agent from a non-browser client is challenged (403), one that says what it is passes. `SITE_AGENTS` (`http.ts`) sends it from the device, the hub and `FetchHttpClient`.
+- Games are the namespace's pages without a `/` (`list=allpages`, redirects left out); search filters them in the app. A game's guide is its contents table's subpages in order (DLC under its own name), grouped by the table's heading rows. A game without chapters is one `html` page.
+- robots.txt asks for a 5 s Crawl-delay: chapters and list batches are paced so (a 34-part game takes about 3 minutes before images). Images (`archives.bulbagarden.net`) are fetched like any guide's.
+- Trainer, item and wild Pokémon tables and party cards are rebuilt at parse time (`restyle.ts`), so guides saved before a change keep their old markup until re-downloaded. `BULBA_CSS` styles them, and replaces the site's own `<style>` blocks and inline colours for everything else. Type colours: `docs/DESIGN.md` 3.3.1.
+
 **RetroAchievements**: `API_GetGameInfoAndUserProgress` / `API_GetGameList` with the user key.
 **YouTube**: hub `/media/resolve` via yt-dlp; not in the image and not wired in the client.
 **AI**: see `docs/AI_FEATURES.md`.
@@ -175,6 +181,16 @@ or a cold start still navigates. Ad frames refreshing themselves also cancel loa
 `docs/findings/2026-12-cloudflare.md`. "Server only" remains a fallback, not a requirement.
 
 YouTube offline download uses yt-dlp on the hub, or on device via `youtubedl-android` (~30-60 MB APK) if standalone matters. Streaming can use the embedded player with no yt-dlp.
+
+## Pokédex (`core/src/pokedex`)
+See [POKEDEX.md](POKEDEX.md) for how it behaves. Data is PokeAPI's CSVs (BSD-3) at a pinned commit (`POKEAPI_COMMIT`), fetched from `raw.githubusercontent.com` when the user asks and not shipped in the app. `buildPokedex` is pure and turns the CSVs into a `DexPack`; `downloadPokedex` then adds each species' sprite as a data URL (~1.8 MB of JSON in all), kept in IndexedDB `state` under `dex:pack`. A pack whose `version` differs from `DEX_VERSION` is downloaded again, so bump that when the builder's output changes.
+`query.ts` resolves a pack for one game:
+- **Past values:** a `*_past` row holds up to and including its generation. Gen 1 shows the single Special stat.
+- **Existence:** a species or form exists from the version group its form was introduced in (Let's Go, BDSP and Legends: Arceus are also limited by species; `FORM_GAMES` lists the forms later games dropped).
+- **Evolutions:** PokeAPI tags a method with the version group that introduced or changed it. A game gets the latest default method at or before it plus its own rows (ORAS Milotic: trade and beauty); with no default yet, the latest rows. Legends, Let's Go and BDSP rows apply only to their own game, unless nothing else explains the evolution, which is then labelled with that game.
+- The data says 160 friendship for every generation; 220 before Gen 8 is applied here.
+- **Corrections:** where PokeAPI is wrong, `patches.yaml` adds, removes or replaces an evolution method, or removes an ability, per game, with the reason and Bulbapedia source. `npm run dex-patches` regenerates `patches.ts` (the app has no YAML parser), and `query.ts` applies it, so a stored pack needs no rebuild. The tests fail on a patch the data no longer needs, and on a `POKEAPI_COMMIT` bump until the CSV excerpt is cut again.
+`core/test/pokedex-csv/` is an excerpt of the CSVs for the tests.
 
 ## Box art
 

@@ -36,16 +36,41 @@ Search, in the same menu, takes a question about the open guide. It lists the pa
 ## On this device
 The Android app can run the embedding model itself, so guide search works offline. It is EmbeddingGemma 2 270M, downloaded from [litert-community](https://huggingface.co/litert-community/embeddinggemma-2-text-270m-litert-lm) in Settings > Integrations > AI Providers, and not part of the APK. Answers still need a chat model; without one that is configured and reachable, search shows the passages and stops. Summaries always need one.
 
-- **Set up** shows the chip and what can be downloaded for it. Needs a 64-bit ARM device.
+- **Set up** shows the chip and what can be downloaded for it.
 - **Files:** one model for CPU and GPU (157 MB), and one for the NPU on chips that have a build (about 180-200 MB). Either can be deleted and downloaded again.
-- **Engine:** the native libraries are not in the APK either. The first download adds what its model needs (about 10 MB, plus about 9 MB for the NPU), and deleting a model removes the libraries nothing else needs. Models downloaded with an earlier version are kept; the page asks for the engine.
+- **Engine:** apart from Qualcomm's Hexagon Skels, the native libraries are not in the APK either. The first download adds what its model needs (about 10 MB, plus about 4 MB for the NPU). Deleting a model keeps them, even the last one. Models downloaded with an earlier version are kept; the page asks for the engine.
 - **NPU:** its download brings the CPU/GPU file along as a fallback unless you skip it in the dialog. Choosing it first runs a test: three short questions must each rank their own passage first, and each launch repeats that before using it. Its vectors differ from the CPU's, so switching between the two embeds a guide again. The NPU is used by default once its model is downloaded. Without a passing NPU the GPU is used, and the CPU if that fails, if their file is there. If it crashed the app, it stays off until chosen again.
 - **Search model:** "This device" embeds passages and questions here and sends neither out for embedding. The chat model still gets the question and the top 8 passages. "Server" uses the server, and the device when the server can't be reached. The app allows 5 seconds to connect to any server.
 - **Stored apart** from server vectors, so a guide can have both. Vectors made by another file (such as the CPU one after an NPU one) are made again. Settings > Integrations > AI Providers > Advanced Management lists both kinds per guide and deletes them one at a time; saved answers stay.
 - **Speed test** times each installed backend and compares GPU and NPU vectors with the CPU's. The numbers also go to the log (Settings > About > Export log).
 
 ### Where the engine comes from
-Each library is one entry of an AAR published by Google ([Google Maven](https://maven.google.com)) or Qualcomm ([Maven Central](https://repo1.maven.org/maven2/com/qualcomm/qti/qnn-runtime/)). The app asks for that entry's bytes alone (an HTTP range), inflates it, checks its SHA-256 and marks it read-only before loading it, which Android 17 requires. The addresses, offsets and checksums are built into the app: `core/src/engineFiles.ts`, written by `core/scripts/engine-files.ts`. To update LiteRT-LM, change its version in both that script and `build.gradle`, then run the script.
+Each library is one entry of an AAR published by Google ([Google Maven](https://maven.google.com)) or Qualcomm ([Maven Central](https://repo1.maven.org/maven2/com/qualcomm/qti/qnn-runtime/)). The app asks for that entry's bytes alone (an HTTP range), inflates it, checks its SHA-256 and marks it read-only before loading it, which Android 17 requires. The addresses, offsets and checksums are built into the app: `core/src/engineFiles.ts`, written by `core/scripts/engine-files.ts`. To update LiteRT-LM or QNN, change its version in both that script and `build.gradle`, then run the script.
+
+The exception is the Hexagon Skels (V73 to V81, about 20 MB compressed). The DSP, not the app, opens them, and it is only known to read them from the APK's native library folder. The plugin puts that folder in `ADSP_LIBRARY_PATH`; LiteRT adds the download folder in front of it.
+
+### Building the engine into the APK (for a Play Store release)
+Google Play forbids downloading native code, so a Play build has to carry every library. That was the shipping setup up to `v0.3.0-rc.4`. It is Gradle's doing, not npm's: `npm run android:release` builds the web app, runs `cap sync`, then `./gradlew assembleRelease`, and Gradle takes the libraries from these AARs (`packages/web/android/app/build.gradle`):
+
+```groovy
+android {
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+            excludes += ['lib/x86/**', 'lib/x86_64/**']
+            excludes += ['**/libLiteRtCompilerPlugin_Qualcomm.so', '**/libQnnHtpPrepare.so', '**/libQnnDsp*.so', '**/libQnnGpu.so',
+                         '**/libQnnHtpV{68,69,85}*.so']
+        }
+    }
+}
+dependencies {
+    implementation "com.google.ai.edge.litertlm:litertlm-android:0.21.0"
+    implementation "com.google.ai.edge.litert:litert-npu-runtime-qualcomm:2.5.0"
+    implementation "com.qualcomm.qti:qnn-runtime:2.53.0"
+}
+```
+
+The code has to follow: `LocalAiPlugin.kt` passes `applicationInfo.nativeLibraryDir` to `Backend.NPU` and loads nothing itself, and the engine download goes from `localModels.ts`, `localAi.ts` and the settings card. `git show v0.3.0-rc.4:<path>` has each of them as they were. Models are data, so they can still be downloaded. Play also wants an app bundle (`./gradlew bundleRelease`) rather than an APK; that has not been tried.
 
 ## Where requests go
 

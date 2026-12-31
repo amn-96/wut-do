@@ -37,7 +37,7 @@ const PLACE_PAUSE_MS = 10_000;
 const PLACE_GAP_MS = 5 * 60_000;
 
 /** Renders any ViewDoc. Knows nothing about which site the guide came from. */
-export function Reader({ doc, saved, title, guideKey, service, settings, setSettings, onAiSettings, onBack }: { doc: ViewDoc; saved?: SavedGuide; title: string; guideKey: string; service: ContentService; settings: Settings; setSettings: (s: Settings) => void; /** Leaves the guide for the AI settings; absent where there are none. */ onAiSettings?: () => void; /** `synced` settles when the reading state has reached the hub, or failed to. */ onBack: (synced: Promise<void>) => void }) {
+export function Reader({ doc, saved, title, guideKey, service, settings, setSettings, pokemon, onAiSettings, onBack }: { doc: ViewDoc; saved?: SavedGuide; title: string; guideKey: string; service: ContentService; settings: Settings; setSettings: (s: Settings) => void; /** Set for a Pokémon game's guide: `game` is the Pokédex game its title names, `species` reads a guide link that is about one Pokémon. */ pokemon?: { game?: string; species?: (href: string) => string | undefined }; /** Leaves the guide for the AI settings; absent where there are none. */ onAiSettings?: () => void; /** `synced` settles when the reading state has reached the hub, or failed to. */ onBack: (synced: Promise<void>) => void }) {
   const initial = saved?.position;
   const here = useRef<Position>(initial ?? {});
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -87,16 +87,31 @@ export function Reader({ doc, saved, title, guideKey, service, settings, setSett
     ...saidByAi.searches.map((s) => ({ id: s.id, icon: 'wutdo_ai_search', title: s.question, text: s.answer, createdAt: s.createdAt, disabled: aiBusy, onOpen: () => openSearch(() => guideSearch.showSaved(s)), onRemove: () => guideSearch.remove(s) })),
   ].sort((a, b) => b.createdAt - a.createdAt);
   const local = useLocalUrls(doc.assets);
+  const [dexGame, setDexGame] = useState(pokemon?.game);
+  const [species, setSpecies] = useState<string>();
+  const [dexReq, setDexReq] = useState(0);
+  const dex = pokemon && {
+    service, gameId: dexGame ?? settings.dexGame, picked: species, onPick: setSpecies,
+    onGame: (id: string) => { setDexGame(id); setSettings({ ...settings, dexGame: id }); },
+  };
+  const onLink = (href: string) => {
+    const name = pokemon?.species?.(href);
+    if (!name) return false;
+    setSpecies(name);
+    setDexReq((n) => n + 1);
+    return true;
+  };
     const panel: PanelProps = {
     kind: doc.kind, settings, set: (patch) => setSettings({ ...settings, ...patch }), bookmarks,
     onAddBookmark: () => addBookmark(here.current), onRemoveBookmark: removeBookmark, onJump: (pos) => setJump({ pos, n: Date.now() }),
     ai: doc.kind === 'image' ? undefined : aiEntries,
+    dex,
   };
   const [findReq, setFindReq] = useState<Chrome['findReq']>();
   // Search works with an on-device model alone; summaries need a chat model.
   const chatOn = aiConfigured(settings);
   const chrome: Chrome = {
-    title, onBack: close, mode: settings.readerBar, panel, findReq,
+    title, onBack: close, mode: settings.readerBar, panel, findReq, onLink, dexReq,
     ai: doc.kind !== 'image' && (chatOn || guideSearch.installed) ? [
       { icon: 'wutdo_ai_search', label: 'Search', disabled: aiBusy, onPick: () => openSearch(guideSearch.show) },
       ...(chatOn ? [{ icon: 'priority_high', label: 'Help', disabled: aiBusy, onPick: () => openSummary(summaries.start) }] : []),
@@ -178,7 +193,7 @@ function HtmlReader({ html, local, css, fontSize, initial, onPosition, chrome, j
   return (
     <>
       <ReaderBar chrome={chrome} find={{ total, index: cur, onQuery, onStep: (d) => show(wrap(cur + d, total)) }} />
-      <HtmlFrame html={html} local={local} css={css} fontSize={fontSize} frameRef={frame} onReady={onReady} />
+      <HtmlFrame html={html} local={local} css={css} fontSize={fontSize} onLink={chrome.onLink} frameRef={frame} onReady={onReady} />
     </>
   );
 }

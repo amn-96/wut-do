@@ -27,6 +27,7 @@ h3 { font: 500 16px/22px var(--font-ui); color: var(--text-dim); margin: var(--s
 .icon-btn:active, .row:active, .tonal:active, .text:active, .summary:active { background-image: linear-gradient(var(--state-press), var(--state-press)); }
 @media (hover: hover) and (pointer: fine) { .icon-btn:hover, .row:hover, .tonal:hover, .text:hover, summary:hover { background-image: linear-gradient(var(--state-hover), var(--state-hover)); } }
 .badge { position: absolute; top: 6px; right: 4px; min-width: 16px; padding: 0 4px; border-radius: var(--radius-full); background: var(--md-primary); color: var(--md-on-primary); font: 500 13px/18px var(--font-ui); text-align: center; }
+.badge.alert { background: var(--md-error); color: var(--md-on-error); }
 
 .chip { display: inline-flex; align-items: center; gap: var(--space-1); height: 28px; padding: 0 10px; border-radius: 8px; background: var(--surface-sel); font: 500 14px/18px var(--font-ui); white-space: nowrap; flex: none; }
 .chip .material-symbols-rounded { font-size: 16px; }
@@ -258,7 +259,7 @@ label.outlined input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px 
 .ra-row .row-desc { font-size: 15px; line-height: 20px; }
 .ra-row .row-meta { font-size: 14px; line-height: 18px; color: var(--md-on-surface-variant); }
 .ra-row > .material-symbols-rounded { color: var(--md-primary); font-variation-settings: "FILL" 1; }
-.romm-logo { width: 26px; height: 26px; }
+.logo-icon { width: 26px; height: 26px; }
 .tile .art .art-busy { position: absolute; z-index: 1; top: 6px; right: 6px; width: 18px; height: 18px; border-width: 2.5px; color: #fff; opacity: .85; filter: drop-shadow(0 0 2px rgb(0 0 0 / .6)); }
 .preview { margin: var(--space-2) 0; padding: var(--space-2); font-family: var(--font-mono); line-height: var(--reader-lh-mono); background: var(--reader-bg); color: var(--reader-fg); border-radius: var(--radius-sm); }
 
@@ -326,6 +327,8 @@ body:has(.scrim, .panel.shown, .lightbox, .overlay) { overflow: hidden; }
 .panel-body { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-3); }
 .panel .contents .row { min-height: 56px; padding: 0 var(--space-4); border-radius: var(--radius-full); }
 .panel .contents .row.current { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+/* Four tabs: each takes its label's width, or the longer names run together. */
+.panel .tabs:has(> :nth-child(4)) > button { flex: auto; font-size: 13px; }
 .panel .tonal { align-self: flex-start; }
 
 .txt-raw { padding: 4px 12px; font-family: var(--font-mono); font-variant-ligatures: none; white-space: pre; overflow-x: auto; line-height: var(--reader-lh-mono); }
@@ -351,7 +354,7 @@ mark.gs-cur { background: var(--reader-hit-cur); color: var(--reader-on-hit-cur)
 .pager-bar .section span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .reader:has(.pager-bar) { padding-bottom: calc(var(--bar-h) + 2 * var(--float) + env(safe-area-inset-bottom)); }
 .reader:has(.pager-bar) .scrub { bottom: calc(var(--bar-h) + 3 * var(--float) + env(safe-area-inset-bottom)); }
-.page-title { margin: var(--space-2) var(--space-3); font: 500 22px/28px var(--font-ui); }
+.page-title { margin: var(--space-2) var(--space-3); font: 500 22px/28px var(--font-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .img-guide { margin: var(--space-2) var(--space-3); }
 .img-guide figcaption { font: 500 12px/16px var(--font-ui); color: var(--reader-dim); }
 .img-guide .img-scroll { overflow: auto; }
@@ -410,6 +413,7 @@ input[type="search"]::-webkit-search-cancel-button { display: none; }
 .menu button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 48px; padding: 0 16px; font: 400 16px/22px var(--font-ui); color: var(--md-on-surface); text-align: left; }
 .menu button.on { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
 .menu button:active { background-image: linear-gradient(var(--state-press), var(--state-press)); }
+.menu.drop { transform-origin: top right; animation: pop var(--dur-medium) var(--ease-emph-decel); }
 :root[data-perf="low"] .menu { border: 1px solid var(--edge); }
 textarea.input.prompt { height: 220px; padding: 10px 12px; font: 400 15px/1.4 var(--font-ui); resize: none; }
 .guide-ask { display: flex; gap: var(--space-2); align-items: flex-end; margin-bottom: var(--space-3); }
@@ -468,3 +472,53 @@ textarea.input.prompt { height: 220px; padding: 10px 12px; font: 400 15px/1.4 va
 .color-channel { display: flex; align-items: center; gap: var(--space-3); min-height: 44px; font: 600 16px/22px var(--font-ui); color: var(--text-dim); }
 .color-channel input { flex: 1; accent-color: var(--md-primary); }
 .color-channel .value { width: 3ch; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Pokédex */
+.dex { padding: 0 var(--space-4) var(--space-5); }
+.dex .top-bar { margin: 0 calc(var(--space-4) * -1) var(--space-2); }
+.dex .top-bar h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dex-game { width: 240px; flex: none; }
+.dex-game .select { height: 44px; }
+.dex-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(188px, 1fr)); gap: var(--space-2); margin-top: var(--space-3); }
+.dex-row { display: grid; justify-items: start; gap: 2px; padding: var(--space-2) var(--space-3); border-radius: var(--radius-m); background: var(--md-surface-container-high); text-align: left; content-visibility: auto; contain-intrinsic-size: auto 70px; }
+.dex-row small { color: var(--text-dim); font-size: 13px; line-height: 16px; font-variant-numeric: tabular-nums; }
+.dex-types { display: flex; gap: var(--space-1); }
+.dex-sprite { width: 96px; height: 96px; object-fit: contain; image-rendering: pixelated; }
+.dex-row { position: relative; }
+.dex-row .dex-sprite { position: absolute; top: 0; right: 0; width: 56px; height: 56px; }
+.dex-type { max-width: none; height: 24px; padding: 0 8px; border-radius: var(--radius-full); font-size: 12px; font-weight: 600; background: var(--type-dark); color: #fff; }
+:root[data-theme="light"] .dex-type { background: var(--type-light); color: var(--type-ink); }
+.dex-detail { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: var(--space-4); align-items: start; }
+.dex-detail h2 { margin: var(--space-3) 0 var(--space-1); font: 500 16px/22px var(--font-ui); color: var(--md-primary); }
+.dex-detail section:last-child h2 { margin-top: 0; }
+.dex-detail p { margin: var(--space-1) 0; font-size: 16px; line-height: 22px; }
+.dex-forms { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-2); }
+.dex-forms .select { flex: 1; height: 44px; }
+.dex-detail .chip-btn { height: 40px; }
+.dex-stats { width: 100%; margin-top: var(--space-2); border-collapse: collapse; font-size: 16px; line-height: 22px; font-variant-numeric: tabular-nums; }
+.dex-stats th { width: 72px; font-weight: 500; text-align: left; color: var(--text-dim); white-space: nowrap; }
+.dex-stats td:nth-child(2) { width: 40px; padding-right: var(--space-3); text-align: right; }
+.dex-stats .meter { margin: 0; height: 8px; }
+.dex-edge { padding: var(--space-2) 0; border-top: 1px solid var(--hairline); }
+.dex-edge div { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.dex-edge small { color: var(--text-dim); }
+/* The scrub bar's strip is kept clear of what can be tapped. */
+.dex.right { padding-right: 34px; }
+.dex.left { padding-left: 34px; }
+.dex .scrub { top: calc(var(--bar-h) + var(--float)); }
+.panel .scrub { position: absolute; top: calc(64px + var(--float)); bottom: var(--radius-xl); }
+.panel-body.scrubbed { scrollbar-width: none; }
+.panel-body.scrubbed.right { padding-right: 30px; }
+.panel-body.scrubbed.left { padding-left: 30px; }
+.dex-download { max-width: 320px; margin: 0 auto; text-align: center; }
+.dex-tab { display: flex; flex-direction: column; gap: var(--space-2); }
+.dex-tab .dex-game { width: auto; }
+.dex-tab header { display: flex; align-items: center; gap: var(--space-1); }
+.dex-tab header h2 { font: 600 19px/26px var(--font-ui); }
+.dex-tab .dex-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dex-tab .dex-row { align-content: start; padding-inline: var(--space-2); contain-intrinsic-size: auto 124px; }
+/* Too narrow for the sprite beside the name. */
+.dex-tab .dex-row .dex-sprite { position: static; justify-self: center; }
+.dex-tab .dex-row .dex-types { flex-wrap: wrap; }
+.dex-tab .dex-type { height: 20px; padding-inline: 6px; font-size: 10px; }
+.dex-tab .dex-detail { grid-template-columns: minmax(0, 1fr); }

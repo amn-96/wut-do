@@ -2,7 +2,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ContentService, type GameRecord, type GuideNotes, type GuideProvider, type GuideRef, HubSync, MemoryGuideStore, MemoryRecordStore, type SyncPackage, type SyncRecord, parseBackup, serializeBackup } from '@wutdo/core';
+import { ContentService, type GameRecord, type GuideNotes, type GuideProvider, type GuideRef, HubSync, MemoryGuideStore, reconnectHub, MemoryRecordStore, type SyncPackage, type SyncRecord, parseBackup, serializeBackup } from '@wutdo/core';
 import { createApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 
@@ -49,6 +49,7 @@ const writes = () => requests.filter((r) => r.method === 'PATCH');
 beforeEach(() => {
   requests = [];
   offline = false;
+  reconnectHub();
   startHub();
   vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
     if (offline) throw new TypeError('offline');
@@ -72,6 +73,7 @@ describe('sync between devices', () => {
     await mark(b.svc, 'from B');
     await b.svc.savePosition(KEY, { line: 99 });
     offline = false;
+    reconnectHub();
     await b.svc.sync.sync(KEY);
     await a.svc.sync.sync(KEY, 'pull');
     for (const { svc } of [a, b]) {
@@ -181,6 +183,7 @@ describe('what goes over the wire', () => {
     await get(svc);
     await get(svc, guide('2'));
     offline = false;
+    reconnectHub();
     await svc.sync.syncAll();
     expect(((await (await call('/sync')).json()) as unknown[]).length).toBe(2);
     requests = [];
@@ -204,6 +207,7 @@ describe('what goes over the wire', () => {
     expect(saved!.position).toEqual({ line: 3 });
     expect(logs).toHaveLength(1);
     offline = false;
+    reconnectHub();
     await svc.sync.sync(KEY);
     expect((await onHub()).state.position).toEqual({ line: 3 });
   });

@@ -32,6 +32,7 @@ COPY packages/server/src packages/server/src
 COPY --from=build /app/packages/web/dist-hub packages/web/dist-hub
 RUN mkdir /data && chown node /data
 VOLUME /data
+RUN printf '#!/bin/sh\ncd /app && exec node --import tsx packages/server/src/wh.ts "$@"\n' > /usr/local/bin/wh && chmod +x /usr/local/bin/wh
 USER node
 EXPOSE 8787
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \

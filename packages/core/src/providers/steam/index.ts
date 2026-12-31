@@ -26,6 +26,12 @@ export class SteamProvider implements GuideProvider {
   constructor(private http: HttpClient) {}
 
   /** A known app id is the game. By name, exact titles go first: Steam puts "Hades II" above "Hades". */
+  cachedQuery(address: string): string | undefined {
+    const url = new URL(address);
+    const query = url.origin === BASE && url.pathname.match(/^\/actions\/SearchApps\/(.+)$/)?.[1];
+    if (query) return decodeURIComponent(query);
+  }
+
   async searchGames(query: string, known: KnownIds = {}): Promise<Game[]> {
     if (known.steam) return [this.game(String(known.steam), query)];
     const apps: Array<{ appid: string; name: string }> = JSON.parse(await fetchText(this.http, this.id, `${BASE}/actions/SearchApps/${encodeURIComponent(query)}`));

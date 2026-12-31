@@ -1,17 +1,19 @@
 import { Achievements } from './Achievements';
 import { PanelMenu } from './OverlayUi';
-import { type ContentService, type GuideRef, HubError, type HubGuides, type LibraryGame, type RetroAchievementsClient, type SavedGuide, type SavedAsset, gameKey, guideKey, matchesGame, resumeGuide } from '@wutdo/core';
+import { type ContentService, type GuideRef, HubError, type HubGuides, type LibraryGame, type RetroAchievementsClient, type SavedGuide, type SavedAsset, gameKey, guideKey, isPokemon, matchesGame, resumeGuide, reconnectHub } from '@wutdo/core';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Downloads } from './Downloads';
 import { GameMenu } from './GameMenu';
+import { useHubState } from './hubLink';
 import { Icon } from './Icon';
 import { onForeground } from './lifecycle';
 import { type Position, useLocalUrls } from './position';
+import pokedexIcon from './pokedex-icon.svg';
 import rommLogo from './romm-logo.svg';
 import type { HomeSort } from './settings';
 import { SourceIcon } from './SourceIcon';
 import { useStretch } from './stretch';
-import { Empty, Notice, ProgressMeter, Toast, fmt, progressLabel, useDownloads, useSyncing } from './ui';
+import { Empty, MenuButton, Notice, ProgressMeter, Toast, fmt, progressLabel, useDownloads, useSyncing } from './ui';
 
 export const TileArt = ({ url, name, children }: { url?: string; name?: string; children?: ReactNode }) => (
   <span className="art">{url ? <img src={url} alt="" draggable={false} /> : <span className="name">{name}</span>}{children}</span>
@@ -64,7 +66,7 @@ const byTitle = (a: string, b: string) => a.localeCompare(b, undefined, { numeri
  * long-press or the overflow button opens its menu. Art is filled in lazily, one game at a time: RomM's when it has the game,
  * else scraped from a guide site.
  */
-export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, onRomm, ra, sort, onSort }: {
+export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, onRomm, onDex, ra, sort, onSort }: {
   service: ContentService;
   /** False while another screen covers home; reloads the list each time it returns. */
   active: boolean;
@@ -75,6 +77,8 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
   onSettings: () => void;
   /** Opens the RomM library; unset when RomM is not configured. */
   onRomm?: () => void;
+  /** `title`: the game to show it for. */
+  onDex: (title?: string) => void;
   /** Set when a RetroAchievements login is entered. */
   ra?: RetroAchievementsClient;
   sort: HomeSort;
@@ -93,6 +97,8 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
   const syncing = useSyncing(service);
   const synced = syncing.size === 0;
   useEffect(() => { if (active) reload(); }, [active, reload, downloading?.ref.id, synced]);
+  const hubStatus = useHubState();
+  const hubUp = hubStatus === 'up';
   useEffect(() => {
     if (!active) return;
     const sync = () => void service.sync.syncAll();
@@ -100,7 +106,7 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
     window.addEventListener('online', sync);
     const remove = onForeground(sync);
     return () => { window.removeEventListener('online', sync); remove(); };
-  }, [active, service]);
+  }, [active, service, hubUp]);
   const [hubList, setHubList] = useState<HubGuides>();
   const [hubErr, setHubErr] = useState<unknown>();
   const [hubArts, setHubArts] = useState<Record<string, SavedAsset>>({});
@@ -122,7 +128,13 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
   }, [service]);
   useEffect(() => { void service.keptHubGuides().then((kept) => setHubList((shown) => shown ?? kept)); }, [service]);
   const savedKeys = all?.flatMap((g) => g.guides.map((guide) => guide.key)).sort().join();
-  useEffect(() => { if (active && savedKeys !== undefined) void loadHub(); }, [active, loadHub, savedKeys]);
+  useEffect(() => { if (active && savedKeys !== undefined) void loadHub(); }, [active, loadHub, savedKeys, hubUp]);
+  const reconnect = async () => {
+    reconnectHub();
+    const failure = await loadHub();
+    setToast(failure ? `Cannot connect to hub. (${failure instanceof HubError ? failure.message : 'bad response'})` : 'Connected to hub.');
+  };
+  const down = service.hasHub && hubStatus === 'down';
   const tapHub = async (guide: GuideRef) => {
     setToast('');
     setChecking(guideKey(guide));
@@ -206,9 +218,13 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
             <span className="spacer" />
             {all && all.length > 0 && <button className="icon-btn" onClick={() => setFiltering(true)} aria-label="Filter games"><Icon name="search" /></button>}
             {all && all.length > 0 && <button className="icon-btn" onClick={() => onSort(SORTS[sort].next)} aria-label={`Sort: ${SORTS[sort].label}`} title={`Sort: ${SORTS[sort].label}`}><Icon name={SORTS[sort].icon} /></button>}
-            {onRomm && <button className="icon-btn" onClick={onRomm} aria-label="RomM library"><img className="romm-logo" src={rommLogo} alt="" draggable={false} /></button>}
           </>
         )}
+        <MenuButton icon="grid_view" label="Tools" alert={down ? 'Hub unreachable' : undefined} actions={[
+          { image: pokedexIcon, label: 'Offline Pokédex', onPick: onDex },
+          ...(onRomm ? [{ image: rommLogo, label: 'Browse Library', onPick: onRomm }] : []),
+          ...(down ? [{ icon: 'dns', label: 'Reconnect to Hub', onPick: () => void reconnect() }] : []),
+        ]} />
         <PanelMenu />
         <button className="icon-btn" onClick={onSettings} aria-label="Settings"><Icon name="settings" /></button>
       </header>
@@ -227,10 +243,10 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
           </div>
         </section>
       )}
-      {(hubGuides.length > 0 || !!hubErr || hubOther > 0) && (
+      {(hubGuides.length > 0 || (!!hubErr && hubStatus !== 'offline') || hubOther > 0) && (
         <section aria-label="Available on the Hub">
           <h2 className="section-title">Available on the Hub</h2>
-          <Notice err={hubErr && !hubGuides.length ? hubMessage(hubErr) : ''} onRetry={() => void loadHub()} />
+          <Notice err={hubErr && !hubGuides.length && hubStatus !== 'offline' ? hubMessage(hubErr) : ''} onRetry={() => void reconnect()} />
           {hubOther > 0 && <p className="note">{hubOther} hub {hubOther === 1 ? 'guide was' : 'guides were'} made by another app version and {hubOther === 1 ? 'is' : 'are'} hidden. Update the app on all devices.</p>}
           <div className="grid">
             {offered.map((g) => <HubTile key={guideKey(g)} guide={g} source={source(g.provider)} artUrl={hubArtUrls(gameKey(g))} offline={!!hubErr} checking={checking === guideKey(g)} onTap={() => void tapHub(g)} />)}
@@ -251,7 +267,8 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
       )}
       <Toast message={toast} onDone={() => setToast('')} />
       {showDownloads && <Downloads service={service} onAdd={() => { setShowDownloads(false); onAdd(); }} onClose={() => setShowDownloads(false)} />}
-      {menuGame && <GameMenu game={menuGame} service={service} onOpen={open} onAchievements={ra && (() => { setMenuKey(null); setRaKey(menuGame.key); })} onChanged={reload} onClose={() => setMenuKey(null)} />}
+      {/* Unmounted, not closed, under the Pokédex, so Back returns to it. */}
+      {menuGame && shown && <GameMenu game={menuGame} service={service} onOpen={open} onDex={isPokemon(menuGame.title) ? () => onDex(menuGame.title) : undefined} onAchievements={ra && (() => { setMenuKey(null); setRaKey(menuGame.key); })} onChanged={reload} onClose={() => setMenuKey(null)} />}
       {ra && raGame && <Achievements game={raGame} service={service} client={ra} onOpen={(guide) => { setRaKey(null); void open(guide); }} onChanged={reload} onClose={() => setRaKey(null)} />}
     </main>
   );

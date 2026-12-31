@@ -26,6 +26,11 @@ export class NeoseekerProvider implements GuideProvider {
   /** `pageDelayMs`: pause between walkthrough pages (one guide can be 25+ requests). */
   constructor(private http: HttpClient, private opts: { pageDelayMs?: number } = {}) {}
 
+  cachedQuery(address: string): string | undefined {
+    const url = new URL(address);
+    if (url.origin === BASE && url.pathname === '/api_proxy/itemtitles/') return url.searchParams.get('keywords') ?? undefined;
+  }
+
   async searchGames(query: string): Promise<Game[]> {
     const url = `${BASE}/api_proxy/itemtitles/?keywords=${encodeURIComponent(query)}&type_filter%5B0%5D=Game&callback=display_products`;
     const items = await this.parseSearch(await fetchText(this.http, this.id, url));

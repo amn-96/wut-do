@@ -41,7 +41,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     proxyAllowHosts: list(
       env.PROXY_ALLOW_HOSTS,
       // Image hosts: Neoseeker gallery (faqs.), wiki (cdn.staticneo.com) and old HTML guides (i.).
-      'gamefaqs.gamespot.com,www.neoseeker.com,faqs.neoseeker.com,i.neoseeker.com,cdn.staticneo.com,www.zeldadungeon.net,retroachievements.org,media.retroachievements.org,github.com,raw.githubusercontent.com,camo.githubusercontent.com,user-images.githubusercontent.com,private-user-images.githubusercontent.com,www.vgmaps.com,pixelguides.org,img.pixelguides.org,steamcommunity.com,images.steamusercontent.com,shared.fastly.steamstatic.com',
+      'gamefaqs.gamespot.com,www.neoseeker.com,faqs.neoseeker.com,i.neoseeker.com,cdn.staticneo.com,www.zeldadungeon.net,retroachievements.org,media.retroachievements.org,github.com,raw.githubusercontent.com,camo.githubusercontent.com,user-images.githubusercontent.com,private-user-images.githubusercontent.com,www.vgmaps.com,pixelguides.org,img.pixelguides.org,bulbapedia.bulbagarden.net,archives.bulbagarden.net,steamcommunity.com,images.steamusercontent.com,shared.fastly.steamstatic.com',
     ),
     /** Hosts that need a real browser (Cloudflare). Everything else uses plain fetch. */
     browserHosts: list(env.BROWSER_HOSTS, BROWSER_HOSTS.join(',')),
@@ -65,7 +65,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     jobWorkers: int(env.NUM_JOB_WORKERS, 1),
     /** Disk cache of raw upstream responses lives in `<dataDir>/cache`. */
     dataDir: env.DATA_DIR ?? './data',
-    cachePageTtlHours: int(env.CACHE_PAGE_TTL_HOURS, 168),
+    cachePageTtlHours: int(env.CACHE_PAGE_TTL_HOURS, 720),
     cacheImageTtlHours: int(env.CACHE_IMAGE_TTL_HOURS, 2160),
     ytDlpBin: env.YTDLP_BIN ?? 'yt-dlp',
     maxBodyBytes: int(env.MAX_BODY_BYTES, 2 * 1024 * 1024),

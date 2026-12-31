@@ -2,12 +2,69 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release workflow uses the section matching `VERSION` as the release notes, so add the section in the same commit that bumps `VERSION`.
 
-## [0.3.0] - Unreleased
-A much smaller Android app: on-device guide search downloads what it needs.
+## [0.3.0-rc.5] - Unreleased
+A smaller Android app: on-device guide search downloads what it needs.
 
 ### Changed
-- **The Android app shrinks from 47 MB to 6 MB.** The on-device AI engine is no longer built in: set it up in Settings > Integrations > AI Providers, which downloads only what your chip can use (about 10 MB, or 19 MB with the NPU) along with the model.
+- **The Android app shrinks from 47 MB to 26 MB.** Set up the on-device AI engine in Settings > Integrations > AI Providers, which downloads only what your chip can use, along with the model.
 - **If you already use on-device search,** your models are kept, but search on this device stops until you download the engine from the same page.
+
+## [0.3.0-rc.4] - 2026-12-30
+Better behaviour away from your hub, a finished Pokédex on the hub, and a hub command line.
+
+### Added
+
+- Offline Mode, in the Hub settings, stops the app talking to the hub.
+- When the hub can't be reached, the app stops trying for five minutes and marks the Tools button. Reconnect to Hub there, or Test connection, tries again at once.
+- `wh` on the hub lists the guides in its cache and builds their archives from it, with Tab completion and without contacting a site.
+
+### Changed
+
+- The hub builds the Pokédex once, and your devices download it as a single file.
+- Pre-cache is gone from the admin page; add guides in the web app.
+- Android needs this version to use the hub's saved guides again.
+
+### Fixed
+
+- A request the hub never answers now fails after two minutes, so it can't hold up the downloads behind it.
+
+## [0.3.0-rc.3] - 2026-12-30
+The Pokédex gets sprites and a scroll bar, and the hub's web app works better over a slow connection.
+
+### Added
+
+- The Pokédex has a scroll bar you can drag, on its own screen and in the reader's sidebar. It shows the Pokédex number you're at.
+- The Pokédex has sprites, each from the generation that introduced the Pokémon. It's about 3 MB in all, and a Pokédex you already downloaded needs downloading again.
+
+### Fixed
+- The web app updates even if you close it partway: the next launch carries on where it stopped.
+- The hub compresses what it sends, so the web app, guides and the Pokédex download faster.
+
+### Changed
+- The hub keeps a cached page for 30 days before fetching it from the site again, up from 7.
+
+## [0.3.0-rc.2] - 2026-12-30
+Downloads carry on in the background.
+
+### Added
+- Android shows a notification while anything is downloading, and when it finishes or fails out of sight.
+
+### Fixed
+- The Pokédex download continues when you leave its screen, and is listed with your other downloads (web app too).
+- Add Game no longer stops at an unreachable RomM: after 5 seconds you pick a guide site instead.
+
+## [0.3.0-rc.1] - 2026-12-30
+Pokémon game walkthroughs from Bulbapedia and a fully offline Pokédex are now supported.
+
+### Added
+- **Bulbapedia walkthroughs:** full guides for each Pokémon game, with trainer, boss, item and wild Pokémon tables made to fit your screen.
+- **Offline Pokédex:** stats, types, abilities and evolutions as they are in your game. Download it once and it works anywhere.
+- Open the Pokédex from a game's menu, or tap a Pokémon in its guide to look it up.
+
+### Changed
+- Guide search and AI summaries make better sense of tables.
+- Long page titles stay on one line.
+- A new Tools button on Home holds the Offline Pokédex and Browse Library (RomM).
 
 ## [0.2.2] - 2026-12-28
 Fully on-device embedding for RAG guide search (experimental). An on-device LLM for the answers is planned.

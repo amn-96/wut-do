@@ -1,5 +1,5 @@
 import { lastAtOrBefore } from '@wutdo/core';
-import { type CSSProperties, useEffect, useRef } from 'react';
+import { type CSSProperties, type RefObject, useEffect, useRef } from 'react';
 import { setNativeScrollbar } from './scrollbar';
 import type { Settings } from './settings';
 
@@ -10,16 +10,22 @@ const THUMB_PX = 48;
 const MAGNET_PX = 4; // a chapter start pulls the thumb in from this far; no hard snap, so fine positioning in a long chapter still works
 const BUBBLE_PX = 52;
 
-/** Largest scrollY, kept current by a ResizeObserver: reading scrollHeight inside a scroll handler would force a layout every frame. */
-export function useMaxScroll(onMeasure?: () => void) {
+/** What scrolls: an element's own box, or else the page. */
+type Target = RefObject<HTMLElement | null> | undefined;
+const scroller = (target: Target) => target?.current ?? document.documentElement;
+
+/** Largest scrollTop, kept current by a ResizeObserver: reading scrollHeight inside a scroll handler would force a layout every frame. */
+export function useMaxScroll(onMeasure?: () => void, target?: Target) {
   const max = useRef(0);
   const notify = useRef(onMeasure);
   notify.current = onMeasure;
   useEffect(() => {
-    const measure = () => { max.current = document.documentElement.scrollHeight - innerHeight; notify.current?.(); };
+    const box = scroller(target);
+    const measure = () => { max.current = box.scrollHeight - (target ? box.clientHeight : innerHeight); notify.current?.(); };
     measure();
     const observer = new ResizeObserver(measure);
-    observer.observe(document.body);
+    // A scrolling element keeps its size as its content grows, so the content is watched too.
+    for (const watched of target ? [box, box.firstElementChild!] : [document.body]) observer.observe(watched);
     window.addEventListener('resize', measure);
     return () => { observer.disconnect(); window.removeEventListener('resize', measure); };
   }, []);
@@ -35,8 +41,11 @@ export const scrubbing = () => document.documentElement.hasAttribute(SCRUBBING);
  * contents list. Holding it shows a bubble with the chapter and percent. Everything per frame is a direct transform or text write
  * from a ref, never React state, so a drag costs the scroll itself and nothing else.
  * With `scrollOnRelease` (Low Performance Mode) the page stays put during the drag and jumps once when the finger lifts.
+ * It scrolls the page, or `target`. Where there is nothing to scroll it is not shown.
  */
-export function ScrubBar({ side, hidden, scrollOnRelease, chapters }: { side: Settings['scrollbarSide']; hidden: boolean; scrollOnRelease: boolean; chapters?: Chapters }) {
+export function ScrubBar({ side, hidden, scrollOnRelease, chapters, target, labelAt }: { side: Settings['scrollbarSide']; hidden: boolean; scrollOnRelease: boolean; chapters?: Chapters; target?: Target;
+  /** What the bubble says about a scroll position, where there are no chapters; the percent otherwise. */
+  labelAt?: (top: number, box: HTMLElement) => string | undefined }) {
   const root = useRef<HTMLDivElement>(null);
   const rail = useRef<HTMLDivElement>(null);
   const thumb = useRef<HTMLDivElement>(null);
@@ -52,14 +61,16 @@ export function ScrubBar({ side, hidden, scrollOnRelease, chapters }: { side: Se
   const shown = useRef({ head: '', sub: '' });
   const latest = useRef(chapters);
   latest.current = chapters;
-  const maxScroll = useMaxScroll(() => place());
+  const maxScroll = useMaxScroll(() => place(), target);
 
   useEffect(() => {
+    // An element's own scrollbar is hidden by CSS.
+    if (target) return;
     setNativeScrollbar(false);
     return () => setNativeScrollbar(true);
   }, []);
 
-  const frac = () => (maxScroll.current > 0 ? Math.min(1, window.scrollY / maxScroll.current) : 0);
+  const frac = () => (maxScroll.current > 0 ? Math.min(1, scroller(target).scrollTop / maxScroll.current) : 0);
 
   const paint = (f: number) => {
     thumb.current!.style.transform = `translateY(${f * span.current}px)`;
@@ -67,13 +78,14 @@ export function ScrubBar({ side, hidden, scrollOnRelease, chapters }: { side: Se
     const k = lastAtOrBefore(fracs.current, f);
     const labels = latest.current?.labels;
     const pct = `${Math.round(f * 100)}%`;
-    const text = labels ? { head: k < 0 ? 'Start' : `${k + 1} · ${labels[k]}`, sub: `Chapter ${k + 1} of ${labels.length} · ${pct}` } : { head: pct, sub: '' };
+    const text = labels ? { head: k < 0 ? 'Start' : `${k + 1} · ${labels[k]}`, sub: `Chapter ${k + 1} of ${labels.length} · ${pct}` } : { head: labelAt?.(f * maxScroll.current, scroller(target)) ?? pct, sub: '' };
     if (text.head !== shown.current.head) head.current!.textContent = shown.current.head = text.head;
     if (text.sub !== shown.current.sub) sub.current!.textContent = shown.current.sub = text.sub;
     bubble.current!.style.transform = `translateY(${Math.min(span.current + THUMB_PX - BUBBLE_PX, Math.max(0, f * span.current + (THUMB_PX - BUBBLE_PX) / 2))}px)`;
   };
 
   const place = () => {
+    root.current!.style.visibility = maxScroll.current > 0 ? '' : 'hidden';
     span.current = rail.current!.clientHeight - THUMB_PX;
     const offsets = latest.current?.offsets() ?? [];
     if (offsets.length === (latest.current?.labels.length ?? 0)) {
@@ -90,8 +102,9 @@ export function ScrubBar({ side, hidden, scrollOnRelease, chapters }: { side: Se
       cancelAnimationFrame(frame.current);
       frame.current = requestAnimationFrame(() => paint(frac()));
     };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame.current); };
+    const source = target?.current ?? window;
+    source.addEventListener('scroll', onScroll, { passive: true });
+    return () => { source.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame.current); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const draggedFrac = () => {
@@ -104,7 +117,7 @@ export function ScrubBar({ side, hidden, scrollOnRelease, chapters }: { side: Se
     }
     return f;
   };
-  const scrollToFrac = (f: number) => window.scrollTo({ top: f * maxScroll.current, behavior: 'instant' });
+  const scrollToFrac = (f: number) => scroller(target).scrollTo({ top: f * maxScroll.current, behavior: 'instant' });
   const move = () => {
     const f = draggedFrac();
     if (!scrollOnRelease) scrollToFrac(f);
@@ -120,7 +133,7 @@ export function ScrubBar({ side, hidden, scrollOnRelease, chapters }: { side: Se
     drag.current = null;
     delete root.current!.dataset.held;
     document.documentElement.removeAttribute(SCRUBBING);
-    window.dispatchEvent(new Event('scroll'));
+    (target?.current ?? window).dispatchEvent(new Event('scroll'));
   };
 
   return (

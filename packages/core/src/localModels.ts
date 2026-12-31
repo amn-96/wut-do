@@ -38,26 +38,20 @@ export type Backend = 'cpu' | 'gpu' | 'npu';
 
 export type EngineFile = (typeof ENGINE_FILES)[number];
 
-/** The native libraries `model` runs on, each after the ones it links to, which is the order to load them in. */
+/** The downloaded native libraries `model` runs on, each after the ones it links to, which is the order to load them in. */
 export const engineFor = ({ htp }: LocalModel): EngineFile[] => [
   'libLiteRt.so', 'liblitertlm_jni.so', 'libLiteRtClGlAccelerator.so',
-  ...(htp ? ['libQnnSystem.so', 'libQnnHtp.so', `libQnnHtpV${htp}Stub.so`, `libQnnHtpV${htp}Skel.so`, 'libLiteRtDispatch_Qualcomm.so'] : []),
+  ...(htp ? ['libQnnSystem.so', 'libQnnHtp.so', `libQnnHtpV${htp}Stub.so`, 'libLiteRtDispatch_Qualcomm.so'] : []),
 ].map((name) => ENGINE_FILES.find(({ file }) => file === name)!);
-
-/** The ones the app loads itself: a Skel is Hexagon code, which the DSP opens. */
-export const loadableFor = (model: LocalModel) => engineFor(model).map(({ file }) => file).filter((file) => !file.endsWith('Skel.so'));
 
 type Stored = Array<{ name: string; size: number }>;
 /** What the native plugin knows of the device. `engine`: installed libraries. `npuCrashed`: trying the NPU took the app down last time. */
-export interface DeviceAi { soc: string; arm64: boolean; npuCrashed: boolean; files: Stored; engine: Stored }
+export interface DeviceAi { soc: string; npuCrashed: boolean; files: Stored; engine: Stored }
 
 const stored = (list: Stored, file: string) => list.some(({ name }) => name === file);
 
 export const installedModels = ({ soc, files }: DeviceAi) => [GENERIC_MODEL, npuModelFor(soc)].filter((model): model is LocalModel => !!model && stored(files, model.file));
 export const missingEngine = ({ engine }: DeviceAi, model: LocalModel) => engineFor(model).filter(({ file }) => !stored(engine, file));
-/** Installed libraries no installed model needs. */
-export const unusedEngine = (device: DeviceAi) => device.engine.map(({ name }) => name).filter((name) => !installedModels(device).some((model) => engineFor(model).some(({ file }) => file === name)));
-
 /** What still has to be fetched for each model to run, the engine first and nothing twice. */
 export function downloadPlan({ files, engine }: DeviceAi, models: LocalModel[]) {
   const have = new Set([...files, ...engine].map(({ name }) => name));

@@ -1,5 +1,6 @@
 // Writes src/engineFiles.ts: where each native library of the on-device engine sits inside its published AAR.
-// Run after changing a version here; the litertlm one must match packages/web/android/app/build.gradle.
+// Run after changing a version here; the litertlm and QNN ones must match packages/web/android/app/build.gradle.
+// The Hexagon skels are not listed: the DSP has to read them, so they ship in the APK.
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { inflateRawSync } from 'node:zlib';
@@ -15,7 +16,7 @@ const WANTED = [
   [YNNPACK, ['libLiteRt.so']],
   [LITERTLM, ['liblitertlm_jni.so']],
   [GPU, ['libLiteRtClGlAccelerator.so']],
-  [QNN, ['libQnnSystem.so', 'libQnnHtp.so', ...[73, 75, 79, 81].flatMap((htp) => [`libQnnHtpV${htp}Stub.so`, `libQnnHtpV${htp}Skel.so`])]],
+  [QNN, ['libQnnSystem.so', 'libQnnHtp.so', ...[73, 75, 79, 81].map((htp) => `libQnnHtpV${htp}Stub.so`)]],
   [DISPATCH, ['libLiteRtDispatch_Qualcomm.so']],
 ] as const;
 

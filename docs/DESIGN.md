@@ -1,6 +1,6 @@
 # WutDo: UI design
 
-Target: Android (Capacitor + React/CSS) on dual-screen retro handhelds (Retroid Pocket Duo: 1920x1080 top, 1280x960 bottom; AYN Thor). The guide lives on one landscape screen, 16:9 or 4:3, short height, controller plus touch. Portrait phones are not a target. Current stand-in UI: `packages/web/src` (`App.tsx`, `Home.tsx`, `Reader.tsx`, `ReaderPanel.tsx`, `TextReader.tsx`, `styles.css`).
+Target: Android (Capacitor + React/CSS) on dual-screen retro handhelds (Retroid Pocket Duo: 1920x1080 top, 1280x960 bottom; AYN Thor). The guide lives on one screen, short height, controller plus touch. Primary shapes are 4:3 to roughly square; 16:9 and vertical screens are supported extras. Current stand-in UI: `packages/web/src` (`App.tsx`, `Home.tsx`, `Reader.tsx`, `ReaderPanel.tsx`, `TextReader.tsx`, `styles.css`).
 
 ## 1. What we take from romm_sync
 
@@ -90,6 +90,21 @@ text >= 4.5:1, including text on glass over pure white or black content.
 Reader backgrounds are neutral and independent of the palette: Paper `#f2f2ee` / `#1b1b1a`, Grey `#2d2f33` / `#e6e6e6`, OLED `#000` /
 `#dcdcdc`. Only chrome takes the accent. `--reader-measure: 80ch`, `--reader-lh-mono: 1.35`, `--reader-lh-prose: 1.55`.
 
+### 3.3.1 Pokémon type colors (Bulbapedia guides)
+Base colors are Bulbapedia's type palette, shown at one lightness per reader background. Tweaks: on grey and black, Electric is less brown, Dark is purple-black and Normal is lighter; on light, Dark is darker.
+
+Grey:
+
+![Type colors on grey](media/bulbapedia-types-grey.png)
+
+Black:
+
+![Type colors on black](media/bulbapedia-types-black.png)
+
+Light:
+
+![Type colors on light](media/bulbapedia-types-light.png)
+
 ### 3.4 Selection controls
 
 One style for every single choice, app-wide: **radio rows** (a rounded list on `surface-container-high`, 40dp rows, hairline
@@ -100,8 +115,8 @@ Short sets may lay out in 2-3 columns. No segmented pills. Booleans are M3 switc
 
 No navigation rail. Structure follows `docs/APP_GUIDING_PRINCIPLES.md`: the home screen is the game library; everything else hangs off it.
 
-- **Home** (`Home.tsx`): title, game filter, "Hide finished", settings icon (top right); a one-line storage summary with a slim meter (turns `--warn` at 80%); a grid of game tiles; "+ Add Game" extended FAB (pill, `--md-primary-container`) bottom right. Tiles are filled cards, `minmax(280px, 1fr)`: 88dp wide 2:3 art on the left (the name when there is no art), then title (2 lines at most), platform and the logo of each guide site (`SourceIcon.tsx`), so every card is the same height. The app bar's sort button switches between Recent (last read) and A-Z; pinned games lead in both. Badges: pin (top left), finished check (finished tiles are dimmed). Tap = open the game's last-read guide at its saved position (no last guide: the most recent). Long-press or the 3-dot overflow (top right of the tile) = game menu. Controller X will call the same open-menu path (`menuKey` in `Home`).
-- **Game menu** (`GameMenu.tsx`): bottom sheet titled with the game: Pin, Mark finished, Achievements, then Sync, Re-download, Upload to hub, Delete as a second group (two full-width rows on narrow screens) (confirm, with "Keep progress?" ticked: bookmarks, position and summaries return if the guide is downloaded again) as a row of buttons; its guides (tap opens at the saved position, "Last read" chip); its bookmarks across all guides (tap opens the guide at that spot); its storage by part (guide text is left out, as each guide's row has its size), with a small Clear RAG search data icon under the Game Search Data size when it has any.
+- **Home** (`Home.tsx`): title, game filter, "Hide finished", Tools menu and settings icon (top right); a one-line storage summary with a slim meter (turns `--warn` at 80%); a grid of game tiles; "+ Add Game" extended FAB (pill, `--md-primary-container`) bottom right. Tiles are filled cards, `minmax(280px, 1fr)`: 88dp wide 2:3 art on the left (the name when there is no art), then title (2 lines at most), platform and the logo of each guide site (`SourceIcon.tsx`), so every card is the same height. The app bar's sort button switches between Recent (last read) and A-Z; pinned games lead in both. Badges: pin (top left), finished check (finished tiles are dimmed). Tap = open the game's last-read guide at its saved position (no last guide: the most recent). Long-press or the 3-dot overflow (top right of the tile) = game menu. Controller X will call the same open-menu path (`menuKey` in `Home`).
+- **Game menu** (`GameMenu.tsx`): bottom sheet titled with the game: Pin, Mark finished, Achievements, then Sync, Re-download, Upload to hub, Delete as a second group (two full-width rows on narrow screens) (confirm, with "Keep progress?" ticked: bookmarks, position and summaries return if the guide is downloaded again) as a row of buttons; its guides (tap opens at the saved position, "Last read" chip), with a Pokédex row under them for Pokémon games (Back returns to the menu); its bookmarks across all guides (tap opens the guide at that spot); its storage by part (guide text is left out, as each guide's row has its size), with a small Clear RAG search data icon under the Game Search Data size when it has any.
 - **Add Game**: full screen under a top bar with Back; the search flow of 7.1. Tapping a saved guide opens it. Tapping an unsaved guide queues it and stays on the screen (the row shows queued / progress / failed, tap to retry); downloads run one at a time and add the game to home (art fetched in the background) without opening the reader. While the queue is busy the home FAB shows the guide, progress and "+N queued" and still goes to Add Game. A saved guide never opened is badged New (tile, menu row).
 - **Settings**: full screen with a glass top bar, Back, and a Connection (wifi) button at the right (7.4).
 - **Reader**: full-bleed. Top header, progress line and bottom bar hide on scroll down, return on scroll up or any tap on the text. Side options panel (right edge, by its button; overlays the text, locks page scroll while open): Display (brightness, background, text size, rewrap, page mode), Bookmarks (add at the current line, list, remove). Contents open from the floating bottom bar. Details in 7.2.
@@ -181,7 +196,7 @@ Goal: ~95% of window height is reading area when the bar is hidden; >= 88% when 
 - On a controller (phase 4): L/R page up/down, D-pad up/down line-scroll, Y = find, X = options panel, Select = bookmark, Start = bar.
 - Position is saved as a source line (existing `Position {line}`), survives rewrap, text size and bar toggles.
 
-**Options panel** (`ReaderPanel.tsx`): 312dp wide, a card inset `--float` from the right edge (always right: on the left its button and the back button would trade places), glass on `surface-container-low`, `--radius-xl`, over a 34% scrim. The setting "Scrollbar side" moves only the scrub bar. Opened from the bar; slides in over the text and never changes the reading width. The page behind it cannot scroll (any open sheet, panel or lightbox locks it). Closes on idle, on Back, on Close, on a scrim tap and after picking a contents or bookmark entry. Icon tabs with an underline indicator: Display, Bookmarks.
+**Options panel** (`ReaderPanel.tsx`): 312dp wide, a card inset `--float` from the right edge (always right: on the left its button and the back button would trade places), glass on `surface-container-low`, `--radius-xl`, over a 34% scrim. The setting "Scrollbar side" moves only the scrub bar. Opened from the bar; slides in over the text and never changes the reading width. The page behind it cannot scroll (any open sheet, panel or lightbox locks it). Closes on idle, on Back, on Close, on a scrim tap and after picking a contents or bookmark entry. Icon tabs with an underline indicator: Display, Bookmarks, AI Content, and Pokédex for Pokémon games.
 - Display: Background (radio rows with swatches), Text size (stepper), Brightness (slider + System), Rewrap (switch).
 - Contents: the author's sections (text) or pages (multi-page, with the Pages / Scroll switch on top); current entry highlighted with `--accent-tint`; tap jumps.
 - Bookmarks: "Bookmark here" at the current line, then the list (tap jumps, trash removes). Image guides have no bookmarks and no text size.
@@ -219,9 +234,16 @@ Full screen under a top bar (Back, title). The root lists the pages; each page i
 
 No supporting text under settings (principle 6).
 
+### 7.5 Pokédex
+
+Home app bar: Tools (four squares) > Offline Pokédex; the same menu holds Browse Library (RomM) when it is set up. A top bar with Back, the title (number and name on a species) and the game select. Not downloaded: empty state with a Download button and a progress meter. List: search by name or number over a grid of cards (number, name, types), three across on 640 dp. Species: stats as labelled meters, types and abilities on the left; each evolution step with its methods on the right, species names tappable; regional forms switch with chips. Type chips are filled with the battle cards' colours (3.3.1): the grey reader set in the dark theme, the paper set in the light one.
+
+The panel tab shows the same content in one column (the list in two), with the game picker on top. Tapping a Pokémon's name or sprite in a Bulbapedia guide opens the panel on it; the reading position does not move.
+
 ## 8. Handheld-specific rules (checklist)
 
 - Test viewports (CSS px): 640x480 (Duo bottom, 4:3; 1280x960 at density 2.0) and ~832x468 (Duo top, 16:9; 1920x1080 at ~2.3), minus system bars. Passing = no content needs a second scroll area inside the reader and no control below 48dp.
+- Guide pages are also checked at 720x720 and 412x915 by `packages/server/test/layout.test.ts`, which needs Chromium (`CHROMIUM_PATH`) and the gitignored fixtures (`tools/capture-fixtures.sh`); it skips without them, including in CI.
 - No sticky footers anywhere; bars overlay, they do not push.
 - Soft keyboard: only input screens; use `visualViewport` to keep the focused result or hit visible.
 - Prefer sheets/popovers anchored to the triggering button over full-screen dialogs.

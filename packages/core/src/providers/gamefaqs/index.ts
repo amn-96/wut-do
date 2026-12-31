@@ -35,6 +35,11 @@ export class GameFaqsProvider implements GuideProvider {
    * product (Android for Chrono Trigger, so the SNES original never appears) and mixes in sequels/spinoffs by an odd relevance.
    * Product rows are one per platform with a release year, in the site's popularity order; rankGames puts exact titles first.
    */
+  cachedQuery(address: string): string | undefined {
+    const url = new URL(address);
+    if (url.origin === BASE && url.pathname.startsWith('/search')) return url.searchParams.get('game') ?? undefined;
+  }
+
   async searchGames(query: string): Promise<Game[]> {
     const url = `${BASE}/search_advanced?game=${encodeURIComponent(query)}`;
     // A degraded page (no rows and no "No results found" notice) means a cold or half-cleared session, not an empty search.

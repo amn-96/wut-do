@@ -31,6 +31,26 @@ docker compose up -d --build
 To update: `git pull && docker compose up -d --build`.
 
 The admin key is stored in `data/api_keys.txt`. Add more keys there (one per line) or generate one with `docker compose run --rm hub keygen`.
+
+## `wh`: guides from the command line
+
+`wh` works with the guides in the hub's cache and never contacts a site. Run it on the hub's host:
+
+```sh
+docker compose exec hub wh            # a prompt with Tab completion
+docker compose exec hub wh ls zelda   # one command
+```
+
+| Command | What it does |
+|---|---|
+| `ls [text]` | Guides in the cache as `source/game-title`, each `built`, `outdated` or `not built` |
+| `build <name>` | Builds that guide's archive from the cache. A page that is not cached fails the build |
+| `build --all` | Builds every guide without a current archive |
+| `info <name>` | Pages and images cached, images missing, archive size and date |
+| `rm <name>` | Deletes the archive; the cache is kept |
+| `jobs` | What is building, queued, failed or missing images |
+
+A guide is listed when its search or index page and its first page are cached, which is the case once a device has looked it up through the hub. A guide builds even with images missing, since some are dead at the source; check `info`, as images that were never fetched count the same.
 To choose your own key instead, set `API_KEYS=<key>` in `.env` (it appears in `docker inspect`, so the file is the tidier choice).
 The API answers only over https (`426` otherwise), so devices need a TLS reverse proxy in front that sends `X-Forwarded-Proto`: set `TRUSTED_PROXY=1` in `.env`, and `HUB_BIND` if the proxy
 is on another machine. Without a proxy only the hub's own machine can connect, which in Docker means nothing outside the container.
@@ -98,7 +118,7 @@ Cloudflare is harsher on datacenter IPs: from a VPS, GameFAQs works and Neoseeke
 Open `https://<hub>/` in a browser, log in with `HUB_USER` / `HUB_PASSWORD`, then enter an admin key once. All instance management is here:
 
 - **Overview:** cache size (with purge) and request metrics.
-- **Guides:** search and pre-cache, jobs, and the archived guides (delete).
+- **Guides:** jobs, and the archived guides (delete).
 - **Devices:** pairing code, list and revoke.
 - **Settings:** runtime settings, which integrations are configured, appearance, change admin key.
 

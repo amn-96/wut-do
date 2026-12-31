@@ -1,5 +1,5 @@
 import { CapacitorHttp, registerPlugin } from '@capacitor/core';
-import { BROWSER_HOSTS, BrowserFetcher, DEFAULT_UA, FallbackHttpClient, SITE_COOKIES, type BrowserDriver, type ByteHttpClient, type BytesResponse, type HttpResponse } from '@wutdo/core';
+import { BROWSER_HOSTS, BrowserFetcher, DEFAULT_UA, FallbackHttpClient, SITE_AGENTS, SITE_COOKIES, type BrowserDriver, type ByteHttpClient, type BytesResponse, type HttpResponse } from '@wutdo/core';
 
 interface WebViewFetchPlugin {
   open(call: { host: string }): Promise<void>;
@@ -39,11 +39,11 @@ class DeviceHttpClient implements ByteHttpClient {
   get(url: string): Promise<HttpResponse> {
     if (BROWSER_HOSTS.includes(new URL(url).hostname)) return browser.get(url);
     const cookie = SITE_COOKIES[new URL(url).hostname];
-    return CapacitorHttp.get({ url, headers: { 'user-agent': DEFAULT_UA, ...(cookie && { cookie }) }, responseType: 'text' }).then((res) => ({ status: res.status, text: String(res.data), url: res.url }));
+    return CapacitorHttp.get({ url, headers: { 'user-agent': SITE_AGENTS[new URL(url).hostname] ?? DEFAULT_UA, ...(cookie && { cookie }) }, responseType: 'text' }).then((res) => ({ status: res.status, text: String(res.data), url: res.url }));
   }
   async getBytes(url: string): Promise<BytesResponse> {
     if (BROWSER_HOSTS.includes(new URL(url).hostname)) return browser.getBytes(url);
-    const res = await CapacitorHttp.get({ url, headers: { 'user-agent': DEFAULT_UA }, responseType: 'arraybuffer' });
+    const res = await CapacitorHttp.get({ url, headers: { 'user-agent': SITE_AGENTS[new URL(url).hostname] ?? DEFAULT_UA }, responseType: 'arraybuffer' });
     return { status: res.status, type: header(res.headers, 'content-type'), bytes: Uint8Array.from(atob(res.data), (char) => char.charCodeAt(0)) };
   }
 }

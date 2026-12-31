@@ -1,7 +1,7 @@
 import dns from 'node:dns';
 import https from 'node:https';
 import { BlockList, type LookupFunction } from 'node:net';
-import { SITE_COOKIES } from '@wutdo/core';
+import { SITE_AGENTS, SITE_COOKIES } from '@wutdo/core';
 import type { Config } from './config.js';
 
 const blocked = new BlockList();
@@ -38,7 +38,7 @@ function once(url: URL, config: Config): Promise<Fetched & { location?: string }
     const req = https.get(url, {
       lookup: publicOnlyLookup, agent: false, timeout: config.fetchTimeoutMs,
       // No accept-encoding: left out, sites answer uncompressed, while Steam refuses `identity` with a 429.
-      headers: { 'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36', ...(cookie && { cookie }) },
+      headers: { 'user-agent': SITE_AGENTS[url.hostname] ?? 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36', ...(cookie && { cookie }) },
     }, (res) => {
       const chunks: Buffer[] = [];
       let size = 0;

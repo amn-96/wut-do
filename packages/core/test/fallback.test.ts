@@ -31,19 +31,6 @@ describe('FallbackHttpClient', () => {
 });
 
 describe('HubFirstHttpClient', () => {
-  it('uses the hub, moves to the device while the hub is unreachable, and tries the hub again later', async () => {
-    let now = 0;
-    let hubUp = false;
-    const hub = { ...ok('hub'), get: async (): Promise<HttpResponse> => { if (!hubUp) throw new TypeError('Failed to fetch'); return { status: 200, text: 'hub', url: 'u' }; } };
-    const client = new HubFirstHttpClient(hub, ok('device'), undefined, 60_000, () => now);
-    expect((await client.get('https://a.test/')).text).toBe('device');
-    hubUp = true;
-    expect((await client.get('https://a.test/')).text).toBe('device');
-    now = 60_000;
-    expect((await client.get('https://a.test/')).text).toBe('hub');
-    client.hubDown();
-    expect((await client.get('https://a.test/')).text).toBe('device');
-  });
   it('keeps a failed hub answer, except a 403, which the device retries without marking the hub down', async () => {
     expect((await new HubFirstHttpClient(notFound, ok('device')).get('https://a.test/')).status).toBe(404);
     const client = new HubFirstHttpClient({ ...ok('hub'), get: blocked.get }, ok('device'));
@@ -54,7 +41,7 @@ describe('HubFirstHttpClient', () => {
     let now = 0;
     const asked: string[] = [];
     const hub = { ...ok('hub'), get: async (url: string): Promise<HttpResponse> => { asked.push(url); return { status: url.includes('a.test') ? 403 : 200, text: 'hub', url }; } };
-    const client = new HubFirstHttpClient(hub, ok('device'), undefined, 60_000, () => now, 600_000);
+    const client = new HubFirstHttpClient(hub, ok('device'), undefined, () => now, 600_000);
     for (const url of ['https://a.test/1', 'https://a.test/2', 'https://b.test/1']) await client.get(url);
     now = 600_000;
     await client.get('https://a.test/3');
@@ -63,7 +50,7 @@ describe('HubFirstHttpClient', () => {
   it('fails over to the device when the hub is too slow to answer', async () => {
     const stuck = { ...ok('hub'), get: () => new Promise<HttpResponse>(() => {}) };
     const log: string[] = [];
-    const client = new HubFirstHttpClient(stuck, ok('device'), (line) => log.push(line), 60_000, Date.now, 600_000, 5);
+    const client = new HubFirstHttpClient(stuck, ok('device'), (line) => log.push(line), Date.now, 600_000, 5);
     expect((await client.get('https://a.test/')).text).toBe('device');
     expect(log[0]).toMatch(/silent for .* on a\.test/);
   });

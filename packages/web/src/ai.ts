@@ -1,5 +1,5 @@
 import { CapacitorHttp, Capacitor } from '@capacitor/core';
-import { type ChatExtra, type ChatMessage, chat, embed } from '@wutdo/core';
+import { type ChatExtra, type ChatMessage, chat, embed, fetchHub } from '@wutdo/core';
 import type { HubAddress } from './hubLink';
 import type { Settings } from './settings';
 
@@ -18,7 +18,7 @@ export const hubAiConfig = ({ url, key }: HubAddress, embeddingModel?: string): 
 
 /** Whether the hub answers. A 5xx is the proxy in front of it speaking for a hub that is down. */
 export const hubReached = ({ url, key }: HubAddress) =>
-  fetch(`${url}/api/v1/health`, { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(CONNECT_MS) }).then((res) => res.status < 500, () => false);
+  fetchHub(`${url}/api/v1/health`, { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(CONNECT_MS) }).then((res) => res.status < 500, () => false);
 
 /** `viaHub`: the request went through the hub, not from the device to the model. */
 export interface AiRequest { messages: ChatMessage[]; trimmed: boolean; viaHub: boolean; at: Date; ms?: number }
