@@ -39,8 +39,8 @@ const NINTENDO = RA_CONSOLES.filter((c) => ['nes', 'snes', 'n64', 'ngc', 'wii', 
 
 export interface RaGame { id: number; title: string }
 
-/** RA writes "Pokémon" with the accent and lists alternate names after "|"; guide sites do neither. */
-export const raNames = (title: string) => title.split('|').map((name) => normalizeRommName(name.normalize('NFD').replace(/\p{M}/gu, '')));
+/** RA lists alternate names after "|". */
+export const raNames = (title: string) => title.split('|').map(normalizeRommName);
 
 /** The one game whose name is `title`; undefined when none or several are, so the user picks. */
 export const matchRaGame = (games: RaGame[], title: string): RaGame | undefined => {

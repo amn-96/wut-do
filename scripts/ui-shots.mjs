@@ -66,6 +66,16 @@ async function shoot(browser, url, { size, viewport, deviceScaleFactor }) {
   await game.waitFor();
   await screenshot('home');
 
+  await page.getByRole('button', { name: 'Settings' }).tap();
+  await page.getByText('Integrations').tap();
+  await page.getByText('Metadata Providers').tap();
+  await page.getByText('SteamGridDB').first().waitFor();
+  await screenshot('settings-metadata');
+  await page.getByText('Artwork', { exact: true }).evaluate((heading) => heading.scrollIntoView());
+  await screenshot('settings-artwork');
+  await page.reload();
+  await game.waitFor();
+
   await page.getByRole('button', { name: 'Tools' }).tap();
   await page.getByText('Offline Pokédex').tap();
   await page.locator('.dex-row').first().waitFor();

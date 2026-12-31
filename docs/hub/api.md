@@ -45,6 +45,7 @@ healthcheck and uptime monitors; it reveals no version, config or dependency sta
 | `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_MODEL` | unset (off) | the hub's own OpenAI-compatible model for the web app and connected devices; `POST /ai/hub/chat/completions` (any role) forwards an OpenAI chat body with this key and model. The key never reaches the browser |
 | `OPENAI_EMBEDDING_MODEL` | unset (guide search off) | embedding model on the same server; `POST /ai/hub/embeddings` (any role) forwards an OpenAI embeddings body with it, `501` when unset |
 | `RA_USERNAME`, `RA_API_KEY` | unset (off) | RetroAchievements account for connected apps (see Integrations) |
+| `STEAMGRIDDB_API_KEY` | unset (off) | SteamGridDB cover art for connected apps (see Integrations) |
 | `ROMM_URL`, `ROMM_API_TOKEN` | unset (off) | RomM library for connected apps (see Integrations) and the admin page's covers: `GET /romm/match?title=` (any role) returns `{name, coverUrl?, url}` (the game's RomM page) or `404`; the token stays on the hub, covers load straight from RomM (they are public) |
 | `DATA_DIR` | `./data` (image: `/data`, a volume) | the cache lives in `<DATA_DIR>/cache` |
 | `CACHE_PAGE_TTL_HOURS`, `CACHE_IMAGE_TTL_HOURS` | 720, 2160 | how long a cached page / image (`bytes=1`) is served before it is refetched |
@@ -68,8 +69,9 @@ HTML answer to it (a challenge) comes back as `403`. Image hosts (`faqs.neoseeke
 ## Integrations: GET /session, GET /romm/*, GET /ra/{endpoint}.php
 Any role unless noted. `/romm/*` and `/ra/*` are for the web app: the hub adds its own credentials.
 - `GET /session` returns `{"role","ai","embeddingModel","romm","ra"}`: which integrations the hub supplies. `embeddingModel` is the model's name (`""` when unset), so clients can tell when a guide's vectors came from another model.
-- `GET /credentials` (device or admin key, `403` for a login) returns the accounts themselves, `{"romm"?:{"url","token"},"ra"?:{"username","apiKey"},"ai"?:{"baseUrl","apiKey","model","embeddingModel"}}`. The Android app keeps a copy and calls RomM and RetroAchievements directly; for AI it uses `/ai/hub` and calls the model directly only when the hub is down.
+- `GET /credentials` (device or admin key, `403` for a login) returns the accounts themselves, `{"romm"?:{"url","token"},"ra"?:{"username","apiKey"},"sgdb"?:{"apiKey"},"ai"?:{"baseUrl","apiKey","model","embeddingModel"}}`. The Android app keeps a copy and calls RomM, RetroAchievements and SteamGridDB directly; for AI it uses `/ai/hub` and calls the model directly only when the hub is down.
 - `GET /romm/api/{platforms|collections|collections/smart|roms}` is forwarded to RomM with the hub's token; `GET /romm/assets/...` (public covers) without it. Other paths are `404`.
+- `GET /sgdb/search/autocomplete/{title}` and `GET /sgdb/grids/{game|steam}/{id}` are forwarded to SteamGridDB with the hub's key. Others are `404`.
 - `GET /ra/{API_GetGame|API_GetGameList|API_GetGameInfoAndUserProgress|API_GetUserProfile}.php` is forwarded to RetroAchievements with `z`, `y` and `u` replaced by the hub's account. Others are `404`.
 - `501` when not configured. `502` when the service refuses the hub's credentials.
 

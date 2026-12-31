@@ -75,7 +75,7 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
   api.use('*', authenticate);
   // A login is the web app's credential, so it may do what a paired device does.
   const VIEWER_PATHS = ['/session', '/health', '/proxy', '/archives', '/archives/info', '/archives/chunk', '/archives/build', '/jobs', '/ai/hub/chat/completions', '/ai/hub/embeddings', '/sync', '/sync/package'].map((path) => `/api/v1${path}`);
-  const VIEWER_PREFIXES = ['/api/v1/romm/', '/api/v1/ra/'];
+  const VIEWER_PREFIXES = ['/api/v1/romm/', '/api/v1/ra/', '/api/v1/sgdb/'];
   const viewerMay = (path: string) => VIEWER_PATHS.includes(path) || VIEWER_PREFIXES.some((prefix) => path.startsWith(prefix));
   api.use('*', async (c, next) => (c.get('role') !== 'viewer' || viewerMay(c.req.path) ? next() : c.json({ error: 'admin key required' }, 403)));
   const sync = createSync(join(config.dataDir, 'sync'));
@@ -96,13 +96,14 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
   const hubAi = !!(config.hubAi.baseUrl && config.hubAi.model);
   const romm = config.romm.url ? new RommClient(rommTransport, config.romm.url, config.romm.token) : undefined;
   const hubRa = !!(config.ra.username && config.ra.apiKey);
+  const hubSgdb = !!config.sgdb.apiKey;
   /** GET /session  The caller's role and the integrations the hub supplies. */
-  api.get('/session', (c) => c.json({ role: c.get('role'), ai: hubAi, embeddingModel: hubAi ? config.hubAi.embeddingModel : '', romm: !!romm, ra: hubRa }));
+  api.get('/session', (c) => c.json({ role: c.get('role'), ai: hubAi, embeddingModel: hubAi ? config.hubAi.embeddingModel : '', romm: !!romm, ra: hubRa, sgdb: hubSgdb }));
   /**
    * GET /credentials  The hub's integration accounts, for a paired device to keep so its integrations work without the hub. Not for logins: a browser goes through the hub.
    * For AI, devices try /ai/hub first: the model may be reachable from the hub alone.
    */
-  api.get('/credentials', (c) => c.json({ romm: romm && config.romm.token ? config.romm : undefined, ra: hubRa ? config.ra : undefined, ai: hubAi ? config.hubAi : undefined }, 200, { 'cache-control': 'no-store' }));
+  api.get('/credentials', (c) => c.json({ romm: romm && config.romm.token ? config.romm : undefined, ra: hubRa ? config.ra : undefined, sgdb: hubSgdb ? config.sgdb : undefined, ai: hubAi ? config.hubAi : undefined }, 200, { 'cache-control': 'no-store' }));
   const rommMatches = new Map<string, Promise<RommRom | undefined>>();
   /** GET /romm/match?title=  The RomM game for a title (core's name matching): `{name, coverUrl?, url}`, `404` when none, `501` without ROMM_URL. */
   api.get('/romm/match', async (c) => {
@@ -136,6 +137,16 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
     const { username, apiKey } = config.ra;
     const query = { ...c.req.query(), z: username, y: apiKey, ...(c.req.query('u') !== undefined ? { u: username } : {}) };
     const answer = await fetch(`https://retroachievements.org/API/${endpoint}.php?${new URLSearchParams(query)}`, { signal: AbortSignal.timeout(config.fetchTimeoutMs) });
+    return new Response(answer.body, { status: answer.status === 401 ? 502 : answer.status, headers: { 'content-type': 'application/json' } });
+  });
+  const SGDB_PATH = /^\/(search\/autocomplete\/[^/]+|grids\/(game|steam)\/\d+)$/;
+  /** GET /sgdb/...  The SteamGridDB calls core's client makes, with the hub's key. */
+  api.get('/sgdb/*', async (c) => {
+    if (!hubSgdb) return c.json({ error: 'SteamGridDB is not configured' }, 501);
+    const { pathname, search } = new URL(c.req.url);
+    const path = pathname.slice('/api/v1/sgdb'.length);
+    if (!SGDB_PATH.test(path)) return c.notFound();
+    const answer = await fetch(`https://www.steamgriddb.com/api/v2${path}${search}`, { headers: { authorization: `Bearer ${config.sgdb.apiKey}` }, signal: AbortSignal.timeout(config.fetchTimeoutMs) });
     return new Response(answer.body, { status: answer.status === 401 ? 502 : answer.status, headers: { 'content-type': 'application/json' } });
   });
   api.use('*', async (c, next) => {

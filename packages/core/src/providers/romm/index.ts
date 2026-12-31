@@ -20,9 +20,9 @@ export type RommScope = { platformId: number } | { collectionId: number; smart: 
 const SEARCH_TIMEOUT_MS = 5000;
 const LIST_PARAMS = { with_char_index: 'false', with_rom_id_index: 'false', with_provider_metadata: 'false', order_by: 'name', order_dir: 'asc' };
 
-/** Lowercase, `&` as "and", no punctuation or articles: "The Legend of Zelda: A Link to the Past" = "legend of zelda link to past". */
+/** Lowercase, `&` as "and", no accents, apostrophes, punctuation or articles: "The Legend of Zelda: A Link to the Past" = "legend of zelda link to past". */
 export const normalizeRommName = (name: string) =>
-  name.toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').replace(/\b(the|a|an)\b/g, ' ').replace(/\s+/g, ' ').trim();
+  name.normalize('NFD').replace(/[\p{M}'’]/gu, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').replace(/\b(the|a|an)\b/g, ' ').replace(/\s+/g, ' ').trim();
 
 export class RommError extends Error {
   constructor(message: string, readonly status?: number) { super(message); }
@@ -70,12 +70,24 @@ export class RommClient {
    * RomM's search is not ranked by relevance and also matches alternative names, so the shortest name containing the whole
    * title wins ("A Link to the Past" = "The Legend of Zelda: A Link to the Past", not "...& Four Swords" or "A Link Between
    * Worlds"); with none, the first hit.
+   *
+   * RomM's search is literal ("Pokemon" does not find "Pokémon"), so when the title finds nothing its two longest words are
+   * searched, and only a name containing the whole title is taken.
    */
   async findRom(title: string): Promise<RommRom | undefined> {
-    const items = await this.search(title);
     const want = ` ${normalizeRommName(title)} `;
-    const named = items.map((r) => ({ r, name: ` ${normalizeRommName(r.name ?? r.fs_name_no_tags)} ` }));
-    const hit = named.filter((n) => n.name.includes(want)).sort((x, y) => x.name.length - y.name.length)[0]?.r ?? items[0];
+    const closest = (items: RawRom[]) => items
+      .map((r) => ({ r, name: ` ${normalizeRommName(r.name ?? r.fs_name_no_tags)} ` }))
+      .filter((n) => n.name.includes(want))
+      .sort((x, y) => x.name.length - y.name.length)[0]?.r;
+    const items = await this.search(title);
+    let hit = closest(items) ?? items[0];
+    if (!hit) {
+      for (const word of title.split(/[^\p{L}\p{N}]+/u).sort((a, b) => b.length - a.length).slice(0, 2)) {
+        hit = closest(await this.search(word, 100));
+        if (hit) break;
+      }
+    }
     return hit && this.rom(hit);
   }
 

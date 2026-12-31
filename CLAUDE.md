@@ -19,6 +19,10 @@ Pocket Duo (landscape, bottom screen 640x480 CSS px), reachable over adb. UI rul
 - Changes to provider parsing or shared content code need `npm run stamp`, committed with them; `test/stamps.test.ts` fails until you do.
 - `npm test`, `npm run typecheck`. Run Chromium server with `API_KEYS=<43+ char key> CHROMIUM_PATH=/path npm run dev:server` (key: `npm run -s keygen -w @wutdo/server`); the app sends it from Settings > Server API key. Hub Docker deploy: `docs/hub/setup.md`.
 
+## Test hub
+`.env.test` (gitignored; load it, don't read it) holds the settings and keys for a hub testing environment on port 8798:
+`API_KEYS=$(npm run -s keygen -w @wutdo/server) PORT=8798 DATA_DIR=$(mktemp -d) npx tsx --env-file=.env.test packages/server/src/index.ts` (the file has no hub key).
+
 ## Pokédex data
 Built by hand on the `pokedex-data` branch (publish only to `origin`); builds only copy it in. Steps: `docs/sources_and_providers/pokedex.md`.
 

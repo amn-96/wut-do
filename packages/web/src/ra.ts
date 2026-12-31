@@ -5,17 +5,17 @@ import { type HubAddress, hubFetch } from './hubLink';
 import type { Settings } from './settings';
 
 /** Not `createDeviceHttp`: its errors and log carry the URL, and RetroAchievements takes the API key in the query string. */
-const http: HttpClient = Capacitor.isNativePlatform()
+export const directHttp: HttpClient = Capacitor.isNativePlatform()
   ? {
-    get: async (url) => {
-      const res = await CapacitorHttp.get({ url, responseType: 'text' });
+    get: async (url, opts) => {
+      const res = await CapacitorHttp.get({ url, responseType: 'text', headers: opts?.headers });
       // the native layer parses a JSON reply whatever responseType asks for
       return { status: res.status, url: res.url, text: typeof res.data === 'string' ? res.data : JSON.stringify(res.data) };
     },
   }
   : new FetchHttpClient();
 
-export const raClient = (ra: Settings['ra']) => new RetroAchievementsClient(http, ra);
+export const raClient = (ra: Settings['ra']) => new RetroAchievementsClient(directHttp, ra);
 
 const RA_API = 'https://retroachievements.org/API';
 /** RetroAchievements through the hub, which replaces the credentials with its own, for the web app. */
@@ -28,7 +28,7 @@ export const hubRaClient = (hub: HubAddress) => new RetroAchievementsClient({
 
 export const raConfigured = (s: Settings) => !!(s.ra.username && s.ra.apiKey);
 
-/** Box art for games RomM has no cover for. */
+/** Box art from RetroAchievements. */
 export const raCoverArt = (client: RetroAchievementsClient): CoverArtSource => ({
   find: async (game) => {
     const gameId = await client.findGameId(game);

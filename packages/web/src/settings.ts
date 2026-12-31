@@ -37,6 +37,7 @@ export interface Settings {
   romm: { url: string; token: string };
   /** RetroAchievements login: username and web API key. Never part of a backup. */
   ra: { username: string; apiKey: string };
+  sgdb: { apiKey: string };
   artOff: ArtProvider[];
   /** Order of the home grid; pinned games lead in both. */
   homeSort: HomeSort;
@@ -66,7 +67,7 @@ export interface Settings {
 }
 
 /** Settings a hub fills in for the integrations it has. */
-export type HubAccounts = Partial<Pick<Settings, 'romm' | 'ra' | 'ai'>>;
+export type HubAccounts = Partial<Pick<Settings, 'romm' | 'ra' | 'sgdb' | 'ai'>>;
 
 export const aiConfigured = (s: Settings) => !!(s.ai.baseUrl && s.ai.apiKey && s.ai.model);
 
@@ -91,6 +92,7 @@ const DEFAULTS: Settings = {
   ownAi: false,
   romm: { url: '', token: '' },
   ra: { username: '', apiKey: '' },
+  sgdb: { apiKey: '' },
   artOff: [],
   homeSort: 'recent',
   dexGame: 'pt',

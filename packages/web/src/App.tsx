@@ -21,6 +21,7 @@ import { watchDownloads } from './downloadNotice';
 import { Pokedex } from './Pokedex';
 import { PAGES, SettingsPage, type SettingsView } from './SettingsScreen';
 import { type HubAccounts, useSettings } from './settings';
+import { hubSteamGridDbClient, steamGridDbClient, steamGridDbCoverArt } from './steamGridDb';
 import { useApplyTheme } from './theme';
 import { animationDone, slide, transition } from './transition';
 import { TopBar } from './ui';
@@ -63,15 +64,17 @@ export function App() {
     if (fetchMode === 'server') return server;
     return fetchMode === 'auto' && settings.serverUrl ? new HubFirstHttpClient(server, createDeviceHttp(), log) : createDeviceHttp();
   }, [settings.serverUrl, settings.serverApiKey, fetchMode]);
-  const hubRomm = features?.romm, hubRa = features?.ra;
+  const hubRomm = features?.romm, hubRa = features?.ra, hubSgdb = features?.sgdb;
   const romm = useMemo(() => (hub && hubRomm ? hubRommClient(hub) : rommConfigured(settings) ? rommClient(settings.romm.url, settings.romm.token) : undefined), [settings.romm.url, settings.romm.token, hub, hubRomm]);
   const ra = useMemo(() => (hub && hubRa ? hubRaClient(hub) : raConfigured(settings) ? raClient(settings.ra) : undefined), [settings.ra, hub, hubRa]);
+  const sgdb = useMemo(() => (hub && hubSgdb ? hubSteamGridDbClient(hub) : settings.sgdb.apiKey ? steamGridDbClient(settings.sgdb.apiKey) : undefined), [settings.sgdb.apiKey, hub, hubSgdb]);
   const service = useMemo(() => new ContentService(createProviders(http), new IndexedDbGuideStore(), {
     http, // also saves guide images
     games: new IndexedDbRecordStore(GAMES),
     notes: new IndexedDbRecordStore(NOTES),
     coverArt: romm && rommCoverArt(romm),
     libretroArt: libretroCoverArt,
+    steamGridArt: sgdb && steamGridDbCoverArt(sgdb),
     fallbackArt: ra && raCoverArt(ra),
     hub: hub && new HubArchives(hub.url, hub.key),
     sync: hub && new HubSync(hub.url, hub.key),
@@ -85,7 +88,7 @@ export function App() {
     log,
     hubFirst: fetchMode !== 'device',
     confirmHubFallback: http instanceof HubFirstHttpClient ? async (reason) => confirm(`Hub is unreachable (${reason}). Download on-device?`) : undefined,
-  }), [http, romm, ra, hub, fetchMode]);
+  }), [http, romm, ra, sgdb, hub, fetchMode]);
   useEffect(() => service.setArtOff(settings.artOff), [service, settings.artOff]);
   useEffect(() => watchDownloads(service), [service]);
   const sources = service.sources();

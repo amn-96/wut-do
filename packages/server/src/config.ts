@@ -41,7 +41,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     proxyAllowHosts: list(
       env.PROXY_ALLOW_HOSTS,
       // Image hosts: Neoseeker gallery (faqs.), wiki (cdn.staticneo.com) and old HTML guides (i.).
-      'gamefaqs.gamespot.com,www.neoseeker.com,faqs.neoseeker.com,i.neoseeker.com,cdn.staticneo.com,www.zeldadungeon.net,retroachievements.org,media.retroachievements.org,github.com,raw.githubusercontent.com,camo.githubusercontent.com,user-images.githubusercontent.com,private-user-images.githubusercontent.com,www.vgmaps.com,pixelguides.org,img.pixelguides.org,bulbapedia.bulbagarden.net,archives.bulbagarden.net,steamcommunity.com,images.steamusercontent.com,shared.fastly.steamstatic.com',
+      'gamefaqs.gamespot.com,www.neoseeker.com,faqs.neoseeker.com,i.neoseeker.com,cdn.staticneo.com,www.zeldadungeon.net,retroachievements.org,media.retroachievements.org,github.com,raw.githubusercontent.com,camo.githubusercontent.com,user-images.githubusercontent.com,private-user-images.githubusercontent.com,www.vgmaps.com,pixelguides.org,img.pixelguides.org,bulbapedia.bulbagarden.net,archives.bulbagarden.net,steamcommunity.com,images.steamusercontent.com,shared.fastly.steamstatic.com,cdn2.steamgriddb.com',
     ),
     /** Hosts that need a real browser (Cloudflare). Everything else uses plain fetch. */
     browserHosts: list(env.BROWSER_HOSTS, BROWSER_HOSTS.join(',')),
@@ -53,6 +53,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     romm: { url: env.ROMM_URL ?? '', token: env.ROMM_API_TOKEN ?? '' },
     /** RetroAchievements account for every connected app; the key stays on the hub. Unset = off. */
     ra: { username: env.RA_USERNAME ?? '', apiKey: env.RA_API_KEY ?? '' },
+    /** SteamGridDB key for every connected app. Unset = off. */
+    sgdb: { apiKey: env.STEAMGRIDDB_API_KEY ?? '' },
     mediaAllowHosts: list(env.MEDIA_ALLOW_HOSTS, 'www.youtube.com,m.youtube.com,youtube.com,youtu.be'),
     chromiumPath: env.CHROMIUM_PATH || undefined,
     /** The Chromium sandbox needs user namespaces (a seccomp profile that allows them inside Docker). Set 0 to run with --no-sandbox. */

@@ -13,6 +13,7 @@ import appVersion from '../../../VERSION?raw';
 import pokeapiLicense from './pokeapi-license.txt?raw';
 import { raClient } from './ra';
 import { rommClient } from './romm';
+import { steamGridDbClient } from './steamGridDb';
 import { AppearanceFields } from './Appearance';
 import { Sheet } from './Sheet';
 import { SearchStores } from './SearchStores';
@@ -118,8 +119,9 @@ const HubOverride = ({ label, checked, disabled, onChange }: { label: string; ch
 /** In the order they are tried. */
 const ART_PROVIDERS: Array<{ id: ArtProvider; name: string }> = [
   { id: 'romm', name: 'RomM' },
-  { id: 'libretro', name: 'libretro-thumbnails' },
+  { id: 'steamgriddb', name: 'SteamGridDB' },
   { id: 'retroachievements', name: 'RetroAchievements' },
+  { id: 'libretro', name: 'libretro-thumbnails' },
   { id: 'sites', name: 'Guide sites' },
 ];
 
@@ -128,10 +130,11 @@ function MetadataPage({ settings, set, setSettings, hubAccounts }: { settings: S
   const { artOff } = settings;
   return (
     <>
-      {/* A browser cannot call RomM or RetroAchievements itself: the web app only has the hub's. */}
+      {/* A browser cannot call RomM, RetroAchievements or SteamGridDB itself: the web app only has the hub's. */}
       {!hosted && <>
         <RommCard own={settings.romm} fromHub={fromHub.romm} set={(patch) => setSettings((s) => ({ ...s, romm: { ...s.romm, ...patch } }))} />
         <RaCard own={settings.ra} fromHub={fromHub.ra} set={(patch) => setSettings((s) => ({ ...s, ra: { ...s.ra, ...patch } }))} />
+        <SgdbCard own={settings.sgdb} fromHub={fromHub.sgdb} set={(sgdb) => set({ sgdb })} />
       </>}
       <Card title="Artwork">
         {ART_PROVIDERS.map(({ id, name }) => <Toggle key={id} label={name} checked={!artOff.includes(id)} onChange={(on) => set({ artOff: on ? artOff.filter((other) => other !== id) : [...artOff, id] })} />)}
@@ -436,6 +439,25 @@ function RaCard({ own, fromHub, set }: { own: Settings['ra']; fromHub?: Settings
       <Field label="Web API key">{keyInput(apiKey, (v) => set({ apiKey: v }), showKey && !fromHub, () => setShowKey(!showKey), !!fromHub)}</Field>
       <div className="actions">
         <button className="filled" disabled={!username || !apiKey} onClick={test}><Icon name="network_check" />Test</button>
+        {msg && <span className="note" role="status">{msg}</span>}
+      </div>
+    </Card>
+  );
+}
+
+function SgdbCard({ own, fromHub, set }: { own: Settings['sgdb']; fromHub?: Settings['sgdb']; set: (sgdb: Settings['sgdb']) => void }) {
+  const { apiKey } = fromHub ?? own;
+  const [msg, setMsg] = useState('');
+  const [showKey, setShowKey] = useState(false);
+  const test = async () => {
+    setMsg('Testing...');
+    try { await steamGridDbClient(apiKey).checkKey(); setMsg('Connected.'); } catch (e) { setMsg((e as Error).message); }
+  };
+  return (
+    <Card title="SteamGridDB">
+      <Field label="API key">{keyInput(apiKey, (v) => set({ apiKey: v }), showKey && !fromHub, () => setShowKey(!showKey), !!fromHub)}</Field>
+      <div className="actions">
+        <button className="filled" disabled={!apiKey} onClick={test}><Icon name="network_check" />Test</button>
         {msg && <span className="note" role="status">{msg}</span>}
       </div>
     </Card>

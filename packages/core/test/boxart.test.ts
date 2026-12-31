@@ -95,8 +95,8 @@ describe('libretro in the art order', () => {
     expect((await library()(source(), source(), source('ra'))).art.url).toBe('ra');
     expect((await library()(source(), source())).art.url).toBe('https://site/scraped.png');
   });
-  it('replaces scraped or RetroAchievements art once, and is not fetched again', async () => {
-    for (const earlier of [undefined, source('ra')]) {
+  it('replaces scraped art once, and is not fetched again', async () => {
+    for (const earlier of [undefined]) {
       const start = library();
       await start(undefined, undefined, earlier);
       expect((await start(undefined, source('box'), earlier)).art).toMatchObject({ url: 'box', source: 'libretro' });

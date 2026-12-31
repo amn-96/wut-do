@@ -87,8 +87,9 @@ export function capAiEntries<T extends ReadingState>(state: T): T {
 
 export interface GameSource { provider: ProviderId; gameId: string }
 
-/** 'cover': from the preferred cover source (RomM), which nothing replaces. 'libretro': libretro-thumbnails, which only 'cover' replaces. Unset: any other. */
-export type ArtSource = 'cover' | 'libretro';
+/** Where saved art came from, best first; 'cover' is RomM. Unset: a guide site's. Art is replaced only by a source above its own. */
+export const ART_SOURCES = ['cover', 'steamgriddb', 'retroachievements', 'libretro'] as const;
+export type ArtSource = (typeof ART_SOURCES)[number];
 
 /**
  * Everything the app knows about one game; the unit of the library, of export/import and of the home grid. Small (no guide

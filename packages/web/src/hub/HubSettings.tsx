@@ -14,7 +14,7 @@ const TUNABLES: Array<[keyof Tunables, string]> = [
   ['rateBurst', 'Request burst'],
 ];
 
-const INTEGRATIONS = [['romm', 'RomM'], ['ra', 'RetroAchievements'], ['ai', 'AI']] as const;
+const INTEGRATIONS = [['romm', 'RomM'], ['ra', 'RetroAchievements'], ['sgdb', 'SteamGridDB'], ['ai', 'AI']] as const;
 
 function Runtime() {
   const stored = usePoll<Tunables>('/settings', 60_000);

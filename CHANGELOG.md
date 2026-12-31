@@ -2,13 +2,22 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release workflow uses the section matching `VERSION` as the release notes, so add the section in the same commit that bumps `VERSION`. A final release folds its release candidates under it, each in a `<details>` block.
 
-## [0.3.3] - Unreleased
-Documentation cleanup.
+## [0.3.3] - 2026-12-31
+Bugfixes for "Available on the Hub", and SteamGridDB as an artwork provider.
+
+### Added
+
+- **SteamGridDB** cover art, with your own API key in Settings or `STEAMGRIDDB_API_KEY` on the hub.
+
+### Fixed
+
+- Games listed as "Available on the Hub" now get artwork the same way on-device guides do.
+- Accents and apostrophes no longer trip up artwork matching, including the RomM lookup.
 
 ### Changed
 
-- Docs are split into topic folders with an index at `docs/README.md`.
-- The hub rebuilds its guide archives once after updating; guide parsing is unchanged.
+- With SteamGridDB, a new cover art fallback order: RomM, SteamGridDB, RetroAchievements, libretro-thumbnails, then the guide site itself. Saved art is upgraded automatically if you provide a SteamGridDB key.
+- Documentation cleanup (repo only).
 
 ## [0.3.2] - 2026-12-30
 Animated sprites move again, and the Pokédex goes back faster.

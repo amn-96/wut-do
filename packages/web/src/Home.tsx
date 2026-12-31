@@ -40,7 +40,7 @@ function GameTile({ game, sources, artUrl, matching, onHub, outdated, syncing, o
   );
 }
 
-/** A guide the hub has and this device does not: tap downloads it from the hub. Art is RomM's, fetched on this device. `offline`: listed from memory, greyed. */
+/** A guide the hub has and this device does not: tap downloads it from the hub. Art is fetched on this device. `offline`: listed from memory, greyed. */
 function HubTile({ guide, source, artUrl, offline, checking, onTap }: { guide: GuideRef; source: Source; artUrl?: string; offline: boolean; checking: boolean; onTap: () => void }) {
   return (
     <div className={`tile offered${artUrl ? '' : ' blank'}${offline ? ' offline' : ''}`} data-game={gameKey(guide)}>
@@ -64,8 +64,8 @@ const byTitle = (a: string, b: string) => a.localeCompare(b, undefined, { numeri
 
 /**
  * Home: the offline games as a grid of cards (pinned first, then most recently read or A-Z). Tap resumes the game's last guide;
- * long-press or the overflow button opens its menu. Art is filled in lazily, one game at a time: RomM's when it has the game,
- * else scraped from a guide site.
+ * long-press or the overflow button opens its menu. Art is filled in lazily, one game at a time, from the
+ * sources `ContentService` is given.
  */
 export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, onRomm, onDex, ra, sort, onSort }: {
   service: ContentService;
@@ -147,7 +147,7 @@ export function Home({ service, active, shown, onOpenGuide, onAdd, onSettings, o
   useEffect(() => {
     let stale = false;
     (async () => {
-      // Saved covers first: a RomM search that hangs away from home must not hold them back.
+      // Saved covers first: an art search that hangs away from home must not hold them back.
       for (const find of [(guide: GuideRef) => service.keptHubCover(guide), (guide: GuideRef) => service.hubCover(guide)]) {
         for (const guide of hubGuides) {
           const cover = await find(guide);

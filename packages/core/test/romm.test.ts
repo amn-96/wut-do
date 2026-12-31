@@ -44,6 +44,17 @@ describe('RomM client', () => {
     expect(seen[0]!.headers).toEqual({ authorization: 'Bearer tok' });
   });
 
+  it('finds a title written without accents or apostrophes, which RomM\'s literal search misses', async () => {
+    const library = [rom(1, 'Pokémon - Emerald Version'), rom(2, "Link's Awakening"), rom(3, 'Pokémon - Platinum Version')];
+    const { client, seen } = fake({ '/api/roms': () => {
+      const term = new URL(seen.at(-1)!.url).searchParams.get('search_term')!.toLowerCase();
+      return { json: { items: library.filter((r) => r.name.toLowerCase().includes(term)) } };
+    } });
+    expect(await client.findRom('Pokemon Platinum')).toMatchObject({ id: 3 });
+    expect(await client.findRom('Links Awakening')).toMatchObject({ id: 2 });
+    expect(await client.findRom('Pokemon Crystal')).toBeUndefined();
+  });
+
   it('passes on the Steam app id RomM matched, and none when it has not', async () => {
     const { client } = fake({ '/api/roms': () => ({ json: { items: [{ ...rom(1, 'Hades', 'PC', 'win'), steam_id: 1145360 }, { ...rom(2, 'Hades'), steam_id: null }] } }) });
     expect((await client.searchRoms('Hades')).map((r) => r.steamId)).toEqual([1145360, undefined]);

@@ -1,6 +1,6 @@
 # Headless UI testing
 
-`npm run ui-shots -w @wutdo/web` screenshots the home screen, Pokédex, a species' moves, reader, and the reader's Pokédex tab and moves in Chromium and WebKit, at 393x852 (phone) and 640x480 (handheld), both touch. It starts its own Vite server and seeds a Pokémon guide.
+`npm run ui-shots -w @wutdo/web` screenshots the home screen, Settings > Metadata Providers (top, and the Artwork card), Pokédex, a species' moves, reader, and the reader's Pokédex tab and moves in Chromium and WebKit, at 393x852 (phone) and 640x480 (handheld), both touch. It starts its own Vite server and seeds a Pokémon guide.
 
 | Variable | Meaning |
 |---|---|

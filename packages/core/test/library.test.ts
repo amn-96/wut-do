@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ContentService, MemoryRecordStore, type GameRecord, MemoryGuideStore, type GuideProvider, type GuideRef, type ByteHttpClient, type HttpClient, type HubCover, type LegacyData, resumeGuide, gamesFromLegacy, mergeGame, mergeState, parseBackup, serializeBackup } from '../src';
+import { ContentService, type ContentServiceOptions, MemoryRecordStore, type GameRecord, MemoryGuideStore, type GuideProvider, type GuideRef, type ByteHttpClient, type HttpClient, type HubCover, type LegacyData, resumeGuide, gamesFromLegacy, mergeGame, mergeState, parseBackup, serializeBackup } from '../src';
 
 const ref = (id: string, gameId: string, gameTitle: string): GuideRef => ({ provider: 'neoseeker', id, gameId, gameTitle, title: `Guide ${id}`, format: 'txt', url: `https://x/${id}` });
 const provider: GuideProvider = {
@@ -379,5 +379,49 @@ describe('kept progress', () => {
     await b.svc.importBackup(parseBackup(serializeBackup(await a.svc.exportGames())));
     await b.svc.getGuide(ct);
     expect((await b.svc.libraryGames())[0]!.guides[0]).toMatchObject({ position: { line: 420 }, bookmarks: [{ label: 'Castle' }] });
+  });
+
+  it('gives a hub guide the sources of a saved game, and lets RomM replace a kept fallback', async () => {
+    const hubCovers = new MemoryRecordStore<HubCover>(), png = Uint8Array.of(137, 80, 78, 71);
+    const http = { get: async () => { throw new Error('unused'); }, getBytes: async () => ({ status: 200, type: 'image/png', bytes: png }) } as HttpClient;
+    const source = (url?: string) => ({ find: async () => url, http: http as ByteHttpClient });
+    const romm = source('romm'), grid = source('grid'), ra = source('ra'), box = source('box');
+    const site: GuideProvider = { ...provider, fetchArtUrl: async () => 'https://site/cover.png' };
+    const start = async (opts: ContentServiceOptions) => {
+      await new ContentService([site], new MemoryGuideStore(), { http, hubCovers, ...opts }).hubCover(ref('1', 'ct', 'Chrono Trigger'));
+      return (await hubCovers.all())[0]!.source;
+    };
+    expect(await start({ coverArt: source() })).toBe('other'); // the guide site's
+    // Each source replaces the kept cover of the one below it, and none below replaces it back.
+    expect(await start({ libretroArt: box })).toBe('libretro');
+    expect(await start({ libretroArt: box, fallbackArt: ra })).toBe('retroachievements');
+    expect(await start({ libretroArt: box, fallbackArt: ra, steamGridArt: grid })).toBe('steamgriddb');
+    expect(await start({ steamGridArt: grid, coverArt: romm })).toBe('cover');
+    expect(await start({ libretroArt: box, fallbackArt: ra, steamGridArt: grid })).toBe('cover');
+  });
+
+  it('starts a downloaded game with its hub tile cover, asking again only for a better one', async () => {
+    let fetched = 0, scraped = 0;
+    const http = { get: async () => { throw new Error('unused'); }, getBytes: async () => { fetched++; return { status: 200, type: 'image/png', bytes: Uint8Array.of(7) }; } } as HttpClient;
+    const site: GuideProvider = { ...provider, fetchArtUrl: async () => { scraped++; return 'https://site/cover.png'; } };
+    const svc = new ContentService([site], new MemoryGuideStore(), { http });
+    const cover = await svc.hubCover(ref('1', 'ct', 'Chrono Trigger'));
+    await svc.getGuide(ref('1', 'ct', 'Chrono Trigger'));
+    await svc.ensureArt('neoseeker:ct');
+    expect((await svc.libraryGames())[0]!.art!.image).toEqual(cover);
+    expect([scraped, fetched]).toEqual([1, 1]);
+  });
+
+  it('shows the art of a saved game on its hub guides, whatever it came from', async () => {
+    const http = { get: async () => { throw new Error('unused'); }, getBytes: async () => ({ status: 200, type: 'image/png', bytes: Uint8Array.of(7) }) } as HttpClient;
+    let scraped = 0;
+    const site: GuideProvider = { ...provider, fetchArtUrl: async () => { scraped++; return 'https://site/cover.png'; } };
+    const svc = new ContentService([site], new MemoryGuideStore(), { http });
+    await svc.getGuide(ref('1', 'ct', 'Chrono Trigger'));
+    await svc.ensureArt('neoseeker:ct');
+    const saved = (await svc.libraryGames())[0]!.art!.image;
+    expect(await svc.keptHubCover(ref('2', 'ct', 'Chrono Trigger'))).toEqual(saved);
+    expect(await svc.hubCover(ref('2', 'ct', 'Chrono Trigger'))).toEqual(saved);
+    expect(scraped).toBe(1);
   });
 });

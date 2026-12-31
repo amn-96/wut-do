@@ -18,6 +18,7 @@ export { PAPER_INK, TYPE_COLOURS } from './providers/bulbapedia/style';
 export * from './providers/retroachievements';
 export * from './providers/retroachievements/guides';
 export * from './providers/romm';
+export * from './providers/steamgriddb';
 export { SteamProvider } from './providers/steam';
 export { PARSER_STAMPS } from './providers/stamps';
 export * from './content/store';

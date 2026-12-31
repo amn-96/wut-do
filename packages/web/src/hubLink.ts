@@ -10,9 +10,9 @@ export const hubAddress = (s: Pick<Settings, 'serverUrl' | 'serverApiKey'>): Hub
   hosted ? { url: '', key: '' } : s.serverUrl && s.serverApiKey ? { url: s.serverUrl, key: s.serverApiKey } : undefined;
 
 /** Integrations the hub supplies to the web app, which reaches them through the hub. */
-export interface HubFeatures { ai?: boolean; embeddingModel?: string; romm?: boolean; ra?: boolean }
+export interface HubFeatures { ai?: boolean; embeddingModel?: string; romm?: boolean; ra?: boolean; sgdb?: boolean }
 /** The hub's integration accounts, as a paired device keeps them. */
-export type HubCredentials = Partial<Pick<Settings, 'romm' | 'ra' | 'ai'>>;
+export type HubCredentials = Partial<Pick<Settings, 'romm' | 'ra' | 'sgdb' | 'ai'>>;
 
 export const hubFetch = ({ url, key }: HubAddress, path: string, timeoutMs = 30_000) =>
   fetchHub(`${url}/api/v1${path}`, { headers: key ? { authorization: `Bearer ${key}` } : {}, redirect: 'error', signal: AbortSignal.timeout(timeoutMs) }).catch((e: Error) => { throw new Error(`Can't reach the hub (${e.message}).`); });

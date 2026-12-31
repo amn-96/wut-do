@@ -176,7 +176,7 @@ describe('hub access', () => {
     expect(ok.status).toBe(204);
     const cookie = ok.headers.get('set-cookie')!.split(';')[0]!;
     const asViewer = (path: string, init: RequestInit = {}) => ask(path, undefined, { ...init, headers: { cookie, ...init.headers } });
-    expect(await (await asViewer('/session')).json()).toEqual({ role: 'viewer', ai: false, embeddingModel: '', romm: false, ra: false });
+    expect(await (await asViewer('/session')).json()).toEqual({ role: 'viewer', ai: false, embeddingModel: '', romm: false, ra: false, sgdb: false });
     for (const path of ['/archives', '/jobs', '/health', '/proxy?url=https://www.zeldadungeon.net/']) expect((await asViewer(path)).status, path).toBe(200);
     for (const [path, init] of [['/hub/metrics', {}], ['/devices', {}], ['/cache', { method: 'DELETE' }], ['/settings', {}], ['/pair/code', { method: 'POST' }]] as const) {
       expect((await asViewer(path, init)).status, path).toBe(403);
@@ -228,7 +228,7 @@ describe('hub access', () => {
       const { ask } = hub({ HUB_USER: 'me', HUB_PASSWORD: 'pw', OPENAI_BASE_URL: 'http://ai.test/v1/', OPENAI_API_KEY: 'sk-hub', OPENAI_MODEL: 'm1', OPENAI_EMBEDDING_MODEL: 'e1' });
       const json = { 'content-type': 'application/json' };
       const cookie = (await ask('/login', undefined, { method: 'POST', body: JSON.stringify({ user: 'me', password: 'pw' }), headers: json })).headers.get('set-cookie')!.split(';')[0]!;
-      expect(await (await ask('/session', undefined, { headers: { cookie } })).json()).toEqual({ role: 'viewer', ai: true, embeddingModel: 'e1', romm: false, ra: false });
+      expect(await (await ask('/session', undefined, { headers: { cookie } })).json()).toEqual({ role: 'viewer', ai: true, embeddingModel: 'e1', romm: false, ra: false, sgdb: false });
       const res = await ask('/ai/hub/chat/completions', undefined, { method: 'POST', body: JSON.stringify({ model: 'x', messages: [] }), headers: { cookie, ...json } });
       expect(res.status).toBe(200);
       expect((await ask('/ai/hub/embeddings', undefined, { method: 'POST', body: JSON.stringify({ model: 'x', input: ['q'] }), headers: { cookie, ...json } })).status).toBe(200);
@@ -304,11 +304,11 @@ describe('hub access', () => {
       return new Response('[]', { status, headers: { 'content-type': 'application/json' } });
     }) as typeof fetch;
     try {
-      const { ask, admin } = hub({ ROMM_URL: 'http://romm.test/', ROMM_API_TOKEN: 'romm-secret', RA_USERNAME: 'hubuser', RA_API_KEY: 'ra-secret' });
+      const { ask, admin } = hub({ ROMM_URL: 'http://romm.test/', ROMM_API_TOKEN: 'romm-secret', RA_USERNAME: 'hubuser', RA_API_KEY: 'ra-secret', STEAMGRIDDB_API_KEY: 'sgdb-secret' });
       const { code } = await admin<{ code: string }>('/pair/code', { method: 'POST' });
       const { key } = (await (await ask('/pair', undefined, { method: 'POST', body: JSON.stringify({ code, name: 'Duo' }), headers: { 'content-type': 'application/json' } })).json()) as { key: string };
       const session = await (await ask('/session', key)).text();
-      expect(JSON.parse(session)).toEqual({ role: 'device', ai: false, embeddingModel: '', romm: true, ra: true });
+      expect(JSON.parse(session)).toEqual({ role: 'device', ai: false, embeddingModel: '', romm: true, ra: true, sgdb: true });
 
       expect((await ask('/romm/api/roms?search_term=zelda&limit=5', key)).status).toBe(200);
       expect(asked.at(-1)).toMatchObject({ url: { href: 'http://romm.test/api/roms?search_term=zelda&limit=5' }, auth: 'Bearer romm-secret' });
@@ -318,13 +318,16 @@ describe('hub access', () => {
       await ask('/ra/API_GetGameInfoAndUserProgress.php?g=1&u=hub&z=hub&y=', key);
       expect(Object.fromEntries(asked.at(-1)!.url.searchParams)).toEqual({ g: '1', u: 'hubuser', z: 'hubuser', y: 'ra-secret' });
 
+      await ask('/sgdb/grids/steam/1244090?dimensions=600x900', key);
+      expect(asked.at(-1)).toMatchObject({ url: { href: 'https://www.steamgriddb.com/api/v2/grids/steam/1244090?dimensions=600x900' }, auth: 'Bearer sgdb-secret' });
+
       const calls = asked.length;
-      for (const path of ['/romm/api/users', '/romm/assets/../api/users', '/ra/API_GetUserSummary.php']) expect((await ask(path, key)).status, path).toBe(404);
+      for (const path of ['/sgdb/heroes/game/1', '/romm/api/users', '/romm/assets/../api/users', '/ra/API_GetUserSummary.php']) expect((await ask(path, key)).status, path).toBe(404);
       expect((await ask('/romm/api/roms')).status).toBe(401);
       expect(asked).toHaveLength(calls);
 
       status = 401;
-      for (const path of ['/romm/api/roms', '/ra/API_GetGame.php?i=1']) expect((await ask(path, key)).status, path).toBe(502);
+      for (const path of ['/romm/api/roms', '/ra/API_GetGame.php?i=1', '/sgdb/grids/game/1']) expect((await ask(path, key)).status, path).toBe(502);
     } finally {
       globalThis.fetch = realFetch;
     }
