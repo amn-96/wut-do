@@ -24,6 +24,7 @@ jobs:
     runs-on: selfhost-runner
     steps:
       - uses: actions/checkout@v6
+      - run: sh scripts/fetch-pokedex.sh
       - run: docker build -t wutdo-hub:test .
 
   deploy-hub:
@@ -32,6 +33,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     steps:
       - uses: actions/checkout@v6
+      - run: sh scripts/fetch-pokedex.sh
 
       - name: Deploy files via SSH
         uses: https://github.com/easingthemes/ssh-deploy@35647dbb6c84e9f4c4ff546acffbfe40e5650576

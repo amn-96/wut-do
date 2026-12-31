@@ -52,6 +52,8 @@ A provider that adds a multi-page loop implements `fetchPage` and builds each pa
 - Images are not paced; they download 4 at a time, as for other sites. A walkthrough has about 500-1200 images, which at 5 s each would take 40-100 minutes.
 - Retrying missing pages is not paced.
 
+**Pokémon links.** A Pokémon's name in a walkthrough opens the [offline Pokédex](POKEDEX.md). The Pokédex builds on demand in a separate branch and is copied into the app at build time.
+
 ## Not done
 
 - Falling back to a site's alternate URL for a page (Zelda Dungeon's older chapter pages) is possible but unbuilt; the content differs from the wiki page and is unchecked.

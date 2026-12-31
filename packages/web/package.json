@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "icons": "node ../../scripts/subset-icons.mjs",
-    "pokedex": "node ../../scripts/build-pokedex.ts",
+    "pokedex": "sh ../../scripts/fetch-pokedex.sh",
     "android-icons": "node ../../scripts/android-icons.mjs",
     "hub-icons": "node ../../scripts/hub-icons.mjs",
     "preui-shots": "npm run icons && npm run pokedex",

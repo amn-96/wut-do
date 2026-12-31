@@ -1,16 +1,8 @@
 # WutDo
 
-Game-guide reader. Fetches guides from external sites (GameFAQs, Neoseeker, Zelda Dungeon), caches them, and shows them in a
-readable form. Target is an Android app (Capacitor) on landscape retro handhelds (Retroid Pocket Duo, AYN Thor).
-
-## Goals
-- Fetch guides/content from external sites and display them readable, especially text-heavy GameFAQs/Neoseeker guides.
-- Fetched guides are cached; stub a friendly "offline guide list" for managing downloaded content.
-- Stretch: detect the game on the top screen. Stretch: Steam guide integration (needs API + user auth).
-
-## In scope now
-MVP on device: Capacitor Android shell, touch/landscape UI per `docs/DESIGN.md`, then more backends. Test device: Retroid Pocket Duo
-(landscape, bottom screen 640x480 CSS px), reachable over adb.
+Game-guide reader. Fetches guides from external sites, caches them, and shows them in a readable form. Target is an Android app
+(Capacitor) on landscape retro handhelds (Retroid Pocket Duo, AYN Thor), with a hub server and its web app. Test device: Retroid
+Pocket Duo (landscape, bottom screen 640x480 CSS px), reachable over adb. UI rules: `docs/DESIGN.md`.
 
 ## Architecture
 - One folder per site under `packages/core/src/providers/<site>/`: that site's scraping and its viewing/rendering quirks live
@@ -26,6 +18,9 @@ MVP on device: Capacitor Android shell, touch/landscape UI per `docs/DESIGN.md`,
 - Fixtures in `packages/core/test/fixtures/` are gitignored third-party content; provider tests skip when absent.
 - Changing anything a provider's parse output depends on (its folder, `html.ts`, `types.ts`, `content/view.ts`, `content/assets.ts`, `content/archive.ts`, and what they import) needs `npm run stamp`, committed with the change. It changes that provider's `PARSER_STAMPS`, so devices stop trusting hub archives built by the old code. `test/stamps.test.ts` fails until you run it.
 - `npm test`, `npm run typecheck`. Run Chromium server with `API_KEYS=<43+ char key> CHROMIUM_PATH=/path npm run dev:server` (key: `npm run -s keygen -w @wutdo/server`); the app sends it from Settings > Server API key. Hub Docker deploy: `docs/HUB.md`.
+
+## Pokédex data
+Built by hand on the `pokedex-data` branch (Forgejo only, never push it to GitHub); builds only copy it in. Steps: `docs/POKEDEX.md`.
 
 ## UI checks
 `source scripts/ui-env.sh && npm run ui-shots -w @wutdo/web`, then look at the screenshots. Add new screens to that script. Details: `docs/UI_TESTING.md`. Developer scripts live in `scripts/`.

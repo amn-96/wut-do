@@ -17,4 +17,3 @@
 !packages/server/package.json
 !packages/server/tsconfig.json
 !packages/server/src
-packages/web/src/pokedex.bin

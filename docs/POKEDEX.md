@@ -18,7 +18,17 @@ Both apps ship it, so it works offline with nothing to download: the Android APK
 
 ## Rebuilding the data
 
-`npm run pokedex` (`scripts/build-pokedex.ts`) writes `packages/web/src/pokedex.bin`. The web package's `dev`, `build` and `build:hub` scripts and the Docker image run it, so an app update needs no separate step. It keeps a copy named after a hash of itself and `packages/core/src/pokedex/build.ts` (in `DEX_CACHE_DIR`, by default `node_modules/.cache/wutdo`) and only fetches again when either changes. The Docker image builds it in a stage of its own, so deploys reuse that layer until one of the two files, or the `node:24-alpine` base image, changes.
+The pack is not built by any app build or CI run. It is kept, with its builder `build-pokedex.mts`, on the Forgejo-only branch `pokedex-data`, so the sprites are never in `main` or on GitHub. `npm run pokedex` (`scripts/fetch-pokedex.sh`, which the web package's scripts and CI run) copies it to `packages/web/src/pokedex.bin`. A GitHub clone has no such branch and takes it from the newest released APK instead; delete the file to take a newer one.
+
+The pack is named after `packages/core/src/pokedex/build.ts`, so changing that file fails the copy until it is rebuilt. To rebuild and publish, from the root of a `main` checkout:
+
+```sh
+git fetch origin pokedex-data
+git worktree add --detach ../wutdo-pokedex FETCH_HEAD
+node ../wutdo-pokedex/build-pokedex.mts           # fetches about a thousand files from PokéAPI's repositories
+node ../wutdo-pokedex/build-pokedex.mts publish   # replaces the branch
+git worktree remove ../wutdo-pokedex
+```
 
 ## How a game's view is worked out
 

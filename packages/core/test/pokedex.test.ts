@@ -1,17 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { buildPack } from '../../../scripts/build-pokedex';
 import { PATCHES_FILE, patchesSource } from '../../../scripts/patches';
-import { DEX_GAMES, POKEAPI_COMMIT, SPRITES_COMMIT, applyPatch, dexDetail, dexGameFor, dexList, parseCsv } from '../src';
+import { DEX_FILES, DEX_GAMES, type DexCsv, POKEAPI_COMMIT, SPRITES_COMMIT, applyPatch, buildPokedex, dexDetail, dexGameFor, dexList, parseCsv, spriteUrl } from '../src';
 import { DEX_PATCHES } from '../src/pokedex/patches';
 
-/** The CSV excerpts, and each sprite's path as its image. */
-const upstream = async (url: string) => {
-  const [, sprite] = url.split('/sprites/pokemon/');
-  expect(url).toContain(sprite ? SPRITES_COMMIT : POKEAPI_COMMIT);
-  return sprite ? Buffer.from(sprite) : readFileSync(new URL(`pokedex-csv/${url.split('/').pop()}`, import.meta.url));
-};
-const pack = await buildPack(upstream);
+const csv = Object.fromEntries(DEX_FILES.map((file) => [file, readFileSync(new URL(`pokedex-csv/${file}.csv`, import.meta.url), 'utf8')])) as DexCsv;
+const pack = buildPokedex(csv);
 
 const find = (game: string, name: string, patches = DEX_PATCHES) => dexDetail(pack, game, dexList(pack, game).find((s) => s.name === name)!.id, patches);
 /** How `name` is evolved into: the ordinary form's methods unless `form` names another. */
@@ -44,14 +38,9 @@ describe('pokedex', () => {
     ['Metroid: Zero Mission', undefined],
   ])('reads %s as the game %s', (title, game) => expect(dexGameFor(title)).toBe(game));
 
-  it('gives each species the sprite of the generation that introduced it', () => {
-    const sprite = (game: string, name: string) => atob(dexList(pack, game).find((s) => s.name === name)!.sprite!.split(',')[1]!);
-    expect(sprite('sv', 'Pikachu')).toBe('versions/generation-i/red-blue/transparent/25.png');
-    expect(sprite('sv', 'Sylveon')).toBe('versions/generation-vi/x-y/700.png');
-  });
-
-  it('fails the build when a sprite cannot be fetched', async () => {
-    await expect(buildPack(async (url) => { if (url.endsWith('.png')) throw new Error('HTTP 404'); return upstream(url); })).rejects.toThrow('HTTP 404');
+  it('takes each sprite from the generation that introduced the species', () => {
+    expect(spriteUrl(25)).toContain(`${SPRITES_COMMIT}/sprites/pokemon/versions/generation-i/red-blue/transparent/25.png`);
+    expect(spriteUrl(700)).toContain('versions/generation-vi/x-y/700.png');
   });
 
   it.each([

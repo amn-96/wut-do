@@ -48,7 +48,7 @@ export interface DexSpecies {
   from?: number;
   forms: DexForm[];
   evolutions: DexEvolution[];
-  /** A data URL; added by scripts/build-pokedex.ts, not `buildPokedex`. */
+  /** A data URL; added by the builder on the pokedex-data branch, not `buildPokedex`. */
   sprite?: string;
 }
 

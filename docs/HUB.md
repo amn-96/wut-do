@@ -24,6 +24,7 @@ Pin a version with `HUB_TAG=0.1.4` in `.env`. To update: `docker compose -f comp
 
 ```sh
 git clone https://github.com/amn-96/wut-do.git wutdo && cd wutdo
+sh scripts/fetch-pokedex.sh   # the Pokédex, from the newest released APK
 cp .env.example .env && mkdir -p data
 docker compose up -d --build
 ```
