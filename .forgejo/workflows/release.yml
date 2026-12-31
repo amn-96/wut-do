@@ -69,7 +69,7 @@ jobs:
           version=$(cat VERSION)
           apk="wutdo-v${version}.apk"
           cp packages/web/android/app/build/outputs/apk/release/app-release.apk "$apk"
-          notes=$(awk -v v="$version" '/^## \[/ { on = index($0, "[" v "]") } on' CHANGELOG.md)
+          notes=$(awk -v v="$version" '/^## \[/ { on = index($0, "[" v "]") } /^<details>/ { on = 0 } on' CHANGELOG.md)
           api="${{ github.server_url }}/api/v1/repos/${{ github.repository }}"
           release_id=$(jq -n --arg v "v$version" --arg sha "${{ github.sha }}" --arg notes "$notes" \
               '{tag_name: $v, target_commitish: $sha, name: $v, body: $notes, prerelease: ($v | contains("-"))}' |

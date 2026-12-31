@@ -1,25 +1,32 @@
 # Changelog
 
-Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release workflow uses the section matching `VERSION` as the release notes, so add the section in the same commit that bumps `VERSION`.
+Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release workflow uses the section matching `VERSION` as the release notes, so add the section in the same commit that bumps `VERSION`. A final release folds its release candidates under it, each in a `<details>` block.
 
-## [Unreleased]
+## [0.3.0] - 2026-12-30
+Pokémon game walkthroughs from Bulbapedia and a fully offline Pokédex are now supported.
 
 ### Added
 
-- A Pokémon's page lists its moves as they were in the game you pick: level-up with levels, then TM/HM, egg and tutor moves.
+- **Bulbapedia walkthroughs** for each Pokémon game, with trainer, boss, item and wild Pokémon tables made to fit your screen.
+- **Offline Pokédex:** stats, types, abilities, evolutions and moves as they are in your game. Open it from Tools, a game's menu, or by tapping a Pokémon in a guide.
+- **Offline Mode** in the Hub settings. If your hub can't be reached, the app now stops trying for a while and offers Reconnect to Hub.
+- Android shows a notification while downloads run, and the new `wh` command on the hub lists and builds cached guides.
 
 ### Changed
 
-- The Pokédex is built into the Android app and the hub's web app, so there's nothing to download. The hub no longer builds or serves it.
-- The Android app is much smaller: on-device guide search now downloads its engine. Tap Set up in Settings > Integrations > AI Providers, including if you already use it; your models are kept.
-- Upright screens and drop-downs are tidier: an overflow menu in the reader, and rounded menus that roll down from their button.
-- Battle cards head with the trainer's class, such as Commander Mars. Saved Bulbapedia guides need downloading again to show it.
+- **The Android app is much smaller.** On-device guide search now downloads its engine: tap Set up in Settings > Integrations > AI Providers. Models you already have are kept.
+- Upright screens are tidier, with an overflow menu in the reader, and menus and pickers have a new look.
+- Update the app and hub together, since the hub's saved guides only work with a matching app. Pre-cache is gone from the hub's admin page.
+- Guide search and AI summaries make better sense of tables.
 
 ### Fixed
 
-- Pokédex sprites sit inside their cards, and the reader's sidebar list is centred.
+- Add Game no longer gets stuck on an unreachable RomM, and an unresponsive hub no longer holds up downloads.
+- The web app finishes updating even if you close it partway, and loads faster over a slow connection.
 
-## [0.3.0-rc.4] - 2026-12-30
+<details>
+<summary>0.3.0-rc.4 - 2026-12-30</summary>
+
 Better behaviour away from your hub, a finished Pokédex on the hub, and a hub command line.
 
 ### Added
@@ -38,7 +45,11 @@ Better behaviour away from your hub, a finished Pokédex on the hub, and a hub c
 
 - A request the hub never answers now fails after two minutes, so it can't hold up the downloads behind it.
 
-## [0.3.0-rc.3] - 2026-12-30
+</details>
+
+<details>
+<summary>0.3.0-rc.3 - 2026-12-30</summary>
+
 The Pokédex gets sprites and a scroll bar, and the hub's web app works better over a slow connection.
 
 ### Added
@@ -53,7 +64,11 @@ The Pokédex gets sprites and a scroll bar, and the hub's web app works better o
 ### Changed
 - The hub keeps a cached page for 30 days before fetching it from the site again, up from 7.
 
-## [0.3.0-rc.2] - 2026-12-30
+</details>
+
+<details>
+<summary>0.3.0-rc.2 - 2026-12-30</summary>
+
 Downloads carry on in the background.
 
 ### Added
@@ -63,7 +78,11 @@ Downloads carry on in the background.
 - The Pokédex download continues when you leave its screen, and is listed with your other downloads (web app too).
 - Add Game no longer stops at an unreachable RomM: after 5 seconds you pick a guide site instead.
 
-## [0.3.0-rc.1] - 2026-12-30
+</details>
+
+<details>
+<summary>0.3.0-rc.1 - 2026-12-30</summary>
+
 Pokémon game walkthroughs from Bulbapedia and a fully offline Pokédex are now supported.
 
 ### Added
@@ -75,6 +94,8 @@ Pokémon game walkthroughs from Bulbapedia and a fully offline Pokédex are now 
 - Guide search and AI summaries make better sense of tables.
 - Long page titles stay on one line.
 - A new Tools button on Home holds the Offline Pokédex and Browse Library (RomM).
+
+</details>
 
 ## [0.2.2] - 2026-12-28
 Fully on-device embedding for RAG guide search (experimental). An on-device LLM for the answers is planned.
