@@ -180,7 +180,7 @@ This is obviously heavily AI-assisted. I am not a seasoned android app developer
 This is currently in early beta stage, so I haven't spend the usual time I do to clean things up like with my other projects yet. Expect issues and some slop-docs (with the exception of this readme, which will always be handwritten.). More importantly, I've written this app to give me the features that I wanted out of other apps that they couldn't give me. It's functional -- I've been using this exclusively for the last week or so and I have a vision for where it's gonna go.
 
 ### Testing and Verification
-The dev and performance target for this app is the Retroid Pocket Duo. I have a couple other android devices I'll test it on a little. Initial looks on the Odin 3 and RG476h (GammaOS) seem to have held up well. Testing will continue to primarily be on the Duo since that's my only dual screen. 
+The dev and performance target for this app is the Retroid Pocket Duo. I have a couple other android devices I'll test it on a little. Initial looks on the Odin 3 and RG476h (GammaOS) seem to have held up well. Testing will primarily be on the Duo and Odin 3 as these are my main devices. 
 
 ## Third-party components
 
