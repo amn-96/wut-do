@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { type DeviceAi, ENGINE_VERSION, GENERIC_MODEL, CHECK_COUNT, checkInputs, checkScore, downloadPlan, engineFor, installedBackends, npuModelFor, pickBackend } from '../src';
+import { type DeviceAi, ENGINE_VERSION, GENERIC_MODEL, CHECK_COUNT, checkInputs, checkScore, engineFor, installedBackends, missingEngine, npuModelFor, pickBackend } from '../src';
 
 const stored = (list: Array<{ file: string; size: number }>) => list.map(({ file, size }) => ({ name: file, size }));
 const odin = (...models: Array<typeof GENERIC_MODEL>): DeviceAi => ({ soc: 'CQ8725S', npuCrashed: false, files: stored(models), engine: stored(models.flatMap(engineFor)) });
@@ -34,23 +34,18 @@ describe('choosing what runs the on-device model', () => {
 describe('fetching the on-device engine', () => {
   const fresh = odin();
 
-  it('fetches only the libraries for the chip, then the model, sharing what two models both need', () => {
-    const [cpu] = downloadPlan(fresh, [GENERIC_MODEL]);
-    expect(names(cpu!.parts)).toEqual(['libLiteRt.so', 'liblitertlm_jni.so', 'libLiteRtClGlAccelerator.so', GENERIC_MODEL.file]);
-    const [forNpu, fallback] = downloadPlan(fresh, [npu, GENERIC_MODEL]);
-    expect(names(forNpu!.parts).filter((file) => file.includes('HtpV'))).toEqual(['libQnnHtpV79Stub.so']);
-    expect(names(fallback!.parts)).toEqual([GENERIC_MODEL.file]);
+  it('sets up every library the chip can use, and only its own, before any model is chosen', () => {
     for (const [soc, htp] of [['SM8550', 73], ['QCS8550', 73], ['SM8650', 75], ['SM8750', 79], ['SM8850', 81]] as const) {
-      expect(names(engineFor(npuModelFor(soc)!))).toContain(`libQnnHtpV${htp}Stub.so`);
+      expect(names(missingEngine({ ...fresh, soc })).filter((file) => file.includes('HtpV'))).toEqual([`libQnnHtpV${htp}Stub.so`]);
     }
+    expect(names(missingEngine({ ...fresh, soc: 'unknown' }))).toEqual(['libLiteRt.so', 'liblitertlm_jni.so', 'libLiteRtClGlAccelerator.so']);
+    expect(missingEngine({ ...fresh, engine: stored(missingEngine(fresh)) })).toEqual([]);
   });
 
   it('keeps models downloaded before the engine left the app, needing only the engine to run them again', () => {
     const upgraded = { ...odin(GENERIC_MODEL, npu), engine: [] };
     expect(installedBackends(upgraded)).toEqual([]);
-    const parts = downloadPlan(upgraded, [GENERIC_MODEL, npu]).flatMap((plan) => plan.parts);
-    expect(parts.every((part) => 'offset' in part)).toBe(true);
-    expect(installedBackends({ ...upgraded, engine: stored(parts) }).map(({ backend }) => backend)).toEqual(['cpu', 'gpu', 'npu']);
+    expect(installedBackends({ ...upgraded, engine: stored(missingEngine(upgraded)) }).map(({ backend }) => backend)).toEqual(['cpu', 'gpu', 'npu']);
   });
 
   it('loads the runtime before what links to it', () => {

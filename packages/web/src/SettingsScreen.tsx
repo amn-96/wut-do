@@ -1,4 +1,4 @@
-import { type ArtProvider, type Backend, type ContentService, DEFAULT_SUMMARY_PROMPT, type DeviceAi, GENERIC_MODEL, type StorageUse, downloadPlan, installedBackends, installedModels, missingEngine, npuModelFor, CHECK_COUNT, pairWithHub, fetchHub, reconnectHub } from '@wutdo/core';
+import { type ArtProvider, type Backend, type ContentService, DEFAULT_SUMMARY_PROMPT, type DeviceAi, GENERIC_MODEL, type StorageUse, installedBackends, installedModels, missingEngine, npuModelFor, CHECK_COUNT, pairWithHub, fetchHub, reconnectHub } from '@wutdo/core';
 import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
 import { type Dispatch, type ReactNode, type SetStateAction, useEffect, useRef, useState } from 'react';
@@ -8,7 +8,7 @@ import { fetchLog } from './deviceHttp';
 import { api } from './hub/api';
 import { hosted } from './hubLink';
 import { Icon } from './Icon';
-import { type SpeedRun, activeBackend, cancelDownload, downloadModels, downloading, modelBytes, onDevice, removeModel, speedLine, speedTest, testNpu, useDeviceAi, useDownload } from './localAi';
+import { type SpeedRun, RUNTIMES, activeBackend, cancelDownload, downloadModels, downloadRuntimes, downloading, modelBytes, onDevice, removeModel, removeRuntimes, speedLine, speedTest, testNpu, useDeviceAi, useDownload } from './localAi';
 import appVersion from '../../../VERSION?raw';
 import pokeapiLicense from './pokeapi-license.txt?raw';
 import { raClient } from './ra';
@@ -479,13 +479,12 @@ function OnDeviceCard({ own, set }: { own: Settings['localAi']; set: (patch: Par
   const [msg, setMsg] = useState('');
   const [runs, setRuns] = useState<SpeedRun[]>([]);
   const [busy, setBusy] = useState(false);
-  const [setup, setSetup] = useState(false);
   if (!device) return null;
   const npu = npuModelFor(device.soc);
   const has = (model: typeof GENERIC_MODEL) => device.files.some((file) => file.name === model.file);
   const backends = installedBackends(device);
-  const stranded = installedModels(device).filter((model) => missingEngine(device, model).length);
-  const offered = setup || !!download || device.files.length > 0 || device.engine.length > 0;
+  const ready = !missingEngine(device).length;
+  const hasModels = installedModels(device).length > 0;
   const running = downloading();
 
   const work = async (job: () => Promise<void>) => { setBusy(true); try { await job(); } catch (e) { setMsg((e as Error).message); } setBusy(false); };
@@ -501,14 +500,18 @@ function OnDeviceCard({ own, set }: { own: Settings['localAi']; set: (patch: Par
       setChanged((n) => n + 1);
     });
   };
+  const progress = download && !download.error && (
+    <>
+      <ProgressMeter done={download.received} total={download.total} />
+      <div className="actions"><button className="tonal" onClick={() => void cancelDownload()}><Icon name="close" />Cancel</button><span className="note">{fmt(download.received)} of {fmt(download.total)}</span></div>
+    </>
+  );
+  const deleteRuntimes = !hasModels && !running && device.engine.length > 0 && (
+    <div className="actions"><button className="tonal" disabled={busy} onClick={() => void work(async () => { await removeRuntimes(); setChanged((n) => n + 1); })}><Icon name="delete" />Delete AI runtimes ({fmt(device.engine.reduce((sum, { size }) => sum + size, 0))})</button></div>
+  );
   const modelField = (title: string, model: typeof GENERIC_MODEL, onDownload: () => void) => (
-    <Field label={`${title} · ${fmt(has(model) ? model.size : downloadPlan(device, [model])[0]!.bytes)}`}>
-      {download?.name === model.file && !download.error ? (
-        <>
-          <ProgressMeter done={download.received} total={download.total} />
-          <div className="actions"><button className="tonal" onClick={() => void cancelDownload()}><Icon name="close" />Cancel</button><span className="note">{fmt(download.received)} of {fmt(download.total)}</span></div>
-        </>
-      ) : has(model) ? (
+    <Field label={`${title} · ${fmt(model.size)}`}>
+      {download?.name === model.file && !download.error ? progress : has(model) ? (
         <div className="actions"><button className="tonal" disabled={busy || running} onClick={() => void work(async () => { await removeModel(model); setChanged((n) => n + 1); })}><Icon name="delete" />Delete</button></div>
       ) : (
         <div className="actions"><button className="filled" disabled={running} onClick={onDownload}><Icon name="download" />Download</button></div>
@@ -519,32 +522,27 @@ function OnDeviceCard({ own, set }: { own: Settings['localAi']; set: (patch: Par
   return (
     <Card title="On this device (experimental)">
       <Field label="Search model"><Choice label="Search model" cols={2} value={own.search} onChange={(search) => set({ search })} options={[{ id: 'server', label: 'Server', icon: 'dns' }, { id: 'device', label: 'This device', icon: 'smartphone' }]} /></Field>
-      {!offered ? (
+      {!ready ? (
         <>
-          <p className="note">Guide search can run here, with no server. Nothing for it is in the app yet: set up checks your chip and offers the downloads that fit it.</p>
-          <div className="actions"><button className="filled" onClick={() => setSetup(true)}><Icon name="download" />Set up</button></div>
+          <p className="note">RAG-powered guide search requires embeddings, which can be generated directly (and privately) on your device. Tap “set up” to download the necessary runtime libraries and embedding models. This feature will consume additional storage and may heat up your device when used.</p>
+          {hasModels && <p className="note">Your downloaded models are kept.</p>}
+          {download?.name === RUNTIMES && !download.error ? progress : (
+            <div className="actions"><button className="filled" disabled={running} onClick={() => void downloadRuntimes()}><Icon name="download" />Set up</button></div>
+          )}
+          {npu && (
+            <div className="actions"><span className="note">Includes Qualcomm’s QNN runtime; setting up accepts its license.</span><button className="text" onClick={() => Browser.open({ url: QNN_LICENSE })}>License</button></div>
+          )}
+          {download?.error && <p className="note" role="alert">{download.error}</p>}
+          {deleteRuntimes}
         </>
       ) : <>
         <p className="row-meta">Chip: {device.soc}</p>
-        {!running && stranded.length > 0 && (
-          <>
-            <p className="note" role="alert">The AI engine is no longer part of the app. Your downloaded models are kept; download the engine to run them.</p>
-            <div className="actions"><button className="filled" onClick={() => void downloadModels(stranded)}><Icon name="download" />Download engine · {fmt(downloadPlan(device, stranded).reduce((sum, { bytes }) => sum + bytes, 0))}</button></div>
-          </>
-        )}
-        {[GENERIC_MODEL, npu].some((model) => model && !has(model) && missingEngine(device, model).length) && <p className="note">Download sizes include the AI engine, which is fetched once.</p>}
         {device.npuCrashed && <p className="note" role="alert">The NPU took the app down last time, so it is not used. Choose NPU below to try it again.</p>}
         {modelField('CPU/GPU model', GENERIC_MODEL, () => void downloadModels([GENERIC_MODEL]))}
         {npu && (
           <>
             {modelField('NPU model', npu, () => { set({ backend: 'npu' }); if (has(GENERIC_MODEL)) void downloadModels([npu]); else setConfirmNpu(true); })}
             {confirmNpu && <NpuDownloadDialog onCancel={() => setConfirmNpu(false)} onDownload={(skipFallback) => { setConfirmNpu(false); void downloadModels(skipFallback ? [npu] : [npu, GENERIC_MODEL]); }} />}
-          </>
-        )}
-        {npu && missingEngine(device, npu).length > 0 && (
-          <>
-            <p className="note">The NPU engine uses Qualcomm's proprietary QNN runtime, partly fetched from Maven Central. Downloading it accepts Qualcomm's license.</p>
-            <div className="actions"><button className="tonal" onClick={() => Browser.open({ url: QNN_LICENSE })}><Icon name="description" />Qualcomm license</button></div>
           </>
         )}
         {download?.error && <p className="note" role="alert">{download.error}</p>}
@@ -560,6 +558,7 @@ function OnDeviceCard({ own, set }: { own: Settings['localAi']; set: (patch: Par
         )}
         {msg && <p className="note" role="status">{msg}</p>}
         {runs.map((run) => <p key={run.backend} className="note">{speedLine(run)}</p>)}
+        {deleteRuntimes}
       </>}
     </Card>
   );

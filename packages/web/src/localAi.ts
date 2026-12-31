@@ -1,5 +1,5 @@
 import { Capacitor, type PluginListenerHandle, registerPlugin } from '@capacitor/core';
-import { type Backend, type DeviceAi, ENGINE_VERSION, GENERIC_MODEL, type LocalModel, CHECK_COUNT, checkInputs, checkScore, cosine, documentInputs, downloadPlan, installedBackends, installedModels, engineFor, localModelUrl, pickBackend } from '@wutdo/core';
+import { type Backend, type DeviceAi, type EngineFile, ENGINE_VERSION, GENERIC_MODEL, type LocalModel, CHECK_COUNT, checkInputs, checkScore, cosine, documentInputs, installedBackends, installedModels, engineFor, missingEngine, localModelUrl, pickBackend } from '@wutdo/core';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { inBatches } from './ai';
 import { log } from './deviceHttp';
@@ -10,7 +10,7 @@ interface LocalAiPlugin {
   /** Resolves once the file is verified. A cancelled one rejects with code `cancelled` and resumes next time. */
   download(options: { url: string; name: string; size: number; sha256: string; engine?: string; offset?: number }): Promise<void>;
   cancelDownload(): Promise<void>;
-  remove(options: { name: string }): Promise<void>;
+  remove(options: { name: string; engine?: string }): Promise<void>;
   embed(options: { file: string; backend: Backend; inputs: string[]; engine: string; libs: string[] }): Promise<{ vectors: number[][]; loadMs: number; ms: number }>;
   addListener(event: 'progress', listener: (progress: { received: number }) => void): Promise<PluginListenerHandle>;
 }
@@ -23,7 +23,8 @@ const embed = (model: LocalModel, backend: Backend, inputs: string[]) =>
   LocalAi.embed({ file: model.file, backend, inputs, engine: ENGINE_VERSION, libs: engineFor(model).map(({ file }) => file) });
 
 // ---- model and engine files ----
-/** The running download of what one model needs, `name`d by its file, or how the last one failed. Kept here so it outlives the settings page. */
+/** The running download, of the runtimes or of a model `name`d by its file, or how the last one failed. Kept here so it outlives the settings page. */
+export const RUNTIMES = 'runtimes';
 interface Download { name: string; received: number; total: number; error?: string }
 let download: Download | undefined;
 /** Bytes of it fetched before the file now arriving. */
@@ -38,11 +39,10 @@ export const subscribeDownload = (listener: () => void) => { listeners.add(liste
 export const useDownload = () => useSyncExternalStore(subscribeDownload, downloadState);
 export const downloading = () => !!download && !download.error;
 
-/** Fetches whatever these models still lack, engine included. */
-export async function downloadModels(models: LocalModel[]) {
+async function fetchAll(downloads: Array<{ name: string; parts: Array<EngineFile | LocalModel> }>) {
   cancelled = false;
-  for (const { model, parts, bytes } of downloadPlan(await readDevice(), models)) {
-    const started = { name: model.file, received: 0, total: bytes };
+  for (const { name, parts } of downloads) {
+    const started = { name, received: 0, total: parts.reduce((sum, { size }) => sum + size, 0) };
     fetched = 0;
     setDownload(started);
     for (const part of parts) {
@@ -62,8 +62,14 @@ export async function downloadModels(models: LocalModel[]) {
   }
   setDownload();
 }
+/** Every library this chip can use that isn't here yet. */
+export const downloadRuntimes = async () => fetchAll([{ name: RUNTIMES, parts: missingEngine(await readDevice()) }]);
+export const downloadModels = (models: LocalModel[]) => fetchAll(models.map((model) => ({ name: model.file, parts: [model] })));
 export const cancelDownload = () => { cancelled = true; return LocalAi.cancelDownload(); };
 export const removeModel = ({ file }: LocalModel) => LocalAi.remove({ name: file });
+export async function removeRuntimes() {
+  for (const { name } of (await readDevice()).engine) await LocalAi.remove({ name, engine: ENGINE_VERSION });
+}
 
 /** Disk the downloaded models and engine take; they are outside the browser's storage estimate. */
 export async function modelBytes() {
@@ -105,7 +111,7 @@ export async function withLocalEmbedder<T>(preferred: Backend, work: (embedder: 
   const chosen = pickBackend(preferred, device, down);
   if (!chosen) {
     if (installedModels(device).length && !installedBackends(device).length) {
-      throw new Error('The on-device AI engine is no longer part of the app. Download it in Settings > Integrations > AI Providers; your models are kept.');
+      throw new Error('Search on this device needs its runtime libraries. Tap Set up in Settings > Integrations > AI Providers; your models are kept.');
     }
     throw new Error(preferred === 'npu'
       ? 'Search on this device is unavailable: the NPU did not start. Download the CPU/GPU model in Settings > Integrations > AI Providers.'

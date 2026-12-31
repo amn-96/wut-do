@@ -105,10 +105,12 @@ class LocalAiPlugin : Plugin() {
     @PluginMethod
     fun remove(call: PluginCall) {
         val name = call.getString("name")!!
+        val version = call.getString("engine")
         inference.execute {
             if (name == loadedWith?.first) closeEngine()
-            File(modelsDir, name).delete()
-            File(modelsDir, name + PART).delete()
+            val dir = version?.let(::engineDir) ?: modelsDir
+            File(dir, name).delete()
+            File(dir, name + PART).delete()
             call.resolve()
         }
     }

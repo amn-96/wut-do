@@ -51,16 +51,8 @@ export interface DeviceAi { soc: string; npuCrashed: boolean; files: Stored; eng
 const stored = (list: Stored, file: string) => list.some(({ name }) => name === file);
 
 export const installedModels = ({ soc, files }: DeviceAi) => [GENERIC_MODEL, npuModelFor(soc)].filter((model): model is LocalModel => !!model && stored(files, model.file));
-export const missingEngine = ({ engine }: DeviceAi, model: LocalModel) => engineFor(model).filter(({ file }) => !stored(engine, file));
-/** What still has to be fetched for each model to run, the engine first and nothing twice. */
-export function downloadPlan({ files, engine }: DeviceAi, models: LocalModel[]) {
-  const have = new Set([...files, ...engine].map(({ name }) => name));
-  return models.map((model) => {
-    const parts = [...engineFor(model), model].filter(({ file }) => !have.has(file));
-    parts.forEach(({ file }) => have.add(file));
-    return { model, parts, bytes: parts.reduce((sum, { size }) => sum + size, 0) };
-  });
-}
+/** The libraries still to fetch for `model`; by default for everything this chip can run, the NPU build's being a superset. */
+export const missingEngine = ({ soc, engine }: DeviceAi, model = npuModelFor(soc) ?? GENERIC_MODEL) => engineFor(model).filter(({ file }) => !stored(engine, file));
 
 /** The backends whose model file and libraries are installed, with that file. */
 export function installedBackends(device: DeviceAi): Array<{ backend: Backend; model: LocalModel }> {

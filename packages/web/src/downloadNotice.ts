@@ -1,7 +1,7 @@
 /** Android's download notification, over the download queue (guides, the Pokédex) and search models. */
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { type ContentService, guideKey } from '@wutdo/core';
-import { downloadState, subscribeDownload } from './localAi';
+import { RUNTIMES, downloadState, subscribeDownload } from './localAi';
 import { fmt, progressLabel } from './ui';
 
 /** `DownloadNoticePlugin.java`. `show` holds a foreground service, which keeps downloads running in the background. */
@@ -18,13 +18,15 @@ interface Running { title: string; text: string; done: number; total: number }
 let batch: { titles: Set<string>; stale: Set<string> } | undefined;
 let shown = '';
 
+const titleOf = (name: string) => (name === RUNTIMES ? 'AI runtimes' : 'Search model');
+
 export function watchDownloads(service: ContentService) {
   if (!Capacitor.isNativePlatform()) return () => {};
   const failures = () => {
     const model = downloadState();
     return [
       ...service.downloads().failed.map((f) => ({ key: guideKey(f.ref), title: f.ref.title })),
-      ...(model?.error ? [{ key: model.name, title: 'Search model' }] : []),
+      ...(model?.error ? [{ key: model.name, title: titleOf(model.name) }] : []),
     ];
   };
   const update = () => {
@@ -33,7 +35,7 @@ export function watchDownloads(service: ContentService) {
     const running: Running[] = [];
     if (current) running.push({ title: current.ref.title, text: progressLabel(current), done: current.done, total: current.total });
     else if (queued[0]) running.push({ title: queued[0].title, text: 'starting…', done: 0, total: 0 });
-    if (model && !model.error) running.push({ title: 'Search model', text: `${fmt(model.received)} / ${fmt(model.total)}`, done: model.received, total: model.total });
+    if (model && !model.error) running.push({ title: titleOf(model.name), text: `${fmt(model.received)} / ${fmt(model.total)}`, done: model.received, total: model.total });
 
     const [first] = running;
     if (first) {
