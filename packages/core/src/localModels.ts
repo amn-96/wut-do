@@ -60,6 +60,12 @@ export function installedBackends(device: DeviceAi): Array<{ backend: Backend; m
     .flatMap((model) => (model.htp ? ['npu' as const] : ['cpu' as const, 'gpu' as const]).map((backend) => ({ backend, model })));
 }
 
+/** What to say when nothing can run here because the runtimes were never downloaded; undefined otherwise. */
+export function setupNeeded(device: DeviceAi) {
+  if (installedBackends(device).length || !missingEngine(device).length) return undefined;
+  return `On-device search isn't set up. Tap Set up in Settings > Integrations > AI Providers.${installedModels(device).length ? ' Your models are kept.' : ''}`;
+}
+
 /** The preferred backend where it can run, else the GPU, else the CPU. An NPU picked here still has to pass its test before it embeds. */
 export function pickBackend(preferred: Backend, device: DeviceAi, down: ReadonlySet<Backend>) {
   const usable = installedBackends(device).filter(({ backend }) => !down.has(backend) && !(backend === 'npu' && device.npuCrashed));

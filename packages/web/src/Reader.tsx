@@ -137,6 +137,7 @@ export function Reader({ doc, saved, title, guideKey, service, settings, setSett
           draft={guideSearch.draft}
           onDraft={guideSearch.setDraft}
           available={guideSearch.available}
+          notSetUp={guideSearch.notSetUp}
           fromFab={guideSearch.fromFab}
           onSearch={guideSearch.search}
           onOpenPassage={(passage) => {

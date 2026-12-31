@@ -1,5 +1,5 @@
 import { Capacitor, type PluginListenerHandle, registerPlugin } from '@capacitor/core';
-import { type Backend, type DeviceAi, type EngineFile, ENGINE_VERSION, GENERIC_MODEL, type LocalModel, CHECK_COUNT, checkInputs, checkScore, cosine, documentInputs, installedBackends, installedModels, engineFor, missingEngine, localModelUrl, pickBackend } from '@wutdo/core';
+import { type Backend, type DeviceAi, type EngineFile, ENGINE_VERSION, GENERIC_MODEL, type LocalModel, CHECK_COUNT, checkInputs, checkScore, cosine, documentInputs, installedBackends, engineFor, missingEngine, localModelUrl, pickBackend, setupNeeded } from '@wutdo/core';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { inBatches } from './ai';
 import { log } from './deviceHttp';
@@ -110,12 +110,9 @@ export async function withLocalEmbedder<T>(preferred: Backend, work: (embedder: 
   const device = await readDevice();
   const chosen = pickBackend(preferred, device, down);
   if (!chosen) {
-    if (installedModels(device).length && !installedBackends(device).length) {
-      throw new Error('Search on this device needs its runtime libraries. Tap Set up in Settings > Integrations > AI Providers; your models are kept.');
-    }
-    throw new Error(preferred === 'npu'
+    throw new Error(setupNeeded(device) ?? (preferred === 'npu'
       ? 'Search on this device is unavailable: the NPU did not start. Download the CPU/GPU model in Settings > Integrations > AI Providers.'
-      : 'No on-device model can run yet. In Settings > Integrations > AI Providers, download the CPU/GPU model or choose NPU under Run on.');
+      : 'No on-device model can run yet. In Settings > Integrations > AI Providers, download the CPU/GPU model or choose NPU under Run on.'));
   }
   const { backend, model } = chosen;
   const embedBatch = async (inputs: string[]) => {

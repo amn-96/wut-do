@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { type DeviceAi, ENGINE_VERSION, GENERIC_MODEL, CHECK_COUNT, checkInputs, checkScore, engineFor, installedBackends, missingEngine, npuModelFor, pickBackend } from '../src';
+import { type DeviceAi, ENGINE_VERSION, GENERIC_MODEL, CHECK_COUNT, checkInputs, checkScore, engineFor, installedBackends, missingEngine, npuModelFor, pickBackend, setupNeeded } from '../src';
 
 const stored = (list: Array<{ file: string; size: number }>) => list.map(({ file, size }) => ({ name: file, size }));
 const odin = (...models: Array<typeof GENERIC_MODEL>): DeviceAi => ({ soc: 'CQ8725S', npuCrashed: false, files: stored(models), engine: stored(models.flatMap(engineFor)) });
@@ -46,6 +46,14 @@ describe('fetching the on-device engine', () => {
     const upgraded = { ...odin(GENERIC_MODEL, npu), engine: [] };
     expect(installedBackends(upgraded)).toEqual([]);
     expect(installedBackends({ ...upgraded, engine: stored(missingEngine(upgraded)) }).map(({ backend }) => backend)).toEqual(['cpu', 'gpu', 'npu']);
+  });
+
+  it('asks for Set up, not a model, while the runtimes are missing', () => {
+    expect(setupNeeded(fresh)).toContain('Tap Set up');
+    expect(setupNeeded(fresh)).not.toContain('kept');
+    expect(setupNeeded({ ...odin(npu), engine: [] })).toContain('Your models are kept.');
+    expect(setupNeeded({ ...fresh, engine: stored(missingEngine(fresh)) })).toBeUndefined();
+    expect(setupNeeded(odin(GENERIC_MODEL))).toBeUndefined();
   });
 
   it('loads the runtime before what links to it', () => {
