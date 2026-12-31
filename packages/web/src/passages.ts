@@ -61,8 +61,7 @@ export function useGuideSearch({ service, guideKey, guideTitle, doc, settings, o
       try {
         return await work({ model: ai.embeddingModel!, embed: (inputs, onBatch) => embedTexts(ai, inputs, onBatch) }, service.embeddings!);
       } catch (e) {
-        if (!(e instanceof UnreachableError)) throw e;
-        if (!installed) throw notSetUp ? new Error(`${e.message} ${notSetUp}`) : e;
+        if (!(e instanceof UnreachableError && installed)) throw e;
       }
     }
     return withLocalEmbedder(localAi.backend, (embedder) => work(embedder, service.localEmbeddings!));
