@@ -3,7 +3,7 @@
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release workflow uses the section matching `VERSION` as the release notes, so add the section in the same commit that bumps `VERSION`.
 
 ## [0.3.0-rc.4] - 2026-12-30
-The hub keeps a finished Pokédex and gets a command line.
+Better behaviour away from your hub, a finished Pokédex on the hub, and a hub command line.
 
 ### Added
 
