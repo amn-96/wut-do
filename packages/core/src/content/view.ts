@@ -27,7 +27,6 @@ export type ViewDoc = (
 };
 
 export function toViewDoc(c: GuideContent): ViewDoc {
-  if (c.kind === 'pokedex') throw new Error('The Pokédex has its own screen.');
   const assets = c.assets;
   if (c.kind === 'txt') {
     const raw = c.text.replace(/\r\n?/g, '\n');

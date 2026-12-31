@@ -8,7 +8,7 @@ fixtures/private
 packages/core/test/fixtures/
 *.tsbuildinfo
 packages/web/src/icons.woff2
-packages/web/public/pokedex.bin
+packages/web/src/pokedex.bin
 /secrets/
 /data/
 /DEPLOYMENT.md

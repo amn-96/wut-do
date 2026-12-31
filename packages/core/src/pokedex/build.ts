@@ -1,10 +1,7 @@
-import type { DexEvolution, DexForm, DexPack, DexSpecies } from '../types';
+import type { DexForm, DexMove, DexPack } from './types';
 
 export const POKEAPI_COMMIT = 'acf7a9d3a061c6865648e8dc6ce970ae664962fc';
 export const SPRITES_COMMIT = '98a4cf94388cbe17071e060640be8a217a1c7a93';
-/** A stored pack with another value is rebuilt: raise the number when the pack's shape or the builder's output changes. */
-export const DEX_VERSION = `8:${POKEAPI_COMMIT}:${SPRITES_COMMIT}`;
-
 /** Each generation's last species and its sprites in PokeAPI/sprites. Later ones have no still in-game set, so they take the repo's default. */
 const SPRITE_SETS: Array<[last: number, folder: string]> = [
   [151, 'versions/generation-i/red-blue/transparent/'],
@@ -15,20 +12,18 @@ const SPRITE_SETS: Array<[last: number, folder: string]> = [
   [721, 'versions/generation-vi/x-y/'],
   [Infinity, ''],
 ];
-/** For progress before the species list is in. */
-const SPECIES_COUNT = 1025;
-
 export const spriteUrl = (id: number) => `https://raw.githubusercontent.com/PokeAPI/sprites/${SPRITES_COMMIT}/sprites/pokemon/${SPRITE_SETS.find(([last]) => id <= last)![1]}${id}.png`;
 
 export const DEX_FILES = [
   'version_groups', 'pokemon', 'pokemon_species', 'pokemon_species_names', 'pokemon_dex_numbers', 'pokemon_forms', 'pokemon_form_names',
   'pokemon_stats', 'pokemon_stats_past', 'pokemon_types', 'pokemon_types_past', 'pokemon_form_types', 'pokemon_abilities', 'pokemon_abilities_past',
   'type_names', 'ability_names', 'item_names', 'move_names', 'location_names', 'pokemon_evolution',
+  'pokemon_moves', 'moves', 'move_changelog', 'machines', 'items',
 ] as const;
 export type DexCsv = Record<(typeof DEX_FILES)[number], string>;
 
 const ENGLISH = '9';
-const REGIONAL = /^(alola|galar|hisui|paldea)(?!-cap)/;
+export const REGIONAL = /^(alola|galar|hisui|paldea)(?!-cap)/;
 type Row = Record<string, string>;
 
 export function parseCsv(text: string): Row[] {
@@ -113,7 +108,31 @@ function describe(row: Row, name: { item: Map<string, string>; move: Map<string,
   return [triggers[row.evolution_trigger_id!] ?? 'Special method', ...conditions.filter(Boolean)].join(' ');
 }
 
-/** PokeAPI's CSVs to the compact pack the app stores. */
+/** pokemon_move_methods.csv ids to the slot in a form's `learn` entry; reminder moves (13) sit with the level-up ones. The others are one-off oddities. */
+const LEARN_SLOTS: Record<string, number> = { '1': 0, '13': 0, '4': 1, '2': 2, '3': 3 };
+const REMINDER = '13';
+
+/** Each pokemon's moves by version group, with identical lists stored once. */
+function learnsetPool(rows: Row[]) {
+  const learnsets: number[][] = [];
+  const pooled = new Map<string, number>();
+  const pool = (list: number[]) => {
+    const key = list.join();
+    if (!pooled.has(key)) pooled.set(key, learnsets.push(list) - 1);
+    return pooled.get(key)!;
+  };
+  const byPokemon = groupBy(rows.filter((row) => row.pokemon_move_method_id! in LEARN_SLOTS), 'pokemon_id');
+  const learnOf = (pokemon: string): DexForm['learn'] => Object.fromEntries([...groupBy(byPokemon.get(pokemon) ?? [], 'version_group_id')].map(([group, moves]) => {
+    const slot = (at: number) => moves.filter((row) => LEARN_SLOTS[row.pokemon_move_method_id!] === at);
+    const level = (row: Row) => (row.pokemon_move_method_id === REMINDER ? -1 : Number(row.level));
+    const leveled = slot(0).sort((a, b) => level(a) - level(b) || Number(a.order) - Number(b.order));
+    const ids = (at: number) => pool([...new Set(slot(at).map((row) => Number(row.move_id)))].sort((a, b) => a - b));
+    return [group, [pool([...new Set(leveled.map((row) => `${level(row)},${row.move_id}`))].flatMap((pair) => pair.split(',').map(Number))), ids(1), ids(2), ids(3)]];
+  }));
+  return { learnsets, learnOf };
+}
+
+/** PokeAPI's CSVs to the compact pack the apps ship. */
 export function buildPokedex(csv: DexCsv): DexPack {
   const rows = (file: keyof DexCsv) => parseCsv(csv[file]);
   const name = {
@@ -137,6 +156,7 @@ export function buildPokedex(csv: DexCsv): DexPack {
   const formTypes = groupBy(rows('pokemon_form_types'), 'pokemon_form_id');
   const pokemonName = englishNames(rows('pokemon_form_names'), 'pokemon_form_id', 'pokemon_name');
   const formsOf = new Map<string, DexForm[]>();
+  const { learnsets, learnOf } = learnsetPool(rows('pokemon_moves'));
   const evolvingForms = new Set(rows('pokemon_evolution').map((row) => row.required_pokemon_form_id));
   /** What tells a species' forms apart, to leave out the cosmetic ones. */
   const seen = new Map<string, Set<string>>();
@@ -160,6 +180,7 @@ export function buildPokedex(csv: DexCsv): DexPack {
         types: [...groupBy(pastTypes.get(pokemon) ?? [], 'generation_id')].map(([gen, slots]) => [Number(gen), slots.map((t) => Number(t.type_id))]),
         abilities: (pastAbilities.get(pokemon) ?? []).map((a) => [Number(a.generation_id), Number(a.slot), Number(a.ability_id), a.is_hidden === '1']),
       },
+      learn: learnOf(pokemon),
     };
     const traits = JSON.stringify([form.stats, form.types, form.abilities]);
     // Type 10001 is Gen 4's "???" Arceus.
@@ -179,8 +200,23 @@ export function buildPokedex(csv: DexCsv): DexPack {
   const dexNumbers = rows('pokemon_dex_numbers');
   const inDexes = (...ids: string[]) => dexNumbers.filter((row) => ids.includes(row.pokedex_id!)).map((row) => Number(row.species_id));
 
+  const changes = groupBy(rows('move_changelog'), 'move_id');
+  const moves: Record<string, DexMove> = Object.fromEntries(rows('moves').map((row) => [row.id!, {
+    name: name.move.get(row.id!)!,
+    type: Number(row.type_id),
+    category: Number(row.damage_class_id),
+    power: Number(row.power) || undefined,
+    pp: Number(row.pp) || undefined,
+    accuracy: Number(row.accuracy) || undefined,
+    past: (changes.get(row.id!) ?? []).map((c) => [Number(c.changed_in_version_group_id), Number(c.type_id), Number(c.power), Number(c.pp), Number(c.accuracy)]),
+  }]));
+  const itemIds = new Map(rows('items').map((row) => [row.id!, row.identifier!]));
+  const machines = Object.fromEntries([...groupBy(rows('machines'), 'version_group_id')].map(([group, list]) => [group, Object.fromEntries(list.map((row) => [row.move_id!, itemIds.get(row.item_id!)!.toUpperCase()]))]));
+
   return {
-    version: DEX_VERSION,
+    moves,
+    machines,
+    learnsets,
     groupOrder: Object.fromEntries(rows('version_groups').map((row) => [row.id!, Number(row.order)])),
     types: Object.fromEntries(name.type),
     abilities: Object.fromEntries(name.ability),

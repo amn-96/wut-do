@@ -5,7 +5,6 @@ export function imageUrls(c: GuideContent): string[] {
   const fromHtml = (html: string) => Array.from(html.matchAll(/<img\b[^>]*?\ssrc="([^"]+)"/gi), (m) => decodeAttr(m[1]!));
   const all =
     c.kind === 'image' ? c.images.map((i) => i.url)
-    : c.kind === 'pokedex' ? c.sprites
     : c.kind === 'html' ? fromHtml(c.html)
     : c.kind === 'pages' ? c.pages.flatMap((p) => fromHtml(p.html))
     : [];
@@ -100,7 +99,6 @@ export async function fetchGuideWithImages(
   });
   page = undefined;
   await save(imageUrls(content));
-  if (provider.allImages && failed.length) throw new Error(`Downloading ${failed.length} images failed.`);
   if (Object.keys(assets).length) {
     content.assets = assets;
     sizeImages(content);

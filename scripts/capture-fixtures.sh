@@ -46,7 +46,7 @@ cap "https://steamcommunity.com/actions/SearchApps/Hades" $F/steam/search-hades.
 cap "https://steamcommunity.com/app/1245620/guides/?browsefilter=toprated&requiredtags%5B%5D=English&p=1" $F/steam/list-elden-ring.html
 cap "https://steamcommunity.com/sharedfiles/filedetails/?id=2763827450" $F/steam/guide-elden-ring.html
 cap "https://steamcommunity.com/sharedfiles/filedetails/?id=3005043947" $F/steam/guide-hollow-knight.html
-# TXT corpus sources (tools/build-corpus.ts turns them into fixtures/corpus/*.txt); the three corpus guides already captured above are read from there.
+# TXT corpus sources (scripts/build-corpus.ts turns them into fixtures/corpus/*.txt); the three corpus guides already captured above are read from there.
 C=$F/corpus/src
 cap "https://gamefaqs.gamespot.com/snes/563538-chrono-trigger/faqs/17035" $C/gf-ct-17035.html
 cap "https://www.neoseeker.com/castlevania-dawn-of-sorrow/faqs/1542480-castlevania-dos-julius.html" $C/neo-dos-julius.html

@@ -1,6 +1,6 @@
 # Headless UI testing
 
-`npm run ui-shots -w @wutdo/web` screenshots the home screen, Pokédex, reader and reader Pokédex tab in Chromium and WebKit, at 393x852 (phone) and 640x480 (handheld), both touch. It starts its own Vite server and seeds a Pokémon guide.
+`npm run ui-shots -w @wutdo/web` screenshots the home screen, Pokédex, a species' moves, reader, and the reader's Pokédex tab and moves in Chromium and WebKit, at 393x852 (phone) and 640x480 (handheld), both touch. It starts its own Vite server and seeds a Pokémon guide.
 
 | Variable | Meaning |
 |---|---|
@@ -8,7 +8,7 @@
 | `UI_SHOTS_DIR` | Where screenshots go. Default: `wutdo-ui-shots` in the temp folder. |
 | `CHROMIUM_PATH` | Chromium to use instead of the one `playwright-core` expects. |
 
-The first run fetches the Pokédex (`npm run dex-archive`); later runs use the cached copy. It needs Linux: fonts are selected through fontconfig.
+The first run fetches the Pokédex (`npm run pokedex`); later runs use the cached copy. It needs Linux: fonts are selected through fontconfig.
 
 ## Fonts
 
@@ -27,16 +27,16 @@ Native Capacitor plugins, iPhone safe areas and Safari's toolbars, OEM system fo
 
 ## Provisioning a machine
 
-With root: `npx playwright-core install --with-deps chromium webkit`, then fill `UI_FONT_DIR`:
+With root: `npx playwright-core install --with-deps chromium webkit`, then fill `UI_FONT_DIR`. `scripts/ui-fonts.sh` does it on Debian trixie without root; by hand:
 
 - `android/`: `Roboto-Regular.ttf` from [AOSP external/roboto-fonts](https://android.googlesource.com/platform/external/roboto-fonts/), `DroidSansMono.ttf` from [AOSP frameworks/base data/fonts](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/data/fonts/), `DejaVuSans*.ttf`, `NotoColorEmoji.ttf`
 - `iphone/`: `Inter-*.otf` (`fonts-inter`), `DejaVuSansMono*.ttf` and `DejaVuSans*.ttf` (`fonts-dejavu-core`), `NotoColorEmoji.ttf` (`fonts-noto-color-emoji`)
 
 ### The dev container (no root)
 
-`source ~/android-dev/ui-env.sh` sets everything. It was built like this:
+`source scripts/ui-env.sh` sets everything (`~/android-dev/ui-env.sh` forwards to it; `ANDROID_DEV` moves the folder). Fonts come from `scripts/ui-fonts.sh`; the rest was built like this:
 
 - Browsers: `npx playwright-core install chromium webkit` into `~/.cache/ms-playwright`.
 - Chromium libraries: Debian packages unpacked with `dpkg-deb -x` into `~/android-dev/chromelibs/root`, with `env.sh` setting `LD_LIBRARY_PATH` and `CHROMIUM_PATH`.
 - WebKit libraries: the same into `~/android-dev/webkitlibs/root`, then symlinked into `~/.cache/ms-playwright/webkit-*/minibrowser-wpe/sys/lib` (its launcher overrides `LD_LIBRARY_PATH`, so a new WebKit build needs the links again). `env.sh` points at the EGL drivers and skips Playwright's host check.
-- Fonts: `~/android-dev/uifonts`. `android.conf` there gives ad-hoc Chromium scripts the Android fonts.
+- Fonts: `~/android-dev/uifonts`. `ui-env.sh` writes `android.conf` there, which gives ad-hoc Chromium scripts the Android fonts.

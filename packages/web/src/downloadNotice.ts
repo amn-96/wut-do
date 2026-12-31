@@ -1,4 +1,4 @@
-/** Android's download notification, over the download queue (guides, the Pokédex) and search models. */
+/** Android's download notification, over the download queue (guides) and search models. */
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { type ContentService, guideKey } from '@wutdo/core';
 import { downloadState, subscribeDownload } from './localAi';

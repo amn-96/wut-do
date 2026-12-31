@@ -1,6 +1,6 @@
 import type { ViewDoc } from './content/view';
 
-export type ProviderId = 'gamefaqs' | 'neoseeker' | 'zeldadungeon' | 'pixelguides' | 'bulbapedia' | 'retroachievements' | 'steam' | 'youtube' | 'pokedex';
+export type ProviderId = 'gamefaqs' | 'neoseeker' | 'zeldadungeon' | 'pixelguides' | 'bulbapedia' | 'retroachievements' | 'steam' | 'youtube';
 
 export interface HttpResponse {
   status: number;
@@ -44,7 +44,7 @@ export interface Game {
   year?: string;
 }
 
-export type GuideFormat = 'txt' | 'html' | 'pdf' | 'image' | 'video' | 'pokedex';
+export type GuideFormat = 'txt' | 'html' | 'pdf' | 'image' | 'video';
 
 export interface GuideRef {
   provider: ProviderId;
@@ -102,8 +102,6 @@ export type GuideContent = (
   | { kind: 'pages'; pages: GuidePage[] }
   /** Image guide (maps, charts): one or more full-size images. */
   | { kind: 'image'; images: GuideImage[] }
-  /** The offline Pokédex; `sprites` are the image URLs saved with it. */
-  | { kind: 'pokedex'; pack: DexPack; sprites: string[] }
 ) & {
   /** Images referenced by the guide, saved by ContentService (providers never set this). Missing ones load remotely. */
   assets?: Record<string, SavedAsset>;
@@ -124,8 +122,6 @@ export interface KnownIds { steam?: number }
 export interface GuideProvider {
   readonly id: ProviderId;
   readonly name: string;
-  /** A download with an image missing fails instead of saving without it. */
-  readonly allImages?: boolean;
   /** The search whose results the cached page at `address` holds. Sources that list every game for an empty search leave it out. */
   cachedQuery?(address: string): string | undefined;
   /** With an id in `known` that belongs to this site, just that game. */
@@ -149,56 +145,4 @@ export class ProviderError extends Error {
   ) {
     super(message);
   }
-}
-
-export interface DexForm {
-  /** PokeAPI's form identifier, such as `mega-x` or `alola`. */
-  id: string;
-  /** Empty for the species' default form, else the form's name. */
-  label: string;
-  /** Version group the form first appeared in. */
-  since: number;
-  /** Some species evolves from this form in particular. */
-  evolves?: boolean;
-  /** HP, Attack, Defense, Sp. Atk, Sp. Def, Speed as of the latest games. */
-  stats: number[];
-  types: number[];
-  /** [slot, ability id, hidden]. */
-  abilities: Array<[number, number, boolean]>;
-  /** Older values; each applies up to and including its generation. Stat id 9 is Gen 1's Special, ability id 0 an empty slot. */
-  past: { stats: Array<[gen: number, stat: number, value: number]>; types: Array<[gen: number, types: number[]]>; abilities: Array<[gen: number, slot: number, ability: number, hidden: boolean]> };
-}
-
-export interface DexEvolution {
-  group: number;
-  isDefault: boolean;
-  /** Regional form the method belongs to; empty for the ordinary one. */
-  form: string;
-  trigger: number;
-  holdsItem: boolean;
-  /** `{friendship}` stands for the threshold, which differs by generation. */
-  method: string;
-}
-
-export interface DexSpecies {
-  id: number;
-  name: string;
-  chain: number;
-  from?: number;
-  forms: DexForm[];
-  evolutions: DexEvolution[];
-  /** A data URL; added by the app from the saved sprite, not the builder. */
-  sprite?: string;
-}
-
-export interface DexPack {
-  version: string;
-  /** Release order of each version group. */
-  groupOrder: Record<number, number>;
-  types: Record<number, string>;
-  abilities: Record<number, string>;
-  species: DexSpecies[];
-  /** Species numbers in the Hisui Pokédex, and in Z-A's Lumiose and Hyperspace ones. */
-  hisui: number[];
-  za: number[];
 }

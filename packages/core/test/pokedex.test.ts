@@ -1,27 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { PATCHES_FILE, patchesSource } from '../scripts/patches';
-import { ContentService, DEFAULT_ASSET_LIMITS, DEX_FILES, DEX_GAMES, type DexCsv, type HttpClient, POKEAPI_COMMIT, POKEDEX_REF, PokedexProvider, SPRITES_COMMIT, applyPatch, dexDetail, dexGameFor, dexList, fetchGuideWithImages, parseCsv, spriteUrl, toBase64 } from '../src';
+import { buildPack } from '../../../scripts/build-pokedex';
+import { PATCHES_FILE, patchesSource } from '../../../scripts/patches';
+import { DEX_GAMES, POKEAPI_COMMIT, SPRITES_COMMIT, applyPatch, dexDetail, dexGameFor, dexList, parseCsv } from '../src';
 import { DEX_PATCHES } from '../src/pokedex/patches';
 
-const http: HttpClient = {
-  async get(url) {
-    expect(url).toContain(POKEAPI_COMMIT);
-    return { status: 200, text: readFileSync(new URL(`pokedex-csv/${url.split('/').pop()}`, import.meta.url), 'utf8'), url };
-  },
-  async getBytes(url) {
-    expect(url).toContain(SPRITES_COMMIT);
-    return { status: 200, type: 'image/png', bytes: new TextEncoder().encode(url.split('/sprites/pokemon/')[1]!) };
-  },
+/** The CSV excerpts, and each sprite's path as its image. */
+const upstream = async (url: string) => {
+  const [, sprite] = url.split('/sprites/pokemon/');
+  expect(url).toContain(sprite ? SPRITES_COMMIT : POKEAPI_COMMIT);
+  return sprite ? Buffer.from(sprite) : readFileSync(new URL(`pokedex-csv/${url.split('/').pop()}`, import.meta.url));
 };
-/** As the app has it once loaded: the saved sprites put on their species. */
-async function download(client: HttpClient, onProgress?: (done: number, total: number) => void) {
-  const { content } = await fetchGuideWithImages(new PokedexProvider(client), POKEDEX_REF, client, DEFAULT_ASSET_LIMITS, onProgress);
-  if (content.kind !== 'pokedex') throw new Error(content.kind);
-  for (const species of content.pack.species) species.sprite = `data:image/png;base64,${toBase64(content.assets![spriteUrl(species.id)]!.bytes)}`;
-  return content.pack;
-}
-const pack = await download(http);
+const pack = await buildPack(upstream);
 
 const find = (game: string, name: string, patches = DEX_PATCHES) => dexDetail(pack, game, dexList(pack, game).find((s) => s.name === name)!.id, patches);
 /** How `name` is evolved into: the ordinary form's methods unless `form` names another. */
@@ -54,24 +44,14 @@ describe('pokedex', () => {
     ['Metroid: Zero Mission', undefined],
   ])('reads %s as the game %s', (title, game) => expect(dexGameFor(title)).toBe(game));
 
-  it('downloads as a guide that stays out of the library and the search sources', async () => {
-    const service = new ContentService([new PokedexProvider(http)], undefined, { http });
-    await service.enqueue(POKEDEX_REF);
-    expect(service.downloads().failed).toEqual([]);
-    expect((await service.getGuide(POKEDEX_REF)).kind).toBe('pokedex');
-    expect(await service.library()).toEqual([]);
-    expect(service.sources()).toEqual([]);
-  });
-
   it('gives each species the sprite of the generation that introduced it', () => {
     const sprite = (game: string, name: string) => atob(dexList(pack, game).find((s) => s.name === name)!.sprite!.split(',')[1]!);
     expect(sprite('sv', 'Pikachu')).toBe('versions/generation-i/red-blue/transparent/25.png');
     expect(sprite('sv', 'Sylveon')).toBe('versions/generation-vi/x-y/700.png');
   });
 
-  it('fails the whole download when a sprite cannot be fetched', async () => {
-    const broken: HttpClient = { ...http, getBytes: async () => ({ status: 404, type: 'text/plain', bytes: new Uint8Array() }) };
-    await expect(download(broken)).rejects.toThrow('images failed');
+  it('fails the build when a sprite cannot be fetched', async () => {
+    await expect(buildPack(async (url) => { if (url.endsWith('.png')) throw new Error('HTTP 404'); return upstream(url); })).rejects.toThrow('HTTP 404');
   });
 
   it.each([
@@ -249,5 +229,38 @@ describe('pokedex', () => {
     const sm = find('sm', 'Persian');
     expect(sm.forms.map((f) => [f.label, f.types])).toEqual([['', ['Normal']], ['Alolan Form', ['Dark']]]);
     expect(sm.chain.map((e) => [e.form, ...e.methods])).toEqual([['', 'Level 28'], ['Alolan Form', 'Level up with 220+ friendship']]);
+  });
+
+  const movesOf = (game: string, name: string, form = 0) => find(game, name).forms[form]!.moves;
+  const move = (game: string, name: string, wanted: string) => Object.values(movesOf(game, name)).flat().find((m) => m.name === wanted)!;
+
+  it('lists level-up moves in the order learned, with the level', () => {
+    expect(movesOf('rb', 'Raticate').level.map((m) => `${m.tag} ${m.name}`).slice(0, 5)).toEqual(['Lv 1 Tackle', 'Lv 1 Tail Whip', 'Lv 1 Quick Attack', 'Lv 7 Quick Attack', 'Lv 14 Hyper Fang']);
+    expect(movesOf('sv', 'Clefable').level[0]).toMatchObject({ tag: 'Recall', name: 'Pound' });
+  });
+
+  it('numbers TMs and HMs as the game does', () => {
+    const tags = (game: string) => Object.fromEntries(movesOf(game, 'Raticate').machine.map((m) => [m.name, m.tag]));
+    expect(tags('rb').Toxic).toBe('TM06');
+    expect(tags('gs')).toMatchObject({ Cut: 'HM01', Toxic: 'TM06' });
+    expect(tags('pt').Cut).toBe('HM01');
+  });
+
+  it('shows a move as it was in the game', () => {
+    expect(move('pt', 'Raticate', 'Tackle')).toMatchObject({ power: 35, accuracy: 95, pp: 35 });
+    expect(move('usum', 'Vulpix', 'Tail Whip')).toMatchObject({ type: 'Normal', category: 'Status', power: undefined, accuracy: 100 });
+    expect(move('gs', 'Raticate', 'Bite')).toMatchObject({ type: 'Dark', category: 'Special' });
+    expect(move('pt', 'Raticate', 'Bite')).toMatchObject({ type: 'Dark', category: 'Physical' });
+  });
+
+  it('gives a later stage the egg moves of the one that hatches, and none before breeding', () => {
+    expect(movesOf('pt', 'Kadabra').egg.map((m) => m.name)).toEqual(movesOf('pt', 'Abra').egg.map((m) => m.name));
+    expect(movesOf('pt', 'Kadabra').egg.length).toBeGreaterThan(0);
+    expect(movesOf('rb', 'Kadabra').egg).toEqual([]);
+  });
+
+  it('keeps each form to its own moves', () => {
+    expect(movesOf('usum', 'Vulpix', 1).level.map((m) => m.name)).toContain('Powder Snow');
+    expect(movesOf('usum', 'Vulpix').level.map((m) => m.name)).not.toContain('Powder Snow');
   });
 });

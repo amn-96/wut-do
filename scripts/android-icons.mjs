@@ -3,10 +3,10 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { crossroadsSvg } from '../../../docs/branding/4-pixel-crossroads.mjs';
+import { crossroadsSvg } from '../docs/branding/4-pixel-crossroads.mjs';
 
-const res = join(import.meta.dirname, '../android/app/src/main/res');
-const glyph = readFileSync(join(import.meta.dirname, '../../../docs/branding/4-pixel-crossroads-glyph.svg'), 'utf8').match(/ d="([^"]+)"/)[1];
+const res = join(import.meta.dirname, '../packages/web/android/app/src/main/res');
+const glyph = readFileSync(join(import.meta.dirname, '../docs/branding/4-pixel-crossroads-glyph.svg'), 'utf8').match(/ d="([^"]+)"/)[1];
 const DENSITIES = { mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 };
 
 const png = (svg, w, h = w) => execFileSync('rsvg-convert', ['-w', String(w), '-h', String(h)], { input: svg });

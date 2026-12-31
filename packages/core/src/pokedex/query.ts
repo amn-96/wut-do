@@ -1,5 +1,6 @@
-import type { DexEvolution, DexForm, DexPack, DexSpecies } from '../types';
+import { REGIONAL } from './build';
 import { DEX_PATCHES } from './patches';
+import type { DexEvolution, DexForm, DexPack, DexSpecies } from './types';
 
 /** A correction to `species` in `games`, for the form labelled `form` or else the ordinary one: how it is evolved into, an ability it did not have, or a note on the form. */
 export interface DexPatch { id: string; species: string; form?: string; games: string[]; remove?: string; add?: string; removeAbility?: string; note?: string }
@@ -82,14 +83,18 @@ function hasForm(game: DexGame, species: number, form: DexForm): boolean {
 
 const STATS = ['HP', 'Attack', 'Defense', 'Sp. Atk', 'Sp. Def', 'Speed'];
 const SPECIAL = 9;
+const STATUS_CLASS = 1, PHYSICAL_CLASS = 2;
+/** Type ids up to Steel's are physical before Gen 4, the rest special. */
+const LAST_PHYSICAL_TYPE = 9;
 
 /** The game, and which species and forms exist in it. */
 function inGame(pack: DexPack, gameId: string) {
   const game = DEX_GAMES.find((g) => g.id === gameId)!;
-  const released = (group: number) => pack.groupOrder[group]! <= Math.max(...game.groups.map((g) => pack.groupOrder[g]!));
+  const latestOrder = Math.max(...game.groups.map((g) => pack.groupOrder[g]!));
+  const released = (group: number) => pack.groupOrder[group]! <= latestOrder;
   const forms = (species: DexSpecies) => species.forms.filter((form) => released(form.since) && (!form.label || hasForm(game, species.id, form)));
   const exists = (species: DexSpecies) => (game.has?.(species.id, pack) ?? true) && released(species.forms[0]!.since);
-  return { game, released, forms, exists };
+  return { game, latestOrder, released, forms, exists };
 }
 
 /** A past value applies to its generation and all before it, so the earliest one not yet over wins. */
@@ -136,13 +141,65 @@ function methodsFor(pack: DexPack, game: DexGame, released: (group: number) => b
   return [...new Set(methods.map((method) => method.replace('{friendship}', friendship)))];
 }
 
+export interface DexLearnedMove {
+  /** When or from what it is learned (`Lv 7`, `TM24`); none for egg and tutor moves. */
+  tag?: string;
+  name: string;
+  type: string;
+  category: 'Physical' | 'Special' | 'Status';
+  power?: number;
+  accuracy?: number;
+  pp?: number;
+}
+
+function moveAt(pack: DexPack, id: number, game: DexGame, latestOrder: number): DexLearnedMove {
+  const move = pack.moves[id]!;
+  // A change holds the values from before it, so the earliest one still to come wins.
+  const later = move.past.filter(([group]) => pack.groupOrder[group]! > latestOrder).sort((a, b) => pack.groupOrder[a[0]]! - pack.groupOrder[b[0]]!);
+  const was = (column: 1 | 2 | 3 | 4) => later.find((change) => change[column])?.[column];
+  const type = was(1) ?? move.type;
+  const physical = game.gen < 4 ? type <= LAST_PHYSICAL_TYPE : move.category === PHYSICAL_CLASS;
+  return { name: move.name, type: pack.types[type]!, category: move.category === STATUS_CLASS ? 'Status' : physical ? 'Physical' : 'Special', power: was(2) ?? move.power, pp: was(3) ?? move.pp, accuracy: was(4) ?? move.accuracy };
+}
+
+/** A species' moves in a game, for one of its forms. */
+function movesIn(pack: DexPack, { game, latestOrder, forms }: ReturnType<typeof inGame>, family: DexSpecies[]) {
+  const machines: Record<number, string> = Object.assign({}, ...game.groups.map((group) => pack.machines[group]));
+  const learnOf = (form: DexForm) => game.groups.map((group) => form.learn[group]).find(Boolean);
+  // Megas and the like have no list of their own; a regional form without one is missing from the game, not the same as the ordinary one.
+  const listsOf = (species: DexSpecies, form: DexForm) => (learnOf(form) ?? (REGIONAL.test(form.id) ? undefined : learnOf(species.forms[0]!)))?.map((at) => pack.learnsets[at]!);
+  const move = (id: number, tag?: string): DexLearnedMove => ({ tag, ...moveAt(pack, id, game, latestOrder) });
+  const byName = (ids: number[]) => ids.map((id) => move(id)).sort((a, b) => a.name.localeCompare(b.name));
+
+  /** Egg moves are listed for the stage that hatches, so a later one takes its ancestor's. */
+  const eggs = (species: DexSpecies, label: string): number[] => {
+    const own = listsOf(species, forms(species).find((f) => f.label === label) ?? forms(species)[0]!)?.[2];
+    const parent = family.find((s) => s.id === species.from);
+    return own?.length || !parent ? own ?? [] : eggs(parent, label);
+  };
+
+  return (species: DexSpecies, form: DexForm) => {
+    const [level = [], machine = [], , tutor = []] = listsOf(species, form) ?? [];
+    return {
+      level: Array.from({ length: level.length / 2 }, (_, i) => {
+        const at = level[i * 2]!;
+        return move(level[i * 2 + 1]!, at < 0 ? 'Recall' : at === 0 ? 'Evo' : `Lv ${at}`);
+      }),
+      machine: machine.map((id) => move(id, machines[id] ?? 'TM')).sort((a, b) => a.tag!.localeCompare(b.tag!, undefined, { numeric: true })),
+      egg: listsOf(species, form) ? byName(eggs(species, form.label)) : [],
+      tutor: byName(tutor),
+    };
+  };
+}
+
 export function dexList(pack: DexPack, gameId: string) {
   const { game, forms, exists } = inGame(pack, gameId);
   return pack.species.filter(exists).map((species) => ({ id: species.id, name: species.name, sprite: species.sprite, types: formAt(pack, forms(species)[0]!, game).types }));
 }
 
 export function dexDetail(pack: DexPack, gameId: string, id: number, patches = DEX_PATCHES) {
-  const { game, released, forms, exists } = inGame(pack, gameId);
+  const scope = inGame(pack, gameId);
+  const { game, released, forms, exists } = scope;
   const species = pack.species.find((s) => s.id === id)!;
   const family = pack.species.filter((s) => s.chain === species.chain && exists(s));
   const patchesFor = (name: string, form = '') => patches.filter((p) => p.species === name && (p.form ?? '') === form && p.games.includes(gameId));
@@ -162,8 +219,10 @@ export function dexDetail(pack: DexPack, gameId: string, id: number, patches = D
   // Without abilities, forms with the same types and stats differ only in what they evolve into, if at all.
   const traits = listed.map((form) => JSON.stringify([form.types, form.stats]));
   const distinct = game.noAbilities ? listed.filter((_, i) => available[i]!.evolves || traits.indexOf(traits[i]!) === i) : listed;
+  const moves = movesIn(pack, scope, family);
   const shown = distinct.map((form) => ({
     ...form,
+    moves: moves(species, available[listed.indexOf(form)]!),
     abilities: form.label ? form.abilities : form.abilities.filter((a) => !removed.includes(a.name)),
     note: patchesFor(species.name, form.label).find((p) => p.note)?.note,
   }));

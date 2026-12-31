@@ -236,14 +236,14 @@ No supporting text under settings (principle 6).
 
 ### 7.5 Pokédex
 
-Home app bar: Tools (four squares) > Offline Pokédex; the same menu holds Browse Library (RomM) when it is set up. A top bar with Back, the title (number and name on a species) and the game select. Not downloaded: empty state with a Download button and a progress meter. List: search by name or number over a grid of cards (number, name, types), three across on 640 dp. Species: stats as labelled meters, types and abilities on the left; each evolution step with its methods on the right, species names tappable; regional forms switch with chips. Type chips are filled with the battle cards' colours (3.3.1): the grey reader set in the dark theme, the paper set in the light one.
+Home app bar: Tools (four squares) > Offline Pokédex; the same menu holds Browse Library (RomM) when it is set up. A top bar with Back, the title (number and name on a species) and the game select. List: search by name or number over a grid of cards (number, name, types), three across on 640 dp. Species: stats as labelled meters, types and abilities on the left; each evolution step with its methods on the right, species names tappable; regional forms switch with chips. Below both, level-up moves as rows (level, name, type chip; damage class, power, accuracy, PP), then TM/HM, egg and tutor moves folded; a row puts everything on one line from 520 dp. Type chips are filled with the battle cards' colours (3.3.1): the grey reader set in the dark theme, the paper set in the light one.
 
 The panel tab shows the same content in one column (the list in two), with the game picker on top. Tapping a Pokémon's name or sprite in a Bulbapedia guide opens the panel on it; the reading position does not move.
 
 ## 8. Handheld-specific rules (checklist)
 
 - Test viewports (CSS px): 640x480 (Duo bottom, 4:3; 1280x960 at density 2.0) and ~832x468 (Duo top, 16:9; 1920x1080 at ~2.3), minus system bars. Passing = no content needs a second scroll area inside the reader and no control below 48dp.
-- Guide pages are also checked at 720x720 and 412x915 by `packages/server/test/layout.test.ts`, which needs Chromium (`CHROMIUM_PATH`) and the gitignored fixtures (`tools/capture-fixtures.sh`); it skips without them, including in CI.
+- Guide pages are also checked at 720x720 and 412x915 by `packages/server/test/layout.test.ts`, which needs Chromium (`CHROMIUM_PATH`) and the gitignored fixtures (`scripts/capture-fixtures.sh`); it skips without them, including in CI.
 - No sticky footers anywhere; bars overlay, they do not push.
 - Soft keyboard: only input screens; use `visualViewport` to keep the focused result or hit visible.
 - Prefer sheets/popovers anchored to the triggering button over full-screen dialogs.

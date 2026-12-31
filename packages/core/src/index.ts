@@ -18,7 +18,6 @@ export * from './providers/retroachievements';
 export * from './providers/retroachievements/guides';
 export * from './providers/romm';
 export { SteamProvider } from './providers/steam';
-export { POKEDEX_REF, PokedexProvider } from './providers/pokedex';
 export { PARSER_STAMPS } from './providers/stamps';
 export * from './content/store';
 export * from './content/service';
@@ -41,16 +40,16 @@ import { PixelGuidesProvider } from './providers/pixelguides';
 import { BulbapediaProvider } from './providers/bulbapedia';
 import { RetroAchievementsGuideProvider } from './providers/retroachievements/guides';
 import { SteamProvider } from './providers/steam';
-import { PokedexProvider } from './providers/pokedex';
 
 /** Registry of site folders. Add a new site here and nowhere else. */
 /** `pageDelayMs` overrides each site's pause between requests, for a client that only reads a cache. */
 export function createProviders(http: HttpClient, opts: { pageDelayMs?: number } = {}): GuideProvider[] {
-  return [new GameFaqsProvider(http, opts), new NeoseekerProvider(http, opts), new ZeldaDungeonProvider(http, opts), new PixelGuidesProvider(http, opts), new BulbapediaProvider(http, opts), new RetroAchievementsGuideProvider(http), new SteamProvider(http), new PokedexProvider(http)];
+  return [new GameFaqsProvider(http, opts), new NeoseekerProvider(http, opts), new ZeldaDungeonProvider(http, opts), new PixelGuidesProvider(http, opts), new BulbapediaProvider(http, opts), new RetroAchievementsGuideProvider(http), new SteamProvider(http)];
 }
 export * from './browser';
 export * from './content/htmlText';
 export * from './content/section';
 export * from './content/retrieval';
 export * from './pokedex/build';
+export type * from './pokedex/types';
 export * from './pokedex/query';

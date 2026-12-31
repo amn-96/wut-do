@@ -2,6 +2,7 @@ import type { ContentService, DownloadState, StorageUse } from '@wutdo/core';
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
+import { motionOff } from './transition';
 
 /** Runs an async action, keeping its error for display and the action itself for Retry. */
 export function useGuard() {
@@ -93,7 +94,7 @@ export function Select<T extends string>({ value, options, onChange, label }: { 
       </button>
       {at && createPortal(
         <div className="menu-scrim" onClick={() => setAt(null)}>
-          <ul className="menu" role="listbox" aria-label={label} style={menuStyle!} onClick={(e) => e.stopPropagation()}>
+          <ul ref={unroll} className="menu" role="listbox" aria-label={label} style={menuStyle!} onClick={(e) => e.stopPropagation()}>
             {options.map((o) => (
               <li key={o.id}><button role="option" aria-selected={o.id === value} className={o.id === value ? 'on' : ''} onClick={() => { onChange(o.id); setAt(null); }}><OptionBody o={o} /></button></li>
             ))}
@@ -103,6 +104,14 @@ export function Select<T extends string>({ value, options, onChange, label }: { 
       )}
     </>
   );
+}
+
+/** Rolls a drop-down open from the edge it hangs on, keeping its rounded end and shadow; CSS cannot animate to its height. */
+function unroll(menu: HTMLUListElement | null) {
+  if (!menu || motionOff()) return;
+  menu.animate([{ height: '16px', paddingBottom: 0, overflow: 'hidden' }, { height: `${menu.offsetHeight}px`, overflow: 'hidden' }], { duration: 300, easing: 'cubic-bezier(.2, 0, 0, 1)' });
+  menu.animate([{ opacity: 0 }, { opacity: 1 }], 60);
+  [...menu.children].forEach((li, i) => li.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, delay: 60 + Math.min(i, 6) * 45, fill: 'backwards' }));
 }
 
 /** `image` stands in for the icon font where the glyph is someone's logo. */
@@ -117,7 +126,7 @@ export function MenuButton({ icon, label, actions, alert }: { icon: string; labe
       <button ref={button} className={`icon-btn${at ? ' on' : ''}`} aria-haspopup="menu" aria-expanded={!!at} aria-label={label} onClick={() => setAt(button.current!.getBoundingClientRect())}><Icon name={icon} />{alert && <span className="badge alert" role="img" aria-label={alert}>!</span>}</button>
       {at && createPortal(
         <div className="menu-scrim" onClick={() => setAt(null)}>
-          <ul className="menu" role="menu" aria-label={label} style={{ top: at.bottom + 4, right: innerWidth - at.right, minWidth: 180 }} onClick={(e) => e.stopPropagation()}>
+          <ul ref={unroll} className="menu" role="menu" aria-label={label} style={{ top: at.bottom + 4, right: innerWidth - at.right, minWidth: 180 }} onClick={(e) => e.stopPropagation()}>
             {actions.map((action) => <li key={action.label} role="none"><button role="menuitem" disabled={action.disabled} onClick={() => { setAt(null); action.onPick(); }}>{action.image ? <img className="logo-icon" src={action.image} alt="" /> : <Icon name={action.icon!} />}{action.label}</button></li>)}
           </ul>
         </div>,

@@ -1,4 +1,11 @@
 # docker build -t wutdo-hub .   (or docker compose build; see compose.yaml)
+# The Pokédex fetches a sprite per Pokémon, so it has a stage of its own that only reruns when its builder changes.
+FROM node:24-alpine AS pokedex
+WORKDIR /app
+COPY packages/core/src/pokedex/build.ts packages/core/src/pokedex/
+COPY scripts/build-pokedex.ts scripts/
+RUN DEX_CACHE_DIR=/pokedex node scripts/build-pokedex.ts
+
 FROM node:24-alpine AS build
 WORKDIR /app
 # The other workspaces' manifests keep the lockfile consistent. The admin page (web) is built here; the hub runs its TypeScript
@@ -9,12 +16,13 @@ COPY packages/web/package.json packages/web/tsconfig.json packages/web/vite.hub.
 COPY packages/server/package.json packages/server/
 RUN npm ci -w @wutdo/web --ignore-scripts
 COPY packages/core/src packages/core/src
-COPY packages/web/scripts packages/web/scripts
+COPY scripts/subset-icons.mjs scripts/build-pokedex.ts scripts/
 COPY packages/web/public-hub packages/web/public-hub
 COPY packages/web/src packages/web/src
 # Shown on the app's About page.
 COPY VERSION ./
-RUN npm run build:hub -w @wutdo/web
+COPY --from=pokedex /pokedex /pokedex
+RUN DEX_CACHE_DIR=/pokedex npm run build:hub -w @wutdo/web
 RUN rm -rf node_modules && npm ci --omit=dev -w @wutdo/server --ignore-scripts
 
 # Debian, not Alpine: Alpine's musl issues syscalls (pwritev2) that Chromium's own seccomp sandbox policy kills, so the renderer

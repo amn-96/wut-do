@@ -28,7 +28,7 @@ MVP on device: Capacitor Android shell, touch/landscape UI per `docs/DESIGN.md`,
 - `npm test`, `npm run typecheck`. Run Chromium server with `API_KEYS=<43+ char key> CHROMIUM_PATH=/path npm run dev:server` (key: `npm run -s keygen -w @wutdo/server`); the app sends it from Settings > Server API key. Hub Docker deploy: `docs/HUB.md`.
 
 ## UI checks
-`source ~/android-dev/ui-env.sh && npm run ui-shots -w @wutdo/web`, then look at the screenshots. Add new screens to that script. Details: `docs/UI_TESTING.md`.
+`source scripts/ui-env.sh && npm run ui-shots -w @wutdo/web`, then look at the screenshots. Add new screens to that script. Details: `docs/UI_TESTING.md`. Developer scripts live in `scripts/`.
 
 ## Publishing
 - Push the same `main` to both remotes: `git push origin main && git push github main`. No PRs or GitHub merges.

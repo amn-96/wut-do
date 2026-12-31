@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { join } from 'node:path';
-import { type GuideRef, PARSER_STAMPS, POKEDEX_REF, RommClient, type RommRom, type RommTransport, type SyncPatch, createProviders, imageUrls } from '@wutdo/core';
+import { type GuideRef, PARSER_STAMPS, RommClient, type RommRom, type RommTransport, type SyncPatch, createProviders, imageUrls } from '@wutdo/core';
 import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { compress } from 'hono/compress';
@@ -30,7 +30,7 @@ const rommTransport: RommTransport = async ({ method, url, headers, body }) => {
 
 const jsonBody = <T>(c: Context) => c.req.json<T>().catch(() => { throw new HttpError(400, 'invalid JSON body'); });
 
-export function createApp(config: Config, fetchers: Fetchers, log: (line: string) => void = (line) => console.log(line), { buildPokedex = false } = {}) {
+export function createApp(config: Config, fetchers: Fetchers, log: (line: string) => void = (line) => console.log(line)) {
   const metrics = createMetrics();
   const emit = (event: string, fields: Record<string, unknown>) => {
     metrics.record(event, fields);
@@ -174,9 +174,9 @@ export function createApp(config: Config, fetchers: Fetchers, log: (line: string
   const providers = createProviders(upstream.http);
   const precache = createPrecache(upstream, archives, () => config.browserImageConcurrency, emit, config.jobWorkers);
   // A deploy that changes a parser stamp hides every older archive from devices; rebuild them from the cached pages.
-  void archives.list().then((infos) => {
+  // Hubs up to 0.3.0-rc.4 archived the Pokédex, which the apps now ship.
+  void archives.remove('pokedex:national').then(() => archives.list()).then((infos) => {
     infos.filter((info) => info.parser !== PARSER_STAMPS[info.ref.provider]).forEach((info) => precache.enqueue(info.ref, HUB));
-    if (buildPokedex && !infos.some((info) => info.ref.provider === 'pokedex')) precache.enqueue(POKEDEX_REF, HUB);
   });
   const archiveKey = (c: Context) => c.req.query('key') ?? '';
 

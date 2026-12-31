@@ -1,4 +1,4 @@
-// Builds packages/core/test/fixtures/corpus/*.txt (what each provider extracts as `fetchGuide(...).text`) from captured pages. Run: npx tsx tools/build-corpus.ts
+// Builds packages/core/test/fixtures/corpus/*.txt (what each provider extracts as `fetchGuide(...).text`) from captured pages. Run: npx tsx scripts/build-corpus.ts
 import { readFileSync, writeFileSync } from 'node:fs';
 import { GameFaqsProvider, NeoseekerProvider, type GuideRef } from '../packages/core/src';
 

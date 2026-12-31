@@ -1,6 +1,6 @@
 # Profiling on a device
 
-`packages/web/scripts/profile.mjs` measures the app's WebView on a real device over adb and the Chrome DevTools Protocol. Run it
+`scripts/profile.mjs` measures the app's WebView on a real device over adb and the Chrome DevTools Protocol. Run it
 from the repo root with the app in the foreground (not folded) and the device left alone:
 
 ```

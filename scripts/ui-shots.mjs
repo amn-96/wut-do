@@ -37,13 +37,10 @@ ${alias('system-ui', sans)}${alias('sans-serif', sans)}${alias('monospace', mono
 
 async function seed() {
   const { IndexedDbGuideStore, IndexedDbRecordStore } = await import('/src/idbStore.ts');
-  const { unpackArchive } = await import('/@id/@wutdo/core');
   const key = 'gamefaqs:1';
   const ref = { provider: 'gamefaqs', id: '1', gameId: '1', title: 'Pokémon Platinum Walkthrough and Strategy Guide', format: 'txt', url: 'https://example.com' };
   const guides = new IndexedDbGuideStore();
   await guides.put(key, { kind: 'txt', text: 'Route 201 connects Twinleaf Town to Sandgem Town. Wild Starly and Bidoof live in the tall grass.\n'.repeat(80) });
-  const archive = new Uint8Array(await (await fetch('/pokedex.bin')).arrayBuffer());
-  await guides.put('pokedex:national', (await unpackArchive(archive)).content);
   await new IndexedDbRecordStore('games').put({ key, title: 'Pokémon Platinum', guides: [{ key, ref, bookmarks: [], savedAt: Date.now(), bytes: 8000, images: 0 }] });
 }
 
@@ -74,6 +71,13 @@ async function shoot(browser, url, { size, viewport, deviceScaleFactor }) {
   await page.locator('.dex-row').first().waitFor();
   await screenshot('pokedex');
 
+  await page.locator('.dex-row').filter({ hasText: 'Charizard' }).tap();
+  const moves = page.locator('.dex-moves');
+  await moves.locator('.dex-move').first().waitFor();
+  await moves.locator('summary').first().tap();
+  await moves.evaluate((section) => section.scrollIntoView());
+  await screenshot('pokedex-moves');
+
   await page.reload();
   await game.tap();
   await page.getByText('Route 201').first().waitFor();
@@ -85,13 +89,18 @@ async function shoot(browser, url, { size, viewport, deviceScaleFactor }) {
   await page.locator('.panel .dex-row').first().waitFor();
   await screenshot('reader-pokedex');
 
+  await page.locator('.panel .dex-row').filter({ hasText: 'Charizard' }).tap();
+  await page.locator('.panel .dex-moves .dex-move').first().waitFor();
+  await page.locator('.panel .dex-moves').evaluate((section) => section.scrollIntoView());
+  await screenshot('reader-moves');
+
   await page.close();
   if (pageErrors.length) throw new Error(`${engineName} ${size}: ${pageErrors.join('; ')}`);
 }
 
 const scratchDir = mkdtempSync(join(tmpdir(), 'wutdo-ui-'));
 // Its own cache dir, so a dev server already running is not disturbed. Vite moves to the next port if one is taken.
-const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), cacheDir: 'node_modules/.vite-ui', logLevel: 'warn' });
+const server = await createServer({ root: fileURLToPath(new URL('../packages/web', import.meta.url)), cacheDir: 'node_modules/.vite-ui', logLevel: 'warn' });
 try {
   mkdirSync(shotsDir, { recursive: true });
   await server.listen();

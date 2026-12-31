@@ -11,7 +11,7 @@ const stub = (byPath: Record<string, string>): HttpClient => ({
   },
 });
 
-// Fixtures are real third-party pages and are gitignored: run tools/capture-fixtures.sh to create them.
+// Fixtures are real third-party pages and are gitignored: run scripts/capture-fixtures.sh to create them.
 const HAVE = existsSync(new URL('./fixtures/neoseeker/guide.html', import.meta.url));
 const game = { provider: 'neoseeker' as const, id: 'chrono-trigger', title: 'Chrono Trigger', url: 'https://www.neoseeker.com/chrono-trigger/' };
 

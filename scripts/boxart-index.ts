@@ -4,9 +4,9 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { type BoxArtEntry, LIBRETRO_REPOS, plainTitle } from '../src/content/boxartName.ts';
+import { type BoxArtEntry, LIBRETRO_REPOS, plainTitle } from '../packages/core/src/content/boxartName.ts';
 
-const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'web', 'src', 'boxart-index');
+const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'packages', 'web', 'src', 'boxart-index');
 const UNWANTED = /\([^)]*\b(Beta|Demo|Sample|Proto|Prototype|Kiosk|Pirate|Bootleg|Unl|Unlicensed|Aftermarket|Hack)\b[^)]*\)|\[/i;
 const REGIONS = ['USA', 'World', 'Europe'];
 const PARALLEL = 4;

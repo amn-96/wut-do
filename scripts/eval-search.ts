@@ -1,12 +1,12 @@
 /**
  * How often guide search finds the passage that answers a question, on the fixture guides, against a real embedding model:
- *   AI_BASE_URL=http://host:4000/v1 npx tsx packages/core/scripts/eval-search.ts <embedding model> [guide]
+ *   AI_BASE_URL=http://host:4000/v1 npx tsx scripts/eval-search.ts <embedding model> [guide]
  * Vectors are cached in the system temp folder, so ranking changes can be tried again at once.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { chunkGuide, documentInputs, embed, inputsHash, packVectors, questionInput, rankChunks, toViewDoc } from '../src';
+import { chunkGuide, documentInputs, embed, inputsHash, packVectors, questionInput, rankChunks, toViewDoc } from '../packages/core/src';
 
 /** Question, and words found only in passages that answer it. */
 const QUESTIONS: Record<string, Array<[string, RegExp]>> = {
@@ -55,7 +55,7 @@ async function vectorsOf(inputs: string[]): Promise<Float32Array> {
 }
 
 const reports = await Promise.all(Object.entries(QUESTIONS).filter(([guide]) => !process.argv[3] || guide === process.argv[3]).map(async ([guide, questions]) => {
-  const chunks = chunkGuide(toViewDoc({ kind: 'txt', text: readFileSync(new URL(`../test/fixtures/corpus/${guide}.txt`, import.meta.url), 'utf8') }));
+  const chunks = chunkGuide(toViewDoc({ kind: 'txt', text: readFileSync(new URL(`../packages/core/test/fixtures/corpus/${guide}.txt`, import.meta.url), 'utf8') }));
   const inputs = documentInputs(model, chunks);
   const began = Date.now();
   const vectors = await vectorsOf(inputs);

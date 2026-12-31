@@ -377,11 +377,16 @@ input[type="search"]::-webkit-search-cancel-button { display: none; }
 /* Ticks get no will-change: one GPU layer per chapter made the reader bar's blur composite ~100 layers a frame. They only move on resize. */
 .scrub .tick, .scrub .thumb { position: absolute; top: 0; }
 .scrub .thumb { will-change: transform; }
-.scrub .tick { margin-top: calc(var(--scrub-thumb) / 2 - 1px); width: 12px; height: 2px; border-radius: 1px; background: rgba(128, 128, 128, .7); }
+.scrub .tick { margin-top: calc(var(--scrub-thumb) / 2 - 1px); width: 10px; height: 2px; border-radius: 1px; background: rgba(128, 128, 128, .7); }
 .scrub .thumb { height: var(--scrub-thumb); width: 6px; border-radius: 3px; background: rgba(128, 128, 128, .8); }
-.scrub.right .rail::before, .scrub.right .tick, .scrub.right .thumb { right: 2px; }
-.scrub.left .rail::before, .scrub.left .tick, .scrub.left .thumb { left: 2px; }
-.scrub[data-held] .rail::before { width: 4px; background: rgba(128, 128, 128, .4); }
+/* The line and ticks share the thumb's centre. */
+.scrub.right .thumb { right: 2px; }
+.scrub.left .thumb { left: 2px; }
+.scrub.right .rail::before { right: 3.5px; }
+.scrub.left .rail::before { left: 3.5px; }
+.scrub.right .tick { right: 0; }
+.scrub.left .tick { left: 0; }
+.scrub[data-held] .rail::before { margin-inline: 3.5px; width: 4px; background: rgba(128, 128, 128, .4); }
 .scrub[data-held] .thumb { width: 14px; border-radius: 7px; background: var(--md-primary); box-shadow: 0 0 0 4px color-mix(in srgb, var(--md-primary) 25%, transparent), var(--shadow); }
 .scrub .bubble { position: absolute; top: 0; max-width: 250px; padding: 9px 14px; border-radius: 16px; background: var(--md-primary); color: var(--md-on-primary); box-shadow: var(--shadow); opacity: 0; pointer-events: none; will-change: transform; }
 .scrub[data-held] .bubble { opacity: 1; }
@@ -410,12 +415,11 @@ input[type="search"]::-webkit-search-cancel-button { display: none; }
 .select .material-symbols-rounded, .menu .material-symbols-rounded { color: var(--md-on-surface-variant); }
 .select .swatch, .menu .swatch { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--md-outline); }
 .menu-scrim { position: fixed; inset: 0; z-index: 70; }
-.menu { position: fixed; margin: 0; padding: var(--space-2) 0; list-style: none; overflow-y: auto; overscroll-behavior: contain; border-radius: var(--radius-lg); background: var(--md-surface-container); box-shadow: var(--shadow); animation: unroll var(--dur-medium) var(--ease-emph-decel); }
+.menu { position: fixed; margin: 0; padding: var(--space-2) 0; list-style: none; overflow-y: auto; overscroll-behavior: contain; border-radius: var(--radius-lg); background: var(--md-surface-container); box-shadow: var(--shadow); }
 .menu button { display: flex; align-items: center; gap: 14px; width: calc(100% - 2 * var(--space-2)); min-height: 48px; margin: 0 var(--space-2); padding: 0 var(--space-2); border-radius: var(--radius-full); font: 400 16px/22px var(--font-ui); color: var(--md-on-surface); text-align: left; }
 .menu button.on { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
 .menu button:active { background-image: linear-gradient(var(--state-press), var(--state-press)); }
 /* The clip ends outside the box so the shadow is not cut off. */
-@keyframes unroll { from { opacity: 0; translate: 0 -8px; clip-path: inset(0 0 100% 0); } to { clip-path: inset(-24px); } }
 :root[data-perf="low"] .menu { border: 1px solid var(--edge); }
 textarea.input.prompt { height: 220px; padding: 10px 12px; font: 400 15px/1.4 var(--font-ui); resize: none; }
 .guide-ask { display: flex; gap: var(--space-2); align-items: flex-end; margin-bottom: var(--space-3); }
@@ -481,6 +485,7 @@ textarea.input.prompt { height: 220px; padding: 10px 12px; font: 400 15px/1.4 va
 .dex .top-bar h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dex-game { width: 240px; flex: none; }
 .dex-game .select { height: 44px; }
+.dex .field, .dex-tab .field { height: 44px; }
 @media (max-width: 560px) {
   .dex .top-bar { flex-wrap: wrap; height: auto; padding-bottom: var(--space-1); }
   .dex .top-bar .dex-game { width: 100%; padding: 0 var(--space-1) 0 var(--space-3); }
@@ -500,7 +505,7 @@ textarea.input.prompt { height: 220px; padding: 10px 12px; font: 400 15px/1.4 va
 :root[data-theme="light"] .dex-type { background: var(--type-light); color: var(--type-ink); }
 .dex-detail { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: var(--space-4); align-items: start; }
 .dex-detail h2 { margin: var(--space-3) 0 var(--space-1); font: 500 16px/22px var(--font-ui); color: var(--md-primary); }
-.dex-detail section:last-child h2 { margin-top: 0; }
+.dex-detail section:nth-child(2) h2 { margin-top: 0; }
 .dex-detail p { margin: var(--space-1) 0; font-size: 16px; line-height: 22px; }
 .dex-forms { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-2); }
 .dex-forms .select { flex: 1; height: 44px; }
@@ -512,6 +517,19 @@ textarea.input.prompt { height: 220px; padding: 10px 12px; font: 400 15px/1.4 va
 .dex-edge { padding: var(--space-2) 0; border-top: 1px solid var(--hairline); }
 .dex-edge div { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .dex-edge small { color: var(--text-dim); }
+.dex-moves { grid-column: 1 / -1; container-type: inline-size; }
+.dex-moves summary { padding: var(--space-3) 0; border-top: 1px solid var(--hairline); font: 500 16px/22px var(--font-ui); color: var(--md-primary); cursor: pointer; }
+.dex-move { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 2px var(--space-2); padding: var(--space-2) 0; border-top: 1px solid var(--hairline); }
+.dex-move b { font-weight: 500; overflow-wrap: anywhere; }
+.dex-move small { color: var(--text-dim); font-size: 13px; line-height: 16px; font-variant-numeric: tabular-nums; }
+.dex-move small:last-child { grid-column: 2 / -1; }
+.dex-move .dex-types { justify-self: end; }
+/* The reader's sidebar: the numbers need the whole row to stay on one line. */
+@container (max-width: 300px) { .dex-move small:last-child { grid-column: 1 / -1; } }
+@container (min-width: 520px) {
+  .dex-move { grid-template-columns: 52px minmax(0, 1fr) 80px 300px; }
+  .dex-move small:last-child { grid-column: auto; }
+}
 /* The scrub bar's strip is kept clear of what can be tapped. */
 .dex.right { padding-right: 34px; }
 .dex.left { padding-left: 34px; }
@@ -520,7 +538,6 @@ textarea.input.prompt { height: 220px; padding: 10px 12px; font: 400 15px/1.4 va
 .panel .scrub { position: absolute; top: calc(64px + var(--float)); bottom: var(--radius-xl); width: 21px; }
 .panel-body.scrubbed { scrollbar-width: none; }
 .panel-body.scrubbed { padding-inline: var(--space-5); }
-.dex-download { max-width: 320px; margin: 0 auto; text-align: center; }
 .dex-tab { display: flex; flex-direction: column; gap: var(--space-2); }
 .dex-tab .dex-game { width: auto; }
 .dex-tab header { display: flex; align-items: center; gap: var(--space-1); }

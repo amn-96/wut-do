@@ -11,9 +11,10 @@
 !packages/web/vite.hub.config.ts
 !packages/web/hub.html
 !packages/web/app.html
-!packages/web/scripts
+!scripts
 !packages/web/public-hub
 !packages/web/src
 !packages/server/package.json
 !packages/server/tsconfig.json
 !packages/server/src
+packages/web/src/pokedex.bin

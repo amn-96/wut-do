@@ -21,7 +21,7 @@ The scope is always the open guide, so there is no vector database: a few hundre
 | Embedding request | `embed` in `packages/core/src/ai.ts`, batched by `embedTexts` in `packages/web/src/ai.ts` |
 | The whole flow, progress, cancelling | `packages/web/src/passages.ts` |
 | Storage | `packages/web/src/idbStore.ts` |
-| Quality test | `packages/core/scripts/eval-search.ts` |
+| Quality test | `scripts/eval-search.ts` |
 
 ## What is stored
 
@@ -160,7 +160,7 @@ One run each, timing the embedding alone, with the default CPU thread count. Hea
 Run the quality test before and after, against a real model:
 
 ```sh
-AI_BASE_URL=http://host:4000/v1 npx tsx packages/core/scripts/eval-search.ts <embedding model>
+AI_BASE_URL=http://host:4000/v1 npx tsx scripts/eval-search.ts <embedding model>
 ```
 
 It needs the fixture guides (see [Fixtures](FIXTURES.md)). Vectors are cached in the temp folder, so ranking changes rerun at once; splitting or prompt changes embed again, here and on every device.

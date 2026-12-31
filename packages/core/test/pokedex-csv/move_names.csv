@@ -1,1 +1,246 @@
 move_id,local_language_id,name
+1,9,Pound
+3,9,Double Slap
+5,9,Mega Punch
+7,9,Fire Punch
+8,9,Ice Punch
+9,9,Thunder Punch
+14,9,Swords Dance
+15,9,Cut
+25,9,Mega Kick
+29,9,Headbutt
+33,9,Tackle
+34,9,Body Slam
+36,9,Take Down
+38,9,Double-Edge
+39,9,Tail Whip
+44,9,Bite
+45,9,Growl
+46,9,Roar
+47,9,Sing
+50,9,Disable
+52,9,Ember
+53,9,Flamethrower
+54,9,Mist
+55,9,Water Gun
+58,9,Ice Beam
+59,9,Blizzard
+60,9,Psybeam
+61,9,Bubble Beam
+62,9,Aurora Beam
+63,9,Hyper Beam
+66,9,Submission
+68,9,Counter
+69,9,Seismic Toss
+70,9,Strength
+76,9,Solar Beam
+83,9,Fire Spin
+85,9,Thunderbolt
+86,9,Thunder Wave
+87,9,Thunder
+91,9,Dig
+92,9,Toxic
+93,9,Confusion
+94,9,Psychic
+95,9,Hypnosis
+97,9,Agility
+98,9,Quick Attack
+99,9,Rage
+100,9,Teleport
+101,9,Night Shade
+102,9,Mimic
+103,9,Screech
+104,9,Double Team
+105,9,Recover
+107,9,Minimize
+109,9,Confuse Ray
+111,9,Defense Curl
+112,9,Barrier
+113,9,Light Screen
+115,9,Reflect
+116,9,Focus Energy
+117,9,Bide
+118,9,Metronome
+126,9,Fire Blast
+129,9,Swift
+130,9,Skull Bash
+133,9,Amnesia
+134,9,Kinesis
+135,9,Soft-Boiled
+138,9,Dream Eater
+148,9,Flash
+149,9,Psywave
+150,9,Splash
+154,9,Fury Swipes
+156,9,Rest
+158,9,Hyper Fang
+161,9,Tri Attack
+162,9,Super Fang
+164,9,Substitute
+168,9,Thief
+171,9,Nightmare
+172,9,Flame Wheel
+173,9,Snore
+174,9,Curse
+175,9,Flail
+179,9,Reversal
+180,9,Spite
+181,9,Powder Snow
+182,9,Protect
+184,9,Scary Face
+185,9,Feint Attack
+186,9,Sweet Kiss
+189,9,Mud-Slap
+192,9,Zap Cannon
+196,9,Icy Wind
+197,9,Detect
+203,9,Endure
+204,9,Charm
+205,9,Rollout
+207,9,Swagger
+213,9,Attract
+214,9,Sleep Talk
+215,9,Heal Bell
+216,9,Return
+218,9,Frustration
+219,9,Safeguard
+220,9,Pain Split
+223,9,Dynamic Punch
+226,9,Baton Pass
+227,9,Encore
+228,9,Pursuit
+231,9,Iron Tail
+236,9,Moonlight
+237,9,Hidden Power
+240,9,Rain Dance
+241,9,Sunny Day
+242,9,Crunch
+244,9,Psych Up
+247,9,Shadow Ball
+248,9,Future Sight
+249,9,Rock Smash
+253,9,Uproar
+257,9,Heat Wave
+258,9,Hail
+259,9,Torment
+261,9,Will-O-Wisp
+262,9,Memento
+263,9,Facade
+264,9,Focus Punch
+266,9,Follow Me
+269,9,Taunt
+270,9,Helping Hand
+271,9,Trick
+272,9,Role Play
+277,9,Magic Coat
+278,9,Recycle
+279,9,Revenge
+280,9,Brick Break
+282,9,Knock Off
+283,9,Endeavor
+285,9,Skill Swap
+286,9,Imprison
+288,9,Grudge
+289,9,Snatch
+290,9,Secret Power
+304,9,Hyper Voice
+309,9,Meteor Mash
+311,9,Weather Ball
+313,9,Fake Tears
+315,9,Overheat
+322,9,Cosmic Power
+324,9,Signal Beam
+326,9,Extrasensory
+329,9,Sheer Cold
+333,9,Icicle Spear
+336,9,Howl
+340,9,Bounce
+343,9,Covet
+345,9,Magical Leaf
+347,9,Calm Mind
+351,9,Shock Wave
+352,9,Water Pulse
+356,9,Gravity
+357,9,Miracle Eye
+358,9,Wake-Up Slap
+361,9,Healing Wish
+363,9,Natural Gift
+365,9,Pluck
+369,9,U-turn
+371,9,Payback
+372,9,Assurance
+373,9,Embargo
+374,9,Fling
+375,9,Psycho Shift
+379,9,Power Trick
+381,9,Lucky Chant
+382,9,Me First
+383,9,Copycat
+384,9,Power Swap
+385,9,Guard Swap
+387,9,Last Resort
+389,9,Sucker Punch
+394,9,Flare Blitz
+399,9,Dark Pulse
+401,9,Aqua Tail
+409,9,Drain Punch
+411,9,Focus Blast
+412,9,Energy Ball
+416,9,Giga Impact
+417,9,Nasty Plot
+420,9,Ice Shard
+427,9,Psycho Cut
+428,9,Zen Headbutt
+433,9,Trick Room
+445,9,Captivate
+446,9,Stealth Rock
+447,9,Grass Knot
+451,9,Charge Beam
+466,9,Ominous Wind
+470,9,Guard Split
+472,9,Wonder Room
+473,9,Psyshock
+477,9,Telekinesis
+478,9,Magic Room
+481,9,Flame Burst
+488,9,Flame Charge
+492,9,Foul Play
+495,9,After You
+496,9,Round
+497,9,Echoed Voice
+500,9,Stored Power
+502,9,Ally Switch
+506,9,Hex
+510,9,Incinerate
+515,9,Final Gambit
+516,9,Bestow
+517,9,Inferno
+524,9,Frost Breath
+526,9,Work Up
+528,9,Wild Charge
+541,9,Tail Slap
+555,9,Snarl
+573,9,Freeze-Dry
+574,9,Disarming Voice
+577,9,Draining Kiss
+581,9,Misty Terrain
+583,9,Play Rough
+585,9,Moonblast
+590,9,Confide
+605,9,Dazzling Gleam
+608,9,Baby-Doll Eyes
+671,9,Spotlight
+673,9,Laser Focus
+675,9,Throat Chop
+678,9,Psychic Terrain
+694,9,Aurora Veil
+707,9,Stomping Tantrum
+791,9,Life Dew
+800,9,Meteor Beam
+802,9,Misty Explosion
+807,9,Burning Jealousy
+814,9,Dual Wingbeat
+851,9,Tera Blast
+883,9,Snowscape
+886,9,Chilling Water
+914,9,Alluring Voice

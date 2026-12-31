@@ -183,7 +183,7 @@ or a cold start still navigates. Ad frames refreshing themselves also cancel loa
 YouTube offline download uses yt-dlp on the hub, or on device via `youtubedl-android` (~30-60 MB APK) if standalone matters. Streaming can use the embedded player with no yt-dlp.
 
 ## Pokédex (`core/src/pokedex`)
-See [POKEDEX.md](POKEDEX.md) for how it behaves. Data is PokeAPI's CSVs (BSD-3) at a pinned commit (`POKEAPI_COMMIT`), fetched from `raw.githubusercontent.com` when the user asks and not shipped in the app. `buildPokedex` is pure and turns the CSVs into a `DexPack`; `downloadPokedex` then adds each species' sprite as a data URL (~1.8 MB of JSON in all), kept in IndexedDB `state` under `dex:pack`. A pack whose `version` differs from `DEX_VERSION` is downloaded again, so bump that when the builder's output changes.
+See [POKEDEX.md](POKEDEX.md) for how it behaves. Data is PokeAPI's CSVs (BSD-3) at a pinned commit (`POKEAPI_COMMIT`). `buildPokedex` is pure and turns the CSVs into a `DexPack`; `scripts/build-pokedex.ts` adds each species' sprite as a data URL and writes the pack the web app imports as an asset (so the APK holds it and the `/app` service worker precaches it). It is read into memory when the Pokédex is first opened and never stored. Movesets are lists of move ids in one pool (`learnsets`), shared by every form and game with the same list.
 `query.ts` resolves a pack for one game:
 - **Past values:** a `*_past` row holds up to and including its generation. Gen 1 shows the single Special stat.
 - **Existence:** a species or form exists from the version group its form was introduced in (Let's Go, BDSP and Legends: Arceus are also limited by species; `FORM_GAMES` lists the forms later games dropped).

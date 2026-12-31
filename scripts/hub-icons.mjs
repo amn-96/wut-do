@@ -3,10 +3,10 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { crossroadsSvg } from '../../../docs/branding/4-pixel-crossroads.mjs';
+import { crossroadsSvg } from '../docs/branding/4-pixel-crossroads.mjs';
 
-const out = join(import.meta.dirname, '../public-hub');
-const glyph = readFileSync(join(import.meta.dirname, '../../../docs/branding/4-pixel-crossroads-glyph.svg'), 'utf8').match(/ d="([^"]+)"/)[1];
+const out = join(import.meta.dirname, '../packages/web/public-hub');
+const glyph = readFileSync(join(import.meta.dirname, '../docs/branding/4-pixel-crossroads-glyph.svg'), 'utf8').match(/ d="([^"]+)"/)[1];
 const png = (svg, size) => execFileSync('rsvg-convert', ['-w', String(size), '-h', String(size)], { input: svg });
 
 // the glyph follows the browser's light/dark tab bar

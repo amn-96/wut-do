@@ -12,7 +12,7 @@ const stub = (byPath: Record<string, string>): HttpClient => ({
   },
 });
 
-// Fixtures are real third-party pages and are gitignored: run tools/capture-fixtures.sh to create them.
+// Fixtures are real third-party pages and are gitignored: run scripts/capture-fixtures.sh to create them.
 const HAVE = existsSync(new URL('./fixtures/gamefaqs/guide.html', import.meta.url));
 
 describe.skipIf(!HAVE)('GameFaqsProvider (real fixtures)', () => {

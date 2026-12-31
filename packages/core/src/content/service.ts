@@ -173,7 +173,7 @@ export class ContentService {
   get hasHub() { return !!this.hub; }
 
   sources(): Array<{ id: ProviderId; name: string }> {
-    return this.providers.filter((p) => p.id !== 'pokedex').map((p) => ({ id: p.id, name: p.name }));
+    return this.providers.map((p) => ({ id: p.id, name: p.name }));
   }
 
   searchGames(provider: ProviderId, query: string, known: KnownIds = {}): Promise<Game[]> {
@@ -309,7 +309,6 @@ export class ContentService {
     }
     opts.signal?.throwIfAborted();
     await this.store.put(key, content);
-    if (content.kind === 'pokedex') return content;
     const isNew = !(await this.find(key));
     const kept = isNew ? (await this.notes.all()).find((n) => n.key === key) : undefined;
     if (isNew && !kept) await this.sync.forget(key);
@@ -374,9 +373,8 @@ export class ContentService {
 
   private async offers(infos: HubArchiveInfo[]): Promise<HubGuides> {
     const local = new Set((await this.library()).map((g) => g.key));
-    const guides = infos.filter((info) => info.ref.provider !== 'pokedex');
-    const usable = guides.filter((info) => info.parser === PARSER_STAMPS[info.ref.provider]);
-    return { notSaved: usable.filter((info) => !local.has(info.key)).map((info) => info.ref), saved: new Set(usable.filter((info) => local.has(info.key)).map((info) => info.key)), otherParser: guides.length - usable.length };
+    const usable = infos.filter((info) => info.parser === PARSER_STAMPS[info.ref.provider]);
+    return { notSaved: usable.filter((info) => !local.has(info.key)).map((info) => info.ref), saved: new Set(usable.filter((info) => local.has(info.key)).map((info) => info.key)), otherParser: infos.length - usable.length };
   }
 
   /** The saved cover of a hub guide, without looking one up. */

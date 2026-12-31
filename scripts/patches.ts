@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 
-const POKEDEX = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'pokedex');
+const POKEDEX = join(dirname(fileURLToPath(import.meta.url)), '..', 'packages', 'core', 'src', 'pokedex');
 export const PATCHES_FILE = join(POKEDEX, 'patches.ts');
 
 export function patchesSource(): string {

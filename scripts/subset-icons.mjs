@@ -5,8 +5,8 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import subsetFont from 'subset-font';
 
-const fontDir = join(import.meta.dirname, '../../../node_modules/material-symbols');
-const src = join(import.meta.dirname, '../src');
+const fontDir = join(import.meta.dirname, '../node_modules/material-symbols');
+const src = join(import.meta.dirname, '../packages/web/src');
 const used = new Set(
   [...readdirSync(src), ...readdirSync(join(src, 'hub')).map((f) => join('hub', f))].filter((f) => /\.tsx?$/.test(f))
     .flatMap((f) => readFileSync(join(src, f), 'utf8').split('\n').filter((line) => /<Icon|\bicon[:=]/.test(line)))

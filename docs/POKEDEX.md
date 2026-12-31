@@ -1,6 +1,6 @@
 # The offline Pokédex
 
-Stats, types, abilities, forms and evolution methods, as they were in the game you pick.
+Stats, types, abilities, forms, evolution methods and movesets, as they were in the game you pick.
 
 ## Where to open it
 
@@ -14,12 +14,17 @@ A title that doesn't name one mainline game (spin-offs, hacks) keeps the last ga
 
 [PokéAPI](https://github.com/PokeAPI/pokeapi)'s CSV files (`data/v2/csv`), read at one pinned commit (`POKEAPI_COMMIT` in `packages/core/src/pokedex/build.ts`). Changing the data means changing that commit.
 
-The Android app ships it: the APK build (`npm run dex-archive`) makes the same archive the hub does and packs it as `pokedex.bin`. In the hub's web app it downloads the way a guide does, as its own provider (`core/src/providers/pokedex`): the hub keeps one finished archive of data and sprites, built when the hub starts without one, and the app downloads that file. Without a hub, or when the archive was built by other code, the device fetches the CSVs and sprites itself (Settings > Fetch mode) and builds the same thing. It stays out of the library and the hub's guide list. After that the Pokédex works offline. A release that changes the pack downloads it again there.
+Both apps ship it, so it works offline with nothing to download: the Android APK and the hub's web app each carry `pokedex.bin`, the data and sprites as gzipped JSON. The hub itself neither builds nor serves it.
+
+## Rebuilding the data
+
+`npm run pokedex` (`scripts/build-pokedex.ts`) writes `packages/web/src/pokedex.bin`. The web package's `dev`, `build` and `build:hub` scripts and the Docker image run it, so an app update needs no separate step. It keeps a copy named after a hash of itself and `packages/core/src/pokedex/build.ts` (in `DEX_CACHE_DIR`, by default `node_modules/.cache/wutdo`) and only fetches again when either changes. The Docker image builds it in a stage of its own, so deploys reuse that layer until one of the two files, or the `node:24-alpine` base image, changes.
 
 ## How a game's view is worked out
 
 - **Stats, types and abilities:** PokéAPI records what they were before later changes, and the game's generation picks the value.
 - **What exists:** species and forms appear from the game that introduced them. Let's Go, Brilliant Diamond / Shining Pearl, Legends: Arceus and Legends: Z-A are limited to their own species (for Z-A, the Lumiose and Hyperspace Pokédexes, the latter from Mega Dimension). Megas, regional forms and other forms that later games dropped are listed per game (`query.ts`). Cosmetic forms, Gigantamax and Totem forms are left out, as are forms that differ only by ability in games without abilities, unless they have their own evolution (White-Striped Basculin).
+- **Moves:** level-up, TM/HM (with that game's number), egg and tutor moves, per game pairing. Type, power, accuracy and PP are the game's; before Gen 4 a damaging move is physical or special by its type. An evolved Pokémon shows the egg moves of the stage that hatches. Megas and similar forms share the ordinary form's moves.
 - **Evolution methods:** PokéAPI tags a method with the game that introduced or changed it. A game gets the latest standard method up to its release, plus its own. Methods from the side series and remakes apply only to their own game.
 
 ## What gets shown
@@ -40,6 +45,8 @@ Issues reporting mistakes are welcome at <https://github.com/amn-96/wut-do/issue
 - **Species lists:** apart from the four games above, a game lists every species released up to then, including ones it doesn't contain. The same applies to their forms.
 - **Methods from another game** are shown, labelled with that game, when nothing else explains an evolution.
 - **Regional forms** of Alola, Galar and Hisui are shown in Sword / Shield, Scarlet / Violet and Legends: Z-A even where the game lacks the particular one, along with their evolution methods.
+- **Moves in Legends: Arceus, Legends: Z-A and Let's Go** use the main games' power, accuracy and PP; PokéAPI doesn't record theirs.
+- **Omitted move methods:** one-off ways of learning (form changes, Light Ball egg, Zygarde Cube) are left out.
 - **Omitted games:** Colosseum, XD, Champions, the Japanese-only Red, Green and Blue, and spin-offs such as GO.
 - **Legends: Z-A** evolution and form data is incomplete upstream.
 

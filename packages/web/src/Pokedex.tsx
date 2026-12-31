@@ -1,11 +1,11 @@
-import { type ContentService, DEX_GAMES, type DexPack, PAPER_INK, TYPE_COLOURS, dexDetail, dexList, guideKey } from '@wutdo/core';
+import { DEX_GAMES, type DexLearnedMove, type DexPack, PAPER_INK, TYPE_COLOURS, dexDetail, dexList } from '@wutdo/core';
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import { onBack as onSystemBack } from './back';
-import { dexKey, downloadDex, useDexPack } from './dexStore';
+import { useDexPack } from './dexStore';
 import { Icon } from './Icon';
 import { ScrubBar } from './ScrubBar';
 import type { Settings } from './settings';
-import { Empty, Notice, ProgressMeter, Select, TopBar, progressLabel, useDownloads } from './ui';
+import { Empty, Notice, Select, TopBar } from './ui';
 
 const GAME_OPTIONS = DEX_GAMES.map(({ id, name }) => ({ id, label: name }));
 const number = (id: number) => `#${String(id).padStart(3, '0')}`;
@@ -32,10 +32,21 @@ export function numberAt(top: number, box: HTMLElement) {
 
 /** The battle cards' fills: the dark app theme takes the grey reader's colour, the light one paper's. */
 const typeFill = (type: string) => {
-  const [dark, , light] = TYPE_COLOURS[type]!;
+  // Curse's "???" type before Gen 5 has no colour of its own.
+  const [dark, , light] = TYPE_COLOURS[type] ?? TYPE_COLOURS.Normal!;
   return { '--type-dark': dark, '--type-light': light, '--type-ink': PAPER_INK } as CSSProperties;
 };
 const Types = ({ types }: { types: string[] }) => <span className="dex-types">{types.map((type) => <span key={type} className="chip dex-type" style={typeFill(type)}>{type}</span>)}</span>;
+
+const MoveRows = ({ moves }: { moves: DexLearnedMove[] }) => moves.map((move) => (
+  <div key={`${move.tag}${move.name}`} className="dex-move">
+    <small>{move.tag}</small>
+    <b>{move.name}</b>
+    <Types types={[move.type]} />
+    <small>{move.category} · Power {move.power ?? '—'} · Acc {move.accuracy ?? '—'} · PP {move.pp ?? '—'}</small>
+  </div>
+));
+const FOLDED_MOVES = [['machine', 'TM/HM'], ['egg', 'Egg'], ['tutor', 'Tutor']] as const;
 
 function Detail({ pack, gameId, id, onPick }: { pack: DexPack; gameId: string; id: number; onPick: (name: string) => void }) {
   const { sprite, forms, chain } = useMemo(() => dexDetail(pack, gameId, id), [pack, gameId, id]);
@@ -70,13 +81,19 @@ function Detail({ pack, gameId, id, onPick }: { pack: DexPack; gameId: string; i
           </div>
         ))}
       </section>
+      <section className="dex-moves">
+        <h2>Level-up moves</h2>
+        {form.moves.level.length ? <MoveRows moves={form.moves.level} /> : <p className="note">None listed for this {forms.length > 1 ? 'form' : 'Pokémon'} in this game.</p>}
+        {FOLDED_MOVES.map(([method, title]) => form.moves[method].length > 0 && (
+          <details key={method}><summary>{title} moves ({form.moves[method].length})</summary><MoveRows moves={form.moves[method]} /></details>
+        ))}
+      </section>
     </div>
   );
 }
 
 /** What the screen and the reader's panel tab are showing, held by whoever hosts them. */
 export interface DexView {
-  service: ContentService;
   gameId: string;
   onGame: (id: string) => void;
   /** The open species by name; kept while the picked game lacks it. */
@@ -84,22 +101,17 @@ export interface DexView {
   onPick: (name?: string) => void;
 }
 
-function useDex({ service, gameId, picked }: DexView) {
-  const { current, queued, failed } = useDownloads(service);
-  const running = current && guideKey(current.ref) === dexKey ? current : undefined;
-  const waiting = queued.some((ref) => guideKey(ref) === dexKey);
-  const error = failed.find((f) => guideKey(f.ref) === dexKey)?.error;
-  const pack = useDexPack(!!running || waiting);
-  const download = () => void downloadDex(service);
+function useDex({ gameId, picked }: DexView) {
+  const { pack, err, retry } = useDexPack();
   const species = useMemo(() => (pack ? dexList(pack, gameId) : []), [pack, gameId]);
   const open = species.find((s) => s.name === picked);
-  return { pack, running, waiting, download, error, species, open };
+  return { pack, err, retry, species, open };
 }
 
 const GameSelect = ({ gameId, onGame }: DexView) => <div className="dex-game"><Select label="Game" value={gameId} options={GAME_OPTIONS} onChange={onGame} /></div>;
 
-/** The download prompt, the searchable list or the open species. Scrolls the panel it is in, or else the page. */
-function DexBody({ dex: { pack, running, waiting, download, error, species, open }, view: { gameId, picked, onPick } }: { dex: ReturnType<typeof useDex>; view: DexView }) {
+/** The searchable list or the open species. Scrolls the panel it is in, or else the page. */
+function DexBody({ dex: { pack, err, retry, species, open }, view: { gameId, picked, onPick } }: { dex: ReturnType<typeof useDex>; view: DexView }) {
   const [query, setQuery] = useState('');
   const root = useRef<HTMLDivElement>(null);
   const listY = useRef(0);
@@ -111,17 +123,7 @@ function DexBody({ dex: { pack, running, waiting, download, error, species, open
 
   return (
     <div className="dex-body" ref={root}>
-      {pack === undefined && (
-        <>
-          <Empty icon="download" title="Pokédex not downloaded">Stats, types, abilities, evolutions and sprites for each game, kept on this device for offline use. About 3 MB.</Empty>
-          <div className="dex-download">
-            {running ? <><p>{progressLabel(running)}</p><ProgressMeter {...running} /></>
-              : waiting ? <p>Waiting for other downloads</p>
-              : <button className="filled" onClick={download}>Download</button>}
-          </div>
-        </>
-      )}
-      <Notice err={error ?? ''} onRetry={download} />
+      <Notice err={err} onRetry={retry} />
       {pack && open && <Detail key={open.id} pack={pack} gameId={gameId} id={open.id} onPick={pick} />}
       {pack && !open && (
         <>

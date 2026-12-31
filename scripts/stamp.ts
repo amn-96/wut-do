@@ -3,7 +3,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
+const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', 'packages', 'core', 'src');
 export const STAMPS_FILE = join(SRC, 'providers', 'stamps.ts');
 /** Shape what a saved guide holds besides the provider's own output: image sizing and the archive format. */
 const SHARED_ROOTS = ['content/assets.ts', 'content/archive.ts'];

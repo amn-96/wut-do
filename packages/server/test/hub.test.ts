@@ -312,6 +312,14 @@ describe('archives', () => {
     await expect.poll(async () => (await (await ask('/jobs', KEY_A)).json()).map((job: { ref: { id: string } }) => job.ref.id)).toEqual(['55027']);
   });
 
+  it('drops the Pokédex archive an older hub built, without trying to rebuild it', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'hub-'));
+    await createArchives(join(dir, 'archives')).put({ ...ref, provider: 'pokedex', id: 'national' } as unknown as GuideRef, gz, 'old-stamp');
+    const { ask } = hub({ DATA_DIR: dir });
+    await expect.poll(async () => (await ask('/archives', KEY_A)).json()).toEqual([]);
+    expect(await (await ask('/jobs', KEY_A)).json()).toEqual([]);
+  });
+
   it('needs a key', async () => {
     expect((await hub().ask('/archives', undefined)).status).toBe(401);
   });
