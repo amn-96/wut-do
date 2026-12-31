@@ -2,6 +2,14 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release workflow uses the section matching `VERSION` as the release notes, so add the section in the same commit that bumps `VERSION`. A final release folds its release candidates under it, each in a `<details>` block.
 
+## [0.3.1] - 2026-12-30
+Sharper images in Bulbapedia and Zelda Dungeon guides.
+
+### Changed
+
+- **Guide images are sharper:** Bulbapedia and Zelda Dungeon guides now save copies up to 1024px wide (sprites up to 128px), shown at the same size as before. Download a guide again to get them.
+- Saved PNG guide images are recompressed when that makes them smaller.
+
 ## [0.3.0] - 2026-12-30
 Pokémon game walkthroughs from Bulbapedia and a fully offline Pokédex are now supported.
 

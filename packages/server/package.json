@@ -11,11 +11,12 @@
     "wh": "tsx src/wh.ts"
   },
   "dependencies": {
-    "@wutdo/core": "*",
     "@hono/node-server": "^2.1.11",
+    "@wutdo/core": "*",
     "hono": "^4.13.23",
     "linkedom": "^0.18.15",
     "playwright-core": "^1.65.1",
+    "sharp": "^0.35.6",
     "tsx": "^4.23.15"
   },
   "devDependencies": {

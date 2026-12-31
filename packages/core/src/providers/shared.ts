@@ -25,6 +25,22 @@ export async function fetchPageOrSkip(http: HttpClient, provider: ProviderId, st
   }
 }
 
+const MAX_IMAGE_PX = 1024;
+
+/** Point `img` at the largest copy in its `srcset` up to 1024px wide, keeping the size the site shows it at. */
+export function sharpen(img: Element): void {
+  const shown = Number(img.getAttribute('width'));
+  let best: { url: string; width: number } | undefined;
+  for (const [, url, size, unit] of (img.getAttribute('srcset') ?? '').matchAll(/(\S+)\s+([\d.]+)([wx])/g)) {
+    const width = unit === 'w' ? Number(size) : Number(size) * shown;
+    if (width <= MAX_IMAGE_PX && width > (best?.width ?? 0)) best = { url: url!, width };
+  }
+  if (!best) return;
+  img.setAttribute('src', best.url);
+  img.removeAttribute('data-src');
+  if (shown) img.setAttribute('data-display-width', String(shown));
+}
+
 /** Make image sources and links absolute so saved HTML stands alone. Lazy-loaded images carry the real URL in `data-src`. */
 export function absolutizeUrls(el: Element, base: string): void {
   for (const img of Array.from(el.querySelectorAll('img'))) {

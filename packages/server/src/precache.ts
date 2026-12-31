@@ -1,4 +1,5 @@
-import { DEFAULT_ASSET_LIMITS, PARSER_STAMPS, type GuideProgress, type GuideRef, createProviders, fetchGuideWithImages, imageUrls, packArchive } from '@wutdo/core';
+import { DEFAULT_ASSET_LIMITS, PARSER_STAMPS, type GuideProgress, type GuideRef, type SavedAsset, createProviders, fetchGuideWithImages, imageUrls, packArchive } from '@wutdo/core';
+import sharp from 'sharp';
 import type { createArchives } from './archives.js';
 import type { Emit, createUpstream } from './upstream.js';
 
@@ -20,6 +21,8 @@ export interface PrecacheJob {
   error?: string;
 }
 
+const recompress = async ({ bytes }: SavedAsset): Promise<SavedAsset> => ({ type: 'image/webp', bytes: await sharp(bytes).webp({ quality: 85 }).toBuffer() });
+
 /**
  * Builds guide archives from the hub's cache, up to `workers` guides at a time, in queue order, for devices to download. Jobs are kept
  * in memory since start.
@@ -33,7 +36,7 @@ export function createPrecache(upstream: ReturnType<typeof createUpstream>, arch
     let missed: string | undefined;
     const http = cacheOnly ? upstream.cacheOnly((url, bytes) => { if (!bytes) missed ??= url; }) : upstream.gapHttp;
     const provider = createProviders(http, cacheOnly ? { pageDelayMs: 0 } : {}).find((known) => known.id === ref.provider)!;
-    const guide = await fetchGuideWithImages(provider, ref, http, { ...DEFAULT_ASSET_LIMITS, concurrency: concurrency() }, onProgress);
+    const guide = await fetchGuideWithImages(provider, ref, http, { ...DEFAULT_ASSET_LIMITS, concurrency: concurrency(), recompress }, onProgress);
     // A provider may have carried on without the page.
     if (missed) throw new Error(`Not cached: ${missed}`);
     return guide;

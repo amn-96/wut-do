@@ -21,6 +21,12 @@ export async function shrinkArt({ type, bytes }: SavedAsset): Promise<SavedAsset
   return encode(bitmap, Math.round(bitmap.width * scale), Math.round(bitmap.height * scale), 0.85);
 }
 
+/** A guide image as saved: same pixels, lossy. */
+export async function recompressImage({ type, bytes }: SavedAsset): Promise<SavedAsset> {
+  const bitmap = await createImageBitmap(new Blob([bytes as BlobPart], { type }));
+  return encode(bitmap, bitmap.width, bitmap.height, 0.85, true);
+}
+
 /** For a list row's square: `cover` fills it, `contain` fits inside. Takes SVG too, which `createImageBitmap` cannot read from a blob. */
 export async function makeRowThumb({ type, bytes }: SavedAsset, fit: 'cover' | 'contain'): Promise<SavedAsset> {
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type }));

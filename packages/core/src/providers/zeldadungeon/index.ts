@@ -1,7 +1,7 @@
 import type { ViewDoc } from '../../content/view';
 import { resolveUrl } from '../../html';
 import { type FetchGuideOptions, type Game, type GuideContent, type GuidePage, type GuideProvider, type GuideRef, type HttpClient, ProviderError } from '../../types';
-import { fetchDoc, fetchPageOrSkip, sleep } from '../shared';
+import { fetchDoc, fetchPageOrSkip, sharpen, sleep } from '../shared';
 import { stripPaint } from '../stripPaint';
 import { ZD_CSS } from './style';
 
@@ -168,7 +168,8 @@ function cleanPage(doc: Document, url: string, root: string, intro?: 'intro'): s
   for (const img of Array.from(body.querySelectorAll('img'))) {
     const src = img.getAttribute('data-src') || img.getAttribute('src');
     if (!src) { img.remove(); continue; }
-    img.setAttribute('src', absolute(src, url));
+    sharpen(img);
+    img.setAttribute('src', absolute(img.getAttribute('src') || src, url));
     ['srcset', 'sizes', 'data-src', 'decoding', 'fetchpriority'].forEach((a) => img.removeAttribute(a));
     const link = img.parentElement;
     if (link?.tagName === 'A' && (link.classList.contains('mw-file-description') || /\.(jpe?g|png|gif|webp)(\?|$)/i.test(link.getAttribute('href') ?? ''))) link.replaceWith(img);

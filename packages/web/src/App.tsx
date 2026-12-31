@@ -16,7 +16,7 @@ import { Reader } from './Reader';
 import { RommBrowser } from './RommBrowser';
 import { hubRommClient, rommClient, rommConfigured, rommCoverArt } from './romm';
 import { Search } from './Search';
-import { shrinkArt } from './thumb';
+import { recompressImage, shrinkArt } from './thumb';
 import { watchDownloads } from './downloadNotice';
 import { Pokedex } from './Pokedex';
 import { PAGES, SettingsPage, type SettingsView } from './SettingsScreen';
@@ -79,6 +79,7 @@ export function App() {
     hubCovers: new IndexedDbStateStore('cover:'),
     hubLists: new IndexedDbStateStore('hublist:'),
     shrinkArt,
+    assetLimits: { recompress: recompressImage },
     embeddings,
     localEmbeddings,
     log,

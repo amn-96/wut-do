@@ -20,6 +20,8 @@ export interface AssetLimits {
   maxGuideBytes: number;
   /** Parallel image requests (the server still serializes Cloudflare hosts). */
   concurrency: number;
+  /** Re-encodes a PNG lossily at the same pixel size; the smaller of the two is saved. JPEGs gain too little to lose quality twice. */
+  recompress?: (image: SavedAsset) => Promise<SavedAsset>;
 }
 
 export const DEFAULT_ASSET_LIMITS: AssetLimits = { maxImageBytes: 8 * 1024 * 1024, maxGuideBytes: 80 * 1024 * 1024, concurrency: 4 };
@@ -46,9 +48,16 @@ export async function fetchAssets(
         const r = await http.getBytes(url);
         const type = r.type.split(';')[0]!.trim().toLowerCase();
         if (r.status >= 400 || !type.startsWith('image/')) failed.push(url);
-        else if (r.bytes.length <= limits.maxImageBytes && used + r.bytes.length <= limits.maxGuideBytes) {
-          assets[url] = { type, bytes: r.bytes };
-          used += r.bytes.length;
+        else {
+          let asset: SavedAsset = { type, bytes: r.bytes };
+          if (limits.recompress && type === 'image/png') {
+            const encoded = await limits.recompress(asset).catch(() => asset);
+            if (encoded.bytes.length < asset.bytes.length) asset = encoded;
+          }
+          if (asset.bytes.length <= limits.maxImageBytes && used + asset.bytes.length <= limits.maxGuideBytes) {
+            assets[url] = asset;
+            used += asset.bytes.length;
+          }
         }
       } catch { failed.push(url); }
       onProgress?.(++done, urls.length);
@@ -129,14 +138,18 @@ export function imageSize(b: Uint8Array): { width: number; height: number } | un
 
 /**
  * Stamp `width`/`height` from the saved bytes onto each `<img>` of html guides, replacing whatever the site wrote (often stale), so
- * a reader reserves the right box before the image decodes and nothing shifts while a long guide scrolls.
+ * a reader reserves the right box before the image decodes and nothing shifts while a long guide scrolls. An image `sharpen` swapped
+ * for a larger copy keeps its `data-display-width`.
  */
 export function sizeImages(c: GuideContent): void {
   const assets = c.assets;
   if (!assets || (c.kind !== 'html' && c.kind !== 'pages')) return;
   const stamp = (html: string) => html.replace(/<img\b[^>]*?\ssrc="([^"]+)"[^>]*>/gi, (tag, src: string) => {
     const size = assets[decodeAttr(src)] && imageSize(assets[decodeAttr(src)]!.bytes);
-    return size ? tag.replace(/\s(?:width|height)="[^"]*"/gi, '').replace(/^<img/i, `<img width="${size.width}" height="${size.height}"`) : tag;
+    if (!size) return tag;
+    const width = Number(tag.match(/\sdata-display-width="(\d+)"/)?.[1] ?? size.width);
+    const height = Math.round((size.height * width) / size.width);
+    return tag.replace(/\s(?:width|height)="[^"]*"/gi, '').replace(/^<img/i, `<img width="${width}" height="${height}"`);
   });
   if (c.kind === 'html') c.html = stamp(c.html); else for (const p of c.pages) p.html = stamp(p.html);
 }

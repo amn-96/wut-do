@@ -15,7 +15,8 @@ COPY packages/web/src packages/web/src
 # Shown on the app's About page.
 COPY VERSION ./
 RUN npm run build:hub -w @wutdo/web
-RUN rm -rf node_modules && npm ci --omit=dev -w @wutdo/server --ignore-scripts
+# --libc: sharp's native binary has to match the Debian image below, not this one.
+RUN rm -rf node_modules && npm ci --omit=dev -w @wutdo/server --ignore-scripts --libc=glibc
 
 # Debian, not Alpine: Alpine's musl issues syscalls (pwritev2) that Chromium's own seccomp sandbox policy kills, so the renderer
 # crashes with the sandbox on and Alpine would force --no-sandbox.
