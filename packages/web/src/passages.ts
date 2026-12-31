@@ -1,4 +1,4 @@
-import { ANSWER_FORMAT, type ContentService, type EmbeddingStore, type GuideChunk, type SavedPassage, type SavedSearch, UnreachableError, type ViewDoc, answerMessages, chunkGuide, documentInputs, inputsHash, installedBackends, packVectors, parseAnswer, passageOf, questionInput, rankChunks } from '@wutdo/core';
+import { ANSWER_FORMAT, type ContentService, type EmbeddingStore, type GuideChunk, type SavedPassage, type SavedSearch, UnreachableError, type ViewDoc, answerMessages, chunkGuide, documentInputs, inputsHash, installedBackends, packVectors, parseAnswer, passageOf, questionInput, rankChunks, setupNeeded } from '@wutdo/core';
 import { useEffect, useRef, useState } from 'react';
 import { ask, embedTexts } from './ai';
 import { type Embedder, onDevice, useDeviceAi, withLocalEmbedder } from './localAi';
@@ -35,6 +35,7 @@ export function useGuideSearch({ service, guideKey, guideTitle, doc, settings, o
   const device = useDeviceAi();
   const installed = !!device && installedBackends(device).length > 0;
   const preferDevice = onDevice && localAi.search === 'device';
+  const notSetUp = device && setupNeeded(device);
   const server = !!(ai.baseUrl && ai.embeddingModel);
   const available = preferDevice || server || installed;
   const preferred = preferDevice ? service.localEmbeddings : service.embeddings;
@@ -86,7 +87,7 @@ export function useGuideSearch({ service, guideKey, guideTitle, doc, settings, o
   const show = () => { if (!available) clear(); setFromFab(false); setOpen(true); };
 
   return {
-    state, draft, setDraft, open, fromFab, embedded, installed, available,
+    state, draft, setDraft, open, fromFab, embedded, installed, available, notSetUp,
     current: state.status !== 'idle' || !!state.answer || !!draft.trim(),
     working: ['embedding', 'searching', 'answering'].includes(state.status),
     show, dismiss,

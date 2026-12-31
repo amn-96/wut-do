@@ -1,4 +1,4 @@
-import { type ArtProvider, type Backend, type ContentService, DEFAULT_SUMMARY_PROMPT, type DeviceAi, GENERIC_MODEL, type StorageUse, installedBackends, npuModelFor, CHECK_COUNT, pairWithHub, fetchHub, reconnectHub } from '@wutdo/core';
+import { type ArtProvider, type Backend, type ContentService, DEFAULT_SUMMARY_PROMPT, type DeviceAi, GENERIC_MODEL, type StorageUse, installedBackends, installedModels, missingEngine, npuModelFor, CHECK_COUNT, pairWithHub, fetchHub, reconnectHub } from '@wutdo/core';
 import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
 import { type Dispatch, type ReactNode, type SetStateAction, useEffect, useRef, useState } from 'react';
@@ -8,7 +8,7 @@ import { fetchLog } from './deviceHttp';
 import { api } from './hub/api';
 import { hosted } from './hubLink';
 import { Icon } from './Icon';
-import { type SpeedRun, activeBackend, cancelDownload, downloadModels, downloading, modelBytes, onDevice, removeModel, speedLine, speedTest, testNpu, useDeviceAi, useDownload } from './localAi';
+import { type SpeedRun, RUNTIMES, activeBackend, cancelDownload, downloadModels, downloadRuntimes, downloading, modelBytes, onDevice, removeModel, removeRuntimes, speedLine, speedTest, testNpu, useDeviceAi, useDownload } from './localAi';
 import appVersion from '../../../VERSION?raw';
 import pokeapiLicense from './pokeapi-license.txt?raw';
 import { raClient } from './ra';
@@ -178,13 +178,18 @@ const REPO = 'https://github.com/amn-96/wut-do';
 const LIBRETRO_THUMBNAILS = 'https://github.com/libretro-thumbnails/libretro-thumbnails';
 const POKEAPI = 'https://github.com/PokeAPI/pokeapi';
 const BULBAPEDIA = 'https://bulbapedia.bulbagarden.net/wiki/Bulbapedia:Copyrights';
-const QNN_LICENSE = 'https://softwarecenter.qualcomm.com/api/download/software/licenses/ai_model_hub/v1/LICENSE.pdf';
+/** The license text is LICENSE.pdf inside the package listed here; Qualcomm hosts no copy on its own. */
+const QNN_LICENSE = 'https://repo1.maven.org/maven2/com/qualcomm/qti/qnn-runtime/2.53.0/';
 /** Obtainium's redirect page hands the app config to Obtainium, or offers to install it when it is missing. */
 const OBTAINIUM = `https://apps.obtainium.imranr.dev/redirect?r=${encodeURIComponent(`obtainium://app/${encodeURIComponent(JSON.stringify({ id: APP_ID, url: REPO, author: 'amn-96', name: 'WutDo' }))}`)}`;
 
 /** The GitHub mark (Octicons, MIT); Material Symbols has no brand icons. */
 const GitHubMark = () => (
   <svg className="brand-mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z" /></svg>
+);
+
+const Credit = ({ name, children }: { name: string; children: ReactNode }) => (
+  <details className="credit"><summary>{name}<Icon name="expand_more" /></summary>{children}</details>
 );
 
 function AboutPage({ service }: { service: ContentService }) {
@@ -218,30 +223,27 @@ function AboutPage({ service }: { service: ContentService }) {
           </div>
         </Card>
         <Card title="Attributions">
-          <div className="toggle-row">
-            libretro-thumbnails
-            <button className="tonal" onClick={() => Browser.open({ url: LIBRETRO_THUMBNAILS })} aria-label="libretro-thumbnails on GitHub"><GitHubMark />GitHub</button>
-          </div>
-          <div className="toggle-row">
-            PokéAPI
+          <Credit name="libretro-thumbnails">
+            <p className="note">Box art.</p>
+            <div className="actions"><button className="tonal" onClick={() => Browser.open({ url: LIBRETRO_THUMBNAILS })} aria-label="libretro-thumbnails on GitHub"><GitHubMark />GitHub</button></div>
+          </Credit>
+          <Credit name="PokéAPI">
+            <p className="note">Pokédex data from PokéAPI (BSD-3-Clause). Sprites from PokeAPI/sprites, images © Nintendo, Creatures Inc. and GAME FREAK Inc. Pokémon and Pokémon character names are trademarks of Nintendo. WutDo is not affiliated with Nintendo, Game Freak or The Pokémon Company.</p>
             <div className="actions">
               <button className="tonal" onClick={() => setDexLicense(true)} aria-label="PokéAPI license"><Icon name="description" />License</button>
               <button className="tonal" onClick={() => Browser.open({ url: POKEAPI })} aria-label="PokéAPI on GitHub"><GitHubMark />GitHub</button>
             </div>
-          </div>
-          <p className="note">Pokédex data from PokéAPI (BSD-3-Clause). Sprites from PokeAPI/sprites, images © Nintendo, Creatures Inc. and GAME FREAK Inc. Pokémon and Pokémon character names are trademarks of Nintendo. WutDo is not affiliated with Nintendo, Game Freak or The Pokémon Company.</p>
-          <div className="toggle-row">
-            Bulbapedia
-            <button className="tonal" onClick={() => Browser.open({ url: BULBAPEDIA })} aria-label="Bulbapedia copyright and license"><Icon name="description" />License</button>
-          </div>
-          <p className="note">Pokémon walkthroughs © Bulbapedia editors, CC BY-NC-SA 2.5. Pokémon Dollar sign by LiliCharlie and NeonMerlin, Wikimedia Commons, CC BY-SA 3.0.</p>
-          {Capacitor.isNativePlatform() && <>
-            <div className="toggle-row">
-              Qualcomm AI Engine Direct
-              <button className="tonal" onClick={() => Browser.open({ url: QNN_LICENSE })} aria-label="Qualcomm AI Engine Direct license"><Icon name="description" />License</button>
-            </div>
-            <p className="note">NPU runtime © Qualcomm Technologies, Inc. Proprietary, under Qualcomm's own license.</p>
-          </>}
+          </Credit>
+          <Credit name="Bulbapedia">
+            <p className="note">Pokémon walkthroughs © Bulbapedia editors, CC BY-NC-SA 2.5. Pokémon Dollar sign by LiliCharlie and NeonMerlin, Wikimedia Commons, CC BY-SA 3.0.</p>
+            <div className="actions"><button className="tonal" onClick={() => Browser.open({ url: BULBAPEDIA })} aria-label="Bulbapedia copyright and license"><Icon name="description" />License</button></div>
+          </Credit>
+          {Capacitor.isNativePlatform() && (
+            <Credit name="Qualcomm AI Engine Direct">
+              <p className="note">NPU runtime © Qualcomm Technologies, Inc., partly in the app and partly downloaded on request. Proprietary, under Qualcomm's own license.</p>
+              <div className="actions"><button className="tonal" onClick={() => Browser.open({ url: QNN_LICENSE })} aria-label="Qualcomm AI Engine Direct license"><Icon name="description" />License</button></div>
+            </Credit>
+          )}
         </Card>
       {changelog && <Changelog onClose={() => setChangelog(false)} />}
       {dexLicense && (
@@ -481,6 +483,8 @@ function OnDeviceCard({ own, set }: { own: Settings['localAi']; set: (patch: Par
   const npu = npuModelFor(device.soc);
   const has = (model: typeof GENERIC_MODEL) => device.files.some((file) => file.name === model.file);
   const backends = installedBackends(device);
+  const ready = !missingEngine(device).length;
+  const hasModels = installedModels(device).length > 0;
   const running = downloading();
 
   const work = async (job: () => Promise<void>) => { setBusy(true); try { await job(); } catch (e) { setMsg((e as Error).message); } setBusy(false); };
@@ -496,15 +500,19 @@ function OnDeviceCard({ own, set }: { own: Settings['localAi']; set: (patch: Par
       setChanged((n) => n + 1);
     });
   };
+  const progress = download && !download.error && (
+    <>
+      <ProgressMeter done={download.received} total={download.total} />
+      <div className="actions"><button className="tonal" onClick={() => void cancelDownload()}><Icon name="close" />Cancel</button><span className="note">{fmt(download.received)} of {fmt(download.total)}</span></div>
+    </>
+  );
+  const deleteRuntimes = !hasModels && !running && device.engine.length > 0 && (
+    <div className="actions"><button className="tonal" disabled={busy} onClick={() => void work(async () => { await removeRuntimes(); setChanged((n) => n + 1); })}><Icon name="delete" />Delete AI runtimes ({fmt(device.engine.reduce((sum, { size }) => sum + size, 0))})</button></div>
+  );
   const modelField = (title: string, model: typeof GENERIC_MODEL, onDownload: () => void) => (
     <Field label={`${title} · ${fmt(model.size)}`}>
-      {download?.name === model.file && !download.error ? (
-        <>
-          <ProgressMeter done={download.received} total={download.total} />
-          <div className="actions"><button className="tonal" onClick={() => void cancelDownload()}><Icon name="close" />Cancel</button><span className="note">{fmt(download.received)} of {fmt(download.total)}</span></div>
-        </>
-      ) : has(model) ? (
-        <div className="actions"><button className="tonal" disabled={busy} onClick={() => void work(async () => { await removeModel(model); setChanged((n) => n + 1); })}><Icon name="delete" />Delete</button></div>
+      {download?.name === model.file && !download.error ? progress : has(model) ? (
+        <div className="actions"><button className="tonal" disabled={busy || running} onClick={() => void work(async () => { await removeModel(model); setChanged((n) => n + 1); })}><Icon name="delete" />Delete</button></div>
       ) : (
         <div className="actions"><button className="filled" disabled={running} onClick={onDownload}><Icon name="download" />Download</button></div>
       )}
@@ -514,28 +522,44 @@ function OnDeviceCard({ own, set }: { own: Settings['localAi']; set: (patch: Par
   return (
     <Card title="On this device (experimental)">
       <Field label="Search model"><Choice label="Search model" cols={2} value={own.search} onChange={(search) => set({ search })} options={[{ id: 'server', label: 'Server', icon: 'dns' }, { id: 'device', label: 'This device', icon: 'smartphone' }]} /></Field>
-      <p className="row-meta">Chip: {device.soc}{npu && !device.npuLibs && ', NPU libraries not found'}</p>
-      {device.npuCrashed && <p className="note" role="alert">The NPU took the app down last time, so it is not used. Choose NPU below to try it again.</p>}
-      {modelField('CPU/GPU model', GENERIC_MODEL, () => void downloadModels([GENERIC_MODEL]))}
-      {npu && (device.npuLibs || has(npu)) && (
+      {!ready ? (
         <>
-          {modelField('NPU model', npu, () => { set({ backend: 'npu' }); if (has(GENERIC_MODEL)) void downloadModels([npu]); else setConfirmNpu(true); })}
-          {confirmNpu && <NpuDownloadDialog onCancel={() => setConfirmNpu(false)} onDownload={(skipFallback) => { setConfirmNpu(false); void downloadModels(skipFallback ? [npu] : [npu, GENERIC_MODEL]); }} />}
+          <p className="note">RAG-powered guide search requires embeddings, which can be generated directly (and privately) on your device. Tap “set up” to download the necessary runtime libraries and embedding models. This feature will consume additional storage and may heat up your device when used.</p>
+          {hasModels && <p className="note">Your downloaded models are kept.</p>}
+          {download?.name === RUNTIMES && !download.error ? progress : (
+            <div className="actions"><button className="filled" disabled={running} onClick={() => void downloadRuntimes()}><Icon name="download" />Set up</button></div>
+          )}
+          {npu && (
+            <div className="actions"><span className="note">Includes Qualcomm’s QNN runtime; setting up accepts its license.</span><button className="text" onClick={() => Browser.open({ url: QNN_LICENSE })}>License</button></div>
+          )}
+          {download?.error && <p className="note" role="alert">{download.error}</p>}
+          {deleteRuntimes}
         </>
-      )}
-      {download?.error && <p className="note" role="alert">{download.error}</p>}
-      {backends.length > 0 && (
-        <>
-          <Field label="Run on"><Choice label="Run on" cols={backends.length} value={activeBackend(own.backend, device) ?? own.backend} onChange={chooseBackend} options={backends.map(({ backend }) => ({ id: backend, label: backend.toUpperCase() }))} /></Field>
-          {backends.some(({ backend }) => backend === 'npu') && <p className="note">The NPU has to pass a quick test before it is used for embedding. If it fails, the GPU is used.</p>}
-          <div className="actions">
-            <button className="tonal" disabled={busy} onClick={() => { setRuns([]); setMsg(''); void work(() => speedTest(device, (run) => setRuns((done) => [...done, run]))); }}><Icon name="speed" />Speed test</button>
-            {busy && <span className="spinner" />}
-          </div>
-        </>
-      )}
-      {msg && <p className="note" role="status">{msg}</p>}
-      {runs.map((run) => <p key={run.backend} className="note">{speedLine(run)}</p>)}
+      ) : <>
+        <p className="row-meta">Chip: {device.soc}</p>
+        {device.npuCrashed && <p className="note" role="alert">The NPU took the app down last time, so it is not used. Choose NPU below to try it again.</p>}
+        {modelField('CPU/GPU model', GENERIC_MODEL, () => void downloadModels([GENERIC_MODEL]))}
+        {npu && (
+          <>
+            {modelField('NPU model', npu, () => { set({ backend: 'npu' }); if (has(GENERIC_MODEL)) void downloadModels([npu]); else setConfirmNpu(true); })}
+            {confirmNpu && <NpuDownloadDialog onCancel={() => setConfirmNpu(false)} onDownload={(skipFallback) => { setConfirmNpu(false); void downloadModels(skipFallback ? [npu] : [npu, GENERIC_MODEL]); }} />}
+          </>
+        )}
+        {download?.error && <p className="note" role="alert">{download.error}</p>}
+        {backends.length > 0 && (
+          <>
+            <Field label="Run on"><Choice label="Run on" cols={backends.length} value={activeBackend(own.backend, device) ?? own.backend} onChange={chooseBackend} options={backends.map(({ backend }) => ({ id: backend, label: backend.toUpperCase() }))} /></Field>
+            {backends.some(({ backend }) => backend === 'npu') && <p className="note">The NPU has to pass a quick test before it is used for embedding. If it fails, the GPU is used.</p>}
+            <div className="actions">
+              <button className="tonal" disabled={busy} onClick={() => { setRuns([]); setMsg(''); void work(() => speedTest(device, (run) => setRuns((done) => [...done, run]))); }}><Icon name="speed" />Speed test</button>
+              {busy && <span className="spinner" />}
+            </div>
+          </>
+        )}
+        {msg && <p className="note" role="status">{msg}</p>}
+        {runs.map((run) => <p key={run.backend} className="note">{speedLine(run)}</p>)}
+        {deleteRuntimes}
+      </>}
     </Card>
   );
 }

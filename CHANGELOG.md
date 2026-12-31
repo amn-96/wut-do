@@ -11,8 +11,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release wo
 ### Changed
 
 - The Pokédex is built into the Android app and the hub's web app, so there's nothing to download. The hub no longer builds or serves it.
-- On upright screens the reader's Find, Bookmark and AI move into an overflow menu, and the Pokédex's game picker gets its own row.
-- Drop-down menus roll down from their button, with rounded corners and a rounded highlight, and their fields are outlined pills.
+- The Android app is much smaller: on-device guide search now downloads its engine. Tap Set up in Settings > Integrations > AI Providers, including if you already use it; your models are kept.
+- Upright screens and drop-downs are tidier: an overflow menu in the reader, and rounded menus that roll down from their button.
 - Battle cards head with the trainer's class, such as Commander Mars. Saved Bulbapedia guides need downloading again to show it.
 
 ### Fixed

@@ -185,8 +185,8 @@ The dev and performance target for this app is the Retroid Pocket Duo. I have a 
 ## Third-party components
 
 - **Bulbapedia walkthroughs**, fetched on request and not part of the app: text by [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Bulbapedia:Copyrights) editors, [CC BY-NC-SA 2.5](https://creativecommons.org/licenses/by-nc-sa/2.5/).
-- **Qualcomm AI Engine Direct (QNN) runtime**, in the Android APK for NPU acceleration: © Qualcomm Technologies, Inc., proprietary, redistributed in object code under the [Qualcomm AI Stack License](https://softwarecenter.qualcomm.com/api/download/software/licenses/ai_model_hub/v1/LICENSE.pdf). It is not covered by WutDo's AGPL license.
-- **LiteRT and LiteRT-LM** (Google), Apache 2.0.
+- **Qualcomm AI Engine Direct (QNN) runtime**, for NPU acceleration on Android: © Qualcomm Technologies, Inc., proprietary, redistributed in object code under the Qualcomm AI Stack License, which is `LICENSE.pdf` inside [the package](https://repo1.maven.org/maven2/com/qualcomm/qti/qnn-runtime/2.53.0/) ([notices](licenses/qualcomm-qnn-notice.txt)). The APK carries its Hexagon libraries (Skels); the app downloads the rest on request from Qualcomm's Maven Central release. It is not covered by WutDo's AGPL license.
+- **LiteRT and LiteRT-LM** (Google), Apache 2.0; their native libraries are downloaded on request.
 - **[PokéAPI](https://github.com/PokeAPI/pokeapi)** data for the Pokédex, under its [BSD 3-Clause license](packages/web/src/pokeapi-license.txt). Sprites are from [PokeAPI/sprites](https://github.com/PokeAPI/sprites); the images are © Nintendo, Creatures Inc. and GAME FREAK Inc. Pokémon and Pokémon character names are trademarks of Nintendo.
 - **EmbeddingGemma 2** (Google), Apache 2.0, downloaded on request and not part of the APK.
 
