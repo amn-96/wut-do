@@ -26,6 +26,7 @@ jobs:
       GRADLE_USER_HOME: /data/cache/gradle
       ANDROID_HOME: /data/cache/android-sdk
       ANDROID_USER_HOME: /data/cache/android-user
+      DEX_CACHE_DIR: /data/cache/wutdo-pokedex
     steps:
       - uses: actions/checkout@v6
       - uses: https://github.com/actions/setup-node@v4

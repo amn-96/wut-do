@@ -2,6 +2,19 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release workflow uses the section matching `VERSION` as the release notes, so add the section in the same commit that bumps `VERSION`.
 
+## [Unreleased]
+
+### Changed
+
+- The Android app comes with the Pokédex built in, so there's nothing to download.
+- On upright screens the reader's Find, Bookmark and AI move into an overflow menu, and the Pokédex's game picker gets its own row.
+- Drop-down menus roll down from their button, with rounded corners and a rounded highlight, and their fields are outlined pills.
+- Battle cards head with the trainer's class, such as Commander Mars. Saved Bulbapedia guides need downloading again to show it.
+
+### Fixed
+
+- Pokédex sprites sit inside their cards, and the reader's sidebar list is centred.
+
 ## [0.3.0-rc.4] - 2026-12-30
 Better behaviour away from your hub, a finished Pokédex on the hub, and a hub command line.
 

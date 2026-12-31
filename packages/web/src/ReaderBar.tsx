@@ -1,5 +1,5 @@
 import type { SectionScope } from '@wutdo/core';
-import { type MouseEvent as TapEvent, useEffect, useRef, useState } from 'react';
+import { type MouseEvent as TapEvent, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useIdle } from './burnin';
 import { FindBar } from './FindBar';
 import { Icon } from './Icon';
@@ -48,6 +48,10 @@ const bounce = (e: TapEvent<HTMLElement>) => {
   e.currentTarget.animate([{ scale: 1 }, { scale: 0.96, offset: 0.35 }, { scale: 1 }], { duration: 260, easing: 'cubic-bezier(.3, 1.4, .5, 1)' });
 };
 
+/** Upright phones and handhelds, where the bar's buttons would squeeze out the title. */
+const narrowScreen = matchMedia('(max-width: 560px)');
+const onNarrowChange = (notify: () => void) => { narrowScreen.addEventListener('change', notify); return () => narrowScreen.removeEventListener('change', notify); };
+
 export function ReaderBar({ chrome, find, extras, chapters, pager }: { chrome: Chrome; find?: FindProps; extras?: PanelExtras; chapters?: Chapters; pager?: Pager }) {
   const { mode, onBack, panel } = chrome;
   const { chromeHideSec } = panel.settings;
@@ -59,6 +63,7 @@ export function ReaderBar({ chrome, find, extras, chapters, pager }: { chrome: C
   const progress = useRef<HTMLDivElement>(null);
   const percent = useRef<HTMLSpanElement>(null);
   const wokeAt = useRef(0);
+  const narrow = useSyncExternalStore(onNarrowChange, () => narrowScreen.matches);
   const idle = useIdle(chromeHideSec, () => { wokeAt.current = Date.now(); });
   const closeFind = () => { setFinding(false); find?.onQuery(''); };
   const findReq = chrome.findReq;
@@ -114,7 +119,7 @@ export function ReaderBar({ chrome, find, extras, chapters, pager }: { chrome: C
     document.addEventListener('click', onClick);
     window.addEventListener(TAP_EVENT, onFrameTap);
     return () => { cancelAnimationFrame(frame); window.removeEventListener('scroll', onScroll); document.removeEventListener('click', onClick); window.removeEventListener(TAP_EVENT, onFrameTap); };
-  }, [mode, finding, paged]);
+  }, [mode, finding, paged, narrow]);
 
   useEffect(() => { if (idle) { setPanelOpen(false); setDrawerOpen(false); } }, [idle]);
 
@@ -129,18 +134,27 @@ export function ReaderBar({ chrome, find, extras, chapters, pager }: { chrome: C
     });
   }, []);
 
+  const aiActions: MenuAction[] = chrome.ai ? [...chrome.ai, { icon: 'smart_toy', label: 'AI Content', onPick: () => { setPanelTab('ai'); setPanelOpen(true); } }] : [];
+  const overflow: MenuAction[] = [
+    ...(find ? [{ icon: 'search', label: 'Find in guide', onPick: () => setFinding(true) }] : []),
+    ...(panel.kind !== 'image' ? [{ icon: 'bookmark_add', label: 'Bookmark here', onPick: panel.onAddBookmark }] : []),
+    ...aiActions,
+  ];
+  const progressText = <span className="percent" ref={percent} />;
+
   return (
     <>
     <header className={`reader-bar glass${visible && !idle ? '' : ' hidden'}`} inert={!visible || idle}>
       {!finding && <button className="icon-btn" onClick={onBack} aria-label="Back to home"><Icon name="arrow_back" /></button>}
       {finding && find ? <FindBar key={findReq?.n} {...find} initial={findReq?.q} scope={findReq?.scope} /> : (
-        <div className="title"><h1>{chrome.title}</h1>{section && <small>{section}</small>}</div>
+        <div className="title"><h1>{chrome.title}</h1>{narrow ? <small>{progressText}{section && ` · ${section}`}</small> : section && <small>{section}</small>}</div>
       )}
-      {!finding && <span className="percent" ref={percent} />}
-      {find && <button className="icon-btn" onClick={() => (finding ? closeFind() : setFinding(true))} aria-label={finding ? 'Close find' : 'Find in guide'}><Icon name={finding ? 'close' : 'search'} /></button>}
-      {!finding && chrome.ai && <MenuButton icon="auto_awesome" label="AI" actions={[...chrome.ai, { icon: 'smart_toy', label: 'AI Content', onPick: () => { setPanelTab('ai'); setPanelOpen(true); } }]} />}
-      {!finding && panel.kind !== 'image' && <button className="icon-btn" onClick={panel.onAddBookmark} aria-label="Bookmark here"><Icon name="bookmark_add" /></button>}
+      {!finding && !narrow && progressText}
+      {find && (finding || !narrow) && <button className="icon-btn" onClick={() => (finding ? closeFind() : setFinding(true))} aria-label={finding ? 'Close find' : 'Find in guide'}><Icon name={finding ? 'close' : 'search'} /></button>}
+      {!finding && !narrow && chrome.ai && <MenuButton icon="auto_awesome" label="AI" actions={aiActions} />}
+      {!finding && !narrow && panel.kind !== 'image' && <button className="icon-btn" onClick={panel.onAddBookmark} aria-label="Bookmark here"><Icon name="bookmark_add" /></button>}
       {!finding && <FoldButton />}
+      {!finding && narrow && overflow.length > 0 && <MenuButton icon="more_vert" label="More" actions={overflow} />}
       {!finding && <button className={`icon-btn${panelOpen ? ' on' : ''}`} onClick={() => setPanelOpen(true)} aria-label="Reader options"><Icon name="view_sidebar" /></button>}
     </header>
     <div className={`progress${visible && !idle ? '' : ' hidden'}`}><div ref={progress} /></div>

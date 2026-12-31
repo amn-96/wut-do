@@ -70,6 +70,17 @@ describe.skipIf(!HAVE)('BulbapediaProvider (real fixtures)', () => {
     expect(page.html).toContain('Big Pearl');
   });
 
+  it('heads a boss card with the trainer class as the wiki writes it', async () => {
+    const card = (trainerClass: string, name: string) => `<div class="partybox"><div class="partytrainer"><div class="partyclass">${trainerClass}</div><div class="partyname">${name}</div><div class="partylocation">Route 1</div></div><div class="PKMNbox"></div></div>`;
+    answers['Walkthrough:X/Part_1'] = JSON.stringify({ parse: { title: 'Walkthrough:X/Part 1', pageid: 1, redirects: [], text: `<div class="mw-parser-output">${card('Island Kahuna', 'Hala')}${card('', 'Red')}</div>` } });
+    const page = await provider().fetchPage({} as never, { title: 'Part', url: 'https://bulbapedia.bulbagarden.net/wiki/Walkthrough:X/Part_1' });
+    const doc = await parseHtml(`<body>${page.html}</body>`);
+    expect(Array.from(doc.querySelectorAll('.bp-lead'), (lead) => Array.from(lead.querySelectorAll('.bp-name, .bp-sub'), (line) => line.textContent))).toEqual([
+      ['Island Kahuna Hala', 'Route 1'],
+      ['Red', 'Route 1'],
+    ]);
+  });
+
   it('links the sprites and names of rebuilt tables and cards to its species', async () => {
     answers['Walkthrough:X/Part_1'] = fx('plat-part3.json');
     const page = await provider().fetchPage({} as never, { title: 'Part', url: 'https://bulbapedia.bulbagarden.net/wiki/Walkthrough:X/Part_1' });

@@ -280,15 +280,16 @@ function partyCard(box: Element): void {
   if (!trainer || !mons.length) return;
   const parts = (name: string) => Array.from(trainer.querySelectorAll(`.${name}`));
   const joined = (els: Element[], between: string) => els.flatMap((el, i) => [i ? between : '', ...kids(el)]);
-  const role = [parts('partyclass')[0], ...parts('partylocation')].filter((el) => el !== undefined && text(el) !== '') as Element[];
+  const title = parts('partyclass').slice(0, 1).filter((el) => text(el) !== '').flatMap((el) => [...kids(el), ' ']);
+  const where = parts('partylocation').filter((el) => text(el) !== '');
   const reward = trainer.querySelector('.partyreward b');
   const game = parts('partygame')[0];
   box.replaceWith(make(box, 'div', { class: 'bp-list bp-boss' },
     make(box, 'div', { class: 'bp-lead', 'data-line': '' },
       ...Array.from(trainer.querySelectorAll('.partyimage img')),
       make(box, 'div', {},
-        make(box, 'div', { class: 'bp-name' }, ...joined(parts('partyname'), ' or ')),
-        make(box, 'div', { class: 'bp-sub' }, ...joined(role, ' · '), game ? spoken(box, ` · ${text(game)}`) : undefined)),
+        make(box, 'div', { class: 'bp-name' }, ...title, ...joined(parts('partyname'), ' or ')),
+        make(box, 'div', { class: 'bp-sub' }, ...joined(where, ' · '), game ? spoken(box, ` · ${text(game)}`) : undefined)),
       reward ? make(box, 'div', { class: 'bp-reward' }, spoken(box, 'Reward: '), ...kids(reward)) : undefined),
     ...mons.map(partyMon)));
 }

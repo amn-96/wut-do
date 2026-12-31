@@ -117,7 +117,7 @@ export function MenuButton({ icon, label, actions, alert }: { icon: string; labe
       <button ref={button} className={`icon-btn${at ? ' on' : ''}`} aria-haspopup="menu" aria-expanded={!!at} aria-label={label} onClick={() => setAt(button.current!.getBoundingClientRect())}><Icon name={icon} />{alert && <span className="badge alert" role="img" aria-label={alert}>!</span>}</button>
       {at && createPortal(
         <div className="menu-scrim" onClick={() => setAt(null)}>
-          <ul className="menu drop" role="menu" aria-label={label} style={{ top: at.bottom + 4, right: innerWidth - at.right, minWidth: 180 }} onClick={(e) => e.stopPropagation()}>
+          <ul className="menu" role="menu" aria-label={label} style={{ top: at.bottom + 4, right: innerWidth - at.right, minWidth: 180 }} onClick={(e) => e.stopPropagation()}>
             {actions.map((action) => <li key={action.label} role="none"><button role="menuitem" disabled={action.disabled} onClick={() => { setAt(null); action.onPick(); }}>{action.image ? <img className="logo-icon" src={action.image} alt="" /> : <Icon name={action.icon!} />}{action.label}</button></li>)}
           </ul>
         </div>,

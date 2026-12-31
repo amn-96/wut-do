@@ -5,26 +5,29 @@
   "type": "module",
   "scripts": {
     "icons": "node scripts/subset-icons.mjs",
+    "dex-archive": "node --import tsx scripts/dex-archive.ts",
     "android-icons": "node scripts/android-icons.mjs",
     "hub-icons": "node scripts/hub-icons.mjs",
+    "preui-shots": "npm run icons && npm run dex-archive",
+    "ui-shots": "node scripts/ui-shots.mjs",
     "predev": "npm run icons",
     "dev": "vite --host 0.0.0.0",
     "prebuild": "npm run icons",
     "build": "tsc --noEmit && vite build",
     "dev:hub": "vite --config vite.hub.config.ts",
     "build:hub": "npm run icons && tsc --noEmit && vite build --config vite.hub.config.ts",
-    "android:apk": "npm run build && cap sync android && cd android && ./gradlew assembleDebug",
-    "android:release": "npm run build && cap sync android && cd android && ./gradlew assembleRelease",
+    "android:apk": "npm run dex-archive && npm run build && cap sync android && cd android && ./gradlew assembleDebug",
+    "android:release": "npm run dex-archive && npm run build && cap sync android && cd android && ./gradlew assembleRelease",
     "android": "npm run android:apk && adb ${ADB_SERIAL:+-s $ADB_SERIAL} install -r android/app/build/outputs/apk/debug/app-debug.apk"
   },
   "dependencies": {
-    "@wutdo/core": "*",
     "@capacitor/app": "^9.0.2",
     "@capacitor/browser": "^9.0.2",
     "@capacitor/core": "^9.2.0",
     "@capacitor/filesystem": "^9.0.0",
     "@capacitor/share": "^9.0.2",
     "@material/material-color-utilities": "^0.3.0",
+    "@wutdo/core": "*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
@@ -36,6 +39,7 @@
     "@vitejs/plugin-react": "^6.3.0",
     "material-symbols": "^0.51.0",
     "subset-font": "^2.10.0",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^8.4.0"
   }

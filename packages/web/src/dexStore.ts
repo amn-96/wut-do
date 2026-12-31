@@ -1,5 +1,6 @@
-/** The offline Pokédex: downloaded through the guide queue like any guide, then read back from the guide store. */
-import { type ContentService, DEX_VERSION, type DexPack, POKEDEX_REF, guideKey, spriteUrl, toBase64 } from '@wutdo/core';
+/** The offline Pokédex. The Android app ships it; elsewhere it downloads through the guide queue and is read back from the guide store. */
+import { Capacitor } from '@capacitor/core';
+import { type ContentService, DEX_VERSION, type DexPack, POKEDEX_REF, guideKey, spriteUrl, toBase64, unpackArchive } from '@wutdo/core';
 import { useEffect, useSyncExternalStore } from 'react';
 import { IndexedDbGuideStore } from './idbStore';
 
@@ -10,8 +11,15 @@ export const dexKey = guideKey(POKEDEX_REF);
 let pack: DexPack | undefined | null = null;
 const listeners = new Set<() => void>();
 
+async function stored() {
+  if (!Capacitor.isNativePlatform()) return store.get(dexKey);
+  // Releases before it was bundled saved a downloaded copy.
+  void store.remove(dexKey);
+  return (await unpackArchive(new Uint8Array(await (await fetch('/pokedex.bin')).arrayBuffer()))).content;
+}
+
 async function load() {
-  const saved = await store.get(dexKey);
+  const saved = await stored();
   if (saved?.kind === 'pokedex' && saved.pack.version === DEX_VERSION) {
     for (const species of saved.pack.species) {
       const { type, bytes } = saved.assets![spriteUrl(species.id)]!;

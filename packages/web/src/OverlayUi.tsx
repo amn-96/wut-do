@@ -1,9 +1,9 @@
 import { App as AppPlugin } from '@capacitor/app';
 import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
 import { canDrawOverlays, fold, hasOtherDisplay, overlaySupported, parkPanel, requestOverlayPermission, swapAppDisplay, swapPanelDisplay, unfold, usePanelOpen } from './overlay';
 import { Sheet } from './Sheet';
+import { MenuButton } from './ui';
 
 const HOLD_MS = 500;
 
@@ -63,25 +63,14 @@ export function FoldButton() {
 /** Shown only while the app is the overlay panel (in the reader bar and on Home): a small menu to return to the app, swap screens, or fold to the handle. */
 export function PanelMenu() {
   const panelOpen = usePanelOpen();
-  const button = useRef<HTMLButtonElement>(null);
-  const [at, setAt] = useState<DOMRect | null>(null);
   const [other, setOther] = useState(false);
   useEffect(() => { if (panelOpen) void hasOtherDisplay().then(setOther); }, [panelOpen]);
   if (!panelOpen) return null;
-  const pick = (action: () => unknown) => () => { setAt(null); void action(); };
   return (
-    <>
-      <button ref={button} className={`icon-btn${at ? ' on' : ''}`} onClick={() => setAt(button.current!.getBoundingClientRect())} aria-label="Overlay options"><Icon name="more_vert" /></button>
-      {at && createPortal(
-        <div className="menu-scrim" onClick={() => setAt(null)}>
-          <ul className="menu" style={{ top: at.bottom + 4, right: innerWidth - at.right }} onClick={(e) => e.stopPropagation()}>
-            <li><button onClick={pick(unfold)}><Icon name="open_in_full" />Full app</button></li>
-            {other && <li><button onClick={pick(swapPanelDisplay)}><Icon name="swap_horiz" />Swap screen</button></li>}
-            <li><button onClick={pick(parkPanel)}><Icon name="minimize" />Hide</button></li>
-          </ul>
-        </div>,
-        document.body,
-      )}
-    </>
+    <MenuButton icon="more_vert" label="Overlay options" actions={[
+      { icon: 'open_in_full', label: 'Full app', onPick: () => void unfold() },
+      ...(other ? [{ icon: 'swap_horiz', label: 'Swap screen', onPick: () => void swapPanelDisplay() }] : []),
+      { icon: 'minimize', label: 'Hide', onPick: () => void parkPanel() },
+    ]} />
   );
 }

@@ -141,15 +141,16 @@ table.bp-grid { display: table; border-collapse: collapse; font-variant-numeric:
 .bp-grid:has(.bp-rates) :is(th, td:not(.bp-rates, [colspan])) { white-space: nowrap; }
 .bp-rates > div { display: inline-block; margin: 1px 2px; } .bp-rates .bp-rate { padding-inline: 6px; font-size: .85em; }
 .bp-lead { display: flex; align-items: center; gap: 12px; background: color-mix(in srgb, var(--reader-link) 14%, var(--reader-bg)); }
-.bp-lead > div { min-width: 0; } .bp-lead .bp-name { font-size: 1.15em; }
+.bp-lead > div { min-width: 0; } .bp-lead .bp-name { font-size: 1.25em; }
 .bp-reward { margin-left: auto; text-align: right; } .bp-reward::after { content: "reward"; display: block; color: var(--reader-dim); font-size: .8em; }
 .bp-row { display: grid; grid-template-columns: minmax(0, 11.5em) minmax(0, 1fr); align-items: center; gap: 8px 10px; }
 .bp-who { display: flex; align-items: center; gap: 8px; } .bp-who > img, .bp-who > a > img { width: 56px; height: 56px; flex: none; } .bp-who > div { min-width: 0; }
+.bp-row .bp-name { font-size: .95em; } .bp-who .bp-sub { font-size: .75em; }
 .bp-who .PKMNlevel { color: var(--reader-dim); font-size: .8em; }
 .bp-types { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; } .bp-types > div { text-transform: capitalize; padding: 0 8px; border-radius: 999px; font-size: .7em; font-weight: 600; }
 .bp-moves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; align-self: center; }
-.bp-move { padding: 4px 10px; border-radius: 12px; font-size: .9em; }
-.bp-move .bp-sub { color: inherit; font-size: .75em; }
+.bp-move { padding: 3px 10px; border-radius: 12px; font-size: .78em; }
+.bp-move .bp-sub { color: inherit; font-size: .8em; }
 @container (max-width: 34em) {
   .bp-row { grid-template-columns: minmax(0, 1fr); }
   .bp-list tr, .bp-lead, .bp-row { padding-inline: 10px; }

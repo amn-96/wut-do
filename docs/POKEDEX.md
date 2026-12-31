@@ -14,7 +14,7 @@ A title that doesn't name one mainline game (spin-offs, hacks) keeps the last ga
 
 [PokéAPI](https://github.com/PokeAPI/pokeapi)'s CSV files (`data/v2/csv`), read at one pinned commit (`POKEAPI_COMMIT` in `packages/core/src/pokedex/build.ts`). Changing the data means changing that commit.
 
-The data is not part of the app. It downloads the way a guide does, as its own provider (`core/src/providers/pokedex`): the hub keeps one finished archive of data and sprites, built when the hub starts without one, and the app downloads that file. Without a hub, or when the archive was built by other code, the device fetches the CSVs and sprites itself (Settings > Fetch mode) and builds the same thing. It stays out of the library and the hub's guide list. After that the Pokédex works offline. A release that changes the pack downloads it again.
+The Android app ships it: the APK build (`npm run dex-archive`) makes the same archive the hub does and packs it as `pokedex.bin`. In the hub's web app it downloads the way a guide does, as its own provider (`core/src/providers/pokedex`): the hub keeps one finished archive of data and sprites, built when the hub starts without one, and the app downloads that file. Without a hub, or when the archive was built by other code, the device fetches the CSVs and sprites itself (Settings > Fetch mode) and builds the same thing. It stays out of the library and the hub's guide list. After that the Pokédex works offline. A release that changes the pack downloads it again there.
 
 ## How a game's view is worked out
 
@@ -45,7 +45,7 @@ Issues reporting mistakes are welcome at <https://github.com/amn-96/wut-do/issue
 
 ## Sprites
 
-Each Pokémon has one front sprite from the games that introduced it: Red / Blue, Crystal, Emerald, Platinum, Black / White and X / Y. Sun / Moon onwards has no complete still set, so #722 and later use PokeAPI's default sprite. Mega and regional forms show their species' sprite. They come from [PokeAPI/sprites](https://github.com/PokeAPI/sprites) at a pinned commit (`SPRITES_COMMIT`), downloaded with the data and not shipped with WutDo.
+Each Pokémon has one front sprite from the games that introduced it: Red / Blue, Crystal, Emerald, Platinum, Black / White and X / Y. Sun / Moon onwards has no complete still set, so #722 and later use PokeAPI's default sprite. Mega and regional forms show their species' sprite. They come from [PokeAPI/sprites](https://github.com/PokeAPI/sprites) at a pinned commit (`SPRITES_COMMIT`), packed with the data, including into the APK.
 
 ## Attribution
 

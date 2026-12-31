@@ -27,6 +27,9 @@ MVP on device: Capacitor Android shell, touch/landscape UI per `docs/DESIGN.md`,
 - Changing anything a provider's parse output depends on (its folder, `html.ts`, `types.ts`, `content/view.ts`, `content/assets.ts`, `content/archive.ts`, and what they import) needs `npm run stamp`, committed with the change. It changes that provider's `PARSER_STAMPS`, so devices stop trusting hub archives built by the old code. `test/stamps.test.ts` fails until you run it.
 - `npm test`, `npm run typecheck`. Run Chromium server with `API_KEYS=<43+ char key> CHROMIUM_PATH=/path npm run dev:server` (key: `npm run -s keygen -w @wutdo/server`); the app sends it from Settings > Server API key. Hub Docker deploy: `docs/HUB.md`.
 
+## UI checks
+`source ~/android-dev/ui-env.sh && npm run ui-shots -w @wutdo/web`, then look at the screenshots. Add new screens to that script. Details: `docs/UI_TESTING.md`.
+
 ## Publishing
 - Push the same `main` to both remotes: `git push origin main && git push github main`. No PRs or GitHub merges.
 - Log changes in `CHANGELOG.md` under the next version. Bump `VERSION` only to release.
