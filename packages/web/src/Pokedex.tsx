@@ -16,7 +16,7 @@ const MAX_FORM_CHIPS = 3;
 
 /** The number of the first Pokémon on the top line of the list once `box` is scrolled to `top`; a line counts while half of it shows. */
 export function numberAt(top: number, box: HTMLElement) {
-  const rows = box.querySelectorAll<HTMLElement>('.dex-row');
+  const rows = box.querySelectorAll<HTMLElement>('.dex-browse:not([hidden]) .dex-row');
   // The page's rect already moves with its scroll, and its top bar covers the list.
   const origin = box.getBoundingClientRect().top - (box === document.documentElement ? 0 : box.scrollTop);
   const covered = box.querySelector<HTMLElement>('.dex > .top-bar')?.offsetHeight ?? 0;
@@ -120,23 +120,23 @@ function DexBody({ dex: { pack, err, retry, species, open }, view: { gameId, pic
   const shown = species.filter((s) => s.name.toLowerCase().includes(wanted) || String(s.id) === wanted.replace(/^#?0*/, ''));
   const pick = (name: string) => { if (!open) listY.current = scroller().scrollTop; onPick(name); };
   useEffect(() => { scroller().scrollTop = open ? 0 : listY.current; }, [open?.id]);
+  // Rebuilding every row takes seconds on a handheld, so the list stays mounted, hidden, while a species is open.
+  const rows = useMemo(() => shown.map((s) => <button key={s.id} className="dex-row" onClick={() => pick(s.name)}><img className="dex-sprite" src={s.sprite} alt="" /><small>{number(s.id)}</small><b>{s.name}</b><Types types={s.types} /></button>), [species, wanted]);
 
   return (
     <div className="dex-body" ref={root}>
       <Notice err={err} onRetry={retry} />
       {pack && open && <Detail key={open.id} pack={pack} gameId={gameId} id={open.id} onPick={pick} />}
-      {pack && !open && (
-        <>
+      {pack && (
+        <div className="dex-browse" hidden={!!open}>
           {picked && <p className="note">{picked} is not in {DEX_GAMES.find((g) => g.id === gameId)!.name}.</p>}
           <div className="field">
             <Icon name="search" />
             <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name or number" aria-label="Search Pokémon" />
           </div>
-          <div className="dex-list">
-            {shown.map((s) => <button key={s.id} className="dex-row" onClick={() => pick(s.name)}><img className="dex-sprite" src={s.sprite} alt="" /><small>{number(s.id)}</small><b>{s.name}</b><Types types={s.types} /></button>)}
-          </div>
+          <div className="dex-list">{rows}</div>
           {shown.length === 0 && <Empty icon="filter_list_off" title="Nothing matches" />}
-        </>
+        </div>
       )}
     </div>
   );
