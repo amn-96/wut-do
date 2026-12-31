@@ -44,4 +44,14 @@ describe('sharper guide images', () => {
     expect(content.assets!['https://x/tiny.png']!.type).toBe('image/png');
     expect(content.kind === 'html' && content.html).toContain('<img width="50" height="40" src="https://x/big.png"');
   });
+
+  it('leaves an animated PNG as fetched, so it keeps its frames', async () => {
+    const sprite = png(80, 80, 500);
+    new DataView(sprite.buffer).setUint32(8, 13);
+    sprite.set([...'acTL'].map((c) => c.charCodeAt(0)), 37);
+    const provider = { id: 'bulbapedia', fetchGuide: async () => ({ kind: 'html', html: '<img src="https://x/s.png">', baseUrl: 'https://x/' }) } as unknown as GuideProvider;
+    const http = { getBytes: async () => ({ status: 200, type: 'image/png', bytes: sprite }) } as unknown as HttpClient;
+    const { content } = await fetchGuideWithImages(provider, {} as GuideRef, http, { ...DEFAULT_ASSET_LIMITS, recompress: async () => ({ type: 'image/webp', bytes: new Uint8Array(10) }) });
+    expect(content.assets!['https://x/s.png']!.bytes).toEqual(sprite);
+  });
 });

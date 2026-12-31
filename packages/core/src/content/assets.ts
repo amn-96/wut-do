@@ -50,7 +50,7 @@ export async function fetchAssets(
         if (r.status >= 400 || !type.startsWith('image/')) failed.push(url);
         else {
           let asset: SavedAsset = { type, bytes: r.bytes };
-          if (limits.recompress && type === 'image/png') {
+          if (limits.recompress && type === 'image/png' && !isAnimatedPng(r.bytes)) {
             const encoded = await limits.recompress(asset).catch(() => asset);
             if (encoded.bytes.length < asset.bytes.length) asset = encoded;
           }
@@ -113,6 +113,16 @@ export async function fetchGuideWithImages(
     sizeImages(content);
   }
   return { content, failed };
+}
+
+/** An `acTL` chunk ahead of the pixels. Encoders keep only the first frame of these, which stills animated sprites. */
+function isAnimatedPng(b: Uint8Array): boolean {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  for (let at = 8; at + 8 <= b.length; at += 12 + v.getUint32(at)) {
+    const chunk = String.fromCharCode(...b.subarray(at + 4, at + 8));
+    if (chunk === 'acTL' || chunk === 'IDAT') return chunk === 'acTL';
+  }
+  return false;
 }
 
 /** Pixel size from an image header (PNG, GIF, JPEG, WebP); undefined for anything else. */
