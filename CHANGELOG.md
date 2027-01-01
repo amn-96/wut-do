@@ -10,6 +10,10 @@ Cover art fixes.
 - The hub web app saves RomM covers and thumbnails again; it had not fetched them since 0.3.0.
 - SteamGridDB no longer picks a bundle or spin-off over the game itself when a guide leaves off the series name.
 
+### Changed
+
+- Shorter README, with a guide search demo (repo only).
+
 ## [0.3.3] - 2026-12-31
 Bugfixes for "Available on the Hub", and SteamGridDB as an artwork provider.
 

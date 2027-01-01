@@ -93,6 +93,8 @@ The icon is only the route; "Connected." means the model replied.
 ## Setting up the hub's model
 Set `OPENAI_BASE_URL` (ends in `/v1`), `OPENAI_MODEL` and, if the server checks one, `OPENAI_API_KEY` in the hub's `.env`.
 
+Give a self-hosted model at least 8k tokens of context. Guide search sends at most about 3,400 tokens of passages. Section summaries at the default 24,000 characters are about 6,000 tokens of prose, more for tables; raise the context with that limit (16k for 48,000, 32k for 96,000).
+
 - The hub calls only that address, with its own key and model, whatever the client asks for. It does not log prompts or replies.
 - Anyone with a hub login or a paired device can use the model. Only the hub's general rate limit applies, which is sized for guide images.
 - A reply may take `AI_TIMEOUT_MS` (2 minutes by default); raise it for slow models. The limit on a direct connection from the Android app is 5 minutes.

@@ -1,7 +1,7 @@
 # Roadmap
 
 What is built and what is next. Parked ideas are at the end.
-The README's "Currently implemented" list is the short version of Done.
+The README's Features list is the short version of Done.
 
 ## Done
 - Sources: GameFAQs (ranked search, top picks, text and HTML guides, maps), Neoseeker (text, HTML, galleries, multi-page wikis), Zelda Dungeon, Steam Community, the RetroAchievements set guides, and RomM for your own library.
@@ -24,6 +24,9 @@ The README's "Currently implemented" list is the short version of Done.
 - First open of the sidebar and contents drawer, and the first overscroll stretch on Home, drop frames.
 - RetroAchievements: icons in guides next to where each is earned (the API has no location data; needs matching on text).
 - YouTube walkthroughs, keep-screen-on, delete undo.
+- Backups on the hub.
+- More guide sources (in progress).
+- Launcher integrations: for example, launch a game on the bottom screen with Cocoon and WutDo opens its guide on the top screen.
 
 ## Deferred
 - Neoseeker gallery images: plain fetches are refused (403).

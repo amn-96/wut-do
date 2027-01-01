@@ -4,6 +4,7 @@
 |---|---|
 | Layers and content flow | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | What's next, parked ideas | [ROADMAP.md](ROADMAP.md) |
+| Building, running and testing | [development.md](development.md) |
 | **Sources** | [sources_and_providers/](sources_and_providers/README.md) |
 | A guide site's quirks | `sources_and_providers/<site>.md` |
 | Cloudflare, fallback, skipped pages | [fetching.md](sources_and_providers/fetching.md) |

@@ -4,6 +4,9 @@ Reference for the search inside guides: what is stored, how guides are cut up, h
 
 <p align="center"><img src="../media/guide_search_pwa.png" width="80%" alt="A question about the Ancestor's Cave of Rest, the answer, and the guide passages it came from"></p>
 
+<p align="center"><img src="../media/guide_search_demo.webp" width="100%" alt="Searching a Pokémon Scarlet and Violet walkthrough for the first gym badge, jumping to the cited passage, then scrolling to the gym leader's battle table"><br>
+<em>Real time on an AYN Odin 3, question embedded on the NPU, guide already embedded. Passages show almost at once; the answer (DeepSeek V4 Flash on OpenRouter, about 3k tokens in and 150 out, $0.000405) takes under 3 s. The cited passage opens in place, above it the Bulbapedia battle table in the app's styling.</em></p>
+
 ```
 Embed, once per guide:
   guide > passages > add heading and model prompt > /embeddings, 16 at a time > unit vectors > IndexedDB
