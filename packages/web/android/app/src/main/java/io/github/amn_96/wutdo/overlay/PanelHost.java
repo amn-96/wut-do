@@ -2,15 +2,19 @@
 // Modified for WutDo, 2026-12-20: Compose root replaced by a FrameLayout that hosts the reparented Capacitor WebView; release returns the WebView to the activity.
 package io.github.amn_96.wutdo.overlay;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
 import android.content.ComponentCallbacks2;
 import android.content.Context;
 import android.content.res.Configuration;
 import android.graphics.PixelFormat;
+import android.graphics.Point;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewAnimationUtils;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.view.WindowManager;
@@ -25,6 +29,8 @@ import android.widget.FrameLayout;
 final class PanelHost {
 
     private static final long PARK_TIMEOUT_MS = 10L * 60 * 1000;
+    private static final long REVEAL_MS = 380;
+    private static final long CONCEAL_MS = 300;
 
     /** Back only reaches a focusable window, so this sees it while a text field has focus. */
     private static final class BackAwareLayout extends FrameLayout {
@@ -73,13 +79,19 @@ final class PanelHost {
     private int parkedDisplayId;
     private boolean parked;
     private ViewTreeObserver.OnWindowFocusChangeListener pendingKeyboard;
+    private Animator circle;
+    private boolean motion = true;
+
+    void setMotion(boolean on) {
+        motion = on;
+    }
 
     boolean isShowing() {
         return root != null && !parked;
     }
 
     /** False means the window was refused and the WebView is back in the activity. */
-    boolean show(Context windowContext, WebView panelWebView, Runnable onBack) {
+    boolean show(Context windowContext, WebView panelWebView, Runnable onBack, Point origin) {
         if (root != null) hide();
         windowManager = windowContext.getSystemService(WindowManager.class);
         params = new WindowManager.LayoutParams(
@@ -89,7 +101,8 @@ final class PanelHost {
             // Not focusable, so the game keeps its buttons; see setFocusable. No watch-outside-touch: a tap on the game is the game's.
             // A window added outside an activity is not hardware accelerated unless asked, and the WebView then renders in software.
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
-            PixelFormat.OPAQUE);
+            // Translucent, so the game shows around the reveal circle.
+            PixelFormat.TRANSLUCENT);
         params.gravity = Gravity.TOP | Gravity.LEFT;
 
         webView = panelWebView;
@@ -109,7 +122,52 @@ final class PanelHost {
         appContext = windowContext.getApplicationContext();
         // A visible overlay window is what lets the service go foreground from behind the game.
         OverlayService.start(appContext);
+        revealFrom(origin);
         return true;
+    }
+
+    /** Widens a circle from {@code origin} once the panel has laid out, which is when it knows where it is on screen. */
+    private void revealFrom(Point origin) {
+        if (!motion) return;
+        BackAwareLayout shown = root;
+        shown.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                shown.getViewTreeObserver().removeOnPreDrawListener(this);
+                // A park or release may have overtaken the first frame.
+                if (root == shown && !parked) animateCircle(origin, true, null);
+                return true;
+            }
+        });
+    }
+
+    private void animateCircle(Point origin, boolean opening, Runnable then) {
+        int[] corner = new int[2];
+        root.getLocationOnScreen(corner);
+        int x = origin.x - corner[0];
+        int y = origin.y - corner[1];
+        float small = HandleView.DISC_DP / 2f * root.getResources().getDisplayMetrics().density;
+        float full = (float) Math.hypot(Math.max(x, root.getWidth() - x), Math.max(y, root.getHeight() - y));
+        stopCircle();
+        circle = ViewAnimationUtils.createCircularReveal(root, x, y, opening ? small : full, opening ? full : small);
+        circle.setDuration(opening ? REVEAL_MS : CONCEAL_MS);
+        circle.setInterpolator(OverlayLook.EASE);
+        if (then != null) {
+            circle.addListener(new AnimatorListenerAdapter() {
+                @Override
+                public void onAnimationEnd(Animator animation) {
+                    then.run();
+                }
+            });
+        }
+        circle.start();
+    }
+
+    private void stopCircle() {
+        if (circle == null) return;
+        circle.removeAllListeners();
+        circle.cancel();
+        circle = null;
     }
 
     /**
@@ -155,12 +213,14 @@ final class PanelHost {
     }
 
     /** Hidden and untouchable, but the WebView stays in its window. Released after {@link #PARK_TIMEOUT_MS} or under memory pressure. */
-    void park() {
+    void park(Point origin) {
         if (root == null || parked) return;
         cancelPendingKeyboard();
         params.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
-        root.setVisibility(View.GONE);
         windowManager.updateViewLayout(root, params);
+        BackAwareLayout gone = root;
+        if (motion && gone.isAttachedToWindow() && gone.getWidth() > 0) animateCircle(origin, false, () -> gone.setVisibility(View.GONE));
+        else gone.setVisibility(View.GONE);
         parked = true;
         parkedDisplayId = root.getDisplay().getDisplayId();
         appContext.registerComponentCallbacks(memoryCallbacks);
@@ -168,16 +228,18 @@ final class PanelHost {
     }
 
     /** Shows a parked panel on {@code windowContext}'s display; one parked elsewhere is released and false tells the caller to build anew. */
-    boolean unpark(Context windowContext) {
+    boolean unpark(Context windowContext, Point origin) {
         if (!parked) return false;
         if (windowContext.getDisplay().getDisplayId() != parkedDisplayId) {
             hide();
             return false;
         }
         params.flags = (params.flags & ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE) | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+        stopCircle();
         root.setVisibility(View.VISIBLE);
         windowManager.updateViewLayout(root, params);
         clearParking();
+        revealFrom(origin);
         return true;
     }
 
@@ -197,6 +259,7 @@ final class PanelHost {
         if (root == null) return;
         clearParking();
         cancelPendingKeyboard();
+        stopCircle();
         BackAwareLayout gone = root;
         root = null;
         windowManager.removeView(gone);

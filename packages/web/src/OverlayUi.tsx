@@ -1,11 +1,23 @@
 import { App as AppPlugin } from '@capacitor/app';
+import type { ContentService } from '@wutdo/core';
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from './Icon';
-import { canDrawOverlays, fold, hasOtherDisplay, overlaySupported, parkPanel, requestOverlayPermission, swapAppDisplay, swapPanelDisplay, unfold, usePanelOpen } from './overlay';
+import { canDrawOverlays, fold, hasOtherDisplay, overlaySupported, parkPanel, requestOverlayPermission, setOverlayLook, swapAppDisplay, swapPanelDisplay, unfold, usePanelOpen } from './overlay';
 import { Sheet } from './Sheet';
 import { MenuButton } from './ui';
 
 const HOLD_MS = 500;
+
+/** Keeps the folded handle showing the cover of the guide that is open (`guide` is its key), and matching the theme in `settings`. */
+export function useOverlayLook(service: ContentService, guide: string | undefined, settings: unknown) {
+  useEffect(() => {
+    let stale = false;
+    void service.libraryGames().then((games) => {
+      if (!stale) setOverlayLook(games.find((game) => game.guides.some((saved) => saved.key === guide))?.art?.image);
+    });
+    return () => { stale = true; };
+  }, [service, guide, settings]);
+}
 
 /** Tap folds the app to a handle over whatever is running; hold moves the app to the other screen. Hidden off-device and while the panel shows (the panel bar folds). */
 export function FoldButton() {

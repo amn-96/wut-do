@@ -6,6 +6,8 @@ import { onBack } from './back';
 
 const DISMISS_PX = 80;
 const EXPAND_PX = 40;
+const REVEAL_MS = 380;
+const CONCEAL_MS = 300;
 
 /**
  * Bottom sheet over a scrim, dismissed by swiping it down or tapping away; `popup` makes it a centred card instead. `docked`
@@ -13,7 +15,7 @@ const EXPAND_PX = 40;
  * whole screen; dragging down then shrinks it back. Portaled to <body> so the reader bar's transform cannot capture its fixed
  * positioning.
  *
- * Leaving by swipe, scrim or back calls `onClose`; with `shrinkTo` (a selector) that exit morphs the sheet into the element, and
+ * Leaving by swipe, scrim or back calls `onClose`; with `shrinkTo` (a selector) that exit closes a circle onto the element, and
  * `growFrom` opens it out of that element. `onX` adds an X to the header for a different exit (slides down, calls `onX`).
  */
 export function Sheet({ title, onClose, onX, shrinkTo, growFrom, popup, docked, children }: { title: string; onClose: () => void; onX?: () => void; shrinkTo?: string; growFrom?: boolean; popup?: boolean; docked?: boolean; children: ReactNode | ((close: () => void) => ReactNode) }) {
@@ -65,12 +67,14 @@ export function Sheet({ title, onClose, onX, shrinkTo, growFrom, popup, docked, 
     resize(expanded && d.dy <= DISMISS_PX);
   };
   const closing = useRef(false);
-  /** The transform that squeezes the sheet onto `shrinkTo`, or undefined when that element is not there. */
-  const toTarget = () => {
+  /** Clip circles over the sheet: one sitting on `shrinkTo`, one from there covering all of it. Undefined when that element is not there. */
+  const circles = () => {
     const target = shrinkTo && document.querySelector(shrinkTo)?.getBoundingClientRect();
     if (!target) return undefined;
     const own = sheet.current!.getBoundingClientRect();
-    return `translate(${target.left + target.width / 2 - own.left - own.width / 2}px, ${target.top + target.height / 2 - own.top - own.height / 2}px) scale(${target.width / own.width}, ${target.height / own.height})`;
+    const x = target.left + target.width / 2 - own.left, y = target.top + target.height / 2 - own.top;
+    const at = (radius: number) => `circle(${radius}px at ${x}px ${y}px)`;
+    return [at(target.width / 2), at(Math.hypot(Math.max(x, own.width - x), Math.max(y, own.height - y)))] as const;
   };
   const close = (dy = 0, then = onClose, morph = true) => {
     if (motionOff()) return then();
@@ -79,16 +83,16 @@ export function Sheet({ title, onClose, onX, shrinkTo, growFrom, popup, docked, 
     const tokens = getComputedStyle(document.documentElement);
     const timing = { duration: tokenMs('--dur-medium'), easing: tokens.getPropertyValue('--ease-standard').trim(), fill: 'forwards' } as const;
     sheet.current!.closest('.scrim')!.animate({ opacity: 0 }, { ...timing, pseudoElement: '::before' });
-    const squeeze = morph ? toTarget() : undefined;
-    const exit = popup ? sheet.current!.animate({ opacity: 0, scale: 0.92 }, timing) : squeeze ? sheet.current!.animate({ transform: ['none', squeeze], opacity: [1, 0] }, timing) : sheet.current!.animate({ translate: [`0 ${dy}px`, '0 110%'] }, timing);
+    const onto = morph ? circles() : undefined;
+    const exit = popup ? sheet.current!.animate({ opacity: 0, scale: 0.92 }, timing) : onto ? sheet.current!.animate({ clipPath: [onto[1], onto[0]] }, { ...timing, duration: CONCEAL_MS }) : sheet.current!.animate({ translate: [`0 ${dy}px`, '0 110%'] }, timing);
     exit.finished.then(then);
   };
   useLayoutEffect(() => {
-    const from = growFrom && !motionOff() && toTarget();
-    if (!from) return;
+    if (!growFrom || motionOff()) return;
+    // The rise would move the sheet while it is measured.
     sheet.current!.style.animation = 'none';
-    const tokens = getComputedStyle(document.documentElement);
-    sheet.current!.animate({ transform: [from, 'none'], opacity: [0, 1] }, { duration: tokenMs('--dur-long'), easing: tokens.getPropertyValue('--ease-emph-decel').trim() });
+    const from = circles();
+    if (from) sheet.current!.animate({ clipPath: [...from] }, { duration: REVEAL_MS, easing: getComputedStyle(document.documentElement).getPropertyValue('--ease-standard').trim() });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const latestClose = useRef(close);
   latestClose.current = close;

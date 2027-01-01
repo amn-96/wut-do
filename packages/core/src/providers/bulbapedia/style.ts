@@ -127,6 +127,13 @@ table.bp-list tbody, div.bp-list { border-radius: 20px; overflow: hidden; }
 .bp-items td:first-child > b { grid-area: 1 / 2; }
 .bp-items td:nth-child(2) { grid-area: 2 / 2; color: var(--reader-dim); font-size: .85em; }
 .bp-items td:nth-child(3) { grid-area: 1 / 3 / span 2; font-size: .85em; }
+.bp-facts tr:not([class]) { display: grid; grid-template-columns: minmax(0, 10em) minmax(0, 1fr); align-content: center; align-items: center; column-gap: 12px; min-height: 44px; }
+.bp-facts td:first-child { grid-area: 1 / 1 / span 4; font-weight: 600; }
+.bp-facts td:not(:first-child) { grid-column: 2; font-size: .85em; }
+.bp-facts td[data-label]::before { content: attr(data-label) ": "; color: var(--reader-dim); }
+.bp-facts img { margin-right: 4px; vertical-align: middle; }
+.bp-facts a:has(.pdollar) { color: inherit; }
+.bp-facts [data-type] { display: inline-block; margin-right: 4px; padding: 0 8px; border-radius: 999px; font-size: .75em; }
 table.bp-grid { display: table; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .bp-grid :is(td, th) { padding: 3px 4px; text-align: center; border-bottom: 1px solid var(--bp-card2); height: 38px; }
 .bp-grid .bp-head th { height: auto; color: var(--reader-dim); font-size: .7em; letter-spacing: .06em; text-transform: uppercase; }

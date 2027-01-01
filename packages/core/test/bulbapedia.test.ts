@@ -131,6 +131,23 @@ describe.skipIf(!HAVE)('BulbapediaProvider (real fixtures)', () => {
   });
 });
 
+it('redraws shop, status ailment and shard tables as lists, and leaves other shapes alone', async () => {
+  const ware = (name: string, price: number) => `<td><table><tr><td rowspan="2"><img alt="${name}" src="x.png"></td><td>${name}</td></tr><tr><td>$${price}</td></tr></table></td>`;
+  const mart = `<table><tr><td><table><tr><th colspan="2">Poké Mart</th></tr><tr>${ware('Potion', 300)}${ware('Antidote', 100)}</tr></table></td></tr></table>`;
+  const ailments = '<table><tr><th colspan="2">Ailment</th><th>Effect(s)</th></tr><tr><td><b>BRN</b></td><td>Burn</td><td>Loses HP</td></tr></table>';
+  const shards = '<table><tr><th colspan="2">Shard Given</th><th colspan="2">Stone Received</th></tr><tr><td><img src="r.png"></td><td>Red Shard</td><td><img src="f.png"></td><td>Fire Stone</td></tr></table>';
+  const pairs = '<table><tr><th colspan="2">PokéNav</th></tr><tr><th>Map</th><td>Hoenn</td></tr></table>';
+  answers['Walkthrough:X/Part_1'] = JSON.stringify({ parse: { text: `<div class="mw-parser-output">${mart}${ailments}${shards}${pairs}</div>` } });
+  const page = await provider().fetchPage({} as never, { title: 'Part', url: 'https://bulbapedia.bulbagarden.net/wiki/Walkthrough:X/Part_1' });
+  const doc = await parseHtml(`<body>${page.html}</body>`);
+  expect(htmlToText(page.html)).toMatch(/Poké Mart\nItem: Potion; Price: \$300\nItem: Antidote; Price: \$100\n+Ailment: BRN Burn; Effect\(s\): Loses HP\n+Shard Given: Red Shard; Stone Received: Fire Stone/);
+  expect(doc.querySelectorAll('table.bp-facts')).toHaveLength(3);
+  // The shop's layout table goes with its grid.
+  expect(doc.querySelectorAll('table table')).toHaveLength(0);
+  expect(doc.querySelector('.bp-facts [data-type="Fire"]')!.textContent).toBe('BRN');
+  expect(doc.querySelector('table:not(.bp-list)')!.textContent).toContain('PokéNav');
+});
+
 it.each([
   ['Geodude_(Pok%C3%A9mon)', 'Geodude'],
   ['Geodude_(Pok%C3%A9mon)#Forms', 'Geodude'],

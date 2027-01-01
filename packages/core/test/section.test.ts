@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { READING_MARKER, htmlToText, scopeOf, linkableItems, parseSummary, sectionAt, summaryMessages, toViewDoc } from '../src';
+import { READING_MARKER, htmlToText, scopeOf, isWalkthrough, linkableItems, parseSummary, sectionAt, summaryMessages, toViewDoc } from '../src';
 
 const textDoc = (lines: string[], toc: Array<{ title: string; line: number | null }>) => ({ ...toViewDoc({ kind: 'txt', text: lines.join('\n') }), toc: toc.map((e) => ({ ...e, level: 1 as const })) });
 const lines = Array.from({ length: 30 }, (_, i) => `line ${i}`);
@@ -64,6 +64,15 @@ describe('parseSummary', () => {
     expect(parseSummary(JSON.stringify(ok))).toEqual(ok);
     expect(parseSummary('1. Go left')).toBeUndefined();
     expect(parseSummary('{"steps":[]}')).toBeUndefined();
+  });
+});
+
+describe('isWalkthrough', () => {
+  it('needs steps, and honours the model saying no', () => {
+    const reply = { key_items: [], summary: 'Beat it.', steps: ['Go left'] };
+    expect(isWalkthrough(reply)).toBe(true);
+    expect(isWalkthrough({ ...reply, walkthrough: false })).toBe(false);
+    expect(isWalkthrough({ ...reply, walkthrough: true, steps: [] })).toBe(false);
   });
 });
 

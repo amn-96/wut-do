@@ -1,6 +1,6 @@
 # Bulbapedia layout
 
-The site's tables are redrawn for handheld screens: trainer battles, boss fights and items as grouped lists, wild Pokémon as a borderless grid, moves filled with their type colour.
+The site's tables are redrawn for handheld screens: trainer battles, boss fights, items, shops and reference tables (status ailments, shards) as grouped lists, wild Pokémon as a borderless grid, moves filled with their type colour.
 
 <img src="media/bulbapedia-boss.png" width="48%" alt="Boss fight card">
 <img src="media/bulbapedia-trainers.png" width="48%" alt="Trainer list and boss header">

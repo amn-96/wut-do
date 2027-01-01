@@ -3,9 +3,13 @@ package io.github.amn_96.wutdo.overlay;
 import android.Manifest;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
+import android.util.Base64;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -70,6 +74,26 @@ public class OverlayPlugin extends Plugin {
             getActivity().requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 0);
         }
         call.resolve();
+    }
+
+    @PluginMethod
+    public void setLook(PluginCall call) {
+        String encoded = call.getString("art");
+        Bitmap art = null;
+        if (encoded != null) {
+            byte[] bytes = Base64.decode(encoded, Base64.DEFAULT);
+            art = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+        }
+        OverlayLook look = new OverlayLook(art, color(call, "primary"), color(call, "onPrimary"), color(call, "surface"), color(call, "onSurface"),
+            Boolean.TRUE.equals(call.getBoolean("motion")));
+        getActivity().runOnUiThread(() -> {
+            platform.setLook(look);
+            call.resolve();
+        });
+    }
+
+    private static int color(PluginCall call, String name) {
+        return Color.parseColor(call.getString(name));
     }
 
     @PluginMethod

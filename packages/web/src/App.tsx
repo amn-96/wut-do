@@ -11,6 +11,7 @@ import { Home } from './Home';
 import { libretroCoverArt } from './boxart';
 import { GAMES, IndexedDbGuideStore, IndexedDbRecordStore, IndexedDbStateStore, NOTES, embeddings, localEmbeddings, migrateLegacyData } from './idbStore';
 import { onBackground } from './lifecycle';
+import { useOverlayLook } from './OverlayUi';
 import { hubRaClient, raClient, raConfigured, raCoverArt } from './ra';
 import { Reader } from './Reader';
 import { RommBrowser } from './RommBrowser';
@@ -129,6 +130,7 @@ export function App() {
   };
   const closeGuide = () => transition('close', () => { flushSync(() => setOpen(null)); window.scrollTo(0, returnY.current); }, () => tileArt(open!.ref));
 
+  useOverlayLook(service, open ? guideKey(open.ref) : undefined, settings);
   const openTitle = open && (open.ref.gameTitle ?? open.ref.title);
   const pokemon = openTitle && isPokemon(openTitle) ? { game: dexGameFor(openTitle), species: open.ref.provider === 'bulbapedia' ? bulbapediaSpecies : undefined } : undefined;
   const openDex = (title?: string) => {

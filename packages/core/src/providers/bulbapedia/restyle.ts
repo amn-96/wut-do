@@ -1,5 +1,5 @@
 /**
- * The walkthroughs' trainer, item, wild Pokémon and boss cards, rebuilt as markup `BULBA_CSS` can lay out. Each stays a table
+ * The walkthroughs' trainer, item, wild Pokémon, shop, reference (status ailments, shards, …) and boss cards, rebuilt as markup `BULBA_CSS` can lay out. Each stays a table
  * with its column headers (hidden by CSS) or `data-line` blocks, so `htmlToText` still reads rows with their meaning. A table
  * with any row of another shape is left as the wiki has it.
  */
@@ -11,12 +11,12 @@ export function restyle(body: Element, game: string): void {
     const build = first === 'Trainer' && second === 'Pokémon' ? trainerTable
       : first === 'Item' && second === 'Location' ? itemTable
       : first === 'Pokémon' && cellsOf(head!).some((cell) => text(cell) === 'Rate') ? wildTable
-      : undefined;
-    const rebuilt = build?.(table, own);
+      : (plain: Element) => martTable(plain) ?? factTable(plain);
+    const rebuilt = build(table, own);
     if (rebuilt) table.replaceWith(rebuilt);
   });
   // Inner boxes first: a box of floors holds a box each.
-  Array.from(body.querySelectorAll('table.expandable, table.mw-collapsible')).reverse().forEach(unwrap);
+  Array.from(body.querySelectorAll('table')).reverse().forEach(unwrap);
   // A gym's box is a card around these cards: only its heading stays.
   body.querySelectorAll('div.roundy').forEach((box) => {
     if (!box.querySelector('.partybox, .bp-list')) return;
@@ -233,6 +233,62 @@ function wildTable(table: Element, own: Set<string>): Element | undefined {
     ...rows);
 }
 
+/** One header column's cells in a row: a shard is an icon cell and a name cell under one "Shard" header. */
+type Facts = Element[][];
+const AILMENT_TYPES: Record<string, string> = { BRN: 'Fire', FRZ: 'Ice', PAR: 'Electric', PSN: 'Poison' };
+
+/** Any other table of plain columns under one header row: the first column names the row, the rest sit beside it. */
+function factTable(table: Element): Element | undefined {
+  const rows = rowsOf(table);
+  const head = rows.find((row) => !isFull(row));
+  if (!head || table.querySelector('table, [rowspan]')) return;
+  const columns = cellsOf(head);
+  if (columns.length < 2 || columns.some((cell) => cell.tagName !== 'TH')) return;
+  const width = columns.reduce((sum, cell) => sum + span(cell), 0);
+
+  const parsed: Array<Facts | Full> = [];
+  for (const row of rows) {
+    if (row === head) continue;
+    const cells = cellsOf(row);
+    if (isFull(row)) { parsed.push({ full: cells[0]! }); continue; }
+    if (cells.length !== width || cells.some((cell) => cell.tagName !== 'TD')) return;
+    let at = 0;
+    parsed.push(columns.map((column) => cells.slice(at, (at += span(column)))));
+  }
+  return factList(table, columns.map(text), parsed);
+}
+
+/** A Poké Mart box: a grid of little tables, each an icon and name over a price. */
+function martTable(table: Element): Element | undefined {
+  const [title, ...rows] = rowsOf(table);
+  if (!title || !isFull(title)) return;
+  const wares = rows.flatMap(cellsOf).filter((cell) => text(cell)).map((cell) => {
+    const [top, price, ...more] = Array.from(cell.querySelectorAll('tr'), cellsOf);
+    return top?.length === 2 && price?.length === 1 && !more.length ? [top, price] : undefined;
+  });
+  if (!wares.length || !wares.every((ware) => ware !== undefined)) return;
+  return factList(table, ['Item', 'Price'], [{ full: cellsOf(title)[0]! }, ...wares]);
+}
+
+function factList(table: Element, names: string[], parsed: Array<Facts | Full>): Element {
+  const part = (cells: Element[]) => {
+    const parts: Element[] = [];
+    let icon: Node[] = [];
+    for (const cell of cells) {
+      if (!text(cell) && cell.querySelector('img')) { icon = kids(cell); continue; }
+      parts.push(make(table, 'span', { 'data-type': names[0] === 'Ailment' ? AILMENT_TYPES[text(cell)] ?? (/^[A-Z]{3}$/.test(text(cell)) ? 'Normal' : undefined) : undefined }, ...icon, ...kids(cell)));
+      icon = [];
+    }
+    if (icon.length) parts.push(make(table, 'span', {}, ...icon));
+    return parts.flatMap((el, i) => (i ? [' ', el] : [el]));
+  };
+  return make(table, 'table', { class: 'bp-list bp-facts' },
+    make(table, 'tr', { class: 'bp-head' }, ...names.map((name) => header(table, name))),
+    ...parsed.map((row) => ('full' in row ? fullRow(row, names.length) : make(table, 'tr', {},
+      // Two columns explain themselves; with more, each later one is labelled.
+      ...row.map((cells, i) => make(table, 'td', { 'data-label': i && names.length > 2 ? names[i] : undefined }, ...part(cells)))))));
+}
+
 /** Sprite beside the name (with its form, if any). */
 function monCell(cell: Element): Element {
   const sprite = linked(cell.querySelector('img'));
@@ -260,16 +316,18 @@ function rateCells(rates: Element[], times: string[], listed: boolean): Element[
   return perTime.slice(0, times.length).map((cell) => make(cell, 'td', {}, rateChip(cell, text(cell))));
 }
 
-/** A section box holding only rebuilt tables: its title, then the tables, without the box. */
+/** A box or layout table holding only rebuilt tables: its title if it has one, then the tables, without the box. */
 function unwrap(box: Element): void {
-  const [title, ...rows] = rowsOf(box);
-  if (!title || !rows.length || cellsOf(title).length !== 1 || title.querySelector('table') || !text(title)) return;
-  const cells = rows.flatMap(cellsOf);
+  const rebuilt = (el: Element) => /\bbp-(list|grid|title)\b/.test(el.getAttribute('class') ?? '');
+  if (rebuilt(box)) return;
+  const rows = rowsOf(box);
+  const [top, ...others] = rows;
+  const title = top && others.length && cellsOf(top).length === 1 && !top.querySelector('table') && text(top) ? cellsOf(top)[0] : undefined;
+  const cells = (title ? others : rows).flatMap(cellsOf);
   // Line breaks and float clearers carry nothing.
   const inside = cells.flatMap((cell) => Array.from(cell.children)).filter((child) => text(child) || child.querySelector('img'));
-  const rebuilt = (el: Element) => /\bbp-(list|grid|title)\b/.test(el.getAttribute('class') ?? '');
   if (!inside.length || !inside.every(rebuilt) || cells.some((cell) => kids(cell).some((node) => node.nodeType === 3 && text(node)))) return;
-  box.replaceWith(make(box, 'p', { class: 'bp-title' }, ...kids(cellsOf(title)[0]!)), ...inside);
+  box.replaceWith(...(title ? [make(box, 'p', { class: 'bp-title' }, ...kids(title))] : []), ...inside);
 }
 
 /** A trainer's party card: a header, then a row per Pokémon with its moves as tiles coloured by type. */

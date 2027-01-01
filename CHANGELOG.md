@@ -3,7 +3,17 @@
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release workflow uses the section matching `VERSION` as the release notes, so add the section in the same commit that bumps `VERSION`. A final release folds its release candidates under it, each in a `<details>` block.
 
 ## [0.3.4] - Unreleased
-Cover art fixes.
+A livelier overlay and cover art fixes.
+
+### Added
+
+- With a guide open, the floating handle shows the game's cover with a small WutDo badge.
+
+### Changed
+
+- The overlay panel and the AI summary and search sheets open from their button as a widening circle and close back into it. The handle's hold menu stretches out of the handle.
+- AI summaries of story, discussion or intro sections show a plain summary instead of forcing it into steps.
+- Bulbapedia shop, status ailment, shard and similar reference tables are laid out as lists. Update or re-download affected guides to see them.
 
 ### Fixed
 

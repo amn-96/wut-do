@@ -1,5 +1,7 @@
 import { Capacitor, type PluginListenerHandle, registerPlugin } from '@capacitor/core';
+import { type SavedAsset, toBase64 } from '@wutdo/core';
 import { useSyncExternalStore } from 'react';
+import { motionOff } from './transition';
 
 export type FoldResult = 'FOLDED' | 'ALREADY_FOLDED' | 'PERMISSION_MISSING' | 'HANDLE_FAILED';
 type Flag = Promise<{ value: boolean }>;
@@ -14,6 +16,7 @@ interface OverlayPlugin {
   parkPanel(): Promise<void>;
   setFocusable(options: { value: boolean }): Promise<void>;
   hasOtherDisplay(): Flag;
+  setLook(look: { art?: string; primary: string; onPrimary: string; surface: string; onSurface: string; motion: boolean }): Promise<void>;
   addListener(event: 'folded' | 'unfolded' | 'panelShown' | 'panelParked' | 'back', handler: () => void): Promise<PluginListenerHandle>;
 }
 
@@ -45,6 +48,13 @@ export const parkPanel = () => plugin.parkPanel();
 export const swapPanelDisplay = async () => (await plugin.swapPanelDisplay()).value;
 export const swapAppDisplay = async () => (await plugin.swapAppDisplay()).value;
 export const hasOtherDisplay = async () => (await plugin.hasOtherDisplay()).value;
+/** Hands the native overlay the open guide's cover and the theme it should match. */
+export function setOverlayLook(art?: SavedAsset) {
+  if (!overlaySupported) return;
+  const theme = getComputedStyle(document.documentElement);
+  const color = (role: string) => theme.getPropertyValue(`--md-${role}`).trim();
+  void plugin.setLook({ art: art && toBase64(art.bytes), primary: color('primary'), onPrimary: color('on-primary'), surface: color('surface-container'), onSurface: color('on-surface'), motion: !motionOff() });
+}
 /** Listens for any of `events` until the returned function is called; does nothing outside the app. */
 const listen = (events: Array<'folded' | 'unfolded' | 'panelShown' | 'panelParked'>, handler: () => void) => {
   const handles = overlaySupported ? events.map((event) => plugin.addListener(event, handler)) : [];

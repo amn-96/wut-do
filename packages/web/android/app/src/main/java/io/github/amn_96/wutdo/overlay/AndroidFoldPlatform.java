@@ -7,6 +7,7 @@ import android.app.ActivityOptions;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.PixelFormat;
+import android.graphics.Point;
 import android.hardware.display.DisplayManager;
 import android.provider.Settings;
 import android.util.Log;
@@ -20,7 +21,6 @@ import io.github.amn_96.wutdo.MainActivity;
 final class AndroidFoldPlatform implements FoldPlatform {
 
     private static final String TAG = "OverlayFold";
-    private static final int HANDLE_DP = 54;
 
     private final Context context;
     private final PanelHost panelHost = new PanelHost();
@@ -28,6 +28,7 @@ final class AndroidFoldPlatform implements FoldPlatform {
     private Activity activity;
     private WebView webView;
     private Runnable onBack = () -> {};
+    private OverlayLook look = new OverlayLook(null, 0, 0, 0xFF202124, 0xFFFFFFFF, true);
     private boolean activityResumed;
 
     private HandleView handleView;
@@ -55,6 +56,12 @@ final class AndroidFoldPlatform implements FoldPlatform {
     void attach(Activity activity, WebView webView) {
         this.activity = activity;
         this.webView = webView;
+    }
+
+    void setLook(OverlayLook next) {
+        look = next;
+        panelHost.setMotion(next.motion);
+        if (handleView != null) handleView.setLook(next);
     }
 
     void setResumed(boolean resumed) {
@@ -103,7 +110,7 @@ final class AndroidFoldPlatform implements FoldPlatform {
         displayWidth = windowManager.getCurrentWindowMetrics().getBounds().width();
         displayHeight = windowManager.getCurrentWindowMetrics().getBounds().height();
         // The two screens differ in density, so the size comes from this display's metrics and not the app's.
-        handleSizePx = Math.round(HANDLE_DP * windowContext.getResources().getDisplayMetrics().density);
+        handleSizePx = Math.round(HandleView.WINDOW_DP * windowContext.getResources().getDisplayMetrics().density);
 
         WindowManager.LayoutParams layout = new WindowManager.LayoutParams(
             handleSizePx,
@@ -119,6 +126,7 @@ final class AndroidFoldPlatform implements FoldPlatform {
 
         // Only singletons are captured: the handle outlives the activity by design.
         HandleView view = new HandleView(windowContext, () -> { dismissHandleMenu(); controller.onHandleTapped(); }, this::showHandleMenu, this::dragHandleTo);
+        view.setLook(look);
         try {
             windowManager.addView(view, layout);
         } catch (WindowManager.BadTokenException | WindowManager.InvalidDisplayException refused) {
@@ -135,18 +143,19 @@ final class AndroidFoldPlatform implements FoldPlatform {
         dismissHandleMenu();
         float density = handleView.getResources().getDisplayMetrics().density;
         boolean hasOther = otherDisplayId(handleDisplayId) != NO_DISPLAY;
-        int gap = Math.round(8 * density);
+        int disc = Math.round(HandleView.DISC_DP * density);
+        int inset = (handleSizePx - disc) / 2;
         // Opens toward the middle of the screen, and kept above the bottom edge.
         boolean onRight = handleParams.x + handleSizePx / 2 > displayWidth / 2;
-        int x = onRight ? displayWidth - handleParams.x + gap : handleParams.x + handleSizePx + gap;
-        int menuHeight = Math.round(((hasOther ? 3 : 2) * 44 + 8) * density);
-        int y = Math.max(0, Math.min(handleParams.y, displayHeight - menuHeight));
+        int edge = onRight ? displayWidth - handleParams.x - inset - disc : handleParams.x + inset;
+        int discTop = handleParams.y + inset;
+        int y = Math.max(0, Math.min(discTop, displayHeight - HandleMenu.height(hasOther ? 3 : 2, density)));
         Runnable swap = () -> controller.swapGuidePanelDisplay();
         Runnable full = () -> controller.unfold();
         Runnable close = this::closeApp;
-        handleMenu = hasOther
-            ? new HandleMenu(handleView.getContext(), x, y, onRight, "Swap screen", swap, "Full app", full, "Close", close)
-            : new HandleMenu(handleView.getContext(), x, y, onRight, "Full app", full, "Close", close);
+        Object[] entries = hasOther ? new Object[] {"Swap screen", swap, "Full app", full, "Close", close} : new Object[] {"Full app", full, "Close", close};
+        handleMenu = new HandleMenu(handleView.getContext(), look, edge, y, onRight, discTop - y, entries);
+        raiseHandle();
     }
 
     private void dismissHandleMenu() {
@@ -223,13 +232,22 @@ final class AndroidFoldPlatform implements FoldPlatform {
         // The handle's own window context, so the panel lands on the handle's display. No handle, no panel.
         if (handleView == null || webView == null) return false;
         Context windowContext = handleView.getContext();
-        if (!panelHost.unpark(windowContext) && !panelHost.show(windowContext, webView, onBack)) return false;
-        raiseHandleAbovePanel();
+        Point origin = handleCentre();
+        if (!panelHost.unpark(windowContext, origin) && !panelHost.show(windowContext, webView, onBack, origin)) return false;
+        raiseHandle();
         return true;
     }
 
-    /** Both are overlay windows, so z-order is insertion order: the handle goes back on top by being added again. */
-    private void raiseHandleAbovePanel() {
+    /** Where the panel's reveal starts and ends, in screen pixels. */
+    private Point handleCentre() {
+        int[] corner = {handleParams.x, handleParams.y};
+        // A handle added this frame has no position of its own yet.
+        if (handleView.isLaidOut()) handleView.getLocationOnScreen(corner);
+        return new Point(corner[0] + handleSizePx / 2, corner[1] + handleSizePx / 2);
+    }
+
+    /** All are overlay windows, so z-order is insertion order: the handle goes back on top by being added again. */
+    private void raiseHandle() {
         handleWindowManager.removeViewImmediate(handleView);
         handleWindowManager.addView(handleView, handleParams);
     }
@@ -241,7 +259,7 @@ final class AndroidFoldPlatform implements FoldPlatform {
 
     @Override
     public void parkPanel() {
-        panelHost.park();
+        panelHost.park(handleCentre());
     }
 
     /**

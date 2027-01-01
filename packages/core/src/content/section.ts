@@ -8,10 +8,10 @@ export interface GuideSection { title: string; text: string; trimmed: boolean }
 
 export const READING_MARKER = '***THE USER IS HERE, BEGIN YOUR GUIDE FROM THIS POINT***';
 
-export const DEFAULT_SUMMARY_PROMPT = `The user is playing a video game and wants to know how to get through the part of the guide below. The whole section is given for context, but the user has already done what comes before the line ${READING_MARKER}. Write the guide from that line onward: the actions they need to take, in order. Mention an earlier item only if they still need it. Keep everything brief: a key item is a name and where to get it, the summary is one or two sentences, and each step is a single short action.`;
+export const DEFAULT_SUMMARY_PROMPT = `The user is playing a video game and wants to know how to get through the part of the guide below. The whole section is given for context, but the user has already done what comes before the line ${READING_MARKER}. Write the guide from that line onward: the actions they need to take, in order. Mention an earlier item only if they still need it. Keep everything brief: a key item is a name and where to get it, the summary is one or two sentences, and each step is a single short action. If the part is not a walkthrough (story, overview, discussion, reference), set walkthrough to false, leave key_items and steps empty, and make the summary a short paragraph on what the part says.`;
 
 /** The reply shape a summary request asks the server to enforce (OpenAI `response_format`), so the reader can lay it out itself. */
-export interface GuideSummary { key_items: Array<{ item: string; location: string }>; summary: string; steps: string[] }
+export interface GuideSummary { walkthrough?: boolean; key_items: Array<{ item: string; location: string }>; summary: string; steps: string[] }
 
 export const SUMMARY_FORMAT = {
   response_format: {
@@ -22,16 +22,20 @@ export const SUMMARY_FORMAT = {
       schema: {
         type: 'object',
         properties: {
+          walkthrough: { type: 'boolean' },
           key_items: { type: 'array', items: { type: 'object', properties: { item: { type: 'string' }, location: { type: 'string' } }, required: ['item', 'location'], additionalProperties: false } },
           summary: { type: 'string' },
           steps: { type: 'array', items: { type: 'string' } },
         },
-        required: ['key_items', 'summary', 'steps'],
+        required: ['walkthrough', 'key_items', 'summary', 'steps'],
         additionalProperties: false,
       },
     },
   },
 };
+
+/** A small model can call an intro a walkthrough and still give no steps, so both count. Saved replies without the flag do too. */
+export const isWalkthrough = ({ walkthrough, steps }: GuideSummary) => walkthrough !== false && steps.length > 0;
 
 /** The reply as a summary, or undefined when the server ignored the format (the reader then shows the text as it came). */
 export function parseSummary(reply: string): GuideSummary | undefined {
