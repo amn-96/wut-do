@@ -2,27 +2,23 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The release workflow uses the section matching `VERSION` as the release notes, so add the section in the same commit that bumps `VERSION`. A final release folds its release candidates under it, each in a `<details>` block.
 
-## [0.3.4] - Unreleased
-A livelier overlay and cover art fixes.
+## [0.3.4] - 2027-01-01
+Improved overlay look and animations, cleaned up styling and artwork.
 
 ### Added
 
-- With a guide open, the floating handle shows the game's cover with a small WutDo badge.
+- The overlay handle now shows which guide is open, and is easier to recognise as WutDo.
 
 ### Changed
 
-- The overlay panel and the AI summary and search sheets open from their button as a widening circle and close back into it. The handle's hold menu stretches out of the handle.
-- AI summaries of story, discussion or intro sections show a plain summary instead of forcing it into steps.
-- Bulbapedia shop, status ailment, shard and similar reference tables are laid out as lists. Update or re-download affected guides to see them.
+- Overlay and AI windows now open with a smooth animation.
+- Story and intro sections get a plain AI summary, not steps.
+- More Bulbapedia tables are laid out as lists (update saved guides to see them).
 
 ### Fixed
 
-- The hub web app saves RomM covers and thumbnails again; it had not fetched them since 0.3.0.
-- SteamGridDB no longer picks a bundle or spin-off over the game itself when a guide leaves off the series name.
-
-### Changed
-
-- Shorter README, with a guide search demo (repo only).
+- The hub web app saves RomM covers again.
+- SteamGridDB no longer picks a bundle or spin-off over the game.
 
 ## [0.3.3] - 2026-12-31
 Bugfixes for "Available on the Hub", and SteamGridDB as an artwork provider.
